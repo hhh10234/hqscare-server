@@ -35,7 +35,7 @@ public class RevenueTransactionEntityTests
         var baseline = VarietyLifecycle.Create(orchardId, varietyId, new DateOnly(2026, 1, 1), 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Thu hoạch").Value;
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon());
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon());
         var seasonResult = CropSeason.Create(
             zone.Id,
             varietyId,

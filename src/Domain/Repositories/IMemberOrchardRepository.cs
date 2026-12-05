@@ -4,16 +4,15 @@ namespace HQSCare.Domain.Repositories;
 
 public interface IMemberOrchardRepository
 {
+#if NAME_KEY_DROP
+    Task AddAsync(MemberOrchard orchard, CancellationToken ct);
+#endif
     Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     Task<MemberOrchard?> GetByIdAsNoTrackingAsync(Guid id, CancellationToken ct = default) => GetByIdAsync(id, ct);
 
     Task<MemberOrchard?> GetForUpdateAsync(
         Guid id, byte[] originalRowVersion, CancellationToken ct = default);
-
-    Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default);
-
-    Task AddAsync(MemberOrchard orchard, CancellationToken ct = default);
 
     void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion);
 

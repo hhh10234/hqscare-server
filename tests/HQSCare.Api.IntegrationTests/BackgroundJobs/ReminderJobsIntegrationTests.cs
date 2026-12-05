@@ -2103,23 +2103,26 @@ public sealed class ReminderJobsIntegrationTests
         if (orchard is null)
         {
             orchard = MemberOrchard.Create(
-                $"RMJ_{suffix}",
                 $"Orchard {suffix}",
                 "Tien Giang",
                 approximateArea: 5000m,
                 contactInformation: "0901234567",
                 ownerId: ownerId);
             db.MemberOrchards.Add(orchard);
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"RMJ_{suffix}".Trim().ToUpperInvariant();
+#endif
         }
 
-        var fruitType = FruitType.Create($"FT_{suffix}"[..10], $"Fruit {suffix}");
-        db.FruitTypes.Add(fruitType);
-
-        var variety = Variety.Create(fruitType.Id, $"VR_{suffix}"[..10], "Cat Hoa Loc");
-        db.Varieties.Add(variety);
-
-        var zone = Zone.Create(orchard.Id, $"ZN_{suffix}"[..10], $"Zone {suffix}", CreateTestPolygon());
-        db.Zones.Add(zone);
+        var fruitType = FruitType.Create($"Fruit {suffix}");
+        var variety = Variety.Create(fruitType.Id, "Cat Hoa Loc");
+        var zone = Zone.Create(orchard.Id, $"Zone {suffix}", CreateTestPolygon());
+        await db.AddRangeAsync(fruitType, variety, zone);
+#if !NAME_KEY_DROP
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = ($"ZN_{suffix}"[..10]).Trim().ToUpperInvariant();
+#endif
 
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, startDate, version: 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Production").Value;

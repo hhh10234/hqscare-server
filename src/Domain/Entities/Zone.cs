@@ -15,24 +15,19 @@ public sealed class Zone : BaseEntity
     private Zone(
         Guid id,
         Guid memberOrchardId,
-        string zoneCode,
         string zoneName,
         Polygon zonePolygon)
         : base(id)
     {
         MemberOrchardId = memberOrchardId;
-        ZoneCode = NormalizeCode(zoneCode);
         ZoneName = zoneName.Trim();
         ZonePolygon = zonePolygon;
     }
 
-    public const int MaxZoneCodeLength = 50;
     public const int MaxZoneNameLength = 100;
     public const int SridWgs84 = 4326;
 
     public Guid MemberOrchardId { get; private set; }
-
-    public string ZoneCode { get; private set; } = string.Empty;
 
     public string ZoneName { get; private set; } = string.Empty;
 
@@ -44,11 +39,8 @@ public sealed class Zone : BaseEntity
 
     public IReadOnlyCollection<PlantingRow> PlantingRows => _plantingRows.AsReadOnly();
 
-    public static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
-
     public static Zone Create(
         Guid memberOrchardId,
-        string zoneCode,
         string zoneName,
         Polygon zonePolygon)
     {
@@ -57,14 +49,8 @@ public sealed class Zone : BaseEntity
             throw new ArgumentException("Member orchard identifier cannot be empty Guid.", nameof(memberOrchardId));
         }
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(zoneCode);
         ArgumentException.ThrowIfNullOrWhiteSpace(zoneName);
         ArgumentNullException.ThrowIfNull(zonePolygon);
-
-        if (zoneCode.Trim().Length > MaxZoneCodeLength)
-        {
-            throw new ArgumentException($"Zone code cannot exceed {MaxZoneCodeLength} characters.", nameof(zoneCode));
-        }
 
         if (zoneName.Trim().Length > MaxZoneNameLength)
         {
@@ -84,7 +70,6 @@ public sealed class Zone : BaseEntity
         return new Zone(
             Guid.NewGuid(),
             memberOrchardId,
-            zoneCode,
             zoneName,
             zonePolygon);
     }

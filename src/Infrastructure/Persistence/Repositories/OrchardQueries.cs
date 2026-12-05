@@ -53,7 +53,6 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             {
                 z.Id,
                 z.MemberOrchardId,
-                z.ZoneCode,
                 z.ZoneName,
                 z.ZonePolygon,
                 z.RowVersion
@@ -69,7 +68,6 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         {
             Id = zone.Id,
             OrchardId = zone.MemberOrchardId,
-            ZoneCode = zone.ZoneCode,
             ZoneName = zone.ZoneName,
             ZonePolygon = GeoJsonPolygonParser.FromPolygon(zone.ZonePolygon)!,
             RowVersion = RowVersionHelper.ToBase64(zone.RowVersion)
@@ -90,7 +88,7 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-            .OrderBy(z => z.ZoneCode)
+            .OrderBy(z => z.ZoneName)
             .ThenBy(z => z.Id)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
@@ -98,7 +96,6 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             {
                 z.Id,
                 z.MemberOrchardId,
-                z.ZoneCode,
                 z.ZoneName,
                 z.ZonePolygon,
                 z.RowVersion
@@ -109,13 +106,35 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         {
             Id = z.Id,
             OrchardId = z.MemberOrchardId,
-            ZoneCode = z.ZoneCode,
             ZoneName = z.ZoneName,
             ZonePolygon = GeoJsonPolygonParser.FromPolygon(z.ZonePolygon)!,
             RowVersion = RowVersionHelper.ToBase64(z.RowVersion)
         }).ToList();
 
         return new PaginatedList<ZoneDto>(dtos, totalCount, pageNumber, pageSize);
+    }
+
+    public async Task<PaginatedList<ZoneNameOptionDto>> GetZoneNameOptionsAsync(
+        Guid orchardId, Guid ownerId, string? searchTerm, int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        var query = context.Zones
+            .AsNoTracking()
+            .Where(z => z.MemberOrchardId == orchardId && z.MemberOrchard!.OwnerId == ownerId);
+        if (searchTerm is not null)
+        {
+            query = query.Where(z => z.ZoneName.Contains(searchTerm));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var rows = await query.OrderBy(z => z.ZoneName).ThenBy(z => z.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Select(z => new { z.Id, z.MemberOrchardId, z.ZoneName, z.ZonePolygon, z.RowVersion })
+            .ToListAsync(ct);
+        var items = rows.Select(z => new ZoneNameOptionDto(
+            z.Id, z.MemberOrchardId, z.ZoneName, GeoJsonPolygonParser.FromPolygon(z.ZonePolygon)!,
+            RowVersionHelper.ToBase64(z.RowVersion))).ToList();
+        return new PaginatedList<ZoneNameOptionDto>(items, totalCount, pageNumber, pageSize);
     }
 
     public async Task<Result<ZoneMapListDto>> GetAllZonesAsync(
@@ -164,13 +183,12 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             var rows = await context.Zones
                 .AsNoTracking()
                 .Where(z => z.MemberOrchardId == orchardId)
-                .OrderBy(z => z.ZoneCode)
+                .OrderBy(z => z.ZoneName)
                 .ThenBy(z => z.Id)
                 .Select(z => new
                 {
                     z.Id,
                     z.MemberOrchardId,
-                    z.ZoneCode,
                     z.ZoneName,
                     z.ZonePolygon,
                     z.RowVersion
@@ -188,7 +206,6 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
                 items.Add(new ZoneDto(
                     row.Id,
                     row.MemberOrchardId,
-                    row.ZoneCode,
                     row.ZoneName,
                     GeoJsonPolygonParser.FromPolygon(row.ZonePolygon)!,
                     RowVersionHelper.ToBase64(row.RowVersion)));
@@ -219,7 +236,6 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             {
                 r.Id,
                 r.ZoneId,
-                r.RowCode,
                 r.RowName,
                 r.RowLineGeometry,
                 r.RowVersion
@@ -235,7 +251,6 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         {
             Id = row.Id,
             ZoneId = row.ZoneId,
-            RowCode = row.RowCode,
             RowName = row.RowName,
             RowLineGeometry = GeoJsonLineStringParser.FromLineString(row.RowLineGeometry)!,
             RowVersion = RowVersionHelper.ToBase64(row.RowVersion)
@@ -257,7 +272,7 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-            .OrderBy(r => r.RowCode)
+            .OrderBy(r => r.RowName)
             .ThenBy(r => r.Id)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
@@ -265,7 +280,6 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             {
                 r.Id,
                 r.ZoneId,
-                r.RowCode,
                 r.RowName,
                 r.RowLineGeometry,
                 r.RowVersion
@@ -276,13 +290,36 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         {
             Id = r.Id,
             ZoneId = r.ZoneId,
-            RowCode = r.RowCode,
             RowName = r.RowName,
             RowLineGeometry = GeoJsonLineStringParser.FromLineString(r.RowLineGeometry)!,
             RowVersion = RowVersionHelper.ToBase64(r.RowVersion)
         }).ToList();
 
         return new PaginatedList<PlantingRowDto>(dtos, totalCount, pageNumber, pageSize);
+    }
+
+    public async Task<PaginatedList<PlantingRowNameOptionDto>> GetPlantingRowNameOptionsAsync(
+        Guid orchardId, Guid zoneId, Guid ownerId, string? searchTerm, int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        var query = context.PlantingRows.AsNoTracking()
+            .Where(r => r.ZoneId == zoneId && r.Zone!.MemberOrchardId == orchardId && r.Zone.MemberOrchard!.OwnerId == ownerId);
+        if (searchTerm is not null)
+        {
+            query = query.Where(r => r.RowName.Contains(searchTerm));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var rows = await query.OrderBy(r => r.RowName).ThenBy(r => r.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Select(r => new { r.Id, r.ZoneId, r.RowName, r.RowLineGeometry, r.RowVersion })
+            .ToListAsync(ct);
+        var items = rows.Select(r => new PlantingRowNameOptionDto(
+            r.Id, r.ZoneId, r.RowName, GeoJsonLineStringParser.FromLineString(r.RowLineGeometry)!)
+        {
+            RowVersion = RowVersionHelper.ToBase64(r.RowVersion)
+        }).ToList();
+        return new PaginatedList<PlantingRowNameOptionDto>(items, totalCount, pageNumber, pageSize);
     }
 
     public async Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default)
@@ -304,12 +341,10 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         Guid ownerId,
         Guid? zoneId,
         Guid? varietyId,
-        string? fruitType,
         bool includeRowBreakdown,
+        Guid? fruitTypeId,
         CancellationToken ct = default)
     {
-        var normalizedFruitType = OrchardSpatialSummaryCalculator.NormalizeFruitType(fruitType);
-
         await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
 
         var orchard = await context.MemberOrchards
@@ -354,17 +389,10 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             }
         }
 
-        if (normalizedFruitType is not null)
+        if (fruitTypeId is { } targetFruitTypeId && !await context.FruitTypes.AsNoTracking()
+            .AnyAsync(f => f.Id == targetFruitTypeId, ct))
         {
-            var fruitTypeExists = await context.FruitTypes
-                .AsNoTracking()
-                .AnyAsync(f => f.Code == normalizedFruitType, ct);
-
-            if (!fruitTypeExists)
-            {
-                return Result.Failure<OrchardSpatialSummaryDto>(
-                    Error.NotFound(FruitTypeErrors.NotFoundCode, "The requested fruit type was not found."));
-            }
+            return Result.Failure<OrchardSpatialSummaryDto>(FruitTypeErrors.NotFound(targetFruitTypeId));
         }
 
         if (!orchard.HasBoundary)
@@ -376,7 +404,7 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
                     orchard.OrchardName,
                     zoneId,
                     varietyId,
-                    normalizedFruitType));
+                    fruitTypeId));
         }
 
         var zonesInScope = context.Zones
@@ -401,9 +429,51 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
 
         var totalZonesInScope = await zonesInScope.CountAsync(ct);
         var totalRowsInScope = await rowsInScope.CountAsync(ct);
-        var totalTreePositions = await positionsInScope.CountAsync(ct);
-        var physicalOccupiedPositions = await positionsInScope
-            .CountAsync(p => p.Plants.Any(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active), ct);
+        var hasZoneFilter = zoneId.HasValue ? 1 : 0;
+        var zoneFilterId = zoneId.GetValueOrDefault();
+        var positionSummaryRows = await context.Database
+            .SqlQuery<SpatialPositionSummaryCounts>($"""
+                SELECT
+                    COUNT([src].[PositionId]) AS [TotalTreePositions],
+                    COALESCE(SUM([src].[IsOccupied]), 0) AS [PhysicalOccupiedPositions],
+                    COALESCE(MAX([src].[HasProbe]), 0) AS [PlantsLockProbe]
+                FROM (
+                    SELECT
+                        [p].[Id] AS [PositionId],
+                        CASE
+                            WHEN [p].[Id] IS NOT NULL AND EXISTS (
+                                SELECT 1
+                                FROM [dbo].[Plants] AS [pl] WITH (TABLOCK, HOLDLOCK)
+                                WHERE [pl].[PlantPositionId] = [p].[Id]
+                                  AND [pl].[LifecycleStatus] = 'Active')
+                            THEN 1
+                            ELSE 0
+                        END AS [IsOccupied],
+                        CASE
+                            WHEN [p].[Id] IS NULL AND EXISTS (
+                                SELECT 1
+                                FROM [dbo].[Plants] AS [plProbe] WITH (TABLOCK, HOLDLOCK)
+                                WHERE [plProbe].[PlantPositionId] = [o].[Id]
+                                  AND [plProbe].[LifecycleStatus] = 'Active')
+                            THEN 1
+                            ELSE 0
+                        END AS [HasProbe]
+                    FROM [dbo].[MemberOrchards] AS [o] WITH (HOLDLOCK)
+                    LEFT JOIN [dbo].[Zones] AS [z] WITH (HOLDLOCK)
+                        ON [z].[MemberOrchardId] = [o].[Id]
+                        AND ({hasZoneFilter} = 0 OR [z].[Id] = {zoneFilterId})
+                    LEFT JOIN [dbo].[PlantingRows] AS [r] WITH (HOLDLOCK)
+                        ON [r].[ZoneId] = [z].[Id]
+                    LEFT JOIN [dbo].[PlantPositions] AS [p] WITH (HOLDLOCK)
+                        ON [p].[PlantingRowId] = [r].[Id]
+                    WHERE [o].[Id] = {orchardId}
+                ) AS [src]
+                """)
+            .ToListAsync(ct);
+        var positionSummaryCounts = positionSummaryRows.Single();
+        _ = positionSummaryCounts.PlantsLockProbe;
+        var totalTreePositions = positionSummaryCounts.TotalTreePositions;
+        var physicalOccupiedPositions = positionSummaryCounts.PhysicalOccupiedPositions;
         var physicalEmptyPositions = totalTreePositions - physicalOccupiedPositions;
         var physicalOccupancyRatePercentage =
             OrchardSpatialSummaryCalculator.CalculatePercentage(physicalOccupiedPositions, totalTreePositions);
@@ -425,9 +495,9 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             plantsInScope = plantsInScope.Where(pl => pl.VarietyId == targetVarietyId);
         }
 
-        if (normalizedFruitType is not null)
+        if (fruitTypeId is { } matchingFruitTypeId)
         {
-            plantsInScope = plantsInScope.Where(pl => pl.Variety!.FruitType!.Code == normalizedFruitType);
+            plantsInScope = plantsInScope.Where(pl => pl.Variety!.FruitTypeId == matchingFruitTypeId);
         }
 
         var lifecycleCounts = await plantsInScope
@@ -472,17 +542,15 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             .GroupBy(pl => new
             {
                 pl.VarietyId,
-                VarietyCode = pl.Variety!.Code,
-                VarietyName = pl.Variety.Name,
-                FruitTypeCode = pl.Variety.FruitType!.Code,
-                FruitTypeName = pl.Variety.FruitType.Name
+                VarietyName = pl.Variety!.Name,
+                FruitTypeId = pl.Variety!.FruitTypeId,
+                FruitTypeName = pl.Variety != null && pl.Variety.FruitType != null ? pl.Variety.FruitType.Name : string.Empty
             })
             .Select(g => new
             {
                 g.Key.VarietyId,
-                g.Key.VarietyCode,
                 g.Key.VarietyName,
-                g.Key.FruitTypeCode,
+                g.Key.FruitTypeId,
                 g.Key.FruitTypeName,
                 ActivePlantCount = g.Count()
             })
@@ -495,84 +563,70 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         var varietyBreakdown = rawVarietyGroups
             .Select(g => new SpatialVarietyBreakdownDto(
                 g.VarietyId,
-                g.VarietyCode,
                 g.VarietyName,
-                g.FruitTypeCode,
+                g.FruitTypeId,
                 g.FruitTypeName,
                 g.ActivePlantCount,
                 OrchardSpatialSummaryCalculator.CalculatePercentage(g.ActivePlantCount, physicalOccupiedPositions),
-                OrchardSpatialSummaryCalculator.BuildVarietyLocateCriteria(zoneId, g.VarietyId, g.FruitTypeCode)))
+                OrchardSpatialSummaryCalculator.BuildVarietyLocateCriteria(
+                    zoneId, g.VarietyId, g.FruitTypeId)))
             .ToList();
 
         var totalFruitTypesInScope = await activePlantsInScope
-            .Select(pl => pl.Variety!.FruitType!.Code)
+            .Select(pl => pl.Variety!.FruitTypeId)
             .Distinct()
             .CountAsync(ct);
 
         var rawFruitTypeGroups = await activePlantsInScope
             .GroupBy(pl => new
             {
-                FruitTypeCode = pl.Variety!.FruitType!.Code,
-                FruitTypeName = pl.Variety.FruitType.Name
+                FruitTypeId = pl.Variety!.FruitTypeId,
+                FruitTypeName = pl.Variety != null && pl.Variety.FruitType != null ? pl.Variety.FruitType.Name : string.Empty
             })
             .Select(g => new
             {
-                g.Key.FruitTypeCode,
+                g.Key.FruitTypeId,
                 g.Key.FruitTypeName,
                 ActivePlantCount = g.Count()
             })
             .OrderByDescending(g => g.ActivePlantCount)
             .ThenBy(g => g.FruitTypeName)
-            .ThenBy(g => g.FruitTypeCode)
+            .ThenBy(g => g.FruitTypeId)
             .Take(_maxFruitTypeBreakdownCount)
             .ToListAsync(ct);
 
-        Dictionary<string, int> varietyCountsByFruitCode;
-        if (rawFruitTypeGroups.Count == 0)
-        {
-            varietyCountsByFruitCode = new Dictionary<string, int>(StringComparer.Ordinal);
-        }
-        else
-        {
-            var topFruitCodes = rawFruitTypeGroups.Select(g => g.FruitTypeCode).ToArray();
-            var fruitVarietyPairs = await activePlantsInScope
-                .Where(pl => topFruitCodes.Contains(pl.Variety!.FruitType!.Code))
-                .Select(pl => new
-                {
-                    FruitTypeCode = pl.Variety!.FruitType!.Code,
-                    pl.VarietyId
-                })
-                .Distinct()
-                .ToListAsync(ct);
-
-            varietyCountsByFruitCode = fruitVarietyPairs
-                .GroupBy(x => x.FruitTypeCode, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-        }
+        var topFruitIds = rawFruitTypeGroups.Select(g => g.FruitTypeId).ToArray();
+        var varietyCountsByFruitId = topFruitIds.Length == 0
+            ? new Dictionary<Guid, int>()
+            : await activePlantsInScope
+                .Where(pl => topFruitIds.Contains(pl.Variety!.FruitTypeId))
+                .GroupBy(pl => pl.Variety!.FruitTypeId)
+                .Select(g => new { FruitTypeId = g.Key, Count = g.Select(pl => pl.VarietyId).Distinct().Count() })
+                .ToDictionaryAsync(g => g.FruitTypeId, g => g.Count, ct);
 
         var fruitTypeBreakdown = rawFruitTypeGroups
             .Select(g => new SpatialFruitTypeBreakdownDto(
-                g.FruitTypeCode,
+                g.FruitTypeId,
                 g.FruitTypeName,
                 g.ActivePlantCount,
                 OrchardSpatialSummaryCalculator.CalculatePercentage(g.ActivePlantCount, physicalOccupiedPositions),
-                varietyCountsByFruitCode.GetValueOrDefault(g.FruitTypeCode, 0),
-                OrchardSpatialSummaryCalculator.BuildFruitTypeLocateCriteria(zoneId, varietyId, g.FruitTypeCode)))
+                varietyCountsByFruitId.GetValueOrDefault(g.FruitTypeId, 0),
+                OrchardSpatialSummaryCalculator.BuildFruitTypeLocateCriteria(
+                    zoneId, varietyId, g.FruitTypeId)))
             .ToList();
 
         var hasVarietyFilter = varietyId.HasValue;
         var filterVarietyId = varietyId.GetValueOrDefault();
-        var hasFruitTypeFilter = normalizedFruitType is not null;
-        var filterFruitType = normalizedFruitType ?? string.Empty;
+        var hasFruitTypeIdFilter = fruitTypeId.HasValue;
+        var filterFruitTypeId = fruitTypeId.GetValueOrDefault();
 
         var rawZones = await zonesInScope
-            .OrderBy(z => z.ZoneCode)
+            .OrderBy(z => z.ZoneName)
             .ThenBy(z => z.Id)
             .Take(_maxZoneBreakdownCount)
             .Select(z => new
             {
                 z.Id,
-                z.ZoneCode,
                 z.ZoneName,
                 RowCount = z.PlantingRows.Count(),
                 TotalPositions = context.PlantPositions.Count(p => p.PlantingRow!.ZoneId == z.Id),
@@ -583,14 +637,13 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
                     pl.PlantPosition!.PlantingRow!.ZoneId == z.Id &&
                     pl.LifecycleStatus == PlantLifecycleStatus.Active &&
                     (!hasVarietyFilter || pl.VarietyId == filterVarietyId) &&
-                    (!hasFruitTypeFilter || pl.Variety!.FruitType!.Code == filterFruitType))
+                    (!hasFruitTypeIdFilter || pl.Variety!.FruitTypeId == filterFruitTypeId))
             })
             .ToListAsync(ct);
 
         var zoneBreakdown = rawZones
             .Select(z => new SpatialZoneBreakdownDto(
                 z.Id,
-                z.ZoneCode,
                 z.ZoneName,
                 z.RowCount,
                 z.TotalPositions,
@@ -604,16 +657,15 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         if (includeRowBreakdown)
         {
             var rawRows = await rowsInScope
-                .OrderBy(r => r.Zone!.ZoneCode)
-                .ThenBy(r => r.RowCode)
+                .OrderBy(r => r.Zone!.ZoneName)
+                .ThenBy(r => r.RowName)
                 .ThenBy(r => r.Id)
                 .Take(_maxRowBreakdownCount)
                 .Select(r => new
                 {
                     r.Id,
                     r.ZoneId,
-                    r.Zone!.ZoneCode,
-                    r.RowCode,
+                    ZoneName = r.Zone!.ZoneName,
                     r.RowName,
                     TotalPositions = context.PlantPositions.Count(p => p.PlantingRowId == r.Id),
                     OccupiedPositions = context.PlantPositions.Count(p =>
@@ -623,7 +675,7 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
                         pl.PlantPosition!.PlantingRowId == r.Id &&
                         pl.LifecycleStatus == PlantLifecycleStatus.Active &&
                         (!hasVarietyFilter || pl.VarietyId == filterVarietyId) &&
-                        (!hasFruitTypeFilter || pl.Variety!.FruitType!.Code == filterFruitType))
+                        (!hasFruitTypeIdFilter || pl.Variety!.FruitTypeId == filterFruitTypeId))
                 })
                 .ToListAsync(ct);
 
@@ -631,8 +683,7 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
                 .Select(r => new SpatialRowBreakdownDto(
                     r.Id,
                     r.ZoneId,
-                    r.ZoneCode,
-                    r.RowCode,
+                    r.ZoneName,
                     r.RowName,
                     r.TotalPositions,
                     r.OccupiedPositions,
@@ -653,7 +704,7 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             OrchardName: orchard.OrchardName,
             HasBoundary: true,
             HasSpatialData: hasSpatialData,
-            FilterApplied: new SpatialFilterAppliedDto(zoneId, varietyId, normalizedFruitType),
+            FilterApplied: new SpatialFilterAppliedDto(zoneId, varietyId, fruitTypeId),
             PhysicalMetrics: new SpatialPhysicalMetricsDto(
                 TotalZones: totalZonesInScope,
                 TotalPlantingRows: totalRowsInScope,
@@ -671,11 +722,11 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
                     EndedCount: endedCount,
                     TotalHistoricalPlantsCount: totalHistoricalPlantsCount,
                     DeadPlantsLocateCriteria: OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(
-                        zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Dead),
+                        zoneId, varietyId, PlantLifecycleStatus.Dead, fruitTypeId),
                     RemovedPlantsLocateCriteria: OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(
-                        zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Removed),
+                        zoneId, varietyId, PlantLifecycleStatus.Removed, fruitTypeId),
                     EndedPlantsLocateCriteria: OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(
-                        zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Ended))),
+                        zoneId, varietyId, PlantLifecycleStatus.Ended, fruitTypeId))),
             VarietyBreakdown: varietyBreakdown,
             FruitTypeBreakdown: fruitTypeBreakdown,
             ZoneBreakdown: zoneBreakdown,
@@ -688,5 +739,12 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
             IsRowBreakdownTruncated: includeRowBreakdown && totalRowsInScope > _maxRowBreakdownCount,
             IsVarietyBreakdownTruncated: totalVarietiesInScope > _maxVarietyBreakdownCount,
             IsFruitTypeBreakdownTruncated: totalFruitTypesInScope > _maxFruitTypeBreakdownCount));
+    }
+
+    private sealed class SpatialPositionSummaryCounts
+    {
+        public int TotalTreePositions { get; init; }
+        public int PhysicalOccupiedPositions { get; init; }
+        public int PlantsLockProbe { get; init; }
     }
 }

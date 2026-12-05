@@ -86,12 +86,12 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
         _protector = new FakeWorkerInvitationProtector();
         _coordinator = new FakeWorkerPortalCoordinator();
 
-        _orchardAlpha = MemberOrchard.Create("OA-01", "Orchard Alpha", "Ben Tre", ownerId: _ownerAlphaId);
-        _orchardBeta = MemberOrchard.Create("OB-01", "Orchard Beta", "Tien Giang", ownerId: _ownerBetaId);
+        _orchardAlpha = MemberOrchard.Create("Orchard Alpha", "Ben Tre", ownerId: _ownerAlphaId);
+        _orchardBeta = MemberOrchard.Create("Orchard Beta", "Tien Giang", ownerId: _ownerBetaId);
         _orchardRepo.Orchards.Add(_orchardAlpha);
         _orchardRepo.Orchards.Add(_orchardBeta);
 
-        _zoneAlpha = Zone.Create(_orchardAlpha.Id, "Z01", "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _zoneAlpha = Zone.Create(_orchardAlpha.Id, "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         _workerTask = CreateTask(_orchardAlpha.Id, _zoneAlpha, CareTaskExecutionMethod.Worker);
         FakeCareTaskRepository.SetRowVersion(_workerTask, _initialRowVersion);
         _careTaskRepo.Tasks.Add(_workerTask);

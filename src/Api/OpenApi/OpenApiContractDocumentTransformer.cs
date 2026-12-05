@@ -94,6 +94,7 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
 
             SetRequiredProperties(document.Components.Schemas, "PlannedResourceInputDto",
                 "inventoryItemId", "plannedQuantity");
+            SetRequiredProperties(document.Components.Schemas, "CreateCampaignInput", "registrationStartDate");
 
             SetRequiredProperties(document.Components.Schemas, "AdjustCarePlanRequestDto",
                 "careActionId", "adjustedRule", "reason", "effectiveDate", "rowVersion");
@@ -259,6 +260,25 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
                     {
                         if (statusCode.StartsWith('2'))
                         {
+                            string[]? fileMediaTypes = operation.OperationId switch
+                            {
+                                "InputCampaigns_ExportDemandSummary" => ["text/csv"],
+                                "CoordinationDocuments_Download" => ["application/pdf", "image/png", "image/jpeg"],
+                                _ => null
+                            };
+                            if (fileMediaTypes is not null)
+                            {
+                                var fileContent = response.Content ?? throw new InvalidOperationException("File response content metadata is required.");
+                                fileContent.Clear();
+                                foreach (var mediaType in fileMediaTypes)
+                                {
+                                    fileContent[mediaType] = new OpenApiMediaType
+                                    {
+                                        Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                                    };
+                                }
+                                continue;
+                            }
                             if ((string.Equals(operation.OperationId, "CareTasks_GetPhoto", StringComparison.Ordinal) ||
                                  string.Equals(operation.OperationId, "WorkerPortal_GetPhoto", StringComparison.Ordinal) ||
                                  string.Equals(operation.OperationId, "Findings_GetPhoto", StringComparison.Ordinal)) &&

@@ -6,6 +6,9 @@ using Azure.Identity;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -68,9 +71,12 @@ public sealed class ContractAttachmentDownloadLiveTests
             using (var scope = factory.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                var fruit = FruitType.Create("LD-" + Guid.NewGuid().ToString("N")[..12], "Live fruit " + Guid.NewGuid().ToString("N"));
+                var fruit = FruitType.Create("Live fruit " + Guid.NewGuid().ToString("N"));
                 var unit = Unit.Create("LD-" + Guid.NewGuid().ToString("N")[..12], "Live unit " + Guid.NewGuid().ToString("N"));
                 await db.AddRangeAsync(fruit, unit);
+#if !NAME_KEY_DROP
+                db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("LD-" + Guid.NewGuid().ToString("N")[..12]);
+#endif
                 await db.SaveChangesAsync();
                 fruitId = fruit.Id;
                 unitId = unit.Id;
@@ -79,9 +85,13 @@ public sealed class ContractAttachmentDownloadLiveTests
             var day = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(1);
             using var created = await client.PostAsJsonAsync("/api/output-contracts", new CreateOutputContractCommand
             {
-                ContractCode = "LD-" + Guid.NewGuid().ToString("N")[..12], BuyerName = "Live buyer", SigningDate = day, ExpiryDate = day.AddMonths(1),
+                ContractCode = "LD-" + Guid.NewGuid().ToString("N")[..12],
+                BuyerName = "Live buyer",
+                SigningDate = day,
+                ExpiryDate = day.AddMonths(1),
                 Items = [new(fruitId, null, unitId, "Live quality", null, 10m, 1m, day.AddDays(1))],
-                CommercialUploadIds = [uploadId], UploadRowVersions = new Dictionary<string, string> { [uploadId.ToString("D")] = version }
+                CommercialUploadIds = [uploadId],
+                UploadRowVersions = new Dictionary<string, string> { [uploadId.ToString("D")] = version }
             });
             Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
             using var contract = JsonDocument.Parse(await created.Content.ReadAsStringAsync());

@@ -31,8 +31,15 @@ public class CustomWebApplicationFactory(
     bool enableReminderJobs = false)
     : WebApplicationFactory<Program>
 {
+#if NAME_KEY_DROP
+    internal const string IntegrationDatabaseName = "HQSCareDropRuntime_IntegrationTests";
+#elif NAME_KEY_ENFORCE
+    internal const string IntegrationDatabaseName = "HQSCareEnforceRuntime_IntegrationTests";
+#else
+    internal const string IntegrationDatabaseName = "HQSCareDb_IntegrationTests";
+#endif
     public const string DefaultIntegrationConnectionString =
-        "Server=localhost\\SQLEXPRESS;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+        "Server=localhost\\SQLEXPRESS;Database=" + IntegrationDatabaseName + ";Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
     public const string DefaultTestAdminUsername = "test_admin";
     public const string DefaultTestAdminEmail = "test_admin@hqscare.com";
@@ -91,10 +98,11 @@ public class CustomWebApplicationFactory(
             string.Equals(builder.DataSource, "localhost\\SQLEXPRESS", StringComparison.OrdinalIgnoreCase);
         if (!isApprovedEndpoint ||
             !string.IsNullOrEmpty(builder.FailoverPartner) ||
-            !string.Equals(builder.InitialCatalog, "HQSCareDb_IntegrationTests", StringComparison.OrdinalIgnoreCase))
+            !string.IsNullOrEmpty(builder.AttachDBFilename) ||
+            !string.Equals(builder.InitialCatalog, IntegrationDatabaseName, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                "Refusing execution: DataSource must be exactly 'localhost' or 'localhost\\SQLEXPRESS', InitialCatalog must be exactly 'HQSCareDb_IntegrationTests', and FailoverPartner must be empty.");
+                $"Refusing execution: Use localhost or localhost\\SQLEXPRESS and database {IntegrationDatabaseName}, without failover or attach.");
         }
     }
 
@@ -157,6 +165,12 @@ public class CustomWebApplicationFactory(
 
             services.RemoveAll<ISmtpEmailSender>();
             services.AddSingleton<ISmtpEmailSender>(FakeSmtpSender);
+            var campaignClosureWorker = services.FirstOrDefault(d => d.ServiceType == typeof(IHostedService) &&
+                d.ImplementationType == typeof(InputCampaignClosureWorker));
+            if (campaignClosureWorker is not null)
+            {
+                services.Remove(campaignClosureWorker);
+            }
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PublicationInterceptor);
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PlanUniqueObserver);
 

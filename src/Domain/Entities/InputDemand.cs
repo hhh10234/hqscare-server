@@ -74,6 +74,11 @@ public sealed partial class InputDemand : BaseAuditableEntity
             return Result.Failure<InputDemand>(InputCampaignErrors.CampaignNotOpen);
         }
 
+        if (inputCampaign.RegistrationStartDate is { } start && registrationDate < start)
+        {
+            return Result.Failure<InputDemand>(InputCampaignErrors.RegistrationNotStarted);
+        }
+
         if (registrationDate > inputCampaign.RegistrationDeadline)
         {
             return Result.Failure<InputDemand>(InputCampaignErrors.RegistrationDeadlineExpired);
@@ -163,6 +168,11 @@ public sealed partial class InputDemand : BaseAuditableEntity
             return Result.Failure(InputCampaignErrors.CampaignNotOpen);
         }
 
+        if (inputCampaign.RegistrationStartDate is { } start && currentDate < start)
+        {
+            return Result.Failure(InputCampaignErrors.RegistrationNotStarted);
+        }
+
         if (currentDate > inputCampaign.RegistrationDeadline)
         {
             return Result.Failure(InputCampaignErrors.RegistrationDeadlineExpired);
@@ -188,6 +198,11 @@ public sealed partial class InputDemand : BaseAuditableEntity
         if (inputCampaign.Status != Enums.InputCampaignStatus.Open)
         {
             return Result.Failure(InputCampaignErrors.CampaignNotOpen);
+        }
+
+        if (inputCampaign.RegistrationStartDate is { } start && currentDate < start)
+        {
+            return Result.Failure(InputCampaignErrors.RegistrationNotStarted);
         }
 
         if (currentDate > inputCampaign.RegistrationDeadline)

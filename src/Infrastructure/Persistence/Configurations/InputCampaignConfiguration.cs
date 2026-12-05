@@ -8,12 +8,17 @@ internal sealed class InputCampaignConfiguration : IEntityTypeConfiguration<Inpu
 {
     public void Configure(EntityTypeBuilder<InputCampaign> builder)
     {
-        builder.ToTable("InputCampaigns");
+        builder.ToTable("InputCampaigns", t => t.HasCheckConstraint("CK_InputCampaigns_RegistrationPeriod", "[RegistrationStartDate] IS NULL OR [RegistrationStartDate] <= [RegistrationDeadline]"));
 
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Id)
             .ValueGeneratedNever();
+
+        builder.Property(x => x.CampaignCode).HasMaxLength(35).IsUnicode(false).IsRequired();
+        builder.HasIndex(x => x.CampaignCode).IsUnique().HasDatabaseName("UX_InputCampaigns_CampaignCode");
+        builder.Property(x => x.RegistrationStartDate).HasColumnType("date");
+        builder.Property(x => x.ExpectedDeliveryDate).HasColumnType("date");
 
         builder.Property(x => x.CampaignName)
             .HasMaxLength(200)

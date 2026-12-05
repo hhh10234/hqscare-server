@@ -13,7 +13,6 @@ public sealed class MemberOrchard : BaseEntity
 
     private MemberOrchard(
         Guid id,
-        string orchardCode,
         string orchardName,
         string address,
         decimal? approximateArea,
@@ -21,7 +20,6 @@ public sealed class MemberOrchard : BaseEntity
         Guid? ownerId)
         : base(id)
     {
-        OrchardCode = NormalizeCode(orchardCode);
         OrchardName = orchardName.Trim();
         Address = address.Trim();
         ApproximateArea = approximateArea;
@@ -31,13 +29,10 @@ public sealed class MemberOrchard : BaseEntity
         Boundary = null;
     }
 
-    public const int MaxOrchardCodeLength = 50;
     public const int MaxOrchardNameLength = 150;
     public const int MaxAddressLength = 250;
     public const int MaxContactInformationLength = 250;
     public const int SridWgs84 = 4326;
-
-    public string OrchardCode { get; private set; } = string.Empty;
 
     public string OrchardName { get; private set; } = string.Empty;
 
@@ -60,24 +55,15 @@ public sealed class MemberOrchard : BaseEntity
     private readonly List<Zone> _zones = [];
     public IReadOnlyCollection<Zone> Zones => _zones.AsReadOnly();
 
-    public static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
-
     public static MemberOrchard Create(
-        string orchardCode,
         string orchardName,
         string address,
         decimal? approximateArea = null,
         string? contactInformation = null,
         Guid? ownerId = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(orchardCode);
         ArgumentException.ThrowIfNullOrWhiteSpace(orchardName);
         ArgumentException.ThrowIfNullOrWhiteSpace(address);
-
-        if (orchardCode.Trim().Length > MaxOrchardCodeLength)
-        {
-            throw new ArgumentException($"Orchard code cannot exceed {MaxOrchardCodeLength} characters.", nameof(orchardCode));
-        }
 
         if (orchardName.Trim().Length > MaxOrchardNameLength)
         {
@@ -106,7 +92,6 @@ public sealed class MemberOrchard : BaseEntity
 
         return new MemberOrchard(
             Guid.NewGuid(),
-            orchardCode,
             orchardName,
             address,
             approximateArea,

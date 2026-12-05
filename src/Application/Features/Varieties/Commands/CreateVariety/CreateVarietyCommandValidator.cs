@@ -12,14 +12,6 @@ internal sealed class CreateVarietyCommandValidator : AbstractValidator<CreateVa
             .WithErrorCode(VarietyValidationCodes.FruitTypeIdRequired)
             .WithMessage("Fruit type identifier is required.");
 
-        RuleFor(x => x.Code).NotEmpty()
-            .WithErrorCode(VarietyValidationCodes.CodeRequired)
-            .WithMessage("Code is required.");
-        RuleFor(x => x.Code)
-            .Must(value => value is null || value.Trim().Length <= Variety.MaxCodeLength)
-            .WithErrorCode(VarietyValidationCodes.CodeTooLong)
-            .WithMessage($"Code must not exceed {Variety.MaxCodeLength} characters.");
-
         RuleFor(x => x.Name).NotEmpty()
             .WithErrorCode(VarietyValidationCodes.NameRequired)
             .WithMessage("Name is required.");
@@ -27,6 +19,11 @@ internal sealed class CreateVarietyCommandValidator : AbstractValidator<CreateVa
             .Must(value => value is null || value.Trim().Length <= Variety.MaxNameLength)
             .WithErrorCode(VarietyValidationCodes.NameTooLong)
             .WithMessage($"Name must not exceed {Variety.MaxNameLength} characters.");
+
+        RuleFor(x => x.Name)
+            .Must(name => name is null || !name.Contains('￾'))
+            .WithErrorCode(VarietyValidationCodes.NameInvalidUnicode)
+            .WithMessage("Name must not contain U+FFFE.");
 
         RuleFor(x => x.Description)
             .Must(value => value is null || value.Trim().Length <= Variety.MaxDescriptionLength)

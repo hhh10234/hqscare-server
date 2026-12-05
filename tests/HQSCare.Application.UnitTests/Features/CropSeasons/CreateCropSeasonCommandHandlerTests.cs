@@ -50,9 +50,9 @@ public sealed class CreateCropSeasonCommandHandlerTests
         _lifecycleRepo = new FakeVarietyLifecycleRepository();
         _historyRepo = new FakeChangeHistoryRepository();
 
-        _targetOrchard = MemberOrchard.Create("ORC-TGT", "Target Orchard", "123 Farm Rd", ownerId: _ownerId);
-        _otherOwnedOrchard = MemberOrchard.Create("ORC-OWN2", "Other Owned Orchard", "456 Farm Rd", ownerId: _ownerId);
-        _foreignOrchard = MemberOrchard.Create("ORC-FOR", "Foreign Orchard", "789 Farm Rd", ownerId: _foreignOwnerId);
+        _targetOrchard = MemberOrchard.Create("Target Orchard", "123 Farm Rd", ownerId: _ownerId);
+        _otherOwnedOrchard = MemberOrchard.Create("Other Owned Orchard", "456 Farm Rd", ownerId: _ownerId);
+        _foreignOrchard = MemberOrchard.Create("Foreign Orchard", "789 Farm Rd", ownerId: _foreignOwnerId);
 
         _orchardRepo.Orchards.Add(_targetOrchard);
         _orchardRepo.Orchards.Add(_otherOwnedOrchard);
@@ -62,7 +62,6 @@ public sealed class CreateCropSeasonCommandHandlerTests
             _varietyId,
             Guid.NewGuid(),
             "Fruit",
-            "VAR-01",
             "Mango Variety",
             "Description",
             MasterDataStatus.Active,
@@ -84,7 +83,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
             new FakeClientIpProvider("127.0.0.1"));
     }
 
-    private static Zone CreateZone(Guid memberOrchardId, string code = "ZN-01")
+    private static Zone CreateZone(Guid memberOrchardId)
     {
         var coords = new Coordinate[]
         {
@@ -95,13 +94,13 @@ public sealed class CreateCropSeasonCommandHandlerTests
             new(105.71, 10.01)
         };
 
-        return Zone.Create(memberOrchardId, code, "Zone Name", GeometryFactory.CreatePolygon(coords));
+        return Zone.Create(memberOrchardId, "Zone Name", GeometryFactory.CreatePolygon(coords));
     }
 
     [Test]
     public async Task Handle_ZoneBelongsToDifferentOrchardOfSameOwner_Returns400CrossOrchardExpense()
     {
-        var zoneInOtherOwnedOrchard = CreateZone(_otherOwnedOrchard.Id, "ZN-OWN2");
+        var zoneInOtherOwnedOrchard = CreateZone(_otherOwnedOrchard.Id);
         _zoneRepo.Zones.Add(zoneInOtherOwnedOrchard);
 
         var handler = CreateHandler();
@@ -127,7 +126,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
     [Test]
     public async Task Handle_ZoneBelongsToDifferentOwnerOrchard_Returns404ZoneNotFound()
     {
-        var zoneInForeignOrchard = CreateZone(_foreignOrchard.Id, "ZN-FOR");
+        var zoneInForeignOrchard = CreateZone(_foreignOrchard.Id);
         _zoneRepo.Zones.Add(zoneInForeignOrchard);
 
         var handler = CreateHandler();
@@ -153,7 +152,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
     [Test]
     public async Task Handle_BaselineLifecycleBelongsToDifferentOrchardOfSameOwner_Returns400CrossOrchardExpense()
     {
-        var zoneInTargetOrchard = CreateZone(_targetOrchard.Id, "ZN-TGT");
+        var zoneInTargetOrchard = CreateZone(_targetOrchard.Id);
         _zoneRepo.Zones.Add(zoneInTargetOrchard);
 
         var baselineInOtherOwnedOrchard = VarietyLifecycle.Create(
@@ -185,7 +184,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
     [Test]
     public async Task Handle_BaselineLifecycleBelongsToDifferentOwnerOrchard_Returns404VarietyLifecycleNotFound()
     {
-        var zoneInTargetOrchard = CreateZone(_targetOrchard.Id, "ZN-TGT");
+        var zoneInTargetOrchard = CreateZone(_targetOrchard.Id);
         _zoneRepo.Zones.Add(zoneInTargetOrchard);
 
         var baselineInForeignOrchard = VarietyLifecycle.Create(

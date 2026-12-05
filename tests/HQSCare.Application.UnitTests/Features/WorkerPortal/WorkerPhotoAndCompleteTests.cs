@@ -87,10 +87,10 @@ public sealed class WorkerPhotoAndCompleteTests
         _workerId = Guid.NewGuid();
         _workerSid = Guid.NewGuid();
 
-        var orchard = MemberOrchard.Create("OA-57C", "Orchard Alpha", "Ben Tre", ownerId: _ownerId);
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre", ownerId: _ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.Id))!.SetValue(orchard, _orchardId);
 
-        var zone = Zone.Create(_orchardId, "Z01", "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(_orchardId, "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         _taskA = CreateTask(_orchardId, zone, CareTaskExecutionMethod.Worker, startTask: true);
         _worker = Worker.Create(_orchardId, "Nguyen Van Photo", "0905551122", _now).Value;
         typeof(Worker).GetProperty(nameof(Worker.Id))!.SetValue(_worker, _workerId);
@@ -220,7 +220,7 @@ public sealed class WorkerPhotoAndCompleteTests
     public async Task UT_WPT_029_CompleteWorkerTaskHandler_AllowsInProgressOnly_RejectsScheduledCompletedVerifiedCancelledAndEnforcesBoundaries()
     {
         var handler = new CompleteWorkerTaskCommandHandler(_completionCoordinator, _fileStorage, _currentUser);
-        var zone = Zone.Create(_orchardId, "Z02", "Zone 2", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        var zone = Zone.Create(_orchardId, "Zone 2", CreatePolygon(106.2, 10.2, 106.3, 10.3));
 
         // 1) Scheduled must be strictly rejected (Complete is InProgress -> Completed only)
         var scheduledTask = CreateTask(_orchardId, zone, CareTaskExecutionMethod.Worker, startTask: false);
@@ -304,7 +304,7 @@ public sealed class WorkerPhotoAndCompleteTests
             CancellationToken.None);
 
         // Reset task to fresh open InProgress for subsequent guard scenarios
-        var taskOpen = CreateTask(_orchardId, Zone.Create(_orchardId, "Z03", "Zone 3", CreatePolygon(106.0, 10.0, 106.1, 10.1)), CareTaskExecutionMethod.Worker, startTask: true);
+        var taskOpen = CreateTask(_orchardId, Zone.Create(_orchardId, "Zone 3", CreatePolygon(106.0, 10.0, 106.1, 10.1)), CareTaskExecutionMethod.Worker, startTask: true);
         _currentUser.SetContext(ActorContext.WorkerTask(_workerId, _workerSid, taskOpen.Id, 1));
         _completionCoordinator.RevokedSessionIds.Clear();
         _completionCoordinator.NextTask = taskOpen;
@@ -650,7 +650,7 @@ public sealed class WorkerPhotoAndCompleteTests
         ];
 
         // Reset task for outage & missing-blob tests
-        var taskB = CreateTask(_orchardId, Zone.Create(_orchardId, "Z04", "Zone 4", CreatePolygon(106.0, 10.0, 106.1, 10.1)), CareTaskExecutionMethod.Worker, startTask: true);
+        var taskB = CreateTask(_orchardId, Zone.Create(_orchardId, "Zone 4", CreatePolygon(106.0, 10.0, 106.1, 10.1)), CareTaskExecutionMethod.Worker, startTask: true);
         var pb1 = SeedClaimablePhoto(taskB.Id, _workerSid, generation: 1);
         _currentUser.SetContext(ActorContext.WorkerTask(_workerId, _workerSid, taskB.Id, 1));
         _completionCoordinator.RevokedSessionIds.Clear();

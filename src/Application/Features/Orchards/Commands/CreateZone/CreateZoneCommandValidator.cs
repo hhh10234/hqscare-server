@@ -14,18 +14,6 @@ public sealed class CreateZoneCommandValidator : AbstractValidator<CreateZoneCom
                 .WithErrorCode(ZoneValidationCodes.OrchardIdRequired)
                 .WithMessage("Orchard identifier is required.");
 
-        RuleFor(x => x.ZoneCode)
-            .NotEmpty()
-                .WithErrorCode(ZoneValidationCodes.ZoneCodeRequired)
-                .WithMessage("Zone code is required.")
-            .When(x => x.ZoneCode is not null);
-
-        RuleFor(x => x.ZoneCode)
-            .Must(x => x!.Trim().Length <= Zone.MaxZoneCodeLength)
-                .WithErrorCode(ZoneValidationCodes.ZoneCodeTooLong)
-                .WithMessage($"Zone code must not exceed {Zone.MaxZoneCodeLength} characters.")
-            .When(x => !string.IsNullOrWhiteSpace(x.ZoneCode));
-
         RuleFor(x => x.ZoneName)
             .NotEmpty()
                 .WithErrorCode(ZoneValidationCodes.ZoneNameRequired)
@@ -36,6 +24,11 @@ public sealed class CreateZoneCommandValidator : AbstractValidator<CreateZoneCom
                 .WithErrorCode(ZoneValidationCodes.ZoneNameTooLong)
                 .WithMessage($"Zone name must not exceed {Zone.MaxZoneNameLength} characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.ZoneName));
+
+        RuleFor(x => x.ZoneName)
+            .Must(name => name is null || !name.Contains('￾'))
+                .WithErrorCode(ZoneValidationCodes.ZoneNameInvalidUnicode)
+                .WithMessage("Zone name must not contain U+FFFE.");
 
         RuleFor(x => x.ZonePolygon)
             .NotNull()

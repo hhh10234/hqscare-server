@@ -64,19 +64,19 @@
 - THE hệ thống SHALL lưu trữ hình học đường luống `PlantingRows.RowLineGeometry` dưới kiểu dữ liệu SQL Server `geometry` chuẩn SRID 4326 (WGS 84), quy ước tọa độ $X = \text{Longitude}$ (kinh độ $[-180, 180]$), $Y = \text{Latitude}$ (vĩ độ $[-90, 90]$) theo ADR-020.
 - THE hệ thống SHALL sử dụng `RowVersion` (`byte[]` / `rowversion`) làm concurrency token trên thực thể `PlantingRows`, tiếp nhận và phản hồi qua API dưới dạng chuỗi Base64 (`RowVersionHelper`).
 - THE hệ thống SHALL ghi nhận chủ động biến động dữ liệu (`ChangeHistory`) trong cùng database transaction của Unit of Work khi tạo, cập nhật hoặc xóa luống cây (`GBR-13`, ADR-021).
-- THE hệ thống SHALL bảo đảm tính duy nhất của mã luống `RowCode` trong phạm vi từng Phân vùng thông qua Unique Index `UQ_PlantingRows_Zone_RowCode` trên `(ZoneId, RowCode)`.
+- Trước Drop, SQL giữ mã luống theo khu. Trên schema Drop, THE hệ thống SHALL dùng `NormalizedNameKey` duy nhất trong `ZoneId`, không có `PlantingRows.RowCode` hoặc `IX_PlantingRows_ZoneId_RowCode`.
 
 ### 3.2. Yêu cầu Theo sự kiện (Event-driven)
 
 #### 3.2.1. Đọc danh sách & Chi tiết Luống cây (`GET`)
-- WHEN Chủ vườn gửi yêu cầu đọc danh sách luống theo phân vùng (`GET /api/orchards/{orchardId}/zones/{zoneId}/rows?pageNumber=1&pageSize=20`), THE hệ thống SHALL kiểm tra quyền sở hữu vườn và phân vùng, sắp xếp thứ tự ổn định theo `RowCode` rồi theo `Id` (`OrderBy(r => r.RowCode).ThenBy(r => r.Id)`), trả về danh sách phân trang `PaginatedList<PlantingRowDto>` gồm các luống cây thuộc phân vùng kèm thông tin hình học GeoJSON `LineString`, mã luống, tên luống và `rowVersion` base64 hiện tại.
+- WHEN Chủ vườn gửi yêu cầu đọc danh sách luống theo phân vùng (`GET /api/orchards/{orchardId}/zones/{zoneId}/rows?pageNumber=1&pageSize=20`), THE hệ thống SHALL kiểm tra quyền sở hữu vườn và phân vùng, sắp xếp thứ tự ổn định theo `RowName` rồi theo `Id`, trả về danh sách phân trang `PaginatedList<PlantingRowDto>` gồm các luống cây thuộc phân vùng kèm thông tin hình học GeoJSON `LineString`, tên luống và `rowVersion` base64 hiện tại.
 - WHEN Chủ vườn gửi yêu cầu đọc chi tiết một luống (`GET /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}`), THE hệ thống SHALL kiểm tra quyền sở hữu và phân cấp 3 tầng, trả về đầy đủ chi tiết luống cây hoặc HTTP 404 nếu không tìm thấy.
 
 #### 3.2.2. Tạo mới Luống cây (`POST`)
 - WHEN Chủ vườn gửi yêu cầu tạo mới luống cây (`POST /api/orchards/{orchardId}/zones/{zoneId}/rows`), THE hệ thống SHALL:
   1. Kiểm tra quyền sở hữu vườn (`MemberOrchard.OwnerId == currentUser.Id`) và sự tồn tại của phân vùng `Zone`.
-  2. Chuẩn hóa `RowCode` bằng cách `Trim()` và chuyển `ToUpperInvariant()`.
-  3. Kiểm tra tính duy nhất của `RowCode` trong phân vùng; từ chối HTTP 409 Conflict với mã `PlantingRow.RowCodeAlreadyExists` nếu đã tồn tại.
+  2. Nhận tên và hình học, dùng `zoneId` trên route; trên schema Drop không cấp hoặc ghi mã SQL.
+  3. Trùng khóa tên V1 trong cùng khu trả HTTP 409 `PlantingRow.NameAlreadyExists`; khác khu được phép.
   4. Phân tích cú pháp GeoJSON LineString của `RowLineGeometry`, kiểm tra tính hợp lệ (`IsValid`, `!IsEmpty`, tối thiểu 2 điểm tọa độ phân biệt).
   5. Kiểm tra quan hệ chứa không gian: Đường luống `RowLineGeometry` bắt buộc phải nằm trọn vẹn trong đa giác phân vùng `Zone.ZonePolygon` (`ZonePolygon.Covers(RowLineGeometry) == true`). Nếu vi phạm, từ chối HTTP 400 Bad Request với mã `PlantingRow.NotWithinZonePolygon`.
   6. Khởi tạo thực thể `PlantingRow` qua factory method, lưu vào cơ sở dữ liệu, ghi audit `ChangeHistory` (`Action = "Create"`), commit transaction và trả về HTTP 201 Created kèm header `Location` và DTO chứa `rowVersion` base64 mới nạp sau commit.
@@ -85,7 +85,7 @@
 - WHEN Chủ vườn gửi yêu cầu cập nhật luống cây (`PUT /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}`), THE hệ thống SHALL:
   1. Kiểm tra quyền sở hữu và phân cấp (`MemberOrchard → Zone → PlantingRow`).
   2. Kiểm tra xung đột đồng thời lạc quan thông qua `RowVersion`: Nếu `RowVersion` gửi lên không khớp với phiên bản hiện tại trong cơ sở dữ liệu, từ chối HTTP 409 Conflict với mã `Common.ConcurrencyConflict`.
-  3. Xác nhận tính bất biến của mã luống: `RowCode` là thuộc tính bất biến sau khi tạo, không nằm trong `UpdatePlantingRowRequest` và không cho phép cập nhật qua PUT (phù hợp `PlantingRow.UpdateDetails(string rowName)`).
+  3. Đổi tên theo ID; không nhận/trả mã; trên schema Drop không tra mã SQL. Kiểm trùng tên theo §5.1, loại trừ chính ID.
   4. Phân tích cú pháp và kiểm tra `RowLineGeometry` mới hợp lệ và nằm trọn vẹn trong `Zone.ZonePolygon` (`ZonePolygon.Covers(RowLineGeometry)`). Nếu vi phạm, từ chối HTTP 400 Bad Request với mã `PlantingRow.NotWithinZonePolygon`.
   5. **Bảo toàn Invariant Vị trí Cây (`GBR-36`, `GBR-39`):** Nạp toàn bộ danh sách `PlantPositions` hiện hữu thuộc luống cây này (nếu có). Toàn bộ các vị trí cây giữ nguyên vẹn 100% `PositionId`, tọa độ `Coordinates` và liên kết `PlantingRowId`; hệ thống không xóa, không di dời vị trí.
   6. **Đo đạc Khoảng cách Trắc địa WGS 84 & Chỉ báo Vị trí Xa (`UC-035 alt flow 1.1`, `GBR-39`):**
@@ -106,7 +106,7 @@
      - Kiểm tra luống có chứa vị trí gốc cây (`PlantPositions`) nào hay không: Nếu tồn tại ít nhất 1 vị trí cây gắn với luống, hệ thống SHALL từ chối xóa và trả về **HTTP 409 Conflict** với mã lỗi `PlantingRow.CannotDeleteWithPositions`.
      - Kiểm tra luống có liên kết với dữ liệu lịch sử vận hành chuyên môn: công việc chăm sóc (`CareTasks`), ghi nhận phát hiện (`Findings`), hoặc kết quả kiểm tra (`InspectionResults`): Nếu có, từ chối xóa và trả về **HTTP 409 Conflict** với mã lỗi `PlantingRow.CannotDeleteWithHistory`.
      - Quy tắc ngoại lệ Audit (`ChangeHistory` per Phương án 2 & ADR-021): Các bản ghi audit `ChangeHistory` (gồm `Action = "Create"` khi tạo mới, hoặc `Action = "Update"` khi sửa) của chính luống cây này KHÔNG tự chặn việc xóa luống.
-  5. Khi thỏa mãn toàn bộ guard điều kiện (luống rỗng không có cây và không có liên kết lịch sử chuyên môn): Thực hiện xóa thực thể `PlantingRow` khỏi cơ sở dữ liệu, ghi nhận tiếp một bản ghi audit `ChangeHistory` (`Action = "Delete"`, lưu snapshot trạng thái trước khi xóa) trong cùng database transaction nguyên tử của Unit of Work; nếu có bất kỳ lỗi nào xảy ra thì rollback toàn bộ transaction. Trả về **HTTP 200 OK với body rỗng** (không trả token mới vì thực thể đã bị xóa).
+  5. Khi thỏa mãn toàn bộ guard điều kiện (luống rỗng không có cây và không có liên kết lịch sử chuyên môn): Thực hiện xóa thực thể `PlantingRow` khỏi cơ sở dữ liệu, ghi nhận tiếp một bản ghi audit `ChangeHistory` (`Action = "Delete"`, lưu snapshot trạng thái trước khi xóa; trên schema Drop không đọc `RowCode`) trong cùng database transaction nguyên tử của Unit of Work; nếu có bất kỳ lỗi nào xảy ra thì rollback toàn bộ transaction. Trả về **HTTP 200 OK với body rỗng** (không trả token mới vì thực thể đã bị xóa).
 
 ### 3.3. Yêu cầu Theo trạng thái (State-driven)
 - WHILE một luống cây đang chứa các vị trí cây (`PlantPositions.Count > 0`), THE hệ thống SHALL ngăn chặn hành vi xóa luống cây ở mức nghiệp vụ và bảo toàn liên kết của các cây trồng (`Plants`) tại các vị trí đó.
@@ -116,11 +116,11 @@
 - WHERE người dùng chưa xác thực hoặc JWT hết hạn $\implies$ Trả về **HTTP 401 Unauthorized** với mã `Auth.Unauthorized`.
 - WHERE người dùng có role không phải `OrchardOwner` $\implies$ Trả về **HTTP 403 Forbidden** với mã `Auth.Forbidden`.
 - WHERE vườn, phân vùng hoặc luống không tồn tại hoặc không thuộc quyền sở hữu $\implies$ Trả về **HTTP 404 Not Found** với mã tương ứng (`MemberOrchard.NotFound`, `Zone.NotFound`, `PlantingRow.NotFound`).
-- WHERE dữ liệu gửi lên vi phạm validation cú pháp (chuỗi rỗng, mã quá dài, LineString dưới 2 điểm, tọa độ ngoài dải WGS 84, thiếu `rowVersion` hoặc `rowVersion` sai định dạng base64/8 bytes) $\implies$ Trả về **HTTP 400 Bad Request** với mã lỗi gốc `Common.ValidationFailed`, các mã chi tiết chuẩn hóa 3 đoạn FluentValidation `{Aggregate}.{Field}.{Rule}` nằm trong mảng `validationErrors` (ADR-016).
+- WHERE dữ liệu gửi lên vi phạm validation cú pháp (chuỗi rỗng, tên quá dài, LineString dưới 2 điểm, tọa độ ngoài dải WGS 84, thiếu `rowVersion` hoặc `rowVersion` sai định dạng base64/8 bytes) $\implies$ Trả về **HTTP 400 Bad Request** với mã lỗi gốc `Common.ValidationFailed`, các mã chi tiết chuẩn hóa 3 đoạn FluentValidation `{Aggregate}.{Field}.{Rule}` nằm trong mảng `validationErrors` (ADR-016).
 - WHERE đường luống `RowLineGeometry` không nằm trọn vẹn trong đa giác phân vùng $\implies$ Trả về **HTTP 400 Bad Request** với mã `PlantingRow.NotWithinZonePolygon`.
 - WHERE xóa luống cây còn vị trí gốc cây $\implies$ Trả về **HTTP 409 Conflict** với mã `PlantingRow.CannotDeleteWithPositions`.
 - WHERE xóa luống cây có liên kết lịch sử vận hành chuyên môn (`CareTasks`, `Findings`, `InspectionResults`) $\implies$ Trả về **HTTP 409 Conflict** với mã `PlantingRow.CannotDeleteWithHistory`.
-- WHERE trùng lặp mã `RowCode` trong phân vùng khi tạo mới $\implies$ Trả về **HTTP 409 Conflict** với mã `PlantingRow.RowCodeAlreadyExists`.
+- Trùng tên khi tạo/đổi trong cùng khu: 409 `PlantingRow.NameAlreadyExists`, không lộ mã đã lưu.
 - WHERE `RowVersion` gửi lên không khớp với cơ sở dữ liệu (stale token) $\implies$ Trả về **HTTP 409 Conflict** với mã `Common.ConcurrencyConflict`.
 - WHERE thuật toán đo khoảng cách trắc địa tiêu tốn vượt quá trần ngân sách tính toán được cấp phép (calls, iterations, streak, depth, queue) hoặc chạm timebox nội bộ 10.0s $\implies$ Handler dừng xử lý và trả về **HTTP 500 Internal Server Error** với mã lỗi có kiểm soát `PlantingRow.DistanceCalculationFailed`, rollback toàn bộ database transaction nguyên tử, không trả dữ liệu dở dang.
 - WHERE request bị client ngắt kết nối từ bên ngoài (external request cancellation) $\implies$ Ném `OperationCanceledException`, rollback transaction nguyên tử qua `SpatialTransactionBehaviour`, passed to global middleware; không chuyển thành `Result.Failure`. Khi external cancellation và internal timeout cùng kích hoạt, external cancellation được ưu tiên xử lý.
@@ -140,7 +140,7 @@
 - Thư viện xử lý không gian trong ứng dụng: NetTopologySuite (NTS) tương thích chuẩn OGC. Tuyệt đối không sử dụng hàm `STDistance()` của kiểu `geometry` làm khoảng cách mét thực địa (vì trả về độ góc).
 
 ### 4.3. Audit & Bảo toàn Lịch sử (ADR-021)
-- Mọi thao tác thay đổi dữ liệu luống cây (`Create`, `Update`, `Delete`) bắt buộc phải ghi nhận bản ghi biến động `ChangeHistory` trong cùng database transaction của Unit of Work.
+- Mọi thao tác thay đổi dữ liệu luống cây (`Create`, `Update`, `Delete`) bắt buộc phải ghi nhận bản ghi biến động `ChangeHistory` trong cùng database transaction của Unit of Work. Sau Drop audit mới dùng trạng thái thực không có `RowCode`; không sửa audit cũ.
 - Không sử dụng cờ xóa mềm `IsDeleted` trên bảng `PlantingRows` (tuân thủ `GBR-11`). Thao tác xóa luống rỗng là xóa cứng vật lý sau khi đã kiểm tra toàn bộ các điều kiện guard, kèm bản ghi audit `Action = "Delete"`.
 
 ### 4.4. Chính sách Thực nghiệm Đo đạc Trắc địa (Empirical Geodetic Policy)
@@ -155,8 +155,8 @@
 ### 5.1. Mô hình Thực thể `PlantingRow` (Domain Entity)
 - `Id`: `Guid` (PK, clustered index)
 - `ZoneId`: `Guid` (FK trỏ `Zones(Id)`, NOT NULL). Ghi chú: Cấu hình EF Core hiện hành (`PlantingRowConfiguration.cs:41–49`) đang dùng `OnDelete(DeleteBehavior.Cascade)`. Bảo vệ xóa luống khi còn cây hoặc có dữ liệu lịch sử được thực thi ở mức ứng dụng qua các Delete Guards và giao dịch Unit of Work, tuyệt đối KHÔNG tự ý đổi cấu hình EF Core sang `ON DELETE RESTRICT` hay sinh migration ngoài quyền.
-- `RowCode`: `string` (`varchar(50)`, NOT NULL, lưu chữ in hoa không khoảng trắng thừa)
-- `RowName`: `string` (`nvarchar(100)`, NOT NULL)
+- `RowCode` là cột SQL nội bộ của baseline B6. Sau Drop cột và index mã không còn; giữ `NormalizedNameKey` V1 NOT NULL.
+- `RowName`: `string` (`nvarchar(100)`, NOT NULL). Ở schema đích Issue #48, tất cả đường tạo/đổi tên SHALL giữ khóa tên chuẩn hóa duy nhất trong `ZoneId` (Master Data §3.1). Khác khu được trùng tên; không thay đổi quy tắc tên hiển thị, FK hay quy tắc xóa. AC: hai giao dịch ghi cùng khóa trong một khu chỉ một được commit; bên thua trả 409 `PlantingRow.NameAlreadyExists`, không lưu audit thừa.
 - `RowLineGeometry`: `NetTopologySuite.Geometries.LineString` (`geometry` SRID 4326, NOT NULL)
 - `RowVersion`: `byte[]` (`rowversion`, NOT NULL)
 *(Ghi chú: Thực thể `PlantingRow` kế thừa `BaseEntity`, không chứa thuộc tính `CreatedAt`/`UpdatedAt`; toàn bộ việc theo dõi lịch sử biến động được ghi nhận chủ động qua `ChangeHistory` theo ADR-021).*
@@ -165,7 +165,7 @@
 
 | Phương thức | Đường dẫn Endpoint | Mô tả chức năng | Quyền truy cập |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/orchards/{orchardId}/zones/{zoneId}/rows?pageNumber=1&pageSize=20` | Lấy danh sách luống cây phân trang theo phân vùng (sắp xếp ổn định `RowCode.ThenById`) | `OrchardOwner` sở hữu vườn |
+| `GET` | `/api/orchards/{orchardId}/zones/{zoneId}/rows?pageNumber=1&pageSize=20` | Lấy danh sách luống cây phân trang theo phân vùng (sắp xếp ổn định `RowName.ThenById`) | `OrchardOwner` sở hữu vườn |
 | `GET` | `/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}` | Lấy chi tiết một luống cây | `OrchardOwner` sở hữu vườn |
 | `POST` | `/api/orchards/{orchardId}/zones/{zoneId}/rows` | Tạo mới một luống cây trong phân vùng | `OrchardOwner` sở hữu vườn |
 | `PUT` | `/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}` | Cập nhật hình học luống & chỉ báo vị trí xa | `OrchardOwner` sở hữu vườn |
@@ -191,7 +191,6 @@ public sealed record GeoJsonPointDto(
 #### 5.3.2. DTO Tạo mới Luống cây (`POST`)
 ```csharp
 public sealed record CreatePlantingRowRequest(
-    string RowCode,
     string RowName,
     GeoJsonLineStringDto RowLineGeometry
 );
@@ -211,7 +210,6 @@ public sealed record UpdatePlantingRowRequest(
 public sealed record PlantingRowDto(
     Guid Id,
     Guid ZoneId,
-    string RowCode,
     string RowName,
     GeoJsonLineStringDto RowLineGeometry,
     string RowVersion
@@ -230,7 +228,6 @@ public sealed record FarPlantPositionDto(
 public sealed record UpdatePlantingRowResponseDto(
     Guid Id,
     Guid ZoneId,
-    string RowCode,
     string RowName,
     GeoJsonLineStringDto RowLineGeometry,
     string RowVersion,
@@ -307,8 +304,6 @@ Toàn bộ các phản hồi lỗi tuân thủ nghiêm ngặt chuẩn RFC 9457 (
 | `Zone.NotFound` | Application | 404 | Phân vùng không tồn tại hoặc không thuộc vườn |
 | `PlantingRow.NotFound` | Domain | 404 | Luống cây không tồn tại hoặc không thuộc phân vùng |
 | `Common.ValidationFailed` | Application | 400 | Root error code khi có ít nhất một trường dữ liệu vi phạm FluentValidation |
-| `PlantingRow.RowCode.Required` | Application | 400 | `RowCode` rỗng hoặc chỉ chứa khoảng trắng |
-| `PlantingRow.RowCode.TooLong` | Application | 400 | `RowCode` vượt quá 50 ký tự (contract: required, trimmed/normalized, độ dài $\le 50$, unique trong Zone; không áp regex) |
 | `PlantingRow.RowName.Required` | Application | 400 | `RowName` rỗng hoặc chỉ chứa khoảng trắng |
 | `PlantingRow.RowName.TooLong` | Application | 400 | `RowName` vượt quá 100 ký tự |
 | `PlantingRow.RowLineGeometry.Required` | Application | 400 | Dữ liệu `RowLineGeometry` null hoặc thiếu |
@@ -323,7 +318,7 @@ Toàn bộ các phản hồi lỗi tuân thủ nghiêm ngặt chuẩn RFC 9457 (
 | `PlantingRow.NotWithinZonePolygon` | Domain | 400 | Đường luống không nằm trọn vẹn trong đa giác phân vùng |
 | `PlantingRow.CannotDeleteWithPositions` | Domain | 409 | Yêu cầu xóa luống khi luống vẫn còn chứa vị trí gốc cây |
 | `PlantingRow.CannotDeleteWithHistory` | Domain | 409 | Yêu cầu xóa luống khi luống có liên kết lịch sử vận hành chuyên môn (CareTasks, Findings, InspectionResults) |
-| `PlantingRow.RowCodeAlreadyExists` | Domain | 409 | Trùng lặp `RowCode` trong cùng một phân vùng khi tạo mới |
+| `PlantingRow.NameAlreadyExists` | Domain | 409 | Tên luống trùng khóa V1 trong cùng khu khi tạo hoặc đổi tên |
 | `Common.ConcurrencyConflict` | Application | 409 | Token `RowVersion` không khớp (xung đột đồng thời) |
 | `PlantingRow.DistanceCalculationFailed` | Domain | 500 | Thuật toán trắc địa vượt trần ngân sách tính toán, chạm timebox nội bộ 10.0s hoặc chất lượng tính toán số học không bảo đảm |
 
@@ -335,7 +330,7 @@ Toàn bộ các phản hồi lỗi tuân thủ nghiêm ngặt chuẩn RFC 9457 (
 
 - [x] **AC-01 (Ownership & Isolation):** Khi người dùng gửi request tới bất kỳ endpoint nào của UC-035 với `orchardId` không thuộc sở hữu của mình, hệ thống trả về HTTP 404 `MemberOrchard.NotFound`.
 - [x] **AC-02 (Hierarchical Containment on Create):** Khi tạo mới luống cây với `RowLineGeometry` nằm ngoài đa giác của phân vùng, hệ thống từ chối HTTP 400 `PlantingRow.NotWithinZonePolygon`. Khi nằm trọn trong phân vùng, hệ thống tạo thành công, trả về HTTP 201 Created kèm header Location và `rowVersion` base64.
-- [x] **AC-03 (Unique RowCode per Zone on Create):** Trong cùng một phân vùng, khi tạo mới luống cây (POST) với RowCode đã tồn tại, hệ thống từ chối HTTP 409 Conflict với mã `PlantingRow.RowCodeAlreadyExists`. Các phân vùng khác nhau được phép trùng RowCode. Khi cập nhật luống cây (PUT), RowCode là bất biến (immutable), không nằm trong `UpdatePlantingRowRequest` và không cho phép thay đổi qua PUT.
+- [ ] **AC-03 (B6, thay AC mã nhập của baseline):** POST/GET/PUT và OpenAPI không có `rowCode`; mã dư không chi phối dữ liệu lưu. Trùng tên trong khu khi ghi đồng thời trả 409 theo tên, khác khu hợp lệ. Trên schema Drop, create/rename/delete giữ audit và concurrency khi cột mã không còn.
 - [x] **AC-04 (Optimistic Concurrency Control):** Khi cập nhật hoặc xóa luống cây với chuỗi RowVersion thiếu hoặc sai định dạng base64/8 bytes, hệ thống từ chối HTTP 400 Bad Request (`PlantingRow.RowVersion.Required` / `PlantingRow.RowVersion.InvalidFormat`). Khi gửi RowVersion đúng định dạng nhưng không khớp với phiên bản trong cơ sở dữ liệu (stale token), hệ thống từ chối HTTP 409 Conflict `Common.ConcurrencyConflict`. Khi gửi đúng RowVersion hiện hành, hệ thống thực thi thành công: POST/PUT nạp RowVersion mới sau khi commit giao dịch vào response DTO; DELETE trả về HTTP 200 body rỗng.
 - [x] **AC-05 (Position Membership Preservation - GBR-39):** Khi cập nhật hình học luống cây đã có vị trí cây, toàn bộ các `PlantPositions` hiện hữu giữ nguyên 100% `PositionId`, tọa độ `Coordinates` và quan hệ `PlantingRowId`.
 - [x] **AC-06 (Strict 2.0m Far Position Classification - GBR-39):** Khi cập nhật hình học luống cây, hệ thống tính toán khoảng cách và phân loại chính xác:
@@ -346,6 +341,8 @@ Toàn bộ các phản hồi lỗi tuân thủ nghiêm ngặt chuẩn RFC 9457 (
 - [x] **AC-08 (Resource Budget Exhaustion & Failure Contract):** Khi việc tính toán khoảng cách vượt quá trần ngân sách ứng viên (60.000 calls / 25.000 iters, streak 10, depth 64, queue 4.096, hoặc timebox nội bộ 10.0s), hệ thống trả về HTTP 500 ProblemDetails với mã `PlantingRow.DistanceCalculationFailed`, rollback toàn bộ transaction và không trả dữ liệu dở dang.
 - [x] **AC-09 (Cancellation Handling & Precedence):** Khi request bị client ngắt kết nối (external cancellation), hệ thống ném `OperationCanceledException`, rollback transaction sạch sẽ qua `SpatialTransactionBehaviour` và chuyển tiếp cho middleware toàn cục; không chuyển thành `Result.Failure`. Nếu external cancellation và timeout nội bộ cùng xảy ra, external cancellation được ưu tiên xử lý.
 - [x] **AC-10 (Audit Trail - ADR-021):** Mọi thao tác Create, Update, Delete đều ghi nhận bản ghi `ChangeHistory` tương ứng trong cùng database transaction.
+
+- [ ] **B6 — chưa nghiệm thu:** Kiểm lại phần hợp đồng AC-02/10: 201/Location theo GUID, rowVersion sau commit, một audit của winner khi tạo/đổi tên; không coi nghiệm thu geometry trước đây là kết quả mới.
 
 ### 8.2. Chiến lược Kiểm thử (Test Strategy)
 Chi tiết ánh xạ toàn bộ ACs tới các test files và kịch bản thực thi được quy định tại Mục 9.1 và kế hoạch kiểm thử của Plan `2026-10-31-planting-row-management.md` (dòng 3394–3438). Bao gồm:
@@ -371,11 +368,11 @@ Chi tiết ánh xạ toàn bộ ACs tới các test files và kịch bản thự
 
 #### Danh mục File Hiện hữu (Tái sử dụng / Hiệu chỉnh — Không tạo mới):
 1. `src/Domain/Entities/PlantingRow.cs`: [Hiện hữu — Tái sử dụng/Hiệu chỉnh] Kế thừa `BaseEntity`, invariants hình học `LineString`, phương thức `UpdateDetails(string rowName)` chỉ cập nhật tên luống (không có `RowCode`), `CanDelete()` kiểm tra `_positions.Count > 0`. Không có thuộc tính `CreatedAt`/`UpdatedAt`, không sửa `BaseEntity`.
-2. `src/Domain/Errors/PlantingRowErrors.cs`: [Hiện hữu — Bổ sung mã lỗi] Đã có sẵn `CannotDeleteWithPositions` (409 Conflict), `NotWithinZonePolygon`, `InvalidGeometry`, `InvalidSrid`, `InsufficientPoints`, `NotFound`. Bổ sung mã lỗi Domain còn thiếu: `CannotDeleteWithHistory` (409 Conflict), `RowCodeAlreadyExists` (409 Conflict), `DistanceCalculationFailed` (500 Failure).
+2. `src/Domain/Errors/PlantingRowErrors.cs`: [Hiện hữu — Bổ sung mã lỗi] Đã có sẵn `CannotDeleteWithPositions` (409 Conflict), `NotWithinZonePolygon`, `InvalidGeometry`, `InvalidSrid`, `InsufficientPoints`, `NotFound`. Bổ sung mã lỗi Domain còn thiếu: `CannotDeleteWithHistory` (409 Conflict), `NameAlreadyExists` (409 Conflict do trùng tên), `DistanceCalculationFailed` (500 Failure).
 3. `src/Infrastructure/Persistence/Configurations/PlantingRowConfiguration.cs`: [Hiện hữu — Tái sử dụng] Đã cấu hình `OnDelete(DeleteBehavior.Cascade)` cho Zone và Positions, cột `RowVersion`. Giữ nguyên cấu hình, không sửa sang `ON DELETE RESTRICT`, không tạo migration.
 4. `src/Infrastructure/DependencyInjection.cs`: [Hiện hữu — Bổ sung đăng ký] Đăng ký DI cho `IPlantingRowRepository` (Scoped) và `IGeodeticDistanceCalculator` (Singleton/Transient).
 5. `src/Application/Features/Orchards/IOrchardQueries.cs`: [Hiện hữu — Mở rộng] Bổ sung các phương thức truy vấn đường đọc cho luống cây trả DTO (`GetPlantingRowsByZoneAsync`, `GetPlantingRowByIdAsync`, `HasOperationalHistoryAsync`).
-6. `src/Infrastructure/Persistence/Repositories/OrchardQueries.cs`: [Hiện hữu — Bổ sung truy vấn] Triển khai truy vấn đọc luống cây trả `PaginatedList<PlantingRowDto>` và `PlantingRowDto` với SQL projection, `AsNoTracking`, sắp xếp ổn định `RowCode.ThenById`.
+6. `src/Infrastructure/Persistence/Repositories/OrchardQueries.cs`: [Hiện hữu — Bổ sung truy vấn] Triển khai truy vấn đọc luống cây trả `PaginatedList<PlantingRowDto>` và `PlantingRowDto` với SQL projection, `AsNoTracking`, sắp xếp ổn định `RowName.ThenById`.
 
 #### Danh mục File Tạo mới:
 1. `src/Domain/Repositories/IPlantingRowRepository.cs`: [Tạo mới] Interface repository đường ghi trả entity `PlantingRow`.
@@ -386,7 +383,7 @@ Chi tiết ánh xạ toàn bộ ACs tới các test files và kịch bản thự
 6. `src/Application/Features/Orchards/Commands/CreatePlantingRow/`: [Tạo mới] `CreatePlantingRowCommand`, `CreatePlantingRowCommandHandler`, `CreatePlantingRowCommandValidator`.
 7. `src/Application/Features/Orchards/Commands/UpdatePlantingRow/`: [Tạo mới] `UpdatePlantingRowCommand` (chỉ gồm `RowName`, `RowLineGeometry`, `RowVersion`), `UpdatePlantingRowCommandHandler`, `UpdatePlantingRowCommandValidator`.
 8. `src/Application/Features/Orchards/Commands/DeletePlantingRow/`: [Tạo mới] `DeletePlantingRowCommand`, `DeletePlantingRowCommandHandler`, `DeletePlantingRowCommandValidator` (kiểm tra `rowVersion` rỗng / sai base64 -> 400).
-9. `src/Application/Features/Orchards/Queries/GetPlantingRowsByZone/`: [Tạo mới] Query, Handler (phân trang, stable order `RowCode.ThenById`).
+9. `src/Application/Features/Orchards/Queries/GetPlantingRowsByZone/`: [Tạo mới] Query, Handler (phân trang, stable order `RowName.ThenById`).
 10. `src/Application/Features/Orchards/Queries/GetPlantingRowById/`: [Tạo mới] Query, Handler.
 11. `src/Infrastructure/Persistence/Repositories/PlantingRowRepository.cs`: [Tạo mới] Triển khai `IPlantingRowRepository`.
 12. `src/Infrastructure/Services/GeodeticDistanceCalculator.cs`: [Tạo mới] Triển khai `IGeodeticDistanceCalculator` qua `GeographicLib.NET` 2.3.2 và candidate budgets.
@@ -422,7 +419,7 @@ Chi tiết ánh xạ toàn bộ ACs tới các test files và kịch bản thự
 ### 10.1. Giới hạn Phạm vi (Out of Scope)
 1. **Không can thiệp cây trồng & điều trị:** Không hỗ trợ tạo mới, di chuyển, xóa hay chỉnh sửa vị trí cây trồng (`PlantPositions`), cây (`Plants`) hay lịch trình điều trị (`TreatmentLogs`) trong phạm vi UC-035. Các thao tác này thuộc các use case chuyên biệt khác (`UC-036`, `UC-040`).
 2. **Không xử lý bất đồng bộ:** Tuyệt đối không đưa kiến trúc background worker, queue hay deferred domain events vào tính toán luống cây; toàn bộ giao dịch PUT là đồng bộ và rollback nguyên tử khi lỗi.
-3. **Không thay đổi DB Schema / Migration:** Không thay đổi quan hệ Foreign Key hay sửa `OnDelete` sang `RESTRICT` trong `ApplicationDbContext`; không phát sinh file migration mới cho cơ sở dữ liệu.
+3. **Schema:** UC-035 không đổi Foreign Key hoặc `OnDelete`. Ngoại lệ Issue #48 cho phép viết migration khóa tên (§5.1), kiểm nâng cấp và ràng buộc trên SQL Server test cách ly. Bước Drop §3.4 của plan Issue #48 loại riêng cột/index `RowCode`, giữ index V1 và FK; không thêm soft-delete và không chạy migration/backfill trên DB dev/FE hoặc DB đang dùng. Giới hạn migration UC-035 ở các phần trên giữ nguyên ngoài ngoại lệ này.
 4. **Không hỗ trợ xóa mềm:** Không thêm cột `IsDeleted` hay logic soft-delete cho `PlantingRows`.
 5. **Không cấp quyền cho role khác:** `CooperativeRepresentative` và `TemporaryWorker` không có quyền truy cập 5 endpoints của luống cây.
 

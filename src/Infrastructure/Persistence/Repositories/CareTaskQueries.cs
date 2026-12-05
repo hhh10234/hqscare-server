@@ -351,16 +351,11 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
                 t.TargetZone != null ? t.TargetZone.Id
                     : t.TargetRow != null ? t.TargetRow.ZoneId
                     : t.TargetPlant!.PlantPosition!.PlantingRow!.ZoneId,
-                t.TargetZone != null ? t.TargetZone.ZoneCode
-                    : t.TargetRow != null ? t.TargetRow.Zone!.ZoneCode
-                    : t.TargetPlant!.PlantPosition!.PlantingRow!.Zone!.ZoneCode,
                 t.TargetZone != null ? t.TargetZone.ZoneName
                     : t.TargetRow != null ? t.TargetRow.Zone!.ZoneName
                     : t.TargetPlant!.PlantPosition!.PlantingRow!.Zone!.ZoneName,
                 t.TargetRow != null ? t.TargetRow.Id
                     : t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PlantingRowId : (Guid?)null,
-                t.TargetRow != null ? t.TargetRow.RowCode
-                    : t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PlantingRow!.RowCode : null,
                 t.TargetRow != null ? t.TargetRow.RowName
                     : t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PlantingRow!.RowName : null,
                 t.TargetPlantId,

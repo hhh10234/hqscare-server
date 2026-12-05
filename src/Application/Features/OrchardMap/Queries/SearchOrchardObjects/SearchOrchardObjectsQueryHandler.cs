@@ -1,5 +1,6 @@
 using System.Text;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
@@ -25,6 +26,13 @@ internal sealed class SearchOrchardObjectsQueryHandler(
             return Result.Failure<MapSearchResultDto>(MemberOrchardErrors.NotFoundForOwner);
         }
 
+        if (request.HasObsoleteFruitTypeQuery)
+        {
+            return Result.Failure<MapSearchResultDto>(ValidationError.FromItems(
+                [new ValidationErrorItem("fruitType", CommonValidationCodes.FruitTypeUnsupported,
+                    "The fruit type code filter is no longer supported. Use fruitTypeId instead.")]));
+        }
+
         // Without a boundary no Zone can exist yet; the flag lets the client say "configure the boundary" rather than "no match".
         if (header.Boundary is null)
         {
@@ -44,10 +52,6 @@ internal sealed class SearchOrchardObjectsQueryHandler(
             ? request.ObjectTypes.Distinct().ToArray()
             : _allTypes;
 
-        var fruitType = string.IsNullOrWhiteSpace(request.FruitType)
-            ? null
-            : request.FruitType.Trim().ToUpperInvariant();
-
         var criteria = new OrchardSearchCriteria(
             searchTerm,
             request.ZoneId,
@@ -56,7 +60,7 @@ internal sealed class SearchOrchardObjectsQueryHandler(
             lifecycleStatuses,
             objectTypes,
             request.IsEmptyPosition,
-            fruitType);
+            FruitTypeId: request.FruitTypeId);
 
         var items = await orchardMapQueries.SearchAsync(header.OrchardId, criteria, cancellationToken);
 

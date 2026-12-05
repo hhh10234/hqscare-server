@@ -835,7 +835,7 @@ Ma trận IT-UC074-01…32 của plan (mục "Báo cáo integration test") là t
 | `pageNumber` | Mặc định 1; `≥ 1`; offset không vượt `int.MaxValue`. |
 | `pageSize` | Mặc định 20; `1 … 100`. |
 
-`ExecutedCareTaskDto` (21 field): `taskId`, `taskType` (`CareTaskType`), `status` (`CareTaskStatus`), `executionMethod` (`CareTaskExecutionMethod`), `targetScope` (`CareTaskTargetScope`), `executionDate` (`yyyy-MM-dd`), `completedAt`, `verifiedAt` (ISO 8601 UTC, nullable), `cropSeasonId`, `cropSeasonName` (nullable), `zoneId`, `zoneCode`, `zoneName` (luôn có), `rowId`, `rowCode`, `rowName` (nullable; có khi target là `Row` hoặc `Plant`), `plantId`, `plantPositionCode` (nullable; có khi `Plant`), `targetPlantCount` (nullable; số cây khi `SpecificPlants`), `workerCount` (số nhân công tham gia; `Personal` = 0), `totalLaborCost` (number nullable: `null` = chưa ghi, `0` = đã ghi 0 đồng). Backend không ghép nhãn hiển thị (ADR-015); FE tự dựng nhãn đối tượng từ các field có cấu trúc. Vùng suy theo `targetScope`: `Zone`/`SpecificPlants` qua `TargetZone`; `Row` qua `TargetRow.Zone`; `Plant` qua `TargetPlant.PlantPosition.PlantingRow.Zone`. Không trả tên, số điện thoại nhân công, `rowVersion` hay `laborCostNote`: client gọi GET §16.2 trước khi PUT để có `rowVersion` mới nhất.
+`ExecutedCareTaskDto` (19 field): `taskId`, `taskType` (`CareTaskType`), `status` (`CareTaskStatus`), `executionMethod` (`CareTaskExecutionMethod`), `targetScope` (`CareTaskTargetScope`), `executionDate` (`yyyy-MM-dd`), `completedAt`, `verifiedAt` (ISO 8601 UTC, nullable), `cropSeasonId`, `cropSeasonName` (nullable), `zoneId`, `zoneName` (luôn có), `rowId`, `rowName` (nullable; có khi target là `Row` hoặc `Plant`), `plantId`, `plantPositionCode` (nullable; có khi `Plant`), `targetPlantCount` (nullable; số cây khi `SpecificPlants`), `workerCount` (số nhân công tham gia; `Personal` = 0), `totalLaborCost` (number nullable: `null` = chưa ghi, `0` = đã ghi 0 đồng). Backend không ghép nhãn hiển thị (ADR-015); FE tự dựng nhãn đối tượng từ các field có cấu trúc. Vùng suy theo `targetScope`: `Zone`/`SpecificPlants` qua `TargetZone`; `Row` qua `TargetRow.Zone`; `Plant` qua `TargetPlant.PlantPosition.PlantingRow.Zone`. Không trả tên, số điện thoại nhân công, `rowVersion` hay `laborCostNote`: client gọi GET §16.2 trước khi PUT để có `rowVersion` mới nhất.
 
 Route `executed` cùng tiền tố với hai endpoint §16 (`/api/orchards/{orchardId}/care-tasks/…`) và không trùng `{taskId:guid}`. Trong code, cả ba action nằm trong `CareTasksController` của PR #45 (route gốc `api/care-tasks`) với route tuyệt đối; operationId theo tên route.
 
@@ -854,6 +854,8 @@ Route `executed` cùng tiền tố với hai endpoint §16 (`/api/orchards/{orch
 ### 17.5 Tiêu chí kiểm chứng
 
 Ma trận IT-YCFE01-01…18 của plan là tiêu chí đi kèm: mặc định chỉ `Completed`+`Verified`; lọc từng trạng thái; lọc chi phí phân biệt `null` và `0`; khoảng ngày tính cả hai đầu và khoảng mở; thứ tự và khoá phụ; phân trang 21 task ổn định, `metadata` đúng; field đối tượng đúng cho 4 kiểu target; số nhân công, mùa vụ, không có dữ liệu cá nhân nhân công; vườn chưa có task; không lẫn task vườn khác; không đổi dữ liệu; validation trạng thái/khoảng ngày/phân trang/binding; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm 1 operation. Unit test: handler (404 trước khi truy vấn, actor từ `ICurrentUser`, truyền nguyên tham số và cancellation), validator (mọi rule có mã). Build 0 warning; Architecture/contract chỉ bổ sung, giữ assertion cũ.
+
+- [ ] **B6 — chưa nghiệm thu:** UC-074: raw JSON/schema dùng zoneId/zoneName, rowId/rowName khi áp dụng, giữ số vị trí và actor scope.
 
 ---
 
@@ -945,7 +947,7 @@ Query: `scope` (bắt buộc; enum công khai mới `CostSummaryScope`, chuỗi:
 
 `CostBreakdownDto`: `consumableCost`, `laborCost`, `directExpenses`, `estimatedOperationalCost` (nullable), `taskCount`, `unrecordedLaborTaskCount`, `hasUnknownConsumableCost`, `hasUnrecordedLaborCost`, `hasInconsistentAttribution`. `CategoryAmountDto`: `category` (`ExpenseCategory`), `amount`.
 
-`CostSummaryRowDto`: `targetId`; nhãn theo phạm vi (field không thuộc phạm vi = `null`) — Task: `taskType` (`CareTaskType`), `taskStatus` (`CareTaskStatus`), `executionDate`, `zoneId`, `zoneName`, `cropSeasonId`, `cropSeasonName`; Zone: `zoneId`, `zoneCode`, `zoneName`; CropSeason: `cropSeasonId`, `cropSeasonName`, `cropSeasonStatus` (`CropSeasonStatus`), `startDate`, `endDate`, `zoneId`, `zoneName`; cộng các field của `CostBreakdownDto` (phẳng). Thứ tự dòng: Task `executionDate` giảm dần rồi `targetId` giảm dần; Zone `zoneName` tăng dần rồi `targetId` tăng dần; CropSeason `startDate` giảm dần rồi `targetId` giảm dần.
+`CostSummaryRowDto`: `targetId`; nhãn theo phạm vi (field không thuộc phạm vi = `null`) — Task: `taskType` (`CareTaskType`), `taskStatus` (`CareTaskStatus`), `executionDate`, `zoneId`, `zoneName`, `cropSeasonId`, `cropSeasonName`; Zone: `zoneId`, `zoneName`; CropSeason: `cropSeasonId`, `cropSeasonName`, `cropSeasonStatus` (`CropSeasonStatus`), `startDate`, `endDate`, `zoneId`, `zoneName`; cộng các field của `CostBreakdownDto` (phẳng). Thứ tự dòng: Task `executionDate` giảm dần rồi `targetId` giảm dần; Zone `zoneName` tăng dần rồi `targetId` tăng dần; CropSeason `startDate` giảm dần rồi `targetId` giảm dần.
 
 **Lệch SRS/SDS:** màn hình 3.37 không có ô chọn đích và SDS bước 19 hiển thị "cost by Task, Zone and Crop Season" → không có `targetId` là danh sách mọi đích có chi phí; `targetId` tuỳ chọn và phân trang là bổ sung.
 
@@ -1006,6 +1008,8 @@ Mỗi "dòng chi phí" có đích Task / Zone / Crop Season như sau (Zone của
 
 - Lệch SDS: route theo vườn thay `GET /api/costs/summary?scope&from&to` (`CostsController`, không có vườn); đường đọc `IOperationalCostSummaryQueries` (Application, trả DTO) thay `OperationalExpenseRepository.GetCostSummaryAsync` / `GetToolPurchaseSpendingAsync` (repository đường ghi trả DTO trái ADR-001b); thêm `targetId` tuỳ chọn, phân trang dòng, 404 vườn/đích; nhánh alt "no cost recorded" giữ đúng SDS: 200, FE hiển thị theo `hasCostData`.
 - Ma trận IT-UC076-01…31 của plan là tiêu chí đi kèm: từng phạm vi; suy Zone đủ 4 kiểu đích; chi phí gắn Zone/Season vào Zone scope; mùa vụ `Closed`; `unallocated` từng phạm vi; bất biến §19.4; biên kỳ hai đầu và biên ngày Việt Nam của tiền mua công cụ; tiền mua công cụ riêng và không biết số tiền; đơn giá null; nhân công null vs 0; chi phí cũ 2 liên kết lệch/khớp; Alt 4; `targetId`; phân trang và thứ tự; theo loại; khớp dashboard; validation từng mã và binding; 404 đích từng phạm vi; 401/403/404 vườn; oracle OpenAPI chỉ thêm 1 operation; không đổi dữ liệu. Unit test: validator (mọi rule có mã), handler (mỗi nhánh `Result.Failure`). Mutation RED cho kiểm chủ vườn, quy chi phí theo phạm vi, tách tiền mua công cụ.
+
+- [ ] **B6 — chưa nghiệm thu:** UC-076: hàng Zone chỉ mang ID/tên vườn khu theo đúng phạm vi (zoneId/zoneName), không chứa zoneCode; totals và null theo scope không thay đổi.
 
 
 ---

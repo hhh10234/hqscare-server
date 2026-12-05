@@ -76,7 +76,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         typeof(T).GetProperty("RowVersion")!.SetValue(entity, bytes);
 
     private static VarietyDto ActiveVariety(Guid varietyId, string name = "Mango Variety") =>
-        new(varietyId, Guid.NewGuid(), "Fruit", "VAR-01", name, "Description", MasterDataStatus.Active, _validRowVersionBytes);
+        new(varietyId, Guid.NewGuid(), "Fruit", name, "Description", MasterDataStatus.Active, _validRowVersionBytes);
 
     private static InventoryItem CreateInventoryItemWithUnit(Guid orchardId, Guid itemId, string itemName, string unitCode, string unitName)
     {
@@ -87,9 +87,9 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         return item;
     }
 
-    private static Zone CreateZoneForOrchard(MemberOrchard orchard, string code = "ZN-01", string name = "Zone 1")
+    private static Zone CreateZoneForOrchard(MemberOrchard orchard, string name)
     {
-        var zone = Zone.Create(orchard.Id, code, name, _geometryFactory.CreatePolygon(_zoneCoordinates));
+        var zone = Zone.Create(orchard.Id, name, _geometryFactory.CreatePolygon(_zoneCoordinates));
         typeof(Zone).GetProperty(nameof(Zone.MemberOrchard))!.SetValue(zone, orchard);
         return zone;
     }
@@ -329,7 +329,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var plants = new FakePlantRepository();
         plants.Plants.Add(plant);
         var orchards = new FakeMemberOrchardRepository();
-        orchards.OrchardsByPlantId[plant.Id] = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        orchards.OrchardsByPlantId[plant.Id] = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var queries = new FakePlantQueries();
         var history = new FakeChangeHistoryRepository();
 
@@ -374,7 +374,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var inactiveVarietyId = plantA.VarietyId;
         SetRowVersion(plantA, _validRowVersionBytes);
         plantsA.Plants.Add(plantA);
-        orchardsA.OrchardsByPlantId[plantA.Id] = MemberOrchard.Create("ORC-1", "Orchard", "Addr", ownerId: ownerId);
+        orchardsA.OrchardsByPlantId[plantA.Id] = MemberOrchard.Create("Orchard", "Addr", ownerId: ownerId);
         queriesA.VarietyStatuses[inactiveVarietyId] = MasterDataStatus.Inactive;
 
         var handlerA = new UpdatePlantInformationCommandHandler(
@@ -393,7 +393,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var plantB = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), initialDate, today, "original").Value;
         SetRowVersion(plantB, _validRowVersionBytes);
         plantsB.Plants.Add(plantB);
-        orchardsB.OrchardsByPlantId[plantB.Id] = MemberOrchard.Create("ORC-1", "Orchard", "Addr", ownerId: ownerId);
+        orchardsB.OrchardsByPlantId[plantB.Id] = MemberOrchard.Create("Orchard", "Addr", ownerId: ownerId);
         var newVarietyId = Guid.NewGuid();
         var newDate = initialDate.AddDays(1);
         queriesB.VarietyStatuses[newVarietyId] = MasterDataStatus.Active;
@@ -449,7 +449,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var plants = new FakePlantRepository();
         plants.Plants.Add(plant);
         var orchards = new FakeMemberOrchardRepository();
-        orchards.OrchardsByPlantId[plant.Id] = MemberOrchard.Create("ORC-01", "Primary Orchard", "Addr", ownerId: ownerId);
+        orchards.OrchardsByPlantId[plant.Id] = MemberOrchard.Create("Primary Orchard", "Addr", ownerId: ownerId);
         var queries = new FakePlantQueries();
         var history = new FakeChangeHistoryRepository();
 
@@ -503,7 +503,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var plants = new FakePlantRepository();
         plants.Plants.Add(oldPlant);
         var orchards = new FakeMemberOrchardRepository();
-        orchards.OrchardsByPlantPositionId[positionId] = MemberOrchard.Create("ORC-01", "Primary Orchard", "Addr", ownerId: ownerId);
+        orchards.OrchardsByPlantPositionId[positionId] = MemberOrchard.Create("Primary Orchard", "Addr", ownerId: ownerId);
         var queries = new FakePlantQueries();
         queries.VarietyStatuses[newVarietyId] = MasterDataStatus.Active;
         queries.OpenTasksByPlantId[oldPlant.Id] =
@@ -583,10 +583,10 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var verifiedAt = new DateTimeOffset(2026, 2, 1, 12, 0, 0, TimeSpan.Zero);
 
         var point = new GeoJsonPointDto("Point", _pointCoordinates);
-        var location = new PlantLocationDto(positionId, 1, rowId, "ROW-01", "Row 1", zoneId, "ZN-01", "Zone 1", point);
+        var location = new PlantLocationDto(positionId, 1, rowId, "Row 1", zoneId, "Zone 1", point);
         var statusItem = new PlantStatusHistoryItemDto(PlantLifecycleStatus.Active, effectiveDate, null);
         var positionHistoryItem = new PlantPositionHistoryItemDto(
-            plantId, varietyId, "VR-01", "Cam Sanh", plantingDate, PlantLifecycleStatus.Active, effectiveDate, null, null);
+            plantId, varietyId, "Cam Sanh", plantingDate, PlantLifecycleStatus.Active, effectiveDate, null, null);
         var careTaskItem = new PlantTaskHistoryItemDto(
             Guid.NewGuid(), CareTaskType.RoutineCare, CareTaskTargetScope.Plant, CareTaskStatus.Verified,
             new DateOnly(2026, 2, 1), completedAt, verifiedAt, "Watering", null);
@@ -613,7 +613,6 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             _validRowVersionBytes,
             location,
             varietyId,
-            "VR-01",
             "Cam Sanh",
             plantingDate,
             PlantLifecycleStatus.Active,
@@ -641,7 +640,12 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(detailDto.Location.Location.Type, Is.EqualTo("Point"));
             Assert.That(detailDto.Location.Location.Coordinates, Is.SameAs(_pointCoordinates));
             Assert.That(detailDto.VarietyId, Is.EqualTo(varietyId));
-            Assert.That(detailDto.VarietyCode, Is.EqualTo("VR-01"));
+            Assert.That(detailDto.Location.RowId, Is.EqualTo(rowId));
+            Assert.That(detailDto.Location.RowName, Is.EqualTo("Row 1"));
+            Assert.That(detailDto.Location.ZoneId, Is.EqualTo(zoneId));
+            Assert.That(detailDto.Location.ZoneName, Is.EqualTo("Zone 1"));
+            Assert.That(detailDto.PositionHistory[0].VarietyId, Is.EqualTo(varietyId));
+            Assert.That(detailDto.PositionHistory[0].VarietyName, Is.EqualTo("Cam Sanh"));
             Assert.That(detailDto.VarietyName, Is.EqualTo("Cam Sanh"));
             Assert.That(detailDto.PlantingDate, Is.EqualTo(plantingDate));
             Assert.That(detailDto.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
@@ -664,7 +668,8 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(copiedDetail.Notes, Is.Null);
             Assert.That(copiedDetail.IsEnded, Is.True);
             Assert.That(copiedDetail.Id, Is.EqualTo(plantId));
-            Assert.That(copiedDetail.VarietyCode, Is.EqualTo("VR-01"));
+            Assert.That(copiedDetail.VarietyId, Is.EqualTo(varietyId));
+            Assert.That(copiedDetail.VarietyName, Is.EqualTo("Cam Sanh"));
             Assert.That(detailDto.Notes, Is.EqualTo("Nursery"));
 
             Assert.That(positionHistoryDto.Location, Is.SameAs(location));
@@ -684,7 +689,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task CreateVarietyLifecycleHandler_OutOfOrderTwoStageTree_SortsStagesPreservesValuesAndAudits()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "123 Farm Rd", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "123 Farm Rd", ownerId: ownerA);
         var varietyId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var inventoryItem = CreateInventoryItemWithUnit(orchardA.Id, itemId, "Organic Fertilizer", "KG", "Kilogram");
@@ -778,7 +783,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task CreateVarietyLifecycleHandler_WhenActiveExists_ReturnsConflictWithoutMutatingOrAdding()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var varietyId = Guid.NewGuid();
         var existing = VarietyLifecycle.Create(orchardA.Id, varietyId, new DateOnly(2026, 1, 1)).Value;
         var existingStage = existing.AddLifecycleStage(10, "Existing Stage").Value;
@@ -829,7 +834,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task CreateVarietyLifecycleHandler_MissingVarietyOrMissingOrForeignInventory_ReturnsNotFoundWithoutWrites()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var orchardBId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var missingItemId = Guid.NewGuid();
@@ -902,7 +907,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task UpdateVarietyLifecycleHandler_ValidUpdate_ReplacesTreeGeneratesNewChildIdsPopulatesMetadataAndAudits()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var varietyId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var inventoryItem = CreateInventoryItemWithUnit(orchardA.Id, itemId, "Organic Fertilizer", "KG", "Kilogram");
@@ -1022,7 +1027,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task UpdateVarietyLifecycleHandler_MissingOrForeignLifecycle_ReturnsNotFoundWithoutWrites()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var orchardBId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
@@ -1072,7 +1077,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task UpdateVarietyLifecycleHandler_TargetIsHistoricalWhileV2IsCurrent_ReturnsConflictWithoutWrites()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var varietyId = Guid.NewGuid();
 
         var v1 = VarietyLifecycle.Create(orchardA.Id, varietyId, new DateOnly(2026, 1, 1), version: 1).Value;
@@ -1114,7 +1119,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task UpdateVarietyLifecycleHandler_RowVersionMismatch_ReturnsConcurrencyConflictWithoutWrites()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var varietyId = Guid.NewGuid();
         var v1 = VarietyLifecycle.Create(orchardA.Id, varietyId, new DateOnly(2026, 1, 1)).Value;
         SetRowVersion(v1, _validRowVersionBytes);
@@ -1152,7 +1157,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task UpdateVarietyLifecycleHandler_EffectiveDateBoundaries_RejectsEarlierAndAcceptsEqual()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var varietyId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var currentDate = new DateOnly(2026, 1, 1);
@@ -1593,7 +1598,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             updateValidator.TestValidate(BuildTwoStageUpdateCommand(reason: inputReason, stages: BuildTwoStageMangoStages(itemId)))
                 .ShouldNotHaveAnyValidationErrors();
 
-            var orchard = MemberOrchard.Create("ORC-R", "Orchard R", "Addr", ownerId: ownerId);
+            var orchard = MemberOrchard.Create("Orchard R", "Addr", ownerId: ownerId);
             var v1 = VarietyLifecycle.Create(orchard.Id, varietyId, new DateOnly(2026, 1, 1)).Value;
             SetRowVersion(v1, _validRowVersionBytes);
             var orchardRepo = new FakeMemberOrchardRepository();
@@ -2028,8 +2033,8 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task CreateCropSeasonHandler_ValidCommandWithAndWithoutEndDate_CreatesSeasonAndAudit()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
-        var zone1 = CreateZoneForOrchard(orchardA, "ZN-1", "Zone 1");
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var zone1 = CreateZoneForOrchard(orchardA, "Zone 1");
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = BuildCropSeasonBaseline(orchardA.Id, varietyId);
         var utcNow = new DateTimeOffset(2026, 11, 15, 8, 30, 0, TimeSpan.Zero);
@@ -2115,14 +2120,14 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     {
         var ownerA = Guid.NewGuid();
         var ownerB = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
-        var otherOwnedOrchard = MemberOrchard.Create("ORC-A2", "Other Owned Orchard", "Addr", ownerId: ownerA);
-        var orchardB = MemberOrchard.Create("ORC-B", "Orchard B", "Addr", ownerId: ownerB);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var otherOwnedOrchard = MemberOrchard.Create("Other Owned Orchard", "Addr", ownerId: ownerA);
+        var orchardB = MemberOrchard.Create("Orchard B", "Addr", ownerId: ownerB);
         var varietyId = Guid.NewGuid();
 
-        var zoneA = CreateZoneForOrchard(orchardA, "ZN-A", "Zone A");
-        var zoneOtherOwned = CreateZoneForOrchard(otherOwnedOrchard, "ZN-A2", "Zone A2");
-        var zoneB = CreateZoneForOrchard(orchardB, "ZN-B", "Zone B");
+        var zoneA = CreateZoneForOrchard(orchardA, "Zone A");
+        var zoneOtherOwned = CreateZoneForOrchard(otherOwnedOrchard, "Zone A2");
+        var zoneB = CreateZoneForOrchard(orchardB, "Zone B");
 
         var (baselineA, lStageA, sStageA, _, _, _) = BuildCropSeasonBaseline(orchardA.Id, varietyId);
         var (baselineOtherOwned, lStageOther, sStageOther, _, _, _) = BuildCropSeasonBaseline(otherOwnedOrchard.Id, varietyId);
@@ -2203,8 +2208,8 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task CreateCropSeasonHandler_BusinessRuleFailures_ReturnExactCodesWithoutWrites()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
-        var zone1 = CreateZoneForOrchard(orchardA, "ZN-1", "Zone 1");
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var zone1 = CreateZoneForOrchard(orchardA, "Zone 1");
         var mangoVarietyId = Guid.NewGuid();
         var pomeloVarietyId = Guid.NewGuid();
         var (mangoBaseline, mangoLStage, mangoSStage1, _, _, _) = BuildCropSeasonBaseline(orchardA.Id, mangoVarietyId);
@@ -2320,8 +2325,8 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task ApplySeasonalCarePlanHandler_ValidAndZeroActionCases_AppliesPinnedBaselineAndAudits()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
-        var zone1 = CreateZoneForOrchard(orchardA, "ZN-1", "Zone 1");
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var zone1 = CreateZoneForOrchard(orchardA, "Zone 1");
         var varietyId = Guid.NewGuid();
 
         // Standard 2-stage fixture pinning V1 while V2 also exists
@@ -2415,10 +2420,10 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     {
         var ownerA = Guid.NewGuid();
         var ownerB = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
-        var orchardB = MemberOrchard.Create("ORC-B", "Orchard B", "Addr", ownerId: ownerB);
-        var zoneA = CreateZoneForOrchard(orchardA, "ZN-A", "Zone A");
-        var zoneB = CreateZoneForOrchard(orchardB, "ZN-B", "Zone B");
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var orchardB = MemberOrchard.Create("Orchard B", "Addr", ownerId: ownerB);
+        var zoneA = CreateZoneForOrchard(orchardA, "Zone A");
+        var zoneB = CreateZoneForOrchard(orchardB, "Zone B");
         var varietyId = Guid.NewGuid();
 
         var (baselineA, lStageA, sStageA, _, _, oneTimeA) = BuildCropSeasonBaseline(orchardA.Id, varietyId);
@@ -2503,8 +2508,8 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task ApplySeasonalCarePlanHandler_BaselineAndDateFailures_ReturnExactCodesWithoutWrites()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
-        var zone1 = CreateZoneForOrchard(orchardA, "ZN-1", "Zone 1");
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var zone1 = CreateZoneForOrchard(orchardA, "Zone 1");
         var varietyId = Guid.NewGuid();
         var startDate = new DateOnly(2026, 11, 15);
         var endDate = new DateOnly(2027, 5, 15);
@@ -2676,8 +2681,8 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task ApplySeasonalCarePlanHandler_BoundaryPositiveInputs_SucceedWithPartialReviewsAndDateBounds()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
-        var zone1 = CreateZoneForOrchard(orchardA, "ZN-1", "Zone 1");
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var zone1 = CreateZoneForOrchard(orchardA, "Zone 1");
         var varietyId = Guid.NewGuid();
         var startDate = new DateOnly(2026, 11, 15);
         var endDate = new DateOnly(2027, 5, 15);
@@ -2924,7 +2929,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     public async Task GetCropSeasonsPagedHandler_OwnedOrchard_ForwardsFiltersAndReturnsConfiguredPage()
     {
         var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("ORC-A", "Orchard A", "Addr", ownerId: ownerA);
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
         var zoneId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
@@ -2975,7 +2980,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     {
         var ownerA = Guid.NewGuid();
         var ownerB = Guid.NewGuid();
-        var orchardB = MemberOrchard.Create("ORC-B", "Orchard B", "Addr", ownerId: ownerB);
+        var orchardB = MemberOrchard.Create("Orchard B", "Addr", ownerId: ownerB);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchardB);

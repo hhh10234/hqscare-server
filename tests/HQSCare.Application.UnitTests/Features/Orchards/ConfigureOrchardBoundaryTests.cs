@@ -185,7 +185,7 @@ public class ConfigureOrchardBoundaryTests
     [Test]
     public async Task Handler_WhenOrchardBelongsToDifferentOwner_ShouldReturnNotFound()
     {
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(Guid.NewGuid()); // Other owner
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -215,7 +215,7 @@ public class ConfigureOrchardBoundaryTests
     public async Task Handler_WhenOrchardInactive_ShouldReturnBoundaryRequiresActiveOrchard()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         orchard.Deactivate("Tạm ngưng");
 
@@ -245,7 +245,7 @@ public class ConfigureOrchardBoundaryTests
     public async Task Handler_WhenBoundaryDoesNotCoverExistingZones_ShouldReturnZonesOutsideCorrectedBoundary()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -260,7 +260,7 @@ public class ConfigureOrchardBoundaryTests
             new Coordinate(105.75, 10.05),
             new Coordinate(105.75, 10.02)
         };
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu 1", GeometryFactory.CreatePolygon(zoneCoords));
+        var zone = Zone.Create(orchard.Id, "Khu 1", GeometryFactory.CreatePolygon(zoneCoords));
 
         var zoneRepo = new FakeZoneRepository();
         zoneRepo.Zones.Add(zone);
@@ -287,7 +287,7 @@ public class ConfigureOrchardBoundaryTests
     public async Task Handler_WhenValid_ShouldConfigureBoundaryAndSetOriginalRowVersion()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();

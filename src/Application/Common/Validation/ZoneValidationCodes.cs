@@ -53,6 +53,12 @@ public static class ZoneValidationCodes
     public const string ZoneNameTooLong = "Zone.ZoneName.TooLong";
 
     [ValidationCodeMetadata(
+        Description = "Zone name contains a disallowed Unicode character.",
+        Conditions = "The bound zone name contains U+FFFE.",
+        Distinctions = "Malformed JSON is handled by model binding instead.")]
+    public const string ZoneNameInvalidUnicode = "Zone.ZoneName.InvalidUnicode";
+
+    [ValidationCodeMetadata(
         Description = "Zone polygon is required.",
         Conditions = "Zone polygon payload is null or omitted.",
         Distinctions = "Field-level validation error for zone polygon.",

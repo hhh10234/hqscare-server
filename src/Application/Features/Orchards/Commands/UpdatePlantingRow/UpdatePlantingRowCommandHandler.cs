@@ -118,7 +118,6 @@ internal sealed class UpdatePlantingRowCommandHandler(
         return Result.Success(new UpdatePlantingRowResponseDto(
             row.Id,
             row.ZoneId,
-            row.RowCode,
             row.RowName,
             request.RowLineGeometry,
             () => RowVersionHelper.ToBase64(row.RowVersion),

@@ -1,4 +1,7 @@
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Domain.Entities;
@@ -62,7 +65,7 @@ public class OrchardMapIndicatorsIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"IND-{Guid.NewGuid():N}"[..10], "Indicator Orchard", "Indicator Address", ownerId: ownerId);
+        var orchard = MemberOrchard.Create($"Indicator Orchard {ownerId:N}", "Indicator Address", ownerId: ownerId);
         if (boundary is not null)
         {
             var result = orchard.UpdateBoundary(boundary);
@@ -70,6 +73,9 @@ public class OrchardMapIndicatorsIntegrationTests
         }
 
         await db.MemberOrchards.AddAsync(orchard);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"IND-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+#endif
         await db.SaveChangesAsync();
         return orchard.Id;
     }
@@ -87,13 +93,12 @@ public class OrchardMapIndicatorsIntegrationTests
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var suffix = Guid.NewGuid().ToString("N")[..8];
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var fruitType = FruitType.Create($"FT-{suffix}", $"Fruit {Guid.NewGuid():N}");
-        var variety = Variety.Create(fruitType.Id, $"VR-{suffix}", "Phuc Trach Pomelo");
-        var zone = Zone.Create(orchardId, $"ZN-{suffix}", "Zone 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        var row = PlantingRow.Create(zone.Id, $"ROW-{suffix}", "Row 1", CreateLineString(106.12, 10.12, 106.28, 10.28));
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Phuc Trach Pomelo");
+        var zone = Zone.Create(orchardId, "Zone 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateLineString(106.12, 10.12, 106.28, 10.28));
         var pos1 = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         var pos2 = PlantPosition.Create(row.Id, 2, CreatePoint(106.20, 10.20));
 
@@ -102,10 +107,14 @@ public class OrchardMapIndicatorsIntegrationTests
         var plant2Result = Plant.Create(pos2.Id, variety.Id, today.AddDays(-30), today);
         Assert.That(plant2Result.IsSuccess, Is.True);
 
-        db.FruitTypes.Add(fruitType);
-        db.Varieties.Add(variety);
-        db.Zones.Add(zone);
-        db.PlantingRows.Add(row);
+        await db.AddRangeAsync(fruitType, variety, zone, row);
+#if !NAME_KEY_DROP
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{suffix}");
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{suffix}");
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = $"ZN-{suffix}".Trim().ToUpperInvariant();
+        db.Entry(row).Property<string>("RowCode").CurrentValue = $"ROW-{suffix}".Trim().ToUpperInvariant();
+#endif
         db.PlantPositions.Add(pos1);
         db.PlantPositions.Add(pos2);
         db.Plants.Add(plant1Result.Value);
@@ -593,6 +602,197 @@ public class OrchardMapIndicatorsIntegrationTests
         {
             Assert.That(pos1.UnresolvedFindingCount, Is.EqualTo(1));
             Assert.That(pos2.UnresolvedFindingCount, Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task Position_WhenAllPositionsEmptyOrOnlyHistoricalPlantsExist_ReturnsZeroIndicators()
+    {
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        // 1. All positions empty (exercises activePlantIds.Count == 0 short-circuit)
+        var emptyOwnerId = await SeedOwnerAsync();
+        var emptyOrchardId = await SeedOrchardAsync(emptyOwnerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        Guid emptyPos1Id;
+        Guid emptyPos2Id;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var zone = Zone.Create(emptyOrchardId, "Empty Zone", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+            var row = PlantingRow.Create(zone.Id, "Empty Row", CreateLineString(106.12, 10.12, 106.28, 10.28));
+            var pos1 = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
+            var pos2 = PlantPosition.Create(row.Id, 2, CreatePoint(106.20, 10.20));
+
+            await db.AddRangeAsync(zone, row, pos1, pos2);
+#if !NAME_KEY_DROP
+            var suffix = Guid.NewGuid().ToString("N")[..8];
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = $"ZN-{suffix}".Trim().ToUpperInvariant();
+            db.Entry(row).Property<string>("RowCode").CurrentValue = $"ROW-{suffix}".Trim().ToUpperInvariant();
+#endif
+            await db.SaveChangesAsync();
+            emptyPos1Id = pos1.Id;
+            emptyPos2Id = pos2.Id;
+        }
+
+        Guid[] expectedEmptyPosIds = [emptyPos1Id, emptyPos2Id];
+        var emptyResult = await GetMapLayersAsync(emptyOrchardId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(emptyResult.Positions, Has.Count.EqualTo(2));
+            Assert.That(emptyResult.Positions.Select(p => p.Id), Is.EquivalentTo(expectedEmptyPosIds));
+            Assert.That(emptyResult.Positions.All(p => p.CurrentPlant is null), Is.True);
+            Assert.That(emptyResult.Positions.All(p => p.CareAttentionCount == 0 && p.UnresolvedFindingCount == 0), Is.True);
+        });
+
+        // 2. Positions holding only historical Dead / Removed plants with historical tasks and findings
+        var histOwnerId = await SeedOwnerAsync();
+        var histOrchardId = await SeedOrchardAsync(histOwnerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        var histLayout = await SeedLayoutAsync(histOrchardId);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var zone = await db.Zones.SingleAsync(z => z.Id == histLayout.ZoneId);
+            var plant1 = await db.Plants
+                .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
+                .SingleAsync(p => p.Id == histLayout.Plant1Id);
+            var plant2 = await db.Plants
+                .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
+                .SingleAsync(p => p.Id == histLayout.Plant2Id);
+
+            var finding1 = Finding.Create(histOrchardId, today, InspectionScope.Plant, "Historical pest 1.", affectedPlantId: plant1.Id, affectedPlant: plant1).Value;
+            var finding2 = Finding.Create(histOrchardId, today, InspectionScope.Plant, "Historical pest 2.", affectedPlantId: plant2.Id, affectedPlant: plant2).Value;
+            var plantTask = CareTask.CreateCorrective(histOrchardId, finding1.Id, "Plant task.", CareTaskTargetScope.Plant, today, finding: finding1, targetPlantId: plant1.Id, targetPlant: plant1).Value;
+            var specificTask = CareTask.CreateCorrective(
+                histOrchardId, finding2.Id, "Specific trees task.", CareTaskTargetScope.SpecificPlants, today,
+                targetZoneId: zone.Id, targetZone: zone, finding: finding2, specificPlants: [plant1, plant2]).Value;
+
+            await db.Findings.AddRangeAsync(finding1, finding2);
+            await db.CareTasks.AddRangeAsync(plantTask, specificTask);
+            await db.SaveChangesAsync();
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var plant1 = await db.Plants.SingleAsync(p => p.Id == histLayout.Plant1Id);
+            var plant2 = await db.Plants.SingleAsync(p => p.Id == histLayout.Plant2Id);
+            Assert.That(plant1.EndPlant(PlantLifecycleStatus.Dead, today, "Died.", today).IsSuccess, Is.True);
+            Assert.That(plant2.EndPlant(PlantLifecycleStatus.Removed, today, "Removed.", today).IsSuccess, Is.True);
+            await db.SaveChangesAsync();
+        }
+
+        var histResult = await GetMapLayersAsync(histOrchardId);
+        var histPos1 = histResult.Positions.Single(p => p.Id == histLayout.Position1Id);
+        var histPos2 = histResult.Positions.Single(p => p.Id == histLayout.Position2Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(histPos1.CurrentPlant, Is.Null);
+            Assert.That(histPos1.CareAttentionCount, Is.EqualTo(0));
+            Assert.That(histPos1.UnresolvedFindingCount, Is.EqualTo(0));
+            Assert.That(histPos2.CurrentPlant, Is.Null);
+            Assert.That(histPos2.CareAttentionCount, Is.EqualTo(0));
+            Assert.That(histPos2.UnresolvedFindingCount, Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task Position_WhenActivePlantCombinesScopesAndExcludedItems_CountsOnlyEligibleSameOrchardRecords()
+    {
+        var today = PlantSpatialSeeder.VietnamToday();
+        var utcNow = TimeProvider.System.GetUtcNow();
+
+        var ownerId = await SeedOwnerAsync();
+        var orchardId = await SeedOrchardAsync(ownerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        var layout = await SeedLayoutAsync(orchardId);
+
+        var foreignOwnerId = await SeedOwnerAsync();
+        var foreignOrchardId = await SeedOrchardAsync(foreignOwnerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        var foreignLayout = await SeedLayoutAsync(foreignOrchardId);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var zone = await db.Zones.SingleAsync(z => z.Id == layout.ZoneId);
+            var row = await db.PlantingRows.Include(r => r.Zone).SingleAsync(r => r.Id == layout.RowId);
+            var plant1 = await db.Plants
+                .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
+                .SingleAsync(p => p.Id == layout.Plant1Id);
+
+            // Eligible unresolved plant findings (2) + excluded resolved plant finding (1)
+            var findingOpen = Finding.Create(orchardId, today, InspectionScope.Plant, "Open monitoring pest.", affectedPlantId: plant1.Id, affectedPlant: plant1).Value;
+            var findingTreatment = Finding.Create(orchardId, today, InspectionScope.Plant, "Under treatment pest.", affectedPlantId: plant1.Id, affectedPlant: plant1).Value;
+            Assert.That(findingTreatment.MarkUnderTreatment().IsSuccess, Is.True);
+            var findingResolved = Finding.Create(orchardId, today, InspectionScope.Plant, "Resolved pest.", affectedPlantId: plant1.Id, affectedPlant: plant1).Value;
+            Assert.That(findingResolved.Resolve(today).IsSuccess, Is.True);
+
+            // Zone and Row findings/tasks in same orchard must stay isolated from Position counts
+            var zoneFinding = Finding.Create(orchardId, today, InspectionScope.Zone, "Zone finding.", affectedZoneId: zone.Id, affectedZone: zone).Value;
+            var rowFinding = Finding.Create(orchardId, today, InspectionScope.Row, "Row finding.", affectedRowId: row.Id, affectedRow: row, affectedRowZone: row.Zone).Value;
+            var zoneTask = CareTask.CreateCorrective(orchardId, zoneFinding.Id, "Zone spray.", CareTaskTargetScope.Zone, today, finding: zoneFinding, targetZoneId: zone.Id, targetZone: zone).Value;
+            var rowTask = CareTask.CreateCorrective(orchardId, rowFinding.Id, "Row prune.", CareTaskTargetScope.Row, today, finding: rowFinding, targetRowId: row.Id, targetRow: row, targetRowZone: row.Zone).Value;
+
+            // Eligible due Plant + overdue SpecificPlants tasks on Plant 1 (total 2)
+            var eligiblePlantTask = CareTask.CreateCorrective(orchardId, findingOpen.Id, "Due plant task.", CareTaskTargetScope.Plant, today, finding: findingOpen, targetPlantId: plant1.Id, targetPlant: plant1).Value;
+            var eligibleSpecificTask = CareTask.CreateCorrective(
+                orchardId, findingTreatment.Id, "Overdue specific task.", CareTaskTargetScope.SpecificPlants, today.AddDays(-1),
+                targetZoneId: zone.Id, targetZone: zone, finding: findingTreatment, specificPlants: [plant1]).Value;
+            Assert.That(eligibleSpecificTask.Start(utcNow).IsSuccess, Is.True);
+
+            // Excluded tasks on Plant 1 (Completed, Cancelled, Future Scheduled, Future InProgress)
+            var completedTask = CareTask.CreateCorrective(orchardId, findingOpen.Id, "Completed task.", CareTaskTargetScope.Plant, today, finding: findingOpen, targetPlantId: plant1.Id, targetPlant: plant1).Value;
+            Assert.That(completedTask.Start(utcNow).IsSuccess, Is.True);
+            Assert.That(completedTask.ReportCompletion(utcNow, [Guid.NewGuid()]).IsSuccess, Is.True);
+
+            var cancelledTask = CareTask.CreateCorrective(
+                orchardId, findingOpen.Id, "Cancelled specific task.", CareTaskTargetScope.SpecificPlants, today,
+                targetZoneId: zone.Id, targetZone: zone, finding: findingOpen, specificPlants: [plant1]).Value;
+            Assert.That(cancelledTask.Cancel("Cancelled.", utcNow).IsSuccess, Is.True);
+
+            var futurePlantTask = CareTask.CreateCorrective(orchardId, findingOpen.Id, "Future plant task.", CareTaskTargetScope.Plant, today.AddDays(1), finding: findingOpen, targetPlantId: plant1.Id, targetPlant: plant1).Value;
+            var futureSpecificTask = CareTask.CreateCorrective(
+                orchardId, findingTreatment.Id, "Future in-progress specific task.", CareTaskTargetScope.SpecificPlants, today.AddDays(2),
+                targetZoneId: zone.Id, targetZone: zone, finding: findingTreatment, specificPlants: [plant1]).Value;
+            Assert.That(futureSpecificTask.Start(utcNow).IsSuccess, Is.True);
+
+            // Foreign orchard records (must never leak into caller orchard counts)
+            var foreignZone = await db.Zones.SingleAsync(z => z.Id == foreignLayout.ZoneId);
+            var foreignPlant1 = await db.Plants
+                .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
+                .SingleAsync(p => p.Id == foreignLayout.Plant1Id);
+            var foreignFinding = Finding.Create(foreignOrchardId, today, InspectionScope.Plant, "Foreign pest.", affectedPlantId: foreignPlant1.Id, affectedPlant: foreignPlant1).Value;
+            var foreignPlantTask = CareTask.CreateCorrective(foreignOrchardId, foreignFinding.Id, "Foreign plant task.", CareTaskTargetScope.Plant, today, finding: foreignFinding, targetPlantId: foreignPlant1.Id, targetPlant: foreignPlant1).Value;
+            var foreignSpecificTask = CareTask.CreateCorrective(
+                foreignOrchardId, foreignFinding.Id, "Foreign specific task.", CareTaskTargetScope.SpecificPlants, today,
+                targetZoneId: foreignZone.Id, targetZone: foreignZone, finding: foreignFinding, specificPlants: [foreignPlant1]).Value;
+
+            await db.Findings.AddRangeAsync(findingOpen, findingTreatment, findingResolved, zoneFinding, rowFinding, foreignFinding);
+            await db.CareTasks.AddRangeAsync(
+                zoneTask, rowTask,
+                eligiblePlantTask, eligibleSpecificTask,
+                completedTask, cancelledTask, futurePlantTask, futureSpecificTask,
+                foreignPlantTask, foreignSpecificTask);
+            await db.SaveChangesAsync();
+        }
+
+        var result = await GetMapLayersAsync(orchardId);
+        var pos1 = result.Positions.Single(p => p.Id == layout.Position1Id);
+        var pos2 = result.Positions.Single(p => p.Id == layout.Position2Id);
+        var zoneDto = result.Zones.Single(z => z.Id == layout.ZoneId);
+        var rowDto = result.Rows.Single(r => r.Id == layout.RowId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(pos1.CareAttentionCount, Is.EqualTo(2));
+            Assert.That(pos1.UnresolvedFindingCount, Is.EqualTo(2));
+            Assert.That(pos2.CareAttentionCount, Is.EqualTo(0));
+            Assert.That(pos2.UnresolvedFindingCount, Is.EqualTo(0));
+            Assert.That(zoneDto.CareAttentionCount, Is.EqualTo(1));
+            Assert.That(zoneDto.UnresolvedFindingCount, Is.EqualTo(1));
+            Assert.That(rowDto.CareAttentionCount, Is.EqualTo(1));
+            Assert.That(rowDto.UnresolvedFindingCount, Is.EqualTo(1));
         });
     }
 }

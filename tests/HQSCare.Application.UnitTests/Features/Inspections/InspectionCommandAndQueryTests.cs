@@ -65,20 +65,20 @@ public sealed class InspectionCommandAndQueryTests
         _inspectionQueries = new FakeInspectionQueries();
         _historyRepo = new FakeChangeHistoryRepository();
 
-        _primaryOrchard = MemberOrchard.Create("ORC-A", "Primary Orchard", "Ben Tre");
+        _primaryOrchard = MemberOrchard.Create("Primary Orchard", "Ben Tre");
         _primaryOrchard.AssignOwner(_ownerAId);
         _orchardRepo.Orchards.Add(_primaryOrchard);
 
-        _foreignOrchard = MemberOrchard.Create("ORC-B", "Foreign Orchard", "Tien Giang");
+        _foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Tien Giang");
         _foreignOrchard.AssignOwner(_ownerBId);
         _orchardRepo.Orchards.Add(_foreignOrchard);
 
-        _zoneNorth = Zone.Create(_primaryOrchard.Id, "ZN-01", "Zone North", CreatePolygon(106.0, 10.0, 106.1, 10.1));
-        _foreignZone = Zone.Create(_foreignOrchard.Id, "ZN-F1", "Foreign Zone", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        _zoneNorth = Zone.Create(_primaryOrchard.Id, "Zone North", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _foreignZone = Zone.Create(_foreignOrchard.Id, "Foreign Zone", CreatePolygon(106.2, 10.2, 106.3, 10.3));
         _zoneRepo.Zones.Add(_zoneNorth);
         _zoneRepo.Zones.Add(_foreignZone);
 
-        _row1 = PlantingRow.Create(_zoneNorth.Id, "RW-01", "Row 1", CreateLineString(106.01, 10.01, 106.09, 10.09));
+        _row1 = PlantingRow.Create(_zoneNorth.Id, "Row 1", CreateLineString(106.01, 10.01, 106.09, 10.09));
         AttachRowZone(_row1, _zoneNorth);
         _rowRepo.PlantingRows.Add(_row1);
 
@@ -437,7 +437,7 @@ public sealed class InspectionCommandAndQueryTests
             Notes = "Hydrated note",
             CreatedAt = FixedUtcNow
         };
-        _inspectionQueries.Details[( _primaryOrchard.Id, inspectionId )] = detail;
+        _inspectionQueries.Details[(_primaryOrchard.Id, inspectionId)] = detail;
 
         var handler = new GetInspectionByIdQueryHandler(_orchardRepo, _inspectionQueries, _currentUser);
         var result = await handler.Handle(new GetInspectionByIdQuery(_primaryOrchard.Id, inspectionId), CancellationToken.None);
@@ -527,12 +527,6 @@ public sealed class InspectionCommandAndQueryTests
         public Task<MemberOrchard?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default) =>
             _inner.GetForUpdateAsync(id, originalRowVersion, ct);
 
-        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default) =>
-            _inner.GetByCodeAsync(normalizedCode, ct);
-
-        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default) =>
-            _inner.AddAsync(orchard, ct);
-
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion) =>
             _inner.SetOriginalRowVersion(orchard, rowVersion);
 
@@ -544,6 +538,9 @@ public sealed class InspectionCommandAndQueryTests
 
         public Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default) =>
             _inner.GetByOwnerIdAsync(ownerId, ct);
+
+        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default) =>
+            _inner.AddAsync(orchard, ct);
     }
 
     private sealed class TrackingZoneRepository : IZoneRepository
@@ -568,20 +565,17 @@ public sealed class InspectionCommandAndQueryTests
         public Task<IReadOnlyList<Zone>> GetByMemberOrchardIdAsync(Guid memberOrchardId, CancellationToken ct = default) =>
             _inner.GetByMemberOrchardIdAsync(memberOrchardId, ct);
 
-        public Task<bool> ExistsByCodeAsync(Guid memberOrchardId, string normalizedCode, CancellationToken ct = default) =>
-            _inner.ExistsByCodeAsync(memberOrchardId, normalizedCode, ct);
-
         public Task<bool> HasAssociatedHistoryAsync(Guid zoneId, CancellationToken ct = default) =>
             _inner.HasAssociatedHistoryAsync(zoneId, ct);
-
-        public Task AddAsync(Zone zone, CancellationToken ct = default) =>
-            _inner.AddAsync(zone, ct);
 
         public void Remove(Zone zone) =>
             _inner.Remove(zone);
 
         public void SetOriginalRowVersion(Zone zone, byte[] rowVersion) =>
             _inner.SetOriginalRowVersion(zone, rowVersion);
+
+        public Task AddAsync(Zone zone, CancellationToken ct = default) =>
+            _inner.AddAsync(zone, ct);
     }
 
     private sealed class TrackingPlantingRowRepository : IPlantingRowRepository
@@ -606,20 +600,17 @@ public sealed class InspectionCommandAndQueryTests
         public Task<IReadOnlyList<PlantingRow>> GetByZoneIdAsync(Guid zoneId, CancellationToken ct = default) =>
             _inner.GetByZoneIdAsync(zoneId, ct);
 
-        public Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct = default) =>
-            _inner.ExistsByCodeAsync(zoneId, normalizedCode, ct);
-
         public Task<bool> HasAssociatedHistoryAsync(Guid plantingRowId, CancellationToken ct = default) =>
             _inner.HasAssociatedHistoryAsync(plantingRowId, ct);
-
-        public Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default) =>
-            _inner.AddAsync(plantingRow, ct);
 
         public void Remove(PlantingRow plantingRow) =>
             _inner.Remove(plantingRow);
 
         public void SetOriginalRowVersion(PlantingRow plantingRow, byte[] rowVersion) =>
             _inner.SetOriginalRowVersion(plantingRow, rowVersion);
+
+        public Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default) =>
+            _inner.AddAsync(plantingRow, ct);
     }
 
     private sealed class TrackingPlantRepository : IPlantRepository

@@ -40,7 +40,7 @@ public class CreateUpdateHarvestGradeCommandHandlerTests
         _clock = new FakeTimeProvider(FixedClockNow);
 
         _orchardRepository = new FakeMemberOrchardRepository();
-        _orchard = MemberOrchard.Create("VO-HG-01", "Main Orchard", "Ben Tre", ownerId: _owner);
+        _orchard = MemberOrchard.Create("Main Orchard", "Ben Tre", ownerId: _owner);
         _orchardRepository.Orchards.Add(_orchard);
 
         _varietyId = Guid.NewGuid();
@@ -49,7 +49,6 @@ public class CreateUpdateHarvestGradeCommandHandlerTests
             _varietyId,
             Guid.NewGuid(),
             "Mango",
-            "CAT",
             "Cat Hoa Loc",
             null,
             MasterDataStatus.Active,
@@ -185,7 +184,7 @@ public class CreateUpdateHarvestGradeCommandHandlerTests
     public async Task Create_OrchardOfAnotherOwner_ReturnsMemberOrchardNotFound()
     {
         var foreignOwner = Guid.NewGuid();
-        var foreignOrchard = MemberOrchard.Create("VO-HG-02", "Foreign Orchard", "Tien Giang", ownerId: foreignOwner);
+        var foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Tien Giang", ownerId: foreignOwner);
         _orchardRepository.Orchards.Add(foreignOrchard);
 
         var command = new CreateHarvestGradeCommand(foreignOrchard.Id, _varietyId, "Grade A", 1, null);
@@ -468,7 +467,7 @@ public class CreateUpdateHarvestGradeCommandHandlerTests
     public async Task Update_OrchardOfAnotherOwner_ReturnsMemberOrchardNotFound()
     {
         var foreignOwner = Guid.NewGuid();
-        var foreignOrchard = MemberOrchard.Create("VO-HG-02", "Foreign Orchard", "Tien Giang", ownerId: foreignOwner);
+        var foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Tien Giang", ownerId: foreignOwner);
         _orchardRepository.Orchards.Add(foreignOrchard);
 
         var grade = CreateGrade("Grade A", 1);
@@ -540,7 +539,7 @@ public class CreateUpdateHarvestGradeCommandHandlerTests
     [Test]
     public async Task Update_GradeOfAnotherOrchard_ReturnsHarvestGradeNotFound()
     {
-        var otherOrchard = MemberOrchard.Create("VO-HG-99", "Other", "Ben Tre", ownerId: _owner);
+        var otherOrchard = MemberOrchard.Create("Other", "Ben Tre", ownerId: _owner);
         _orchardRepository.Orchards.Add(otherOrchard);
         var grade = CreateGrade("Grade A", 1, orchardId: otherOrchard.Id);
 

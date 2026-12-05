@@ -12,22 +12,17 @@ public sealed class FruitType : BaseEntity
 
     private FruitType(
         Guid id,
-        string code,
         string name,
         string? description)
         : base(id)
     {
-        Code = NormalizeCode(code);
         Name = name.Trim();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         Status = MasterDataStatus.Active;
     }
 
-    public const int MaxCodeLength = 50;
     public const int MaxNameLength = 150;
     public const int MaxDescriptionLength = 500;
-
-    public string Code { get; private set; } = string.Empty;
 
     public string Name { get; private set; } = string.Empty;
 
@@ -40,17 +35,9 @@ public sealed class FruitType : BaseEntity
     public IReadOnlyCollection<Variety> Varieties => _varieties.AsReadOnly();
     private readonly List<Variety> _varieties = [];
 
-    public static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
-
-    public static FruitType Create(string code, string name, string? description = null)
+    public static FruitType Create(string name, string? description = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
-        if (code.Trim().Length > MaxCodeLength)
-        {
-            throw new ArgumentException($"Fruit type code cannot exceed {MaxCodeLength} characters.", nameof(code));
-        }
 
         if (name.Trim().Length > MaxNameLength)
         {
@@ -62,7 +49,7 @@ public sealed class FruitType : BaseEntity
             throw new ArgumentException($"Description cannot exceed {MaxDescriptionLength} characters.", nameof(description));
         }
 
-        return new FruitType(Guid.NewGuid(), code, name, description);
+        return new FruitType(Guid.NewGuid(), name, description);
     }
 
     public void Update(string name, string? description)

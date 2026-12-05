@@ -10,6 +10,7 @@ using HQSCare.Application.Features.Orchards.Queries.GetAllZones;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardBoundary;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary;
 using HQSCare.Application.Features.Orchards.Queries.GetZoneById;
+using HQSCare.Application.Features.Orchards.Queries.GetZoneNameOptions;
 using HQSCare.Application.Features.Orchards.Queries.GetZonesPaged;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
@@ -68,6 +69,23 @@ public sealed class OrchardsController : ApiControllerBase
         return HandleResult(result);
     }
 
+    [HttpGet("{orchardId:guid}/zones/name-options", Name = "Orchards_GetZoneNameOptions")]
+    [ProducesResponseType(typeof(PaginatedList<ZoneNameOptionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetZoneNameOptionsAsync(
+        [FromRoute] Guid orchardId,
+        [FromQuery] string? searchTerm = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken ct = default)
+    {
+        var result = await Sender.Send(new GetZoneNameOptionsQuery(orchardId, searchTerm, pageNumber, pageSize), ct);
+        return HandleResult(result);
+    }
+
     [HttpGet("{orchardId:guid}/zones/all", Name = "Orchards_GetAllZones")]
     [ProducesResponseType(typeof(ZoneMapListDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -94,16 +112,17 @@ public sealed class OrchardsController : ApiControllerBase
         [FromRoute] Guid orchardId,
         [FromQuery] Guid? zoneId = null,
         [FromQuery] Guid? varietyId = null,
-        [FromQuery] string? fruitType = null,
         [FromQuery] bool includeRowBreakdown = false,
+        [FromQuery] Guid? fruitTypeId = null,
         CancellationToken ct = default)
     {
         var query = new GetOrchardSpatialSummaryQuery(
             orchardId,
             zoneId,
             varietyId,
-            fruitType,
-            includeRowBreakdown);
+            includeRowBreakdown,
+            fruitTypeId,
+            HasObsoleteFruitTypeQuery: Request.Query.ContainsKey("fruitType"));
         var result = await Sender.Send(query, ct);
         return HandleResult(result);
     }
@@ -136,7 +155,7 @@ public sealed class OrchardsController : ApiControllerBase
         [FromBody] CreateZoneRequest request,
         CancellationToken ct)
     {
-        var command = new CreateZoneCommand(orchardId, request.ZoneCode, request.ZoneName, request.ZonePolygon);
+        var command = new CreateZoneCommand(orchardId, request.ZoneName, request.ZonePolygon);
         var result = await Sender.Send(command, ct);
         var location = result.IsSuccess ? $"/api/orchards/{orchardId}/zones/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);

@@ -734,9 +734,11 @@ public sealed class CareScheduleIntegrationTests
             var zoneZ1 = rowZ1.Zone!;
             zoneZ1Id = zoneZ1.Id;
 
-            var zoneZ2 = Zone.Create(seeded.OrchardId, "Z2", "South Zone", Square(106.5, 10.5, 106.7, 10.7));
+            var zoneZ2LegacyCode = "Z2";
+            var zoneZ2 = Zone.Create(seeded.OrchardId, "South Zone", Square(106.5, 10.5, 106.7, 10.7));
             zoneZ2Id = zoneZ2.Id;
-            var rowZ2 = PlantingRow.Create(zoneZ2.Id, "ROW-Z2", "Row Z2",
+            var rowZ2LegacyCode = "ROW-Z2";
+            var rowZ2 = PlantingRow.Create(zoneZ2.Id, "Row Z2",
                 GeometryFactory.CreateLineString([new Coordinate(106.52, 10.52), new Coordinate(106.68, 10.68)]));
             var posZ2 = PlantPosition.Create(rowZ2.Id, 1, GeometryFactory.CreatePoint(new Coordinate(106.55, 10.55)));
             var plantZ2 = Plant.Create(posZ2.Id, seeded.VarietyId, FixedAsOfDate.AddDays(-30), FixedAsOfDate).Value;
@@ -793,7 +795,9 @@ public sealed class CareScheduleIntegrationTests
                 new DateOnly(2026, 11, 24), cropSeason: seasonZ2, cropSeasonStage: activeZ2, targetPlantId: plantZ2.Id, targetPlant: plantZ2).Value;
 
             db.Zones.Add(zoneZ2);
+            db.Entry(zoneZ2).SetLegacyCatalogCode("ZoneCode", zoneZ2LegacyCode);
             db.PlantingRows.Add(rowZ2);
+            db.Entry(rowZ2).SetLegacyCatalogCode("RowCode", rowZ2LegacyCode);
             db.PlantPositions.Add(posZ2);
             db.Plants.Add(plantZ2);
             db.VarietyLifecycles.Add(lifecycle);
@@ -1671,13 +1675,23 @@ public sealed class CareScheduleIntegrationTests
     private static async Task SetDatabaseSnapshotIsolationAsync(string connectionString, bool enabled)
     {
         SqlConnection.ClearAllPools();
+        var ct = TestContext.CurrentContext.CancellationToken;
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        connectionString = new SqlConnectionStringBuilder(connectionString) { Pooling = false, ConnectRetryCount = 0 }.ConnectionString;
+#endif
         await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync();
+        await conn.OpenAsync(ct);
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await IntegrationTestSetup.VerifyDropDdlTargetAsync(conn, ct);
+#endif
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = enabled
-            ? "ALTER DATABASE [HQSCareDb_IntegrationTests] SET ALLOW_SNAPSHOT_ISOLATION ON;"
-            : "ALTER DATABASE [HQSCareDb_IntegrationTests] SET ALLOW_SNAPSHOT_ISOLATION OFF;";
-        await cmd.ExecuteNonQueryAsync();
+            ? "ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;"
+            : "ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION OFF;";
+        await cmd.ExecuteNonQueryAsync(ct);
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await IntegrationTestSetup.VerifyDropDdlTargetAsync(conn, ct);
+#endif
         SqlConnection.ClearAllPools();
     }
 
@@ -1777,8 +1791,10 @@ public sealed class CareScheduleIntegrationTests
         var zoneZ1 = plantZ1.PlantPosition!.PlantingRow!.Zone!;
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
-        var zoneZ2 = Zone.Create(seeded.OrchardId, $"Z2_{suffix}", "South Zone", Square(106.5, 10.5, 106.7, 10.7));
-        var rowZ2 = PlantingRow.Create(zoneZ2.Id, $"R2_{suffix}", "Row Z2",
+        var zoneZ2LegacyCode = ($"Z2_{suffix}").Trim().ToUpperInvariant();
+        var zoneZ2 = Zone.Create(seeded.OrchardId, "South Zone", Square(106.5, 10.5, 106.7, 10.7));
+        var rowZ2LegacyCode = ($"R2_{suffix}").Trim().ToUpperInvariant();
+        var rowZ2 = PlantingRow.Create(zoneZ2.Id, "Row Z2",
             GeometryFactory.CreateLineString([new Coordinate(106.52, 10.52), new Coordinate(106.68, 10.68)]));
         var posZ2 = PlantPosition.Create(rowZ2.Id, 1, GeometryFactory.CreatePoint(new Coordinate(106.55, 10.55)));
         var plantZ2 = Plant.Create(posZ2.Id, seeded.VarietyId, FixedAsOfDate.AddDays(-30), FixedAsOfDate).Value;
@@ -1798,7 +1814,9 @@ public sealed class CareScheduleIntegrationTests
         var actC1 = sStageC1.AddCareAction("Basal Dressing", CareActionRecurrence.OneTime, null, "Bud break").Value;
 
         db.Zones.Add(zoneZ2);
+        db.Entry(zoneZ2).SetLegacyCatalogCode("ZoneCode", zoneZ2LegacyCode);
         db.PlantingRows.Add(rowZ2);
+        db.Entry(rowZ2).SetLegacyCatalogCode("RowCode", rowZ2LegacyCode);
         db.PlantPositions.Add(posZ2);
         db.Plants.Add(plantZ2);
         db.VarietyLifecycles.Add(lifecycle);

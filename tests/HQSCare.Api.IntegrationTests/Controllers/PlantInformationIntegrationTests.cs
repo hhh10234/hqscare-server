@@ -5,6 +5,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -223,29 +226,29 @@ public sealed class PlantInformationIntegrationTests
     }
 
     [Test]
-    public async Task UpdateInformation_Roundtrip_GET17_PUT10_ReturnsCommittedRowVersionAndAllowsNextWrite()
+    public async Task UpdateInformation_Roundtrip_GET16_PUT10_ReturnsCommittedRowVersionAndAllowsNextWrite()
     {
         var owner = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
 
-        // 1. GET 17 fields
+        // 1. GET 16 fields
         var getResponse1 = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
         Assert.That(getResponse1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var getContent = await getResponse1.Content.ReadAsStringAsync();
         using var getDoc = JsonDocument.Parse(getContent);
         var getProps = getDoc.RootElement.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var expectedGet17 = new[]
+        var expectedGet16 = new[]
         {
-            "id", "rowVersion", "location", "varietyId", "varietyCode", "varietyName",
+            "id", "rowVersion", "location", "varietyId", "varietyName",
             "plantingDate", "lifecycleStatus", "isEnded", "statusEffectiveDate", "statusReason",
             "notes", "replacesPlantId", "statusHistory", "positionHistory", "positionHistoryCount", "linkedHistory"
         };
         Assert.Multiple(() =>
         {
-            Assert.That(getProps, Is.EquivalentTo(expectedGet17));
+            Assert.That(getProps, Is.EquivalentTo(expectedGet16));
             Assert.That(getDoc.RootElement.GetProperty("location").GetProperty("positionId").GetGuid(), Is.EqualTo(seeded.PositionId));
             Assert.That(getProps.Any(p => p.Contains("ip", StringComparison.OrdinalIgnoreCase)), Is.False, "GET response must not leak IP address.");
         });
@@ -846,10 +849,14 @@ public sealed class PlantInformationIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var newFruitType = FruitType.Create($"FT_CROSS_{Guid.NewGuid():N}"[..12], "Cross Fruit");
-            var newVariety = Variety.Create(newFruitType.Id, $"VR_CROSS_{Guid.NewGuid():N}"[..12], "Cross Variety");
+            var newFruitType = FruitType.Create("Cross Fruit");
+            var newVariety = Variety.Create(newFruitType.Id, "Cross Variety");
             db.FruitTypes.Add(newFruitType);
             db.Varieties.Add(newVariety);
+#if !NAME_KEY_DROP
+            db.Entry(newFruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_CROSS_{Guid.NewGuid():N}"[..12]);
+            db.Entry(newVariety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_CROSS_{Guid.NewGuid():N}"[..12]);
+#endif
             await db.SaveChangesAsync();
             newVarietyId = newVariety.Id;
         }
@@ -938,9 +945,12 @@ public sealed class PlantInformationIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var currentVariety = await db.Varieties.SingleAsync(v => v.Id == seeded.VarietyId);
-            var retiredVariety = Variety.Create(currentVariety.FruitTypeId, $"VR_RET_{Guid.NewGuid():N}"[..12], "Retired Variety");
+            var retiredVariety = Variety.Create(currentVariety.FruitTypeId, "Retired Variety");
             retiredVariety.Retire();
             db.Varieties.Add(retiredVariety);
+#if !NAME_KEY_DROP
+            db.Entry(retiredVariety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_RET_{Guid.NewGuid():N}"[..12]);
+#endif
             await db.SaveChangesAsync();
             retiredVarietyId = retiredVariety.Id;
         }

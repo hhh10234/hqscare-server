@@ -49,7 +49,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
     }
 
     [Test]
-    public void UT_SRC_017_SearchOrchardObjectsValidator_IsEmptyPositionAndFruitTypeBounds_ShouldValidate()
+    public void UT_SRC_017_SearchOrchardObjectsValidator_AloneOccupancyOrFruitTypeId_ShouldValidate()
     {
         var validator = new SearchOrchardObjectsQueryValidator();
 
@@ -59,35 +59,28 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var emptyPosFalse = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null, IsEmptyPosition: false));
         emptyPosFalse.ShouldNotHaveAnyValidationErrors();
 
-        var fruitValid = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitType: "DURIAN"));
-        fruitValid.ShouldNotHaveAnyValidationErrors();
+        var fruitIdOnly = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitTypeId: Guid.NewGuid()));
+        fruitIdOnly.ShouldNotHaveAnyValidationErrors();
 
-        var fruitBlankOnly = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitType: "   "));
-        fruitBlankOnly.ShouldHaveValidationErrorFor(q => q.SearchTerm)
+        var noCriteria = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null));
+        noCriteria.ShouldHaveValidationErrorFor(q => q.SearchTerm)
             .WithErrorCode(OrchardMapValidationCodes.SearchTermRequired);
 
-        var fruit50 = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitType: new string('A', 50)));
-        fruit50.ShouldNotHaveAnyValidationErrors();
-
-        var fruit50Padded = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitType: $"  {new string('A', 50)}  "));
-        fruit50Padded.ShouldNotHaveAnyValidationErrors();
-
-        var fruit51 = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitType: new string('A', 51)));
-        fruit51.ShouldHaveValidationErrorFor(q => q.FruitType)
-            .WithErrorCode(OrchardMapValidationCodes.FruitTypeTooLong);
+        var obsoleteKeyOnly = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, null, null, null, HasObsoleteFruitTypeQuery: true));
+        obsoleteKeyOnly.ShouldNotHaveAnyValidationErrors();
 
         var combined = validator.TestValidate(new SearchOrchardObjectsQuery(null, null, null, Guid.NewGuid(), null, null, IsEmptyPosition: true));
         combined.ShouldNotHaveAnyValidationErrors();
     }
 
     [Test]
-    public async Task UT_SRC_018_SearchOrchardObjectsHandler_IsEmptyPositionAndFruitTypeNormalization_ShouldForwardNormalizedCriteria()
+    public async Task UT_SRC_018_SearchOrchardObjectsHandler_IsEmptyPositionAndFruitTypeId_ShouldForwardCriteria()
     {
         var ownerId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
         var queries = new FakeOrchardMapQueries();
         queries.OrchardsByOwnerId[ownerId] =
-            new OrchardMapHeaderDto(orchardId, "ORC-01", "Orchard Alpha", OrchardStatus.Active, _mapBoundaryDto);
+            new OrchardMapHeaderDto(orchardId, "Orchard Alpha", OrchardStatus.Active, _mapBoundaryDto);
 
         var handler = CreateSearchHandler(queries, ownerId);
 
@@ -99,26 +92,18 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
             Assert.That(emptyPosResult.IsSuccess, Is.True);
             Assert.That(queries.LastSearchOrchardId, Is.EqualTo(orchardId));
             Assert.That(queries.LastSearchCriteria?.IsEmptyPosition, Is.True);
-            Assert.That(queries.LastSearchCriteria?.FruitType, Is.Null);
+            Assert.That(queries.LastSearchCriteria?.FruitTypeId, Is.Null);
         });
 
-        var fruitTrimResult = await handler.Handle(
-            new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitType: " durian "),
-            CancellationToken.None);
-        Assert.Multiple(() =>
-        {
-            Assert.That(fruitTrimResult.IsSuccess, Is.True);
-            Assert.That(queries.LastSearchCriteria?.FruitType, Is.EqualTo("DURIAN"));
-            Assert.That(queries.LastSearchCriteria?.IsEmptyPosition, Is.Null);
-        });
-
+        var fruitTypeId = Guid.NewGuid();
         var unknownFruitResult = await handler.Handle(
-            new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitType: "UNKNOWN_CODE"),
+            new SearchOrchardObjectsQuery(null, null, null, null, null, null, FruitTypeId: fruitTypeId),
             CancellationToken.None);
+        Assert.That(unknownFruitResult.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
-            Assert.That(unknownFruitResult.IsSuccess, Is.True);
-            Assert.That(queries.LastSearchCriteria?.FruitType, Is.EqualTo("UNKNOWN_CODE"));
+            Assert.That(queries.LastSearchCriteria?.FruitTypeId, Is.EqualTo(fruitTypeId));
+            Assert.That(queries.LastSearchCriteria?.IsEmptyPosition, Is.Null);
             Assert.That(unknownFruitResult.Value.HasBoundary, Is.True);
             Assert.That(unknownFruitResult.Value.Zones, Is.Empty);
             Assert.That(unknownFruitResult.Value.Rows, Is.Empty);
@@ -142,7 +127,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var handler = CreateSummaryHandler(queries, ownerId);
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(orchardId, null, null, null, false),
+            new GetOrchardSpatialSummaryQuery(orchardId, null, null, false),
             CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -168,7 +153,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var handler = CreateSummaryHandler(queries, ownerId);
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(foreignOrchardId, null, null, null, false),
+            new GetOrchardSpatialSummaryQuery(foreignOrchardId, null, null, false),
             CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -188,13 +173,14 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var orchardId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
+        var fruitTypeId = Guid.NewGuid();
 
         var unbounded = OrchardSpatialSummaryCalculator.BuildUnboundedSummary(
             orchardId,
             "Unbounded Orchard",
             zoneId,
             varietyId,
-            "MANGO");
+            fruitTypeId);
 
         var queries = new FakeOrchardQueries
         {
@@ -204,7 +190,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var handler = CreateSummaryHandler(queries, ownerId);
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(orchardId, zoneId, varietyId, " mango ", false),
+            new GetOrchardSpatialSummaryQuery(orchardId, zoneId, varietyId, false, fruitTypeId),
             CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -215,7 +201,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
             Assert.That(dto.HasSpatialData, Is.False);
             Assert.That(dto.FilterApplied.ZoneId, Is.EqualTo(zoneId));
             Assert.That(dto.FilterApplied.VarietyId, Is.EqualTo(varietyId));
-            Assert.That(dto.FilterApplied.FruitType, Is.EqualTo("MANGO"));
+            Assert.That(dto.FilterApplied.FruitTypeId, Is.EqualTo(fruitTypeId));
             Assert.That(dto.PhysicalMetrics.TotalZones, Is.Zero);
             Assert.That(dto.PhysicalMetrics.TotalPlantingRows, Is.Zero);
             Assert.That(dto.PhysicalMetrics.TotalTreePositions, Is.Zero);
@@ -262,14 +248,14 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
                 0,
                 new SpatialPlantsLifecycleBreakdownDto(
                     0, 0, 0, 0, 0,
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Dead),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Removed),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Ended))),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Dead),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Removed),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Ended))),
             [],
             [],
             [
-                new SpatialZoneBreakdownDto(z1, "ZN-01", "Zone 1", 0, 0, 0, 0, 0, OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(z1)),
-                new SpatialZoneBreakdownDto(z2, "ZN-02", "Zone 2", 0, 0, 0, 0, 0, OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(z2))
+                new SpatialZoneBreakdownDto(z1, "Zone 1", 0, 0, 0, 0, 0, OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(z1)),
+                new SpatialZoneBreakdownDto(z2, "Zone 2", 0, 0, 0, 0, 0, OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(z2))
             ],
             [],
             TotalZonesInScope: 2,
@@ -289,7 +275,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var handler = CreateSummaryHandler(queries, ownerId);
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(orchardId, null, null, null, false),
+            new GetOrchardSpatialSummaryQuery(orchardId, null, null, false),
             CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -311,6 +297,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var ownerId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
         var varietyAId = Guid.NewGuid();
+        var fruitTypeId = Guid.NewGuid();
         var pctA = OrchardSpatialSummaryCalculator.CalculatePercentage(4, 10);
         var occRate = OrchardSpatialSummaryCalculator.CalculatePercentage(10, 10);
 
@@ -325,28 +312,27 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
                 4,
                 new SpatialPlantsLifecycleBreakdownDto(
                     4, 0, 0, 0, 4,
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, null, PlantLifecycleStatus.Dead),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, null, PlantLifecycleStatus.Removed),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, null, PlantLifecycleStatus.Ended))),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, PlantLifecycleStatus.Dead),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, PlantLifecycleStatus.Removed),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, PlantLifecycleStatus.Ended))),
             [
                 new SpatialVarietyBreakdownDto(
                     varietyAId,
-                    "VR-A",
                     "Variety A",
-                    "DURIAN",
+                    fruitTypeId,
                     "Durian",
                     ActivePlantCount: 4,
                     PercentageOfActivePlants: pctA,
-                    OrchardSpatialSummaryCalculator.BuildVarietyLocateCriteria(null, varietyAId, "DURIAN"))
+                    OrchardSpatialSummaryCalculator.BuildVarietyLocateCriteria(null, varietyAId, fruitTypeId))
             ],
             [
                 new SpatialFruitTypeBreakdownDto(
-                    "DURIAN",
+                    fruitTypeId,
                     "Durian",
                     ActivePlantCount: 4,
                     PercentageOfActivePlants: pctA,
                     VarietyCount: 1,
-                    OrchardSpatialSummaryCalculator.BuildFruitTypeLocateCriteria(null, varietyAId, "DURIAN"))
+                    OrchardSpatialSummaryCalculator.BuildFruitTypeLocateCriteria(null, varietyAId, fruitTypeId))
             ],
             [],
             [],
@@ -367,7 +353,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var handler = CreateSummaryHandler(queries, ownerId);
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(orchardId, null, varietyAId, null, false),
+            new GetOrchardSpatialSummaryQuery(orchardId, null, varietyAId, false),
             CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -406,9 +392,9 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
                     RemovedCount: 1,
                     EndedCount: 1,
                     TotalHistoricalPlantsCount: 4,
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Dead),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Removed),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Ended))),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Dead),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Removed),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Ended))),
             [],
             [],
             [],
@@ -430,7 +416,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var handler = CreateSummaryHandler(queries, ownerId);
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(orchardId, null, null, null, false),
+            new GetOrchardSpatialSummaryQuery(orchardId, null, null, false),
             CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -474,9 +460,9 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
                 0,
                 new SpatialPlantsLifecycleBreakdownDto(
                     0, 0, 0, 0, 0,
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Dead),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Removed),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Ended))),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Dead),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Removed),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Ended))),
             [],
             [],
             [],
@@ -498,7 +484,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var handler = CreateSummaryHandler(queries, ownerId);
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(orchardId, null, null, null, false),
+            new GetOrchardSpatialSummaryQuery(orchardId, null, null, false),
             CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -517,20 +503,21 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var zoneId = Guid.NewGuid();
         var rowId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
+        var fruitTypeId = Guid.NewGuid();
 
         var zoneCriteria = OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(zoneId);
         var rowCriteria = OrchardSpatialSummaryCalculator.BuildRowLocateCriteria(zoneId, rowId);
         var emptyPosCriteria = OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(zoneId);
-        var varietyCriteria = OrchardSpatialSummaryCalculator.BuildVarietyLocateCriteria(zoneId, varietyId, "DURIAN");
-        var fruitCriteria = OrchardSpatialSummaryCalculator.BuildFruitTypeLocateCriteria(zoneId, varietyId, "DURIAN");
-        var lifecycleCriteria = OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(zoneId, varietyId, "DURIAN", PlantLifecycleStatus.Dead);
+        var varietyCriteria = OrchardSpatialSummaryCalculator.BuildVarietyLocateCriteria(zoneId, varietyId, fruitTypeId);
+        var fruitCriteria = OrchardSpatialSummaryCalculator.BuildFruitTypeLocateCriteria(zoneId, varietyId, fruitTypeId);
+        var lifecycleCriteria = OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(zoneId, varietyId, PlantLifecycleStatus.Dead, fruitTypeId);
 
         Assert.Multiple(() =>
         {
             Assert.That(zoneCriteria.ZoneId, Is.EqualTo(zoneId));
             Assert.That(zoneCriteria.RowId, Is.Null);
             Assert.That(zoneCriteria.VarietyId, Is.Null);
-            Assert.That(zoneCriteria.FruitType, Is.Null);
+            Assert.That(zoneCriteria.FruitTypeId, Is.Null);
             Assert.That(zoneCriteria.IsEmptyPosition, Is.Null);
             Assert.That(zoneCriteria.LifecycleStatuses, Is.Empty);
             Assert.That(zoneCriteria.ObjectTypes, Is.EqualTo(_zoneObjectTypes));
@@ -538,34 +525,34 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
             Assert.That(rowCriteria.ZoneId, Is.EqualTo(zoneId));
             Assert.That(rowCriteria.RowId, Is.EqualTo(rowId));
             Assert.That(rowCriteria.VarietyId, Is.Null);
-            Assert.That(rowCriteria.FruitType, Is.Null);
+            Assert.That(rowCriteria.FruitTypeId, Is.Null);
             Assert.That(rowCriteria.IsEmptyPosition, Is.Null);
             Assert.That(rowCriteria.LifecycleStatuses, Is.Empty);
             Assert.That(rowCriteria.ObjectTypes, Is.EqualTo(_rowObjectTypes));
 
             Assert.That(emptyPosCriteria.ZoneId, Is.EqualTo(zoneId));
             Assert.That(emptyPosCriteria.VarietyId, Is.Null);
-            Assert.That(emptyPosCriteria.FruitType, Is.Null);
+            Assert.That(emptyPosCriteria.FruitTypeId, Is.Null);
             Assert.That(emptyPosCriteria.IsEmptyPosition, Is.True);
             Assert.That(emptyPosCriteria.LifecycleStatuses, Is.Empty);
             Assert.That(emptyPosCriteria.ObjectTypes, Is.EqualTo(_positionObjectTypes));
 
             Assert.That(varietyCriteria.ZoneId, Is.EqualTo(zoneId));
             Assert.That(varietyCriteria.VarietyId, Is.EqualTo(varietyId));
-            Assert.That(varietyCriteria.FruitType, Is.EqualTo("DURIAN"));
+            Assert.That(varietyCriteria.FruitTypeId, Is.EqualTo(fruitTypeId));
             Assert.That(varietyCriteria.IsEmptyPosition, Is.Null);
             Assert.That(varietyCriteria.LifecycleStatuses, Is.EqualTo(_activeStatuses));
             Assert.That(varietyCriteria.ObjectTypes, Is.EqualTo(_plantObjectTypes));
 
             Assert.That(fruitCriteria.ZoneId, Is.EqualTo(zoneId));
             Assert.That(fruitCriteria.VarietyId, Is.EqualTo(varietyId));
-            Assert.That(fruitCriteria.FruitType, Is.EqualTo("DURIAN"));
+            Assert.That(fruitCriteria.FruitTypeId, Is.EqualTo(fruitTypeId));
             Assert.That(fruitCriteria.LifecycleStatuses, Is.EqualTo(_activeStatuses));
             Assert.That(fruitCriteria.ObjectTypes, Is.EqualTo(_plantObjectTypes));
 
             Assert.That(lifecycleCriteria.ZoneId, Is.EqualTo(zoneId));
             Assert.That(lifecycleCriteria.VarietyId, Is.EqualTo(varietyId));
-            Assert.That(lifecycleCriteria.FruitType, Is.EqualTo("DURIAN"));
+            Assert.That(lifecycleCriteria.FruitTypeId, Is.EqualTo(fruitTypeId));
             Assert.That(lifecycleCriteria.LifecycleStatuses, Is.EqualTo(_deadStatuses));
             Assert.That(lifecycleCriteria.ObjectTypes, Is.EqualTo(_plantObjectTypes));
         });
@@ -588,9 +575,9 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
                 50,
                 new SpatialPlantsLifecycleBreakdownDto(
                     50, 0, 0, 0, 50,
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Dead),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Removed),
-                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, null, PlantLifecycleStatus.Ended))),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Dead),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Removed),
+                    OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Ended))),
             [],
             [],
             [],
@@ -612,7 +599,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var handler = CreateSummaryHandler(queries, ownerId);
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(orchardId, null, null, null, IncludeRowBreakdown: false),
+            new GetOrchardSpatialSummaryQuery(orchardId, null, null, IncludeRowBreakdown: false),
             CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -625,43 +612,36 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         });
     }
 
-    [Test]
-    public void UT_SUM_010_GetSpatialSummary_FruitTypeNormalization_ShouldTrimUppercaseAndNullBlank()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task UT_SUM_010_GetSpatialSummary_ObsoleteKey_ShouldCheckOwnershipBeforeRejecting(bool ownsOrchard)
     {
+        var ownerId = Guid.NewGuid();
+        var orchardId = Guid.NewGuid();
+        var queries = new FakeOrchardQueries { OrchardBelongsToOwnerResult = ownsOrchard };
+
+        var result = await CreateSummaryHandler(queries, ownerId).Handle(
+            new GetOrchardSpatialSummaryQuery(orchardId, null, null, false, Guid.NewGuid(), HasObsoleteFruitTypeQuery: true),
+            CancellationToken.None);
+
         Assert.Multiple(() =>
         {
-            Assert.That(OrchardSpatialSummaryCalculator.NormalizeFruitType(" durian "), Is.EqualTo("DURIAN"));
-            Assert.That(OrchardSpatialSummaryCalculator.NormalizeFruitType("   "), Is.Null);
-            Assert.That(OrchardSpatialSummaryCalculator.NormalizeFruitType(string.Empty), Is.Null);
-            Assert.That(OrchardSpatialSummaryCalculator.NormalizeFruitType(null), Is.Null);
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(queries.OwnershipCheckCount, Is.EqualTo(1));
+            Assert.That(queries.SpatialSummaryCallCount, Is.Zero);
+            Assert.That(result.Error.Code, Is.EqualTo(ownsOrchard
+                ? ValidationErrorCodes.ValidationFailed
+                : MemberOrchardErrors.NotFound(orchardId).Code));
         });
     }
 
     [Test]
-    public void UT_SUM_011_GetSpatialSummaryValidator_GuidEmptyAllowedAndFruitTypeMax50Bounds_ShouldValidate()
+    public void UT_SUM_011_GetSpatialSummaryValidator_GuidEmptyAllowed_ShouldReachHandler()
     {
         var validator = new GetOrchardSpatialSummaryQueryValidator();
 
-        var emptyGuidsResult = validator.TestValidate(
-            new GetOrchardSpatialSummaryQuery(Guid.Empty, Guid.Empty, Guid.Empty, null, false));
-        emptyGuidsResult.ShouldNotHaveAnyValidationErrors();
-
-        var blankFruitResult = validator.TestValidate(
-            new GetOrchardSpatialSummaryQuery(Guid.NewGuid(), null, null, "   ", false));
-        blankFruitResult.ShouldNotHaveAnyValidationErrors();
-
-        var exact50Result = validator.TestValidate(
-            new GetOrchardSpatialSummaryQuery(Guid.NewGuid(), null, null, new string('A', 50), false));
-        exact50Result.ShouldNotHaveAnyValidationErrors();
-
-        var padded50Result = validator.TestValidate(
-            new GetOrchardSpatialSummaryQuery(Guid.NewGuid(), null, null, $"  {new string('A', 50)}  ", false));
-        padded50Result.ShouldNotHaveAnyValidationErrors();
-
-        var over51Result = validator.TestValidate(
-            new GetOrchardSpatialSummaryQuery(Guid.NewGuid(), null, null, new string('A', 51), false));
-        over51Result.ShouldHaveValidationErrorFor(q => q.FruitType)
-            .WithErrorCode(OrchardValidationCodes.FruitTypeTooLong);
+        validator.TestValidate(new GetOrchardSpatialSummaryQuery(Guid.Empty, Guid.Empty, Guid.Empty, false, Guid.Empty))
+            .ShouldNotHaveAnyValidationErrors();
     }
 
     [Test]
@@ -671,12 +651,13 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var orchardId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
+        var fruitTypeId = Guid.NewGuid();
 
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,
             SpatialSummaryResponse = Result.Success(
-                OrchardSpatialSummaryCalculator.BuildUnboundedSummary(orchardId, "Delegated Orchard", zoneId, varietyId, "DURIAN"))
+                OrchardSpatialSummaryCalculator.BuildUnboundedSummary(orchardId, "Delegated Orchard", zoneId, varietyId, fruitTypeId))
         };
         var handler = CreateSummaryHandler(queries, ownerId);
 
@@ -684,7 +665,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var token = cts.Token;
 
         var result = await handler.Handle(
-            new GetOrchardSpatialSummaryQuery(orchardId, zoneId, varietyId, "  durian  ", IncludeRowBreakdown: true),
+            new GetOrchardSpatialSummaryQuery(orchardId, zoneId, varietyId, IncludeRowBreakdown: true, FruitTypeId: fruitTypeId),
             token);
 
         Assert.Multiple(() =>
@@ -695,7 +676,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
             Assert.That(queries.SpatialSummaryCallCount, Is.EqualTo(1));
             Assert.That(queries.LastSpatialSummaryZoneId, Is.EqualTo(zoneId));
             Assert.That(queries.LastSpatialSummaryVarietyId, Is.EqualTo(varietyId));
-            Assert.That(queries.LastSpatialSummaryFruitType, Is.EqualTo("DURIAN"));
+            Assert.That(queries.LastSpatialSummaryFruitTypeId, Is.EqualTo(fruitTypeId));
             Assert.That(queries.LastSpatialSummaryIncludeRowBreakdown, Is.True);
             Assert.That(queries.LastSpatialSummaryCancellationToken, Is.EqualTo(token));
         });

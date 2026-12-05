@@ -64,7 +64,7 @@ public class CreateOrchardOwnerCommandTests
         var existingUser = User.Create("existing_user", "existing@hqscare.com", "hash", "Existing User");
         await _userRepository.AddAsync(existingUser);
 
-        var orchard = MemberOrchard.Create("ORCH-01", "Orchard 1", "Address 1");
+        var orchard = MemberOrchard.Create("Orchard 1", "Address 1");
         _orchardRepository.Orchards.Add(orchard);
 
         var command = new CreateOrchardOwnerCommand(
@@ -92,7 +92,7 @@ public class CreateOrchardOwnerCommandTests
         var existingUser = User.Create("user_one", "existing@hqscare.com", "hash", "Existing User");
         await _userRepository.AddAsync(existingUser);
 
-        var orchard = MemberOrchard.Create("ORCH-01", "Orchard 1", "Address 1");
+        var orchard = MemberOrchard.Create("Orchard 1", "Address 1");
         _orchardRepository.Orchards.Add(orchard);
 
         var command = new CreateOrchardOwnerCommand(

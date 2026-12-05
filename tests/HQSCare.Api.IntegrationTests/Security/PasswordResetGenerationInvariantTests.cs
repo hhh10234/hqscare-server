@@ -49,8 +49,12 @@ return 1";
     {
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(_connectionString);
 
-        await using var connection = new SqlConnection(_connectionString);
-        await connection.OpenAsync();
+        var ct = TestContext.CurrentContext.CancellationToken;
+        await using var connection = CreateDdlConnection();
+        await connection.OpenAsync(ct);
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await IntegrationTestSetup.VerifyDropDdlTargetAsync(connection, ct);
+#endif
 
         const string createTablesSql = @"
 IF OBJECT_ID('Test_PasswordResetJobs', 'U') IS NOT NULL DROP TABLE Test_PasswordResetJobs;
@@ -73,9 +77,12 @@ CREATE TABLE Test_PasswordResetJobs (
 );";
 
         await using var cmd = new SqlCommand(createTablesSql, connection);
-        await cmd.ExecuteNonQueryAsync();
+        await cmd.ExecuteNonQueryAsync(ct);
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await IntegrationTestSetup.VerifyDropDdlTargetAsync(connection, ct);
+#endif
 
-        _redisMultiplexer = await ConnectionMultiplexer.ConnectAsync("localhost:6379");
+        _redisMultiplexer = await ConnectionMultiplexer.ConnectAsync(CustomWebApplicationFactory.GetIntegrationRedisEndpoint());
         _redisDb = _redisMultiplexer.GetDatabase();
     }
 
@@ -84,13 +91,19 @@ CREATE TABLE Test_PasswordResetJobs (
     {
         try
         {
-            await using var connection = new SqlConnection(_connectionString);
+            await using var connection = CreateDdlConnection();
             await connection.OpenAsync();
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+            await IntegrationTestSetup.VerifyDropDdlTargetAsync(connection, CancellationToken.None);
+#endif
             const string dropTablesSql = @"
 IF OBJECT_ID('Test_PasswordResetJobs', 'U') IS NOT NULL DROP TABLE Test_PasswordResetJobs;
 IF OBJECT_ID('Test_PasswordResetCoordinations', 'U') IS NOT NULL DROP TABLE Test_PasswordResetCoordinations;";
             await using var cmd = new SqlCommand(dropTablesSql, connection);
             await cmd.ExecuteNonQueryAsync();
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+            await IntegrationTestSetup.VerifyDropDdlTargetAsync(connection, CancellationToken.None);
+#endif
         }
         catch
         {
@@ -102,6 +115,16 @@ IF OBJECT_ID('Test_PasswordResetCoordinations', 'U') IS NOT NULL DROP TABLE Test
             await _redisMultiplexer.CloseAsync();
             await _redisMultiplexer.DisposeAsync();
         }
+    }
+
+    private static SqlConnection CreateDdlConnection()
+    {
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        var connection = new SqlConnectionStringBuilder(_connectionString) { Pooling = false, ConnectRetryCount = 0 };
+        return new SqlConnection(connection.ConnectionString);
+#else
+        return new SqlConnection(_connectionString);
+#endif
     }
 
     private static string GetPendingKey(string prefix, Guid userId) => $"{prefix}pwreset:pending:{userId:N}";

@@ -65,11 +65,9 @@ public sealed class SliceU1SpatialApiUnitParityGapTests
         double[][][] coordinates)
     {
         var zoneId = Guid.Parse($"00000000-0000-0000-0000-{index.ToString("D12", CultureInfo.InvariantCulture)}");
-        var code = $"ZN-{index.ToString("D6", CultureInfo.InvariantCulture)}";
         return new ZoneDto(
             zoneId,
             orchardId,
-            code,
             zoneName,
             new GeoJsonPolygonDto("Polygon", coordinates),
             "AAAAAAAAB9E=");

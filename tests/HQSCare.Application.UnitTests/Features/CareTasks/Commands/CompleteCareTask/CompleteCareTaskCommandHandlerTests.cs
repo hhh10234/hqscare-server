@@ -54,11 +54,11 @@ public class CompleteCareTaskCommandHandlerTests
         _historyRepo = new FakeChangeHistoryRepository();
         _completionContext = new CareTaskPhotoCompletionContext();
 
-        _orchard = MemberOrchard.Create("VO-01", "Orchard Main", "Ben Tre");
+        _orchard = MemberOrchard.Create("Orchard Main", "Ben Tre");
         _orchard.AssignOwner(_ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
-        _zone = CreateZone(_orchard.Id, "Z01");
+        _zone = CreateZone(_orchard.Id);
         (_season, _stage) = CreateActiveSeason(_orchard.Id, _zone);
         _task = CreateInProgressTask(_orchard.Id, _season, _stage, _zone, CareTaskExecutionMethod.Worker);
         _careTaskRepo.Tasks.Add(_task);
@@ -151,11 +151,11 @@ public class CompleteCareTaskCommandHandlerTests
     [Test]
     public async Task Handle_WhenTaskBelongsToForeignOrchard_ShouldReturn404NotFoundWithoutCheckingAttachments()
     {
-        var foreignOrchard = MemberOrchard.Create("VO-99", "Foreign Orchard", "Long An");
+        var foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Long An");
         foreignOrchard.AssignOwner(Guid.NewGuid());
         _orchardRepo.Orchards.Add(foreignOrchard);
 
-        var foreignZone = CreateZone(foreignOrchard.Id, "ZF99");
+        var foreignZone = CreateZone(foreignOrchard.Id);
         var (foreignSeason, foreignStage) = CreateActiveSeason(foreignOrchard.Id, foreignZone);
         var foreignTask = CreateInProgressTask(foreignOrchard.Id, foreignSeason, foreignStage, foreignZone);
         _careTaskRepo.Tasks.Add(foreignTask);
@@ -538,7 +538,7 @@ public class CompleteCareTaskCommandHandlerTests
 
     #region Helpers & Test Doubles
 
-    private static Zone CreateZone(Guid orchardId, string code)
+    private static Zone CreateZone(Guid orchardId)
     {
         var polygon = _geometryFactory.CreatePolygon([
             new Coordinate(106.0, 10.0),
@@ -547,7 +547,7 @@ public class CompleteCareTaskCommandHandlerTests
             new Coordinate(106.0, 10.1),
             new Coordinate(106.0, 10.0)
         ]);
-        return Zone.Create(orchardId, code, "Zone 1", polygon);
+        return Zone.Create(orchardId, "Zone 1", polygon);
     }
 
     private static (CropSeason Season, CropSeasonStage Stage) CreateActiveSeason(Guid orchardId, Zone zone)

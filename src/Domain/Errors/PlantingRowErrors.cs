@@ -79,6 +79,15 @@ public static class PlantingRowErrors
         Error.Conflict("PlantingRow.RowCodeAlreadyExists", "A planting row with this row code already exists in the zone.");
 
     [ErrorMetadata(
+        Description = "The planting row name already exists within the zone.",
+        Conditions = "A create or rename conflicts with the normalized name of another planting row in the same zone under the enforced name key.",
+        Distinctions = "The same name in a different zone is allowed; this conflict is separate from legacy row code uniqueness.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NameAlreadyExists =
+        Error.Conflict("PlantingRow.NameAlreadyExists", "A planting row with this name already exists in this zone.");
+
+    [ErrorMetadata(
         Description = "Geodetic distance calculation failed.",
         Conditions = "Resource budget exhaustion, timeout, or solver failure during geodetic distance evaluation.",
         Distinctions = "Internal server failure during branch-and-bound computation per SPEC Section 6.",

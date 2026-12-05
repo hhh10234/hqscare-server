@@ -24,8 +24,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="HQSCare.Api.IntegrationTests" />
     <InternalsVisibleTo Include="HQSCare.ArchitectureTests" />
     <InternalsVisibleTo Include="HQSCare.Infrastructure.UnitTests" />
+    <InternalsVisibleTo Include="HQSCare.NameKeyEnforce" />
+    <InternalsVisibleTo Include="HQSCare.NameKeyDrop" />
   </ItemGroup>
 </Project>

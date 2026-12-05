@@ -42,9 +42,10 @@ internal static class HarvestGradeTestData
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var fruitType = FruitType.Create($"FT_{suffix}"[..10], $"Fruit {suffix}");
+        var fruitType = FruitType.Create($"Fruit {suffix}");
         db.FruitTypes.Add(fruitType);
-        var variety = Variety.Create(fruitType.Id, $"VR_{suffix}"[..10], $"Variety {suffix}");
+        db.Entry(fruitType).SetLegacyCatalogCode("Code", $"FT_{suffix}"[..10]);
+        var variety = Variety.Create(fruitType.Id, $"Variety {suffix}");
         if (!active)
         {
             var retireRes = variety.Retire();
@@ -52,6 +53,7 @@ internal static class HarvestGradeTestData
         }
 
         db.Varieties.Add(variety);
+        db.Entry(variety).SetLegacyCatalogCode("Code", $"VR_{suffix}"[..10]);
         await db.SaveChangesAsync();
         return variety.Id;
     }

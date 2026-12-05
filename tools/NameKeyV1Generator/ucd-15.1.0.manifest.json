@@ -1,0 +1,19 @@
+{
+  "contract": "NameKeyV1",
+  "unicodeVersion": "15.1.0",
+  "sources": {
+    "UnicodeData.txt": {
+      "url": "https://www.unicode.org/Public/15.1.0/ucd/UnicodeData.txt",
+      "sha256": "2FC713E6A31A87C4850A37FE2CAFFA4218180FADB5DE86B43A143DDB4581FB86"
+    },
+    "DerivedNormalizationProps.txt": {
+      "url": "https://www.unicode.org/Public/15.1.0/ucd/DerivedNormalizationProps.txt",
+      "sha256": "8875DCCEE2BC1A7C1FE568A3B502A9E78C9E0495AFD96B6568B4294D0ED1F7E1"
+    }
+  },
+  "oracle": {
+    "url": "https://www.unicode.org/Public/15.1.0/ucd/NormalizationTest.txt",
+    "sha256": "871238E37E3BE0696EC2BD0891119A041B052DA1A84485EDA05A5438724B223E"
+  },
+  "generatedSha256": "98FE99C3F13B59319A018BC98EC5B84E10D7043198F8F92884480BA73D10AFDB"
+}

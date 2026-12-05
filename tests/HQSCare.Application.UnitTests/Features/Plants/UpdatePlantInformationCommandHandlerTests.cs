@@ -38,7 +38,7 @@ public sealed class UpdatePlantInformationCommandHandlerTests
     {
         var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), _date, _today, "original").Value;
         typeof(Plant).GetProperty(nameof(Plant.RowVersion))!.SetValue(plant, Convert.FromBase64String(_version));
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard", "Address", ownerId: owner ?? _owner);
+        var orchard = MemberOrchard.Create("Orchard", "Address", ownerId: owner ?? _owner);
         if (inactive)
         {
             orchard.Deactivate("Suspended.");
@@ -204,7 +204,7 @@ public sealed class UpdatePlantInformationCommandHandlerTests
         var (_, replacement) = Plant.ReplacePlant(predecessor, Guid.NewGuid(), new DateOnly(2026, 10, 18), _today).Value;
         typeof(Plant).GetProperty(nameof(Plant.RowVersion))!.SetValue(replacement, Convert.FromBase64String(_version));
 
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard", "Address", ownerId: _owner);
+        var orchard = MemberOrchard.Create("Orchard", "Address", ownerId: _owner);
         _plants.Plants.Add(predecessor);
         _plants.Plants.Add(replacement);
         _orchards.OrchardsByPlantId[replacement.Id] = orchard;
@@ -257,7 +257,7 @@ public sealed class UpdatePlantInformationCommandHandlerTests
         typeof(Plant).GetProperty(nameof(Plant.ReplacesPlantId))!.SetValue(plant, predecessor.Id);
         typeof(Plant).GetProperty(nameof(Plant.RowVersion))!.SetValue(plant, Convert.FromBase64String(_version));
 
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard", "Address", ownerId: _owner);
+        var orchard = MemberOrchard.Create("Orchard", "Address", ownerId: _owner);
         _plants.Plants.Add(predecessor);
         _plants.Plants.Add(plant);
         _orchards.OrchardsByPlantId[plant.Id] = orchard;
@@ -276,7 +276,7 @@ public sealed class UpdatePlantInformationCommandHandlerTests
         typeof(Plant).GetProperty(nameof(Plant.ReplacesPlantId))!.SetValue(plant, activePredecessor.Id);
         typeof(Plant).GetProperty(nameof(Plant.RowVersion))!.SetValue(plant, Convert.FromBase64String(_version));
 
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard", "Address", ownerId: _owner);
+        var orchard = MemberOrchard.Create("Orchard", "Address", ownerId: _owner);
         _plants.Plants.Add(activePredecessor);
         _plants.Plants.Add(plant);
         _orchards.OrchardsByPlantId[plant.Id] = orchard;

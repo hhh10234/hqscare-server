@@ -5,6 +5,14 @@ namespace HQSCare.Application.Common.Validation;
 public static class CommonValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "The fruit type code filter is no longer supported. Use fruitTypeId instead.",
+        Conditions = "The obsolete fruit type query key is present on orchard search or spatial summary after ownership is verified.",
+        Distinctions = "Distinct from an invalid or unknown fruitTypeId.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string FruitTypeUnsupported = "Common.FruitType.Unsupported";
+
+    [ValidationCodeMetadata(
         Description = "Page is required.",
         Conditions = "The pagination object is null.",
         Distinctions = "Applied to query requests with a required pagination object.",

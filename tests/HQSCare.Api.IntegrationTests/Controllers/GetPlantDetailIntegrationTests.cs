@@ -272,18 +272,30 @@ public class GetPlantDetailIntegrationTests
             Assert.That(rowVersionBytes, Has.Length.EqualTo(8));
 
             var location = root.GetProperty("location");
-            Assert.That(location.GetProperty("positionId").GetGuid(), Is.EqualTo(seeded.PositionId));
-            Assert.That(location.GetProperty("rowCode").GetString(), Is.EqualTo("ROW-01"));
-            Assert.That(location.GetProperty("zoneCode").GetString(), Is.EqualTo("ZN-01"));
+            AssertSeededLocation(location, seeded);
             Assert.That(location.GetProperty("location").GetProperty("type").GetString(), Is.EqualTo("Point"));
 
             Assert.That(root.GetProperty("varietyId").GetGuid(), Is.EqualTo(seeded.VarietyId));
+            Assert.That(root.GetProperty("varietyName").GetString(), Is.EqualTo("Cam Sanh"));
+            Assert.That(root.TryGetProperty("varietyCode", out _), Is.False);
             Assert.That(root.GetProperty("lifecycleStatus").GetString(), Is.EqualTo("Active"));
             Assert.That(root.GetProperty("isEnded").GetBoolean(), Is.False);
             Assert.That(root.GetProperty("statusHistory").GetArrayLength(), Is.EqualTo(1));
             Assert.That(root.GetProperty("positionHistoryCount").GetInt32(), Is.EqualTo(1));
             Assert.That(root.GetProperty("linkedHistory").GetProperty("harvestHistoryAvailable").GetBoolean(), Is.False);
         });
+    }
+
+    private static void AssertSeededLocation(JsonElement location, SeededPlant seeded)
+    {
+        Assert.That(location.GetProperty("positionId").GetGuid(), Is.EqualTo(seeded.PositionId));
+        Assert.That(location.GetProperty("positionCode").GetInt32(), Is.EqualTo(1));
+        Assert.That(location.GetProperty("rowId").GetGuid(), Is.EqualTo(seeded.RowId));
+        Assert.That(location.GetProperty("rowName").GetString(), Is.EqualTo("Row 1"));
+        Assert.That(location.GetProperty("zoneId").GetGuid(), Is.EqualTo(seeded.ZoneId));
+        Assert.That(location.GetProperty("zoneName").GetString(), Is.EqualTo("Zone 1"));
+        Assert.That(location.TryGetProperty("rowCode", out _), Is.False);
+        Assert.That(location.TryGetProperty("zoneCode", out _), Is.False);
     }
 
     [Test]
@@ -345,7 +357,11 @@ public class GetPlantDetailIntegrationTests
             var positionHistory = root.GetProperty("positionHistory");
             Assert.That(positionHistory.GetArrayLength(), Is.EqualTo(2));
             Assert.That(positionHistory[0].GetProperty("plantId").GetGuid(), Is.EqualTo(newPlantId));
+            Assert.That(positionHistory[0].GetProperty("varietyId").GetGuid(), Is.EqualTo(newVarietyId));
             Assert.That(positionHistory[1].GetProperty("plantId").GetGuid(), Is.EqualTo(seeded.PlantId));
+            Assert.That(positionHistory[1].GetProperty("varietyId").GetGuid(), Is.EqualTo(seeded.VarietyId));
+            Assert.That(positionHistory[1].GetProperty("varietyName").GetString(), Is.EqualTo("Cam Sanh"));
+            Assert.That(positionHistory.EnumerateArray().Any(item => item.TryGetProperty("varietyCode", out _)), Is.False);
             Assert.That(root.GetProperty("positionHistoryCount").GetInt32(), Is.EqualTo(2));
         });
     }
@@ -494,11 +510,14 @@ public class GetPlantDetailIntegrationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(root.GetProperty("location").GetProperty("positionId").GetGuid(), Is.EqualTo(seeded.PositionId));
+            AssertSeededLocation(root.GetProperty("location"), seeded);
 
             var plants = root.GetProperty("plants");
             Assert.That(plants.GetArrayLength(), Is.EqualTo(1));
             Assert.That(plants[0].GetProperty("plantId").GetGuid(), Is.EqualTo(seeded.PlantId));
+            Assert.That(plants[0].GetProperty("varietyId").GetGuid(), Is.EqualTo(seeded.VarietyId));
+            Assert.That(plants[0].GetProperty("varietyName").GetString(), Is.EqualTo("Cam Sanh"));
+            Assert.That(plants[0].TryGetProperty("varietyCode", out _), Is.False);
             Assert.That(plants[0].GetProperty("lifecycleStatus").GetString(), Is.EqualTo("Removed"));
             Assert.That(root.GetProperty("plantCount").GetInt32(), Is.EqualTo(1));
         });

@@ -61,7 +61,7 @@ public class ChangePlantStatusCommandHandlerTests
         var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), _plantingDate, _vietnamToday).Value;
         typeof(Plant).GetProperty(nameof(Plant.RowVersion))!
             .SetValue(plant, Convert.FromBase64String(_rowVersion));
-        var orchard = MemberOrchard.Create("ORC-01", "Test Orchard", "Test Address", ownerId: orchardOwnerId ?? _ownerId);
+        var orchard = MemberOrchard.Create("Test Orchard", "Test Address", ownerId: orchardOwnerId ?? _ownerId);
         if (orchardInactive)
         {
             orchard.Deactivate("Cooperative suspended the orchard.");

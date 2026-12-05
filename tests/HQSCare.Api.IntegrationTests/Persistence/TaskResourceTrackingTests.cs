@@ -1,6 +1,8 @@
+using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Infrastructure.Persistence.Migrations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -55,7 +57,7 @@ public sealed class TaskResourceTrackingTests
         Assert.That(sStageResult.IsSuccess, Is.True, "Adding seasonal stage must succeed.");
         var sStage = sStageResult.Value;
 
-        var zone = Zone.Create(orchardId, "Z01", "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var seasonResult = CropSeason.Create(
             zone.Id,
@@ -174,37 +176,50 @@ public sealed class TaskResourceTrackingTests
     }
 
     [Test]
-    public void ModelSnapshot_ComparedToCurrentModel_ReportsOfflineDriftDetails()
+    public void ModelSnapshot_ComparedToCurrentModel_PreservesClientGeneratedResourceIdWithoutSchemaDrift()
     {
-        using var db = CreateModelOnlyDbContext();
+        using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOfflineModelOptions());
 
         var migrationsAssembly = db.GetService<IMigrationsAssembly>();
         var modelSnapshot = migrationsAssembly.ModelSnapshot;
         Assert.That(modelSnapshot, Is.Not.Null, "IMigrationsAssembly must provide ApplicationDbContextModelSnapshot.");
 
-        var snapshotModel = modelSnapshot!.Model;
+        var initializer = db.GetService<IModelRuntimeInitializer>();
+        var snapshotModel = initializer.Initialize(modelSnapshot!.Model, designTime: true);
         Assert.That(snapshotModel, Is.Not.Null, "ModelSnapshot must build a valid IModel.");
 
         var designTimeModel = db.GetService<IDesignTimeModel>().Model;
         Assert.That(designTimeModel, Is.Not.Null, "IDesignTimeModel must provide the current design-time IModel.");
 
-        // Check metadata on TaskResource.Id specifically between snapshot and current model
-        var snapshotTaskResource = snapshotModel.FindEntityType(typeof(TaskResource));
-        Assert.That(snapshotTaskResource, Is.Not.Null, "TaskResource must exist in ModelSnapshot.");
-        var snapshotId = snapshotTaskResource!.FindProperty(nameof(TaskResource.Id));
-        Assert.That(snapshotId, Is.Not.Null, "TaskResource.Id must exist in ModelSnapshot.");
+        // The pre-Expand migration is the original source of the OnAdd metadata.
+        var migrationId = migrationsAssembly.FindMigrationId(nameof(AddNotificationDeduplicationKey));
+        Assert.That(migrationId, Is.Not.Null, "The pre-Expand migration must be available.");
+        var historicalModel = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[migrationId!], db.Database.ProviderName!).TargetModel;
+        var historicalTaskResource = historicalModel.FindEntityType(typeof(TaskResource));
+        Assert.That(historicalTaskResource, Is.Not.Null, "TaskResource must exist in the pre-Expand migration model.");
+        var historicalId = historicalTaskResource!.FindProperty(nameof(TaskResource.Id));
+        Assert.That(historicalId, Is.Not.Null, "TaskResource.Id must exist in the pre-Expand migration model.");
 
         var currentTaskResource = designTimeModel.FindEntityType(typeof(TaskResource));
         Assert.That(currentTaskResource, Is.Not.Null, "TaskResource must exist in design-time model.");
         var currentId = currentTaskResource!.FindProperty(nameof(TaskResource.Id));
         Assert.That(currentId, Is.Not.Null, "TaskResource.Id must exist in design-time model.");
 
+        var snapshotTaskResource = snapshotModel.FindEntityType(typeof(TaskResource));
+        Assert.That(snapshotTaskResource, Is.Not.Null, "TaskResource must exist in ModelSnapshot.");
+        var snapshotId = snapshotTaskResource!.FindProperty(nameof(TaskResource.Id));
+        Assert.That(snapshotId, Is.Not.Null, "TaskResource.Id must exist in ModelSnapshot.");
+
+        TestContext.Out.WriteLine($"HISTORICAL_TASKRESOURCE_ID_VALUEGENERATED={historicalId!.ValueGenerated}");
         TestContext.Out.WriteLine($"SNAPSHOT_TASKRESOURCE_ID_VALUEGENERATED={snapshotId!.ValueGenerated}");
         TestContext.Out.WriteLine($"CURRENT_TASKRESOURCE_ID_VALUEGENERATED={currentId!.ValueGenerated}");
+        TestContext.Progress.WriteLine($"HISTORICAL_TASKRESOURCE_ID_VALUEGENERATED={historicalId!.ValueGenerated}");
         TestContext.Progress.WriteLine($"SNAPSHOT_TASKRESOURCE_ID_VALUEGENERATED={snapshotId!.ValueGenerated}");
         TestContext.Progress.WriteLine($"CURRENT_TASKRESOURCE_ID_VALUEGENERATED={currentId!.ValueGenerated}");
 
-        Assert.That(snapshotId.ValueGenerated, Is.EqualTo(ValueGenerated.OnAdd), "Historical ModelSnapshot has TaskResource.Id as ValueGenerated.OnAdd.");
+        Assert.That(historicalId.ValueGenerated, Is.EqualTo(ValueGenerated.OnAdd), "The pre-Expand migration model has TaskResource.Id as ValueGenerated.OnAdd.");
+        Assert.That(snapshotId.ValueGenerated, Is.EqualTo(ValueGenerated.Never), "ModelSnapshot must preserve the client-generated TaskResource.Id.");
         Assert.That(currentId.ValueGenerated, Is.EqualTo(ValueGenerated.Never), "Current design-time model has TaskResource.Id as ValueGenerated.Never.");
 
         // Query HasPendingModelChanges via DatabaseFacade extension
@@ -238,9 +253,7 @@ public sealed class TaskResourceTrackingTests
             }
         }
 
-        // Relational schema drift assertions:
-        // Physical SQL Server schema for GUID primary key (uniqueidentifier NOT NULL) has no IDENTITY or DEFAULT constraint in either configuration.
-        // Therefore, HasPendingModelChanges is false, and IMigrationsModelDiffer produces 0 migration operations.
+        // Client-generated IDs must stay consistent with the snapshot without introducing schema drift.
         Assert.That(hasPendingChanges, Is.False, "Relational schema has no pending changes because uniqueidentifier primary key has identical relational mapping.");
         Assert.That(hasDifferences, Is.False, "IMigrationsModelDiffer reports 0 relational schema differences between snapshot and design-time model.");
         Assert.That(operations, Is.Empty, "No migration operations are required because physical table column schema is unchanged.");

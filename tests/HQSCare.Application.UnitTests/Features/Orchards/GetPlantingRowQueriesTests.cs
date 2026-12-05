@@ -17,7 +17,6 @@ public class GetPlantingRowQueriesTests
         new(
             id,
             zoneId,
-            "ROW-01",
             "Hàng 1",
             new GeoJsonLineStringDto("LineString", [[105.72, 10.02], [105.74, 10.04]]),
             Convert.ToBase64String(new byte[8] { 1, 2, 3, 4, 5, 6, 7, 8 }));
@@ -218,7 +217,7 @@ public class GetPlantingRowQueriesTests
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Value.Id, Is.EqualTo(rowId));
-            Assert.That(result.Value.RowCode, Is.EqualTo("ROW-01"));
+            Assert.That(result.Value.RowName, Is.EqualTo(sampleRow.RowName));
         });
     }
 }

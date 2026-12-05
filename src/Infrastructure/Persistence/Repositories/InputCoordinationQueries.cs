@@ -45,13 +45,13 @@ internal sealed class InputCoordinationQueries(ApplicationDbContext context, ICu
         return Result.Success(await PageAsync(query, page, ct));
     }
     private Expression<Func<InputDemand, InputDemandDto>> DemandProjection => d =>
-        new InputDemandDto(d.Id, d.CampaignItemId, d.MemberOrchardId, d.MemberOrchard!.OrchardCode,
-            d.MemberOrchard.OrchardName, d.RequestedQuantity, d.AllocatedQuantity, d.RegistrationDate, InputCoordinationVersion.Create(d.Id, context.ChangeHistories.Count(a => a.EntityType == "InputDemand" && a.EntityId == d.Id), d.CreatedAt, d.ModifiedAt));
+        new InputDemandDto(d.Id, d.CampaignItemId, d.MemberOrchardId,
+            d.MemberOrchard!.OrchardName, d.RequestedQuantity, d.AllocatedQuantity, d.RegistrationDate, InputCoordinationVersion.Create(d.Id, context.ChangeHistories.Count(a => a.EntityType == "InputDemand" && a.EntityId == d.Id), d.CreatedAt, d.ModifiedAt));
     private static readonly Expression<Func<SupplierDelivery, SupplierDeliveryDto>> DeliveryProjection = d =>
         new SupplierDeliveryDto(d.Id, d.InputCampaignId, d.DeliveryReference, d.DeliveryDate, d.Note, d.SupplierDeliveryLines.Count);
     private Expression<Func<InputHandover, InputHandoverDto>> HandoverProjection => h =>
-        new InputHandoverDto(h.Id, h.InputCampaignId, h.MemberOrchardId, h.MemberOrchard!.OrchardCode,
-            h.MemberOrchard.OrchardName, h.HandoverCode, h.HandoverDate, h.Notes, h.Status,
+        new InputHandoverDto(h.Id, h.InputCampaignId, h.MemberOrchardId,
+            h.MemberOrchard!.OrchardName, h.HandoverCode, h.HandoverDate, h.Notes, h.Status,
             h.ConfirmedBy, h.ConfirmedAt, InputCoordinationVersion.Create(h.Id, context.ChangeHistories.Count(a => a.EntityType == "InputHandover" && a.EntityId == h.Id), h.CreatedAt, h.ModifiedAt), h.InputHandoverLines.Count);
 
     public async Task<Result<PaginatedList<CampaignSummaryDto>>> GetCampaignsAsync(InputCoordinationPage page, CancellationToken ct)
@@ -72,12 +72,12 @@ internal sealed class InputCoordinationQueries(ApplicationDbContext context, ICu
         if (!string.IsNullOrWhiteSpace(page.SearchTerm))
         {
             var term = page.SearchTerm.Trim();
-            query = query.Where(x => x.CampaignName.Contains(term));
+            query = query.Where(x => x.CampaignName.Contains(term) || x.CampaignCode.Contains(term));
         }
         return Result.Success(await PageAsync(query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
             .Select(x => new CampaignSummaryDto(x.Id, x.CampaignName, x.Mode, x.Status,
                 x.Status == InputCampaignStatus.Open && x.RegistrationDeadline < today ? InputCampaignStatus.RegistrationClosed : x.Status,
-                x.RegistrationDeadline, InputCoordinationVersion.Create(x.Id, context.ChangeHistories.Count(a => a.EntityType == "InputCampaign" && a.EntityId == x.Id), x.CreatedAt, x.ModifiedAt))), page, ct));
+                x.RegistrationDeadline, InputCoordinationVersion.Create(x.Id, context.ChangeHistories.Count(a => a.EntityType == "InputCampaign" && a.EntityId == x.Id), x.CreatedAt, x.ModifiedAt), x.CampaignCode, x.RegistrationStartDate, x.ExpectedDeliveryDate)), page, ct));
     }
     public async Task<Result<CampaignDetailDto>> GetCampaignAsync(Guid id, CancellationToken ct)
     {
@@ -85,7 +85,7 @@ internal sealed class InputCoordinationQueries(ApplicationDbContext context, ICu
         var detail = await VisibleCampaigns().Where(x => x.Id == id)
             .Select(x => new CampaignDetailDto(x.Id, x.CampaignName, x.Mode, x.Status,
                 x.Status == InputCampaignStatus.Open && x.RegistrationDeadline < today ? InputCampaignStatus.RegistrationClosed : x.Status,
-                x.RegistrationDeadline, x.SupplierArrangement, x.DeliveryWindowNote, x.Notes, InputCoordinationVersion.Create(x.Id, context.ChangeHistories.Count(a => a.EntityType == "InputCampaign" && a.EntityId == x.Id), x.CreatedAt, x.ModifiedAt), today)).FirstOrDefaultAsync(ct);
+                x.RegistrationDeadline, x.SupplierArrangement, x.DeliveryWindowNote, x.Notes, InputCoordinationVersion.Create(x.Id, context.ChangeHistories.Count(a => a.EntityType == "InputCampaign" && a.EntityId == x.Id), x.CreatedAt, x.ModifiedAt), today, x.CampaignCode, x.RegistrationStartDate, x.ExpectedDeliveryDate)).FirstOrDefaultAsync(ct);
         return detail is null ? Result.Failure<CampaignDetailDto>(InputCampaignErrors.NotFound(id)) : Result.Success(detail);
     }
     public async Task<Result<PaginatedList<CampaignItemDto>>> GetItemsAsync(Guid campaignId, InputCoordinationPage page, CancellationToken ct) =>
@@ -143,7 +143,9 @@ internal sealed class InputCoordinationQueries(ApplicationDbContext context, ICu
             query = query.Where(x => x.Id == page.CampaignItemId.Value);
         }
 
-        return await CampaignPageAsync(campaignId, page, query.OrderBy(x => x.Id).Select(x => new CampaignItemBalanceDto(
+        return await CampaignPageAsync(campaignId, page, query.OrderBy(x => x.Id).Select(SummaryProjection), ct);
+    }
+    internal static readonly Expression<Func<CampaignItem, CampaignItemBalanceDto>> SummaryProjection = x => new CampaignItemBalanceDto(
             x.Id, x.InputProduct!.ProductName, x.UnitId, x.Unit!.Name,
             x.InputDemands.Sum(d => (decimal?)d.RequestedQuantity) ?? 0m,
             x.InputDemands.Where(d => d.RequestedQuantity > 0m).Sum(d => d.AllocatedQuantity) ?? 0m, x.PurchasedQuantity,
@@ -151,8 +153,8 @@ internal sealed class InputCoordinationQueries(ApplicationDbContext context, ICu
             x.InputHandoverLines.Sum(h => (decimal?)h.HandoverQuantity) ?? 0m,
             x.InputHandoverLines.Where(h => h.InputHandover!.Status == HandoverStatus.Confirmed).Sum(h => h.ReceivedQuantity) ?? 0m,
             x.PurchasedQuantity - (x.InputDemands.Where(d => d.RequestedQuantity > 0m).Sum(d => d.AllocatedQuantity) ?? 0m),
-            (x.SupplierDeliveryLines.Sum(d => (decimal?)d.ReceivedQuantity) ?? 0m) - (x.InputHandoverLines.Sum(h => (decimal?)h.HandoverQuantity) ?? 0m))), ct);
-    }
+            (x.SupplierDeliveryLines.Sum(d => (decimal?)d.ReceivedQuantity) ?? 0m) - (x.InputHandoverLines.Sum(h => (decimal?)h.HandoverQuantity) ?? 0m));
+
     public async Task<Result<PaginatedList<SupplierDeliveryDto>>> GetDeliveriesAsync(Guid campaignId, InputCoordinationPage page, CancellationToken ct)
     {
         if (!IsRepresentative)

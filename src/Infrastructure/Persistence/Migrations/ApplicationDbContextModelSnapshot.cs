@@ -487,6 +487,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CHK_CareTasks_TargetScope", "([TargetScope] = 'Zone' AND [TargetZoneId] IS NOT NULL AND [TargetRowId] IS NULL AND [TargetPlantId] IS NULL) OR ([TargetScope] = 'Row' AND [TargetRowId] IS NOT NULL AND [TargetZoneId] IS NULL AND [TargetPlantId] IS NULL) OR ([TargetScope] = 'Plant' AND [TargetPlantId] IS NOT NULL AND [TargetZoneId] IS NULL AND [TargetRowId] IS NULL) OR ([TargetScope] = 'SpecificPlants' AND [TargetZoneId] IS NOT NULL AND [TargetRowId] IS NULL AND [TargetPlantId] IS NULL)");
 
+                            t.HasCheckConstraint("CK_CareTasks_CompletionRevision_NonNegative", "[CompletionRevision] >= 0 AND [CompletionRevision] <= 9007199254740991");
+
                             t.HasCheckConstraint("CK_CareTasks_CycleIntervalDays_Positive", "[CycleIntervalDays] IS NULL OR [CycleIntervalDays] > 0");
 
                             t.HasCheckConstraint("CK_CareTasks_ExecutionMethod", "[ExecutionMethod] IN ('Personal', 'Worker')");
@@ -498,8 +500,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_CareTasks_TaskType", "[TaskType] IN ('RoutineCare', 'Corrective')");
 
                             t.HasCheckConstraint("CK_CareTasks_TotalLaborCost_NonNegative", "[TotalLaborCost] IS NULL OR [TotalLaborCost] >= 0");
-
-                            t.HasCheckConstraint("CK_CareTasks_CompletionRevision_NonNegative", "[CompletionRevision] >= 0 AND [CompletionRevision] <= 9007199254740991");
                         });
                 });
 
@@ -1162,6 +1162,25 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.DailyStorageIngestionLedger", b =>
+                {
+                    b.Property<DateOnly>("DateUtc")
+                        .HasColumnType("date");
+
+                    b.Property<long>("IngestedBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("MaxDailyIngestionBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("DateUtc");
+
+                    b.ToTable("DailyStorageIngestionLedgers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DailyStorageIngestionLedgers_NonNegative", "[IngestedBytes] >= 0 AND [MaxDailyIngestionBytes] > 0");
+                        });
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.DeliveryLot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1445,6 +1464,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<byte[]>("NormalizedNameKey")
+                        .HasColumnType("varbinary(1683)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1624,6 +1646,12 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CampaignCode")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(35)");
+
                     b.Property<string>("CampaignName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1638,6 +1666,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<string>("DeliveryWindowNote")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateOnly?>("ExpectedDeliveryDate")
+                        .HasColumnType("date");
 
                     b.Property<int>("Mode")
                         .HasColumnType("int");
@@ -1655,6 +1686,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("RegistrationDeadline")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("RegistrationStartDate")
+                        .HasColumnType("date");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -1665,7 +1699,14 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("InputCampaigns", (string)null);
+                    b.HasIndex("CampaignCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_InputCampaigns_CampaignCode");
+
+                    b.ToTable("InputCampaigns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InputCampaigns_RegistrationPeriod", "[RegistrationStartDate] IS NULL OR [RegistrationStartDate] <= [RegistrationDeadline]");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.InputDemand", b =>
@@ -2226,6 +2267,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<byte[]>("NormalizedNameKey")
+                        .HasColumnType("varbinary(1683)");
+
                     b.Property<string>("OrchardCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -2746,6 +2790,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<byte[]>("NormalizedNameKey")
+                        .HasColumnType("varbinary(1683)");
+
                     b.Property<string>("RowCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -3247,6 +3294,45 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.StorageVolumeAccounting", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastObservedMetricTimestamp")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("LastPhysicalBytesObserved")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("LastTelemetryPolledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("MaxVolumeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("OutstandingWriterLiabilityBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<long>("TotalAllocatedBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StorageVolumeAccountings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StorageVolumeAccountings_NonNegative", "[TotalAllocatedBytes] >= 0 AND [OutstandingWriterLiabilityBytes] >= 0 AND [MaxVolumeBytes] > 0");
+
+                            t.HasCheckConstraint("CK_StorageVolumeAccountings_Singleton", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.SupplementaryRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3438,10 +3524,130 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.ToTable("SupplyRequestItems", (string)null);
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.TaskPhotoUploadReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("User");
+
+                    b.Property<Guid?>("AttachmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AttemptKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ChargeState")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CurrentUserOwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("FileSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int?>("InvitationGeneration")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("LeaseToken")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PayloadHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid?>("PurgeClaimToken")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("PurgeClaimedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("PurgeCompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ReferencedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("RequiresManualReconciliation")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTimeOffset>("ReservedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("ReservedBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("WorkerSessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttachmentId")
+                        .HasDatabaseName("IX_TaskPhotoUploadReservations_AttachmentId");
+
+                    b.HasIndex("TaskId", "AttemptKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TaskPhotoUploadReservations_TaskId_AttemptKey");
+
+                    b.HasIndex("TaskId", "Status")
+                        .HasDatabaseName("IX_TaskPhotoUploadReservations_TaskId_Status");
+
+                    b.HasIndex("TaskId", "ActorType", "CurrentUserOwnerId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TaskPhotoUploadReservations_TaskId_Owner_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL AND [WorkerSessionId] IS NULL");
+
+                    b.HasIndex("TaskId", "ActorType", "WorkerSessionId", "InvitationGeneration", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TaskPhotoUploadReservations_Worker_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL AND [WorkerSessionId] IS NOT NULL");
+
+                    b.ToTable("TaskPhotoUploadReservations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_ActorType", "[ActorType] IN ('User', 'WorkerToken', 'BackgroundJob')");
+
+                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_ChargeState", "[ChargeState] IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_FileSize", "[FileSize] IS NULL OR [FileSize] > 0");
+
+                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_ReservedBytes", "[ReservedBytes] > 0");
+
+                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_Status", "[Status] IN (0, 1, 2, 3, 4, 5, 6)");
+                        });
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.TaskResource", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal?>("ActualQuantityUsed")
@@ -3679,6 +3885,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<byte[]>("NormalizedNameKey")
+                        .HasColumnType("varbinary(1683)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -3801,6 +4010,403 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.ToTable("Workers", (string)null);
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerPhotoBinding", b =>
+                {
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CareTaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("InvitationGeneration")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("WorkerSessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("AttachmentId");
+
+                    b.HasIndex("WorkerId")
+                        .HasDatabaseName("IX_WorkerPhotoBindings_WorkerId");
+
+                    b.HasIndex("WorkerSessionId");
+
+                    b.HasIndex("CareTaskId", "WorkerSessionId", "InvitationGeneration")
+                        .HasDatabaseName("IX_WorkerPhotoBindings_Task_Session_Gen");
+
+                    b.ToTable("WorkerPhotoBindings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerPhotoBindings_InvitationGeneration", "[InvitationGeneration] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerPortalSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AdmissionReceiptId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("AttemptMode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("CanonicalName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CanonicalPhoneNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("CareTaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CareTaskWorkerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("IntentRedactedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("InvitationGeneration")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("IssuedKid")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("Jti")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("NotBeforeAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("OutcomeKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid?>("OutcomeTargetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("RestoreEpoch")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("RevocationReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid?>("WorkerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdmissionReceiptId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WorkerPortalSessions_AdmissionReceiptId")
+                        .HasFilter("[AdmissionReceiptId] IS NOT NULL");
+
+                    b.HasIndex("WorkerId");
+
+                    b.HasIndex("Purpose", "ExpiresAt")
+                        .HasDatabaseName("IX_WorkerPortalSessions_JoinIntentRedactionDue")
+                        .HasFilter("[IntentRedactedAt] IS NULL AND [CanonicalName] IS NOT NULL");
+
+                    b.HasIndex("CareTaskId", "InvitationGeneration", "State")
+                        .HasDatabaseName("IX_WorkerPortalSessions_Task_Gen_State");
+
+                    b.HasIndex("CareTaskId", "WorkerId", "Purpose", "State")
+                        .HasDatabaseName("IX_WorkerPortalSessions_Task_Worker_Purpose_State");
+
+                    b.ToTable("WorkerPortalSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerPortalSessions_AttemptMode", "[AttemptMode] IS NULL OR [AttemptMode] IN ('Join', 'ExplicitRejoin')");
+
+                            t.HasCheckConstraint("CK_WorkerPortalSessions_OutcomeKind", "[OutcomeKind] IS NULL OR [OutcomeKind] IN ('SessionCommitted', 'RecoveryPending')");
+
+                            t.HasCheckConstraint("CK_WorkerPortalSessions_Purpose", "[Purpose] IN ('WorkerJoin', 'WorkerRecovery', 'WorkerTask')");
+
+                            t.HasCheckConstraint("CK_WorkerPortalSessions_State", "[State] IN ('Active', 'Consumed', 'Revoked', 'Expired', 'Invalidated')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerRejoinAdmissionReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AdmissionReceiptId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<Guid>("BootstrapSessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CareTaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ConsumedRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("InvitationGeneration")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RestoreEpoch")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BootstrapSessionId")
+                        .HasDatabaseName("IX_WorkerRejoinAdmissionReservations_BootstrapSessionId");
+
+                    b.HasIndex("CareTaskId", "AdmissionReceiptId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WorkerRejoinAdmissionReservations_Task_Receipt");
+
+                    b.HasIndex("CareTaskId", "InvitationGeneration", "State", "ExpiresAt")
+                        .HasDatabaseName("IX_WorkerRejoinAdmissionReservations_Task_Gen_State_Exp");
+
+                    b.ToTable("WorkerRejoinAdmissionReservations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerRejoinAdmissionReservations_State", "[State] IN ('Reserved', 'Consumed', 'Expired', 'Invalidated')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerRejoinRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CareTaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("EffectiveTerminalAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("InvitationGeneration")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IssuedRecoveryKid")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset?>("PiiDeleteDueAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("PiiRedactedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RecoveryExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RecoveryJti")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RecoverySessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RedeemedSessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RequestedName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RequestedPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("RequesterBootstrapSid")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RestoreEpoch")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SeatClass")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid?>("SelectedWorkerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PiiDeleteDueAt")
+                        .HasDatabaseName("IX_WorkerRejoinRequests_PiiRedactionDue")
+                        .HasFilter("[PiiDeleteDueAt] IS NOT NULL AND [PiiRedactedAt] IS NULL");
+
+                    b.HasIndex("ReservationId");
+
+                    b.HasIndex("SelectedWorkerId");
+
+                    b.HasIndex("CareTaskId", "InvitationGeneration", "RequesterBootstrapSid")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WorkerRejoinRequests_Task_Gen_BootstrapSid");
+
+                    b.HasIndex("CareTaskId", "InvitationGeneration", "State", "CreatedAt", "Id")
+                        .HasDatabaseName("IX_WorkerRejoinRequests_ActiveQueue");
+
+                    b.ToTable("WorkerRejoinRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerRejoinRequests_SeatClass", "[SeatClass] IN ('Public', 'OwnerReserved')");
+
+                            t.HasCheckConstraint("CK_WorkerRejoinRequests_State", "[State] IN ('Pending', 'Approved', 'Denied', 'Redeemed', 'Expired', 'Invalidated')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerSecurityRoot", b =>
+                {
+                    b.Property<byte>("Id")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("DeploymentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("RestoreEpoch")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WorkerSecurityRoots", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = (byte)1,
+                            DeploymentId = "default",
+                            RestoreEpoch = "epoch-1",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerTaskSecurityState", b =>
+                {
+                    b.Property<Guid>("CareTaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("InvitationGeneration")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("RestoreEpoch")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("CareTaskId");
+
+                    b.ToTable("WorkerTaskSecurityStates", (string)null);
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.Zone", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3809,6 +4415,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("MemberOrchardId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("NormalizedNameKey")
+                        .HasColumnType("varbinary(1683)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -4180,6 +4789,57 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("TargetZone");
 
                     b.Navigation("VerifiedByUser");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionDataset", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
+                        .WithMany()
+                        .HasForeignKey("CareTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionProjectionHead", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
+                        .WithMany()
+                        .HasForeignKey("CareTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.CareTaskCompletionDataset", null)
+                        .WithMany()
+                        .HasForeignKey("CareTaskId", "ActiveDatasetId")
+                        .HasPrincipalKey("CareTaskId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionProjectionPhoto", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareTaskCompletionProjectionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("DatasetId", "RecordOrdinal")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionProjectionRecord", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareTaskCompletionDataset", null)
+                        .WithMany()
+                        .HasForeignKey("DatasetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionProjectionTextChunk", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareTaskCompletionProjectionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("DatasetId", "RecordOrdinal")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskPlant", b =>
@@ -5099,6 +5759,90 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("MemberOrchard");
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerPhotoBinding", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.Attachment", null)
+                        .WithOne()
+                        .HasForeignKey("HQSCare.Domain.Entities.WorkerPhotoBinding", "AttachmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
+                        .WithMany()
+                        .HasForeignKey("CareTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.WorkerPortalSession", null)
+                        .WithMany()
+                        .HasForeignKey("WorkerSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerPortalSession", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
+                        .WithMany()
+                        .HasForeignKey("CareTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerRejoinAdmissionReservation", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.WorkerPortalSession", null)
+                        .WithMany()
+                        .HasForeignKey("BootstrapSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
+                        .WithMany()
+                        .HasForeignKey("CareTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerRejoinRequest", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
+                        .WithMany()
+                        .HasForeignKey("CareTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.WorkerRejoinAdmissionReservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HQSCare.Domain.Entities.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("SelectedWorkerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerTaskSecurityState", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
+                        .WithMany()
+                        .HasForeignKey("CareTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.Zone", b =>
                 {
                     b.HasOne("HQSCare.Domain.Entities.MemberOrchard", "MemberOrchard")
@@ -5314,717 +6058,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("HQSCare.Domain.Entities.Zone", b =>
                 {
                     b.Navigation("PlantingRows");
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerPortalSession", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("AdmissionReceiptId")
-                        .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
-
-                    b.Property<string>("AttemptMode")
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<string>("CanonicalName")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("CanonicalPhoneNumber")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<Guid>("CareTaskId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid?>("CareTaskWorkerId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("ConsumedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset?>("IntentRedactedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("InvitationGeneration")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset>("IssuedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("IssuedKid")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<Guid>("Jti")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("NotBeforeAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("OutcomeKind")
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<Guid?>("OutcomeTargetId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Purpose")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<string>("RestoreEpoch")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<string>("RevocationReason")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTimeOffset?>("RevokedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<Guid?>("WorkerId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AdmissionReceiptId")
-                        .IsUnique()
-                        .HasDatabaseName("IX_WorkerPortalSessions_AdmissionReceiptId")
-                        .HasFilter("[AdmissionReceiptId] IS NOT NULL");
-
-                    b.HasIndex("WorkerId");
-
-                    b.HasIndex("Purpose", "ExpiresAt")
-                        .HasDatabaseName("IX_WorkerPortalSessions_JoinIntentRedactionDue")
-                        .HasFilter("[IntentRedactedAt] IS NULL AND [CanonicalName] IS NOT NULL");
-
-                    b.HasIndex("CareTaskId", "InvitationGeneration", "State")
-                        .HasDatabaseName("IX_WorkerPortalSessions_Task_Gen_State");
-
-                    b.HasIndex("CareTaskId", "WorkerId", "Purpose", "State")
-                        .HasDatabaseName("IX_WorkerPortalSessions_Task_Worker_Purpose_State");
-
-                    b.ToTable("WorkerPortalSessions", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_WorkerPortalSessions_AttemptMode", "[AttemptMode] IS NULL OR [AttemptMode] IN ('Join', 'ExplicitRejoin')");
-
-                            t.HasCheckConstraint("CK_WorkerPortalSessions_OutcomeKind", "[OutcomeKind] IS NULL OR [OutcomeKind] IN ('SessionCommitted', 'RecoveryPending')");
-
-                            t.HasCheckConstraint("CK_WorkerPortalSessions_Purpose", "[Purpose] IN ('WorkerJoin', 'WorkerRecovery', 'WorkerTask')");
-
-                            t.HasCheckConstraint("CK_WorkerPortalSessions_State", "[State] IN ('Active', 'Consumed', 'Revoked', 'Expired', 'Invalidated')");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerRejoinAdmissionReservation", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("AdmissionReceiptId")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
-
-                    b.Property<Guid>("BootstrapSessionId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("CareTaskId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid?>("ConsumedRequestId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid>("CreatedByUserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("InvitationGeneration")
-                        .HasColumnType("int");
-
-                    b.Property<string>("RestoreEpoch")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("BootstrapSessionId")
-                        .HasDatabaseName("IX_WorkerRejoinAdmissionReservations_BootstrapSessionId");
-
-                    b.HasIndex("CareTaskId", "AdmissionReceiptId")
-                        .IsUnique()
-                        .HasDatabaseName("IX_WorkerRejoinAdmissionReservations_Task_Receipt");
-
-                    b.HasIndex("CareTaskId", "InvitationGeneration", "State", "ExpiresAt")
-                        .HasDatabaseName("IX_WorkerRejoinAdmissionReservations_Task_Gen_State_Exp");
-
-                    b.ToTable("WorkerRejoinAdmissionReservations", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_WorkerRejoinAdmissionReservations_State", "[State] IN ('Reserved', 'Consumed', 'Expired', 'Invalidated')");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerRejoinRequest", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("CareTaskId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset?>("DecidedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("DecidedByUserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("EffectiveTerminalAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("InvitationGeneration")
-                        .HasColumnType("int");
-
-                    b.Property<string>("IssuedRecoveryKid")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<DateTimeOffset?>("PiiDeleteDueAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset?>("PiiRedactedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset>("RecoveryExpiresAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid>("RecoveryJti")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid?>("RecoverySessionId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid?>("RedeemedSessionId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("RequestedName")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("RequestedPhone")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<Guid>("RequesterBootstrapSid")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid?>("ReservationId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("RestoreEpoch")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<string>("SeatClass")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<Guid?>("SelectedWorkerId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PiiDeleteDueAt")
-                        .HasDatabaseName("IX_WorkerRejoinRequests_PiiRedactionDue")
-                        .HasFilter("[PiiDeleteDueAt] IS NOT NULL AND [PiiRedactedAt] IS NULL");
-
-                    b.HasIndex("ReservationId");
-
-                    b.HasIndex("SelectedWorkerId");
-
-                    b.HasIndex("CareTaskId", "InvitationGeneration", "RequesterBootstrapSid")
-                        .IsUnique()
-                        .HasDatabaseName("IX_WorkerRejoinRequests_Task_Gen_BootstrapSid");
-
-                    b.HasIndex("CareTaskId", "InvitationGeneration", "State", "CreatedAt", "Id")
-                        .HasDatabaseName("IX_WorkerRejoinRequests_ActiveQueue");
-
-                    b.ToTable("WorkerRejoinRequests", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_WorkerRejoinRequests_SeatClass", "[SeatClass] IN ('Public', 'OwnerReserved')");
-
-                            t.HasCheckConstraint("CK_WorkerRejoinRequests_State", "[State] IN ('Pending', 'Approved', 'Denied', 'Redeemed', 'Expired', 'Invalidated')");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerSecurityRoot", b =>
-                {
-                    b.Property<byte>("Id")
-                        .HasColumnType("tinyint");
-
-                    b.Property<string>("DeploymentId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<string>("RestoreEpoch")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("WorkerSecurityRoots");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = (byte)1,
-                            DeploymentId = "default",
-                            RestoreEpoch = "epoch-1",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerTaskSecurityState", b =>
-                {
-                    b.Property<Guid>("CareTaskId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<int>("InvitationGeneration")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("IsClosed")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("RestoreEpoch")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.HasKey("CareTaskId");
-
-                    b.ToTable("WorkerTaskSecurityStates");
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.DailyStorageIngestionLedger", b =>
-                {
-                    b.Property<DateOnly>("DateUtc")
-                        .HasColumnType("date");
-
-                    b.Property<long>("IngestedBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<long>("MaxDailyIngestionBytes")
-                        .HasColumnType("bigint");
-
-                    b.HasKey("DateUtc");
-
-                    b.ToTable("DailyStorageIngestionLedgers", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_DailyStorageIngestionLedgers_NonNegative", "[IngestedBytes] >= 0 AND [MaxDailyIngestionBytes] > 0");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.StorageVolumeAccounting", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("LastObservedMetricTimestamp")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<long?>("LastPhysicalBytesObserved")
-                        .HasColumnType("bigint");
-
-                    b.Property<DateTimeOffset?>("LastTelemetryPolledAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<long>("MaxVolumeBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<long>("OutstandingWriterLiabilityBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<long>("TotalAllocatedBytes")
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("StorageVolumeAccountings", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_StorageVolumeAccountings_NonNegative", "[TotalAllocatedBytes] >= 0 AND [OutstandingWriterLiabilityBytes] >= 0 AND [MaxVolumeBytes] > 0");
-
-                            t.HasCheckConstraint("CK_StorageVolumeAccountings_Singleton", "[Id] = 1");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.TaskPhotoUploadReservation", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("ActorType")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(20)")
-                        .HasDefaultValue("User");
-
-                    b.Property<Guid?>("AttachmentId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("AttemptKey")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<int>("ChargeState")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("CurrentUserOwnerId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<long?>("FileSize")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("IdempotencyKey")
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(64)");
-
-                    b.Property<int?>("InvitationGeneration")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("LeaseToken")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("PayloadHash")
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(64)");
-
-                    b.Property<Guid?>("PurgeClaimToken")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("PurgeClaimedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset?>("PurgeCompletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset?>("ReferencedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<bool>("RequiresManualReconciliation")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
-                    b.Property<DateTimeOffset>("ReservedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<long>("ReservedBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.Property<string>("StorageKey")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(500)");
-
-                    b.Property<Guid>("TaskId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid?>("WorkerSessionId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AttachmentId")
-                        .HasDatabaseName("IX_TaskPhotoUploadReservations_AttachmentId");
-
-                    b.HasIndex("TaskId", "Status")
-                        .HasDatabaseName("IX_TaskPhotoUploadReservations_TaskId_Status");
-
-                    b.HasIndex("TaskId", "AttemptKey")
-                        .IsUnique()
-                        .HasDatabaseName("UX_TaskPhotoUploadReservations_TaskId_AttemptKey");
-
-                    b.HasIndex("TaskId", "ActorType", "CurrentUserOwnerId", "IdempotencyKey")
-                        .IsUnique()
-                        .HasDatabaseName("UX_TaskPhotoUploadReservations_TaskId_Owner_IdempotencyKey")
-                        .HasFilter("[IdempotencyKey] IS NOT NULL AND [WorkerSessionId] IS NULL");
-
-                    b.HasIndex("TaskId", "ActorType", "WorkerSessionId", "InvitationGeneration", "IdempotencyKey")
-                        .IsUnique()
-                        .HasDatabaseName("UX_TaskPhotoUploadReservations_Worker_IdempotencyKey")
-                        .HasFilter("[IdempotencyKey] IS NOT NULL AND [WorkerSessionId] IS NOT NULL");
-
-                    b.ToTable("TaskPhotoUploadReservations", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_ActorType", "[ActorType] IN ('User', 'WorkerToken', 'BackgroundJob')");
-
-                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_ChargeState", "[ChargeState] IN (0, 1, 2)");
-
-                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_FileSize", "[FileSize] IS NULL OR [FileSize] > 0");
-
-                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_ReservedBytes", "[ReservedBytes] > 0");
-
-                            t.HasCheckConstraint("CK_TaskPhotoUploadReservations_Status", "[Status] IN (0, 1, 2, 3, 4, 5, 6)");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerPhotoBinding", b =>
-                {
-                    b.Property<Guid>("AttachmentId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("CareTaskId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("InvitationGeneration")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("WorkerId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("WorkerSessionId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("AttachmentId");
-
-                    b.HasIndex("WorkerId")
-                        .HasDatabaseName("IX_WorkerPhotoBindings_WorkerId");
-
-                    b.HasIndex("WorkerSessionId");
-
-                    b.HasIndex("CareTaskId", "WorkerSessionId", "InvitationGeneration")
-                        .HasDatabaseName("IX_WorkerPhotoBindings_Task_Session_Gen");
-
-                    b.ToTable("WorkerPhotoBindings", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_WorkerPhotoBindings_InvitationGeneration", "[InvitationGeneration] > 0");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerPhotoBinding", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.Attachment", null)
-                        .WithOne()
-                        .HasForeignKey("HQSCare.Domain.Entities.WorkerPhotoBinding", "AttachmentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
-                        .WithMany()
-                        .HasForeignKey("CareTaskId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.Worker", null)
-                        .WithMany()
-                        .HasForeignKey("WorkerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.WorkerPortalSession", null)
-                        .WithMany()
-                        .HasForeignKey("WorkerSessionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerPortalSession", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
-                        .WithMany()
-                        .HasForeignKey("CareTaskId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.Worker", null)
-                        .WithMany()
-                        .HasForeignKey("WorkerId")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerRejoinAdmissionReservation", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.WorkerPortalSession", null)
-                        .WithMany()
-                        .HasForeignKey("BootstrapSessionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
-                        .WithMany()
-                        .HasForeignKey("CareTaskId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerRejoinRequest", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
-                        .WithMany()
-                        .HasForeignKey("CareTaskId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.WorkerRejoinAdmissionReservation", null)
-                        .WithMany()
-                        .HasForeignKey("ReservationId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("HQSCare.Domain.Entities.Worker", null)
-                        .WithMany()
-                        .HasForeignKey("SelectedWorkerId")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.WorkerTaskSecurityState", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
-                        .WithMany()
-                        .HasForeignKey("CareTaskId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionDataset", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
-                        .WithMany()
-                        .HasForeignKey("CareTaskId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionProjectionHead", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.CareTask", null)
-                        .WithMany()
-                        .HasForeignKey("CareTaskId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.CareTaskCompletionDataset", null)
-                        .WithMany()
-                        .HasForeignKey("CareTaskId", "ActiveDatasetId")
-                        .HasPrincipalKey("CareTaskId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionProjectionPhoto", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.CareTaskCompletionProjectionRecord", null)
-                        .WithMany()
-                        .HasForeignKey("DatasetId", "RecordOrdinal")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionProjectionRecord", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.CareTaskCompletionDataset", null)
-                        .WithMany()
-                        .HasForeignKey("DatasetId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.CareTaskCompletionProjectionTextChunk", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.CareTaskCompletionProjectionRecord", null)
-                        .WithMany()
-                        .HasForeignKey("DatasetId", "RecordOrdinal")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -42,7 +42,7 @@ public sealed class SliceU1SpatialDomainParityGapTests
     [Test]
     public void UT_OBZ_002_MemberOrchard_UpdateBoundary_WithNull_OnActiveOrchard_ShouldClearBoundaryToNull()
     {
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         var initialBoundary = CreateRectPolygon(GeometryFactory4326, 105.70, 10.00, 105.80, 10.10);
         var setupResult = orchard.UpdateBoundary(initialBoundary);
 
@@ -62,7 +62,7 @@ public sealed class SliceU1SpatialDomainParityGapTests
     [Test]
     public void UT_OBZ_003_MemberOrchard_UpdateBoundary_WhenInactive_ShouldFailAndPreservePriorBoundary()
     {
-        var orchardWithBoundary = MemberOrchard.Create("VO-02", "Orchard Beta", "Ben Tre");
+        var orchardWithBoundary = MemberOrchard.Create("Orchard Beta", "Ben Tre");
         var priorBoundary = CreateRectPolygon(GeometryFactory4326, 105.70, 10.00, 105.80, 10.10);
         Assert.That(orchardWithBoundary.UpdateBoundary(priorBoundary).IsSuccess, Is.True);
         Assert.That(orchardWithBoundary.Deactivate("Seasonal audit").IsSuccess, Is.True);
@@ -70,7 +70,7 @@ public sealed class SliceU1SpatialDomainParityGapTests
         var candidateBoundary = CreateRectPolygon(GeometryFactory4326, 105.71, 10.01, 105.79, 10.09);
         var resultWithPrior = orchardWithBoundary.UpdateBoundary(candidateBoundary);
 
-        var orchardWithNullBoundary = MemberOrchard.Create("VO-03", "Orchard Gamma", "Ben Tre");
+        var orchardWithNullBoundary = MemberOrchard.Create("Orchard Gamma", "Ben Tre");
         Assert.That(orchardWithNullBoundary.Deactivate("Seasonal audit").IsSuccess, Is.True);
         var resultWithNull = orchardWithNullBoundary.UpdateBoundary(candidateBoundary);
 
@@ -92,7 +92,7 @@ public sealed class SliceU1SpatialDomainParityGapTests
     [Test]
     public void UT_OBZ_005_MemberOrchard_UpdateBoundary_WithBowtieOrEmptyPolygon_ShouldFailAndKeepBoundary()
     {
-        var orchard = MemberOrchard.Create("VO-04", "Orchard Delta", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Delta", "Ben Tre");
         var initialBoundary = CreateRectPolygon(GeometryFactory4326, 105.70, 10.00, 105.80, 10.10);
         Assert.That(orchard.UpdateBoundary(initialBoundary).IsSuccess, Is.True);
 
@@ -146,26 +146,20 @@ public sealed class SliceU1SpatialDomainParityGapTests
         var srid3857Poly = CreateRectPolygon(GeometryFactory3857, 105.72, 10.02, 105.75, 10.05);
         var bowtiePoly = CreateBowtiePolygon(GeometryFactory4326);
         var emptyPoly = GeometryFactory4326.CreatePolygon();
-        var tooLongCode = new string('Z', Zone.MaxZoneCodeLength + 1);
         var tooLongName = new string('N', Zone.MaxZoneNameLength + 1);
 
         Assert.Multiple(() =>
         {
-            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.Empty, "ZN-01", "Zone A", validPoly));
-            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, "ZN-01", "Zone A", srid3857Poly));
-            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, "ZN-01", "Zone A", bowtiePoly));
-            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, "ZN-01", "Zone A", emptyPoly));
-            Assert.Throws<ArgumentNullException>(() => Zone.Create(orchardId, "ZN-01", "Zone A", null!));
+            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.Empty, "Zone A", validPoly));
+            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, "Zone A", srid3857Poly));
+            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, "Zone A", bowtiePoly));
+            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, "Zone A", emptyPoly));
+            Assert.Throws<ArgumentNullException>(() => Zone.Create(orchardId, "Zone A", null!));
 
-            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, null!, "Zone A", validPoly));
-            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, string.Empty, "Zone A", validPoly));
-            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, "   ", "Zone A", validPoly));
-            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, tooLongCode, "Zone A", validPoly));
-
-            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, "ZN-01", null!, validPoly));
-            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, "ZN-01", string.Empty, validPoly));
-            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, "ZN-01", "   ", validPoly));
-            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, "ZN-01", tooLongName, validPoly));
+            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, null!, validPoly));
+            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, string.Empty, validPoly));
+            Assert.Catch<ArgumentException>(() => Zone.Create(orchardId, "   ", validPoly));
+            Assert.Throws<ArgumentException>(() => Zone.Create(orchardId, tooLongName, validPoly));
         });
     }
 
@@ -173,13 +167,13 @@ public sealed class SliceU1SpatialDomainParityGapTests
     public void UT_OBZ_010_Zone_UpdateDetailsAndUpdatePolygon_WhenCoveringPlantingRows_ShouldTrimNameAndUpdatePolygon()
     {
         var initialPoly = CreateRectPolygon(GeometryFactory4326, 105.70, 10.00, 105.76, 10.06);
-        var zone = Zone.Create(Guid.NewGuid(), "ZN-01", "Initial Block", initialPoly);
+        var zone = Zone.Create(Guid.NewGuid(), "Initial Block", initialPoly);
 
         var seededRowLine = CreateLine(
             GeometryFactory4326,
             new Coordinate(105.725, 10.02),
             new Coordinate(105.735, 10.02));
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", seededRowLine);
+        var row = PlantingRow.Create(zone.Id, "Row 1", seededRowLine);
         zone.AddPlantingRow(row);
 
         zone.UpdateDetails("  Updated Block  ");
@@ -189,7 +183,6 @@ public sealed class SliceU1SpatialDomainParityGapTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(zone.ZoneCode, Is.EqualTo("ZN-01"));
             Assert.That(zone.ZoneName, Is.EqualTo("Updated Block"));
             Assert.That(updateResult.IsSuccess, Is.True);
             Assert.That(updateResult.Error, Is.EqualTo(Error.None));
@@ -201,13 +194,13 @@ public sealed class SliceU1SpatialDomainParityGapTests
     public void UT_OBZ_011_Zone_UpdatePolygon_WithInvalidSridGeometryOrExcludedRow_ShouldFailAndPreservePolygon()
     {
         var originalPoly = CreateRectPolygon(GeometryFactory4326, 105.70, 10.00, 105.76, 10.06);
-        var zone = Zone.Create(Guid.NewGuid(), "ZN-01", "Block Alpha", originalPoly);
+        var zone = Zone.Create(Guid.NewGuid(), "Block Alpha", originalPoly);
 
         var rowLine = CreateLine(
             GeometryFactory4326,
             new Coordinate(105.73, 10.02),
             new Coordinate(105.73, 10.03));
-        zone.AddPlantingRow(PlantingRow.Create(zone.Id, "ROW-01", "Row 1", rowLine));
+        zone.AddPlantingRow(PlantingRow.Create(zone.Id, "Row 1", rowLine));
 
         var srid3857Poly = CreateRectPolygon(GeometryFactory3857, 105.70, 10.00, 105.76, 10.06);
         var bowtiePoly = CreateBowtiePolygon(GeometryFactory4326);
@@ -294,23 +287,20 @@ public sealed class SliceU1SpatialDomainParityGapTests
     }
 
     [Test]
-    public void UT_PLR_002_PlantingRow_Create_WithWhitespacePaddedExactMaxLengths_ShouldSucceedAndNormalize()
+    public void UT_PLR_002_PlantingRow_Create_WithWhitespacePaddedExactMaxNameLength_ShouldTrimName()
     {
         var zoneId = Guid.NewGuid();
         var line = CreateLine(
             GeometryFactory4326,
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04));
-        var paddedCode = $"  {new string('r', PlantingRow.MaxRowCodeLength)}  ";
         var paddedName = $"  {new string('N', PlantingRow.MaxRowNameLength)}  ";
 
-        var row = PlantingRow.Create(zoneId, paddedCode, paddedName, line);
+        var row = PlantingRow.Create(zoneId, paddedName, line);
 
         Assert.Multiple(() =>
         {
             Assert.That(row.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(row.RowCode, Has.Length.EqualTo(PlantingRow.MaxRowCodeLength));
-            Assert.That(row.RowCode, Is.EqualTo(new string('R', PlantingRow.MaxRowCodeLength)));
             Assert.That(row.RowName, Has.Length.EqualTo(PlantingRow.MaxRowNameLength));
             Assert.That(row.RowName, Is.EqualTo(new string('N', PlantingRow.MaxRowNameLength)));
             Assert.That(row.RowLineGeometry, Is.SameAs(line));
@@ -318,7 +308,7 @@ public sealed class SliceU1SpatialDomainParityGapTests
     }
 
     [Test]
-    public void UT_PLR_004_PlantingRow_UpdateDetailsAndUpdateGeometry_ShouldKeepRowCodeImmutable()
+    public void UT_PLR_004_PlantingRow_UpdateDetailsAndUpdateGeometry_ShouldKeepParentAndIdentity()
     {
         var initialLine = CreateLine(
             GeometryFactory4326,
@@ -330,14 +320,17 @@ public sealed class SliceU1SpatialDomainParityGapTests
             new Coordinate(105.73, 10.03),
             new Coordinate(105.74, 10.04));
 
-        var row = PlantingRow.Create(Guid.NewGuid(), "ROW-01", "Initial Row", initialLine);
+        var zoneId = Guid.NewGuid();
+        var row = PlantingRow.Create(zoneId, "Initial Row", initialLine);
+        var rowId = row.Id;
         row.UpdateDetails("  Updated Row Name  ");
         var geoResult = row.UpdateGeometry(updatedLine);
 
         Assert.Multiple(() =>
         {
             Assert.That(row.RowName, Is.EqualTo("Updated Row Name"));
-            Assert.That(row.RowCode, Is.EqualTo("ROW-01"));
+            Assert.That(row.Id, Is.EqualTo(rowId));
+            Assert.That(row.ZoneId, Is.EqualTo(zoneId));
             Assert.That(geoResult.IsSuccess, Is.True);
             Assert.That(geoResult.Error, Is.EqualTo(Error.None));
             Assert.That(row.RowLineGeometry, Is.SameAs(updatedLine));
@@ -351,7 +344,7 @@ public sealed class SliceU1SpatialDomainParityGapTests
             GeometryFactory4326,
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04));
-        var row = PlantingRow.Create(Guid.NewGuid(), "ROW-01", "Stable Row", originalLine);
+        var row = PlantingRow.Create(Guid.NewGuid(), "Stable Row", originalLine);
 
         var line3857 = CreateLine(
             GeometryFactory3857,

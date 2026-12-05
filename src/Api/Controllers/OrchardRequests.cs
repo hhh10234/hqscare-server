@@ -7,7 +7,6 @@ public sealed record ConfigureBoundaryRequest(
     string RowVersion);
 
 public sealed record CreateZoneRequest(
-    string? ZoneCode,
     string ZoneName,
     GeoJsonPolygonDto ZonePolygon);
 

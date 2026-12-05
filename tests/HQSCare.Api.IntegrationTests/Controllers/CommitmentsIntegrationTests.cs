@@ -4,6 +4,9 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -539,9 +542,9 @@ public class CommitmentsIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N");
         var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(new FixtureClock());
-        var orchard = MemberOrchard.Create($"CO-{suffix}", "Commitment Orchard", "Test Address");
+        var orchard = MemberOrchard.Create($"Commitment Orchard {suffix}", "Test Address");
         orchard.AssignOwner(owner);
-        var fruit = FruitType.Create($"CF-{suffix}", $"Commitment Fruit {suffix}");
+        var fruit = FruitType.Create($"Commitment Fruit {suffix}");
         var unit = Unit.Create($"CU-{suffix}", $"Commitment Unit {suffix}");
         var contract = OutputContract.Create($"CC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
         var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10)).Value;
@@ -552,6 +555,10 @@ public class CommitmentsIntegrationTests
         var active = OutputCommitment.Create(orchard.Id, first.Id, 10m, day, now, day).Value;
         var withdrawn = OutputCommitment.Create(orchard.Id, second.Id, 20m, day, now, day).Value;
         await db.AddRangeAsync(orchard, fruit, unit, contract, request, active, withdrawn);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"CO-{suffix}".Trim().ToUpperInvariant();
+        db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"CF-{suffix}");
+#endif
         await db.SaveChangesAsync();
         db.Entry(withdrawn).Property(c => c.DeletedAt).CurrentValue = now;
         await db.SaveChangesAsync();

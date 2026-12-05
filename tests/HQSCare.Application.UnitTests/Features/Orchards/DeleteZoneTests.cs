@@ -54,7 +54,7 @@ public class DeleteZoneTests
     public async Task Handler_WhenZoneNotFound_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -79,7 +79,7 @@ public class DeleteZoneTests
     public async Task Handler_WhenZoneHasAssociatedHistory_ShouldReturnCannotDeleteWithHistory()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -90,7 +90,7 @@ public class DeleteZoneTests
             new Coordinate(105.71, 10.03),
             new Coordinate(105.71, 10.01)
         };
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu 1", GeometryFactory.CreatePolygon(zoneCoords));
+        var zone = Zone.Create(orchard.Id, "Khu 1", GeometryFactory.CreatePolygon(zoneCoords));
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
@@ -116,7 +116,7 @@ public class DeleteZoneTests
     public async Task Handler_WhenValid_ShouldRemoveZoneAndRecordHistory()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -127,7 +127,7 @@ public class DeleteZoneTests
             new Coordinate(105.71, 10.03),
             new Coordinate(105.71, 10.01)
         };
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu 1", GeometryFactory.CreatePolygon(zoneCoords));
+        var zone = Zone.Create(orchard.Id, "Khu 1", GeometryFactory.CreatePolygon(zoneCoords));
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);

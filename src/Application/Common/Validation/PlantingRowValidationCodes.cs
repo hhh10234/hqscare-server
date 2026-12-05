@@ -61,6 +61,12 @@ public static class PlantingRowValidationCodes
     public const string RowNameTooLong = "PlantingRow.RowName.TooLong";
 
     [ValidationCodeMetadata(
+        Description = "Row name contains a disallowed Unicode character.",
+        Conditions = "The bound row name contains U+FFFE.",
+        Distinctions = "Malformed JSON is handled by model binding instead.")]
+    public const string RowNameInvalidUnicode = "PlantingRow.RowName.InvalidUnicode";
+
+    [ValidationCodeMetadata(
         Description = "Planting row line geometry is required.",
         Conditions = "Planting row line geometry payload is null or omitted.",
         Distinctions = "Field-level validation error for planting row line geometry.",

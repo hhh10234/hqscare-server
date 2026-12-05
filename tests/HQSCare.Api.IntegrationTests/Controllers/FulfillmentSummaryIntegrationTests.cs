@@ -4,6 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.Fulfillment.DTOs;
 using HQSCare.Domain.Constants;
@@ -210,7 +213,7 @@ public class FulfillmentSummaryIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N");
-        var fruit = FruitType.Create($"FS-{suffix}", $"Summary fruit {suffix}");
+        var fruit = FruitType.Create($"Summary fruit {suffix}");
         var unit = Unit.Create($"US-{suffix}", $"Summary unit {suffix}");
         var day = new DateOnly(2026, 11, 16);
         var created = OutputContract.Create($"CS-{suffix}", "Private Buyer", day, day.AddMonths(1));
@@ -219,6 +222,9 @@ public class FulfillmentSummaryIntegrationTests
         var added = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 10000m, day.AddDays(5));
         Assert.That(added.IsSuccess, Is.True);
         await db.AddRangeAsync(fruit, unit, contract);
+#if !NAME_KEY_DROP
+        db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FS-{suffix}");
+#endif
         await db.SaveChangesAsync();
         return (contract.Id, added.Value.Id, unit.Id, contract.RowVersion);
     }

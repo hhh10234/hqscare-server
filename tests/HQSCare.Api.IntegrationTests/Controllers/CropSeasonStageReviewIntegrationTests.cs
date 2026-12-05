@@ -8,6 +8,9 @@ using System.Text.Json.Serialization;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CareTasks.DTOs;
@@ -1499,13 +1502,13 @@ public sealed class CropSeasonStageReviewIntegrationTests
         var createdNewOrchard = orchard is null;
         if (orchard is null)
         {
-            orchard = MemberOrchard.Create($"ORC{suffix}", $"Orchard {suffix}", $"Loc {suffix}", ownerId: ownerId);
+            orchard = MemberOrchard.Create($"Orchard {suffix}", $"Loc {suffix}", ownerId: ownerId);
         }
 
-        var zone = Zone.Create(orchard.Id, $"ZN{suffix}", $"Zone {suffix}", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {suffix}");
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", $"Cam Sanh {suffix}");
-        var row = PlantingRow.Create(zone.Id, $"RW{suffix}", $"Row {suffix}",
+        var zone = Zone.Create(orchard.Id, $"Zone {suffix}", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        var fruitType = FruitType.Create($"Fruit {suffix}");
+        var variety = Variety.Create(fruitType.Id, $"Cam Sanh {suffix}");
+        var row = PlantingRow.Create(zone.Id, $"Row {suffix}",
             GeometryFactory.CreateLineString([new Coordinate(106.12, 10.12), new Coordinate(106.28, 10.28)]));
         var pos = PlantPosition.Create(row.Id, 1, GeometryFactory.CreatePoint(new Coordinate(106.15, 10.15)));
         var plant = Plant.Create(pos.Id, variety.Id, seasonStart.AddDays(-30), today).Value;
@@ -1552,12 +1555,18 @@ public sealed class CropSeasonStageReviewIntegrationTests
         if (createdNewOrchard)
         {
             db.MemberOrchards.Add(orchard);
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"ORC{suffix}".ToUpperInvariant();
+#endif
         }
 
-        db.Zones.Add(zone);
-        db.FruitTypes.Add(fruitType);
-        db.Varieties.Add(variety);
-        db.PlantingRows.Add(row);
+        await db.AddRangeAsync(zone, fruitType, variety, row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = $"ZN{suffix}".ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
+        db.Entry(row).Property<string>("RowCode").CurrentValue = $"RW{suffix}".ToUpperInvariant();
+#endif
         db.PlantPositions.Add(pos);
         db.Plants.Add(plant);
         db.VarietyLifecycles.Add(lifecycle);

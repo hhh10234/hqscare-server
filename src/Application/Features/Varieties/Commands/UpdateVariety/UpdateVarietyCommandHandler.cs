@@ -11,6 +11,9 @@ namespace HQSCare.Application.Features.Varieties.Commands.UpdateVariety;
 
 internal sealed class UpdateVarietyCommandHandler(
     IVarietyRepository repository,
+#if !NAME_KEY_DROP
+    IVarietyLegacyCodes legacyCodes,
+#endif
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     TimeProvider clock) : IRequestHandler<UpdateVarietyCommand, Result>
@@ -28,11 +31,16 @@ internal sealed class UpdateVarietyCommandHandler(
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
 
-        var match = await repository.GetByNameAsync(
+#if NAME_KEY_DROP
+        var match = await repository.FindConflictingNameAsync(
             variety.FruitTypeId, request.Name.Trim(), request.Id, cancellationToken);
+#else
+        var match = (await legacyCodes.FindByNameAsync(
+            variety.FruitTypeId, request.Name.Trim(), request.Id, cancellationToken))?.Name;
+#endif
         if (match is not null)
         {
-            return Result.Failure(VarietyErrors.NameAlreadyExists(match.Name, match.Code));
+            return Result.Failure(VarietyErrors.NameAlreadyExists(match));
         }
 
         var before = new { variety.Name, variety.Description };

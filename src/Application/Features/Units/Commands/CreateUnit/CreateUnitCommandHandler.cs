@@ -15,27 +15,39 @@ internal sealed class CreateUnitCommandHandler(
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     TimeProvider clock)
-    : IRequestHandler<CreateUnitCommand, Result<CreateUnitResponseDto>>
+    : IRequestHandler<CreateUnitCommand, Result<CreateUnitResponseDto>>,
+      IRequestHandler<CreateUnitByNameCommand, Result<CreateUnitResponseDto>>
 {
-    public async Task<Result<CreateUnitResponseDto>> Handle(
-        CreateUnitCommand request, CancellationToken cancellationToken)
+    public Task<Result<CreateUnitResponseDto>> Handle(
+        CreateUnitCommand request, CancellationToken cancellationToken) =>
+        CreateAsync(request.Name, request.Description, request.Code, cancellationToken);
+
+    public Task<Result<CreateUnitResponseDto>> Handle(
+        CreateUnitByNameCommand request, CancellationToken cancellationToken) =>
+        CreateAsync(request.Name, request.Description, suppliedCode: null, cancellationToken);
+
+    private async Task<Result<CreateUnitResponseDto>> CreateAsync(
+        string name, string? description, string? suppliedCode, CancellationToken cancellationToken)
     {
-        var code = HQSCare.Domain.Entities.Unit.NormalizeCode(request.Code);
-        var codeMatch = await repository.GetByCodeAsync(code, cancellationToken);
-        if (codeMatch is not null)
+        var code = HQSCare.Domain.Entities.Unit.NormalizeCode(suppliedCode ?? $"UNIT_{Guid.NewGuid():N}");
+        if (suppliedCode is not null)
         {
-            return Result.Failure<CreateUnitResponseDto>(
-                UnitErrors.CodeAlreadyExists(code, codeMatch.Name));
+            var codeMatch = await repository.GetByCodeAsync(code, cancellationToken);
+            if (codeMatch is not null)
+            {
+                return Result.Failure<CreateUnitResponseDto>(
+                    UnitErrors.CodeAlreadyExists(code, codeMatch.Name));
+            }
         }
 
-        var nameMatch = await repository.GetByNameAsync(request.Name.Trim(), ct: cancellationToken);
+        var nameMatch = await repository.GetByNameAsync(name.Trim(), ct: cancellationToken);
         if (nameMatch is not null)
         {
             return Result.Failure<CreateUnitResponseDto>(
-                UnitErrors.NameAlreadyExists(nameMatch.Name, nameMatch.Code));
+                UnitErrors.NameAlreadyExists(nameMatch.Name, suppliedCode is null ? null : nameMatch.Code));
         }
 
-        var unit = HQSCare.Domain.Entities.Unit.Create(code, request.Name, request.Description);
+        var unit = HQSCare.Domain.Entities.Unit.Create(code, name, description);
         var history = ChangeHistory.Create(
             entityType: nameof(HQSCare.Domain.Entities.Unit),
             entityId: unit.Id,
@@ -44,7 +56,10 @@ internal sealed class CreateUnitCommandHandler(
             oldValues: null,
             newValues: JsonSerializer.Serialize(new
             {
-                unit.Code, unit.Name, unit.Description, Status = unit.Status.ToString()
+                unit.Code,
+                unit.Name,
+                unit.Description,
+                Status = unit.Status.ToString()
             }),
             reason: null,
             changedBy: currentUser.Id,

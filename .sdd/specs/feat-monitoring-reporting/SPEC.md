@@ -47,6 +47,7 @@ Không thuộc phạm vi: TemporaryWorker, buyer/supplier portal, public/anonymo
 
 ### 3.3 UC-084 — Dashboard điều phối HTX
 
+- UC-084: mục vườn chưa công bố dùng ID và tên vườn; không dùng mã vườn làm nhãn phụ.
 - THE hệ thống SHALL hiển thị InputCampaign đang hoạt động với participation/purchase/allocation/handover; Requested/Allocated/Received quantities khác nhau không được thay thế nhau hoặc cộng quantity khác đơn vị.
 - THE hệ thống SHALL hiển thị OutputContract và deadline/fulfillment dựa trên AcceptedQuantity sau QC, không lấy commitment/delivered hoặc harvest yield thay accepted.
 - THE hệ thống SHALL hiển thị open SupplementaryRequest bù sản lượng ĐẦU RA; không nhầm thành yêu cầu vật tư.
@@ -121,6 +122,8 @@ Notification Unread → Read, mở lại Read không đổi ngược. SeasonProd
 - [ ] So sánh >=2 distinct season cùng Zone; thiếu/mixed/foreign IDs không trả partial data; harvest bao gồm QC rejected.
 - [ ] Snapshot material unknown khác known empty, không hồi tố WAC, không đếm trùng direct expense, tool separate, margin đúng và provisional rõ.
 - [ ] Notification paging/filter/ownership/idempotent mark read và target unavailable/unauthorized/unknown type không lộ dữ liệu.
+
+- [ ] **B6 — chưa nghiệm thu:** So JSON overview/drilldown và schema; mã thử của vườn không xuất hiện trong nhãn phụ, quyền HTX và bounded paging giữ nguyên.
 - [ ] Preview không ghi; publish có harvest và actor đúng; duplicate/concurrent requests chỉ một snapshot; correction/rename grade không thay snapshot công bố.
 - [ ] Integration test exercise SQL thật/HTTP và failure/concurrency branches, không chỉ mock/seed happy-path; producer limits báo đúng.
 - [ ] Build 0 warning/error, toàn suite PASS gồm ArchitectureTests; đo business coverage >=80%; OpenAPI regenerate và changelog đồng bộ.
@@ -156,7 +159,7 @@ Các route dưới đây là endpoint MỚI; không sửa shape endpoint cũ. T�
 | GET `/api/dashboards/orchard-operational` | Owner | 200 bounded overview, count, active stages/current-season metrics; owner không có orchard trả 404 |
 | GET `/api/dashboards/orchard-operational/indicators/{indicator}` | Owner | 200 paginated safe records cho TodayWork/UpcomingWork/OverdueWork/DueCare/OverdueCare/PendingVerification/UnresolvedFindings/InventoryShortages/ActiveSeasons; indicator không hợp lệ 400 |
 | GET `/api/dashboards/cooperative-coordination` | HTX | 200 bounded shared overview |
-| GET `/api/dashboards/cooperative-coordination/indicators/{indicator}` | HTX | 200 paginated safe records cho ActiveCampaigns/OutputContracts/OpenSupplementaryRequests/PublishedSummaries/UnpublishedOrchards |
+| GET `/api/dashboards/cooperative-coordination/indicators/{indicator}` | HTX | 200 paginated safe records cho ActiveCampaigns/OutputContracts/OpenSupplementaryRequests/PublishedSummaries/UnpublishedOrchards. Riêng `UnpublishedOrchards`: overview vắng `orchardCode`; drilldown giữ `id` và `title` theo tên, không cho mã vườn xuất hiện trong `subtitle`. Không bỏ subtitle của indicator khác. |
 | GET `/api/dashboards/records/{recordType}/{recordId}` | Owner/HTX | 200 safe typed record detail theo whitelist, role/scope riêng; unknown type 400, missing/out-of-scope 404 |
 | GET `/api/zones/{zoneId}/crop-seasons/compare` | Owner | 200 per-season metrics theo seasonIds; mixed zone/foreign/missing season 404, không partial response |
 | GET `/api/notifications` | Owner/HTX | 200 paginated history, optional isRead filter |

@@ -45,7 +45,7 @@ public class RecordTaskLaborCostCommandHandlerTests
         _clientIpProvider = new FakeClientIpProvider("192.168.1.100");
         _clock = new FakeTimeProvider(FixedClockNow);
 
-        _orchard = MemberOrchard.Create("VO-INV-01", "Main Orchard", "Ben Tre", ownerId: _owner);
+        _orchard = MemberOrchard.Create("Main Orchard", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(_orchard);
 
         _task = CreateTask(_orchard.Id, CareTaskStatus.Completed);
@@ -69,7 +69,7 @@ public class RecordTaskLaborCostCommandHandlerTests
             new Coordinate(106, 10.1),
             new Coordinate(106, 10)
         ]);
-        var zone = Zone.Create(orchardId, $"Z_{Guid.NewGuid():N}"[..10], "Task Zone", polygon);
+        var zone = Zone.Create(orchardId, "Task Zone", polygon);
         var findingRes = Finding.Create(
             orchardId,
             FixedDay,
@@ -176,7 +176,7 @@ public class RecordTaskLaborCostCommandHandlerTests
     public async Task Handle_OrchardOfAnotherOwner_ReturnsOrchardNotFound()
     {
         var foreignOwner = Guid.NewGuid();
-        var otherOrchard = MemberOrchard.Create("VO-INV-02", "Other Orchard", "Tien Giang", ownerId: foreignOwner);
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Tien Giang", ownerId: foreignOwner);
         _orchards.Orchards.Add(otherOrchard);
         var command = CreateCommand(orchardId: otherOrchard.Id);
 
@@ -210,7 +210,7 @@ public class RecordTaskLaborCostCommandHandlerTests
     [Test]
     public async Task Handle_TaskOfAnotherOrchard_ReturnsTaskNotFound()
     {
-        var secondOrchard = MemberOrchard.Create("VO-INV-02", "Second Orchard", "Dong Thap", ownerId: _owner);
+        var secondOrchard = MemberOrchard.Create("Second Orchard", "Dong Thap", ownerId: _owner);
         _orchards.Orchards.Add(secondOrchard);
         var taskInSecondOrchard = CreateTask(secondOrchard.Id, CareTaskStatus.Completed);
         _tasks.Tasks.Add(taskInSecondOrchard);

@@ -8,7 +8,13 @@ internal sealed class DeliveryLotConfiguration : IEntityTypeConfiguration<Delive
 {
     public void Configure(EntityTypeBuilder<DeliveryLot> builder)
     {
-        builder.ToTable("DeliveryLots");
+        builder.ToTable("DeliveryLots", table =>
+        {
+            table.HasCheckConstraint("CK_DeliveryLots_Status", "[Status] IN (1,2,3)");
+            // GBR-125: cancellation metadata exists exactly when the lot is cancelled.
+            table.HasCheckConstraint("CK_DeliveryLots_Cancellation",
+                "([Status] = 3 AND [CancellationReason] IS NOT NULL AND [CancelledAt] IS NOT NULL) OR ([Status] <> 3 AND [CancellationReason] IS NULL AND [CancelledAt] IS NULL)");
+        });
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.RowVersion).IsRowVersion();
@@ -58,6 +64,14 @@ internal sealed class DeliveryLotConfiguration : IEntityTypeConfiguration<Delive
         builder.Property(x => x.InspectedAt);
 
         builder.Property(x => x.InspectedBy);
+
+        builder.Property(x => x.DeliveryTripReference)
+            .HasMaxLength(DeliveryLot.MaxDeliveryTripReferenceLength);
+
+        builder.Property(x => x.CancellationReason)
+            .HasMaxLength(DeliveryLot.MaxCancellationReasonLength);
+
+        builder.Property(x => x.CancelledAt);
 
         builder.HasOne(x => x.MemberOrchard)
             .WithMany()

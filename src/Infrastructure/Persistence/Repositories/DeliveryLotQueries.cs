@@ -17,7 +17,7 @@ internal sealed class DeliveryLotQueries(ApplicationDbContext db) : IDeliveryLot
             .Select(l => new DeliveryLotDetailDto(l.Id, l.LotCode, l.MemberOrchardId, l.SupplyRequestItemId, l.CropSeasonId,
                 l.ZoneId, l.HarvestRecordId, l.SupplementaryRequestId, l.DeliveryDate, l.DeliveredQuantity, l.DeliveryInformation,
                 l.DeliveredAt, l.Status, l.AcceptedQuantity, l.RejectedQuantity, l.QualityResult, l.Grade, l.RejectionReason,
-                l.InspectedAt, l.InspectedBy, l.RowVersion)).ToListAsync(ct);
+                l.InspectedAt, l.InspectedBy, l.DeliveryTripReference, l.CancellationReason, l.CancelledAt, l.RowVersion)).ToListAsync(ct);
         return new HQSCare.Application.Common.Models.PaginatedList<DeliveryLotDetailDto>(items, count, pageNumber, pageSize);
     }
 
@@ -26,5 +26,5 @@ internal sealed class DeliveryLotQueries(ApplicationDbContext db) : IDeliveryLot
             .Select(l => new DeliveryLotDetailDto(l.Id, l.LotCode, l.MemberOrchardId, l.SupplyRequestItemId, l.CropSeasonId,
                 l.ZoneId, l.HarvestRecordId, l.SupplementaryRequestId, l.DeliveryDate, l.DeliveredQuantity, l.DeliveryInformation,
                 l.DeliveredAt, l.Status, l.AcceptedQuantity, l.RejectedQuantity, l.QualityResult, l.Grade, l.RejectionReason,
-                l.InspectedAt, l.InspectedBy, l.RowVersion)).SingleOrDefaultAsync(ct);
+                l.InspectedAt, l.InspectedBy, l.DeliveryTripReference, l.CancellationReason, l.CancelledAt, l.RowVersion)).SingleOrDefaultAsync(ct);
 }

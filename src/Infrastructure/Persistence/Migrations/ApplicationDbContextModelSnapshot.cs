@@ -1190,6 +1190,13 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1213,6 +1220,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("DeliveryTripReference")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("Grade")
                         .HasMaxLength(100)
@@ -1296,7 +1307,12 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("ZoneId")
                         .HasDatabaseName("IX_DeliveryLots_ZoneId");
 
-                    b.ToTable("DeliveryLots", (string)null);
+                    b.ToTable("DeliveryLots", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DeliveryLots_Cancellation", "([Status] = 3 AND [CancellationReason] IS NOT NULL AND [CancelledAt] IS NOT NULL) OR ([Status] <> 3 AND [CancellationReason] IS NULL AND [CancelledAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_DeliveryLots_Status", "[Status] IN (1,2,3)");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.ExpectedCare", b =>
@@ -4548,9 +4564,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Fe02NotificationJobs", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Fe02NotificationJobs_Detail", "([EventKind] = 'SupplyRequestChanged' AND [Detail] IS NOT NULL) OR ([EventKind] <> 'SupplyRequestChanged' AND [Detail] IS NULL)");
+                            t.HasCheckConstraint("CK_Fe02NotificationJobs_Detail", "([EventKind] IN ('SupplyRequestChanged','DeliveryChanged') AND [Detail] IS NOT NULL) OR ([EventKind] NOT IN ('SupplyRequestChanged','DeliveryChanged') AND [Detail] IS NULL)");
 
-                            t.HasCheckConstraint("CK_Fe02NotificationJobs_EventKind", "[EventKind] IN ('SupplyRequestPublished','DeliveryRecorded','OutputContractEnded','SupplyRequestChanged')");
+                            t.HasCheckConstraint("CK_Fe02NotificationJobs_EventKind", "[EventKind] IN ('SupplyRequestPublished','DeliveryRecorded','OutputContractEnded','SupplyRequestChanged','DeliveryChanged')");
 
                             t.HasCheckConstraint("CK_Fe02NotificationJobs_Lease", "([Status] = 'Processing' AND [LeaseOwner] IS NOT NULL AND [LeaseExpiresAt] IS NOT NULL AND [LeaseGeneration] > 0) OR ([Status] <> 'Processing' AND [LeaseOwner] IS NULL AND [LeaseExpiresAt] IS NULL)");
 

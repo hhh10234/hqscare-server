@@ -94,6 +94,17 @@ public sealed class DeliveryLot : BaseAuditableEntity
 
     public Guid? InspectedBy { get; private set; }
 
+    public const int MaxDeliveryTripReferenceLength = 50;
+
+    public const int MaxCancellationReasonLength = 500;
+
+    // GBR-129: optional reference shared by lots delivered in the same trip.
+    public string? DeliveryTripReference { get; private set; }
+
+    public string? CancellationReason { get; private set; }
+
+    public DateTimeOffset? CancelledAt { get; private set; }
+
     public MemberOrchard? MemberOrchard { get; private set; }
 
     public SupplyRequestItem? SupplyRequestItem { get; private set; }
@@ -126,30 +137,15 @@ public sealed class DeliveryLot : BaseAuditableEntity
         SupplementaryRequest? supplementaryRequest = null,
         Guid? harvestRecordId = null,
         HarvestRecord? harvestRecord = null,
-        Guid? id = null)
+        Guid? id = null,
+        string? deliveryTripReference = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(lotCode);
 
-        if (string.IsNullOrWhiteSpace(deliveryInformation))
+        var checkedInput = ValidateDeliveryInput(deliveredQuantity, deliveryInformation, deliveryTripReference);
+        if (checkedInput.IsFailure)
         {
-            return Result.Failure<DeliveryLot>(DeliveryLotErrors.DeliveryInformationRequired);
-        }
-
-        if (deliveryInformation.Length > 1000)
-        {
-            return Result.Failure<DeliveryLot>(DeliveryLotErrors.DeliveryInformationTooLong);
-        }
-
-        const decimal MaxDecimal184 = 99_999_999_999_999.9999m;
-
-        if (deliveredQuantity <= 0)
-        {
-            return Result.Failure<DeliveryLot>(DeliveryLotErrors.DeliveredQuantityMustBePositive);
-        }
-
-        if (deliveredQuantity > MaxDecimal184 || decimal.Round(deliveredQuantity, 4) != deliveredQuantity)
-        {
-            return Result.Failure<DeliveryLot>(DeliveryLotErrors.MassConservationViolation);
+            return Result.Failure<DeliveryLot>(checkedInput.Error);
         }
 
         if (cropSeason is null || zone is null || outputContract is null || supplyRequestItem is null || contractItem is null)
@@ -245,10 +241,114 @@ public sealed class DeliveryLot : BaseAuditableEntity
             null,
             null,
             null,
-            null);
+            null)
+        {
+            DeliveryTripReference = NormalizeTripReference(deliveryTripReference)
+        };
 
         return Result.Success(lot);
     }
+
+    // H2: quantity that counts toward an orchard's delivered total — pending lots by delivered, inspected by accepted, cancelled not at all.
+    public static decimal CountedQuantity(DeliveryLotStatus status, decimal deliveredQuantity, decimal? acceptedQuantity) => status switch
+    {
+        DeliveryLotStatus.Delivered => deliveredQuantity,
+        DeliveryLotStatus.Inspected => acceptedQuantity ?? 0m,
+        _ => 0m
+    };
+
+    public Result<IReadOnlyList<string>> Update(decimal deliveredQuantity, DateOnly deliveryDate, string deliveryInformation,
+        string? deliveryTripReference)
+    {
+        if (Status != DeliveryLotStatus.Delivered)
+        {
+            return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NotEditable);
+        }
+
+        var checkedInput = ValidateDeliveryInput(deliveredQuantity, deliveryInformation, deliveryTripReference);
+        if (checkedInput.IsFailure)
+        {
+            return Result.Failure<IReadOnlyList<string>>(checkedInput.Error);
+        }
+
+        var information = deliveryInformation.Trim();
+        var trip = NormalizeTripReference(deliveryTripReference);
+        var changed = new List<string>();
+        if (deliveredQuantity != DeliveredQuantity)
+        {
+            changed.Add(nameof(DeliveredQuantity));
+        }
+        if (deliveryDate != DeliveryDate)
+        {
+            changed.Add(nameof(DeliveryDate));
+        }
+        if (information != DeliveryInformation)
+        {
+            changed.Add(nameof(DeliveryInformation));
+        }
+        if (trip != DeliveryTripReference)
+        {
+            changed.Add(nameof(DeliveryTripReference));
+        }
+        if (changed.Count == 0)
+        {
+            return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NoChanges);
+        }
+
+        DeliveredQuantity = deliveredQuantity;
+        DeliveryDate = deliveryDate;
+        DeliveryInformation = information;
+        DeliveryTripReference = trip;
+        return Result.Success<IReadOnlyList<string>>(changed);
+    }
+
+    public Result Cancel(string reason, DateTimeOffset cancelledAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (Status != DeliveryLotStatus.Delivered)
+        {
+            return Result.Failure(DeliveryLotErrors.NotEditable);
+        }
+
+        Status = DeliveryLotStatus.Cancelled;
+        CancellationReason = reason.Trim();
+        CancelledAt = cancelledAt;
+        return Result.Success();
+    }
+
+    private static Result ValidateDeliveryInput(decimal deliveredQuantity, string deliveryInformation, string? deliveryTripReference)
+    {
+        if (string.IsNullOrWhiteSpace(deliveryInformation))
+        {
+            return Result.Failure(DeliveryLotErrors.DeliveryInformationRequired);
+        }
+
+        if (deliveryInformation.Length > 1000)
+        {
+            return Result.Failure(DeliveryLotErrors.DeliveryInformationTooLong);
+        }
+
+        if (NormalizeTripReference(deliveryTripReference)?.Length > MaxDeliveryTripReferenceLength)
+        {
+            return Result.Failure(DeliveryLotErrors.DeliveryTripReferenceTooLong);
+        }
+
+        const decimal MaxDecimal184 = 99_999_999_999_999.9999m;
+
+        if (deliveredQuantity <= 0)
+        {
+            return Result.Failure(DeliveryLotErrors.DeliveredQuantityMustBePositive);
+        }
+
+        if (deliveredQuantity > MaxDecimal184 || decimal.Round(deliveredQuantity, 4) != deliveredQuantity)
+        {
+            return Result.Failure(DeliveryLotErrors.MassConservationViolation);
+        }
+
+        return Result.Success();
+    }
+
+    private static string? NormalizeTripReference(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public Result Inspect(
         decimal acceptedQuantity,

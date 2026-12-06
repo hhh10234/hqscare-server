@@ -21,5 +21,7 @@ public sealed class CreateDeliveryLotCommandValidator : AbstractValidator<Create
             .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.DeliveryInformation).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
         RuleFor(x => x.DeliveryInformation).MaximumLength(1000).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.DeliveryTripReference).Must(t => t is null || t.Trim().Length <= Domain.Entities.DeliveryLot.MaxDeliveryTripReferenceLength)
+            .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
     }
 }

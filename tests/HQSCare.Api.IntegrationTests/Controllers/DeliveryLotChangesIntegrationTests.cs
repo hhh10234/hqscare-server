@@ -1,0 +1,234 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Domain.Constants;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NUnit.Framework;
+
+namespace HQSCare.Api.IntegrationTests.Controllers;
+
+// FE-02 AMENDMENT-v0.5 §3: lot edit/cancel (GBR-125), allocation confirmation (GBR-128), trip reference (GBR-129).
+[TestFixture]
+[NonParallelizable]
+public class DeliveryLotChangesIntegrationTests
+{
+    private CustomWebApplicationFactory _factory = null!;
+    private HttpClient _client = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _factory = new CustomWebApplicationFactory();
+        _client = _factory.CreateClient();
+    }
+
+    [TearDown]
+    public async Task TearDownAsync()
+    {
+        _client?.Dispose();
+        if (_factory is not null) { await _factory.DisposeAsync(); }
+    }
+
+    private sealed record Seed(string OwnerToken, Guid OrchardId, Guid ZoneId, Guid SeasonId, Guid SupplyId, Guid ContractId, Guid ItemId);
+
+    private async Task<Seed> SeedAsync(decimal allocated = 10m)
+    {
+        var (token, _, _, _, actor) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, actor, "LOTCHG");
+        var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
+        var suffix = Guid.NewGuid().ToString("N");
+        var contract = OutputContract.Create($"LC-{suffix}", "Buyer", day, day.AddMonths(1)).Value;
+        var item = contract.AddItem(variety.FruitTypeId, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
+        var request = OrchardSupplyRequest.Create(contract.Id, $"LR-{suffix}").Value;
+        var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10), 5000m).Value;
+        request.Publish(day);
+        var allocation = ContractAllocation.Create(orchard.Id, supply.Id, allocated, day).Value;
+        await db.AddRangeAsync(contract, request, allocation);
+        await db.SaveChangesAsync();
+        return new Seed(token, orchard.Id, zone.Id, season.Id, supply.Id, contract.Id, item.Id);
+    }
+
+    private void As(string token) => _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+    private Task<HttpResponseMessage> CreateLotAsync(Seed s, decimal quantity, bool confirm = false, string? trip = null) =>
+        _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", new
+        {
+            lotCode = $"LOT-{Guid.NewGuid():N}",
+            supplyRequestItemId = s.SupplyId,
+            cropSeasonId = s.SeasonId,
+            zoneId = s.ZoneId,
+            deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
+            deliveredQuantity = quantity,
+            deliveryInformation = "Collection point",
+            deliveryTripReference = trip,
+            confirmAboveAllocation = confirm
+        });
+
+    private static async Task<(Guid Id, string RowVersion)> ReadLotAsync(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return (json.RootElement.GetProperty("id").GetGuid(), json.RootElement.GetProperty("rowVersion").GetString()!);
+    }
+
+    private static async Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    {
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.That(response.StatusCode, Is.EqualTo(status), text);
+        Assert.That(text, Does.Contain(code));
+    }
+
+    private Task<HttpResponseMessage> UpdateAsync(Guid id, string rowVersion, decimal quantity, string? reason = "Scale error",
+        bool confirm = false, string information = "Collection point", string? trip = "TRIP-1") =>
+        _client.PutAsJsonAsync($"/api/delivery-lots/{id}", new
+        {
+            rowVersion,
+            reason,
+            deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
+            deliveredQuantity = quantity,
+            deliveryInformation = information,
+            deliveryTripReference = trip,
+            confirmAboveAllocation = confirm
+        });
+
+    [Test]
+    public async Task AboveAllocation_RequiresConfirmation_AndTripReferenceRoundTrips()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+
+        await AssertProblemAsync(await CreateLotAsync(s, 12m), HttpStatusCode.BadRequest, "DeliveryLot.AllocationExceededConfirmationRequired");
+        var created = await CreateLotAsync(s, 12m, confirm: true, trip: "  TRIP-1  ");
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
+        var (lotId, _) = await ReadLotAsync(created);
+
+        using var detail = JsonDocument.Parse(await _client.GetStringAsync($"/api/delivery-lots/{lotId}"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail.RootElement.GetProperty("deliveryTripReference").GetString(), Is.EqualTo("TRIP-1"));
+            Assert.That(detail.RootElement.GetProperty("cancellationReason").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        });
+        // Allocation is 10 and 12 are already delivered: even 1 more needs confirmation.
+        await AssertProblemAsync(await CreateLotAsync(s, 1m), HttpStatusCode.BadRequest, "DeliveryLot.AllocationExceededConfirmationRequired");
+    }
+
+    [Test]
+    public async Task Update_OwnerEditsPendingLot_WritesHistoryAndNotifiesRepresentatives()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        var (lotId, rowVersion) = await ReadLotAsync(await CreateLotAsync(s, 6m, trip: "TRIP-1"));
+
+        await AssertProblemAsync(await UpdateAsync(lotId, rowVersion, 6m, reason: "  "), HttpStatusCode.BadRequest, "DeliveryLot.Reason.Required");
+        await AssertProblemAsync(await UpdateAsync(lotId, rowVersion, 6m), HttpStatusCode.BadRequest, "DeliveryLot.NoChanges");
+        await AssertProblemAsync(await UpdateAsync(lotId, rowVersion, 11m), HttpStatusCode.BadRequest, "DeliveryLot.AllocationExceededConfirmationRequired");
+
+        var updated = await UpdateAsync(lotId, rowVersion, 8m, information: "Warehouse B");
+        Assert.That(updated.StatusCode, Is.EqualTo(HttpStatusCode.OK), await updated.Content.ReadAsStringAsync());
+        await AssertProblemAsync(await UpdateAsync(lotId, rowVersion, 9m), HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+
+        var (foreignToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        As(foreignToken);
+        await AssertProblemAsync(await UpdateAsync(lotId, (await ReadLotAsync(updated)).RowVersion, 9m), HttpStatusCode.NotFound, "DeliveryLot.NotFound");
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var lot = await db.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == lotId);
+        var history = await db.ChangeHistories.AsNoTracking().SingleAsync(h => h.EntityId == lotId && h.Action == "Update");
+        var detail = await db.Database.SqlQuery<string>(
+            $"SELECT Detail AS [Value] FROM Fe02NotificationJobs WHERE TargetId={lotId} AND EventKind='DeliveryChanged'").SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(lot.DeliveredQuantity, Is.EqualTo(8m));
+            Assert.That(lot.DeliveryInformation, Is.EqualTo("Warehouse B"));
+            Assert.That(history.ChangedFields, Is.EqualTo("DeliveredQuantity,DeliveryInformation"));
+            Assert.That(history.Reason, Is.EqualTo("Scale error"));
+            Assert.That(detail, Does.Contain(lot.LotCode).And.Contain("Scale error"));
+        });
+    }
+
+    [Test]
+    public async Task Cancel_ReleasesAllocationAndTotals_AndAllowsContractCancellation()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        var (lotId, rowVersion) = await ReadLotAsync(await CreateLotAsync(s, 10m));
+
+        await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/cancel", new { rowVersion, reason = "" }),
+            HttpStatusCode.BadRequest, "DeliveryLot.Reason.Required");
+        var cancelled = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/cancel", new { rowVersion, reason = "  Wrong orchard zone  " });
+        Assert.That(cancelled.StatusCode, Is.EqualTo(HttpStatusCode.OK), await cancelled.Content.ReadAsStringAsync());
+        var (_, cancelledVersion) = await ReadLotAsync(cancelled);
+        await AssertProblemAsync(await UpdateAsync(lotId, cancelledVersion, 5m), HttpStatusCode.Conflict, "DeliveryLot.NotEditable");
+        await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/cancel", new { rowVersion = cancelledVersion, reason = "Again" }),
+            HttpStatusCode.Conflict, "DeliveryLot.NotEditable");
+
+        // The cancelled lot no longer counts toward the allocation.
+        var replacement = await CreateLotAsync(s, 10m);
+        Assert.That(replacement.StatusCode, Is.EqualTo(HttpStatusCode.Created), await replacement.Content.ReadAsStringAsync());
+        var (replacementId, replacementVersion) = await ReadLotAsync(replacement);
+
+        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(htxToken);
+        using (var summary = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/fulfillment/summary?itemId={s.ItemId}")))
+        {
+            Assert.That(summary.RootElement.GetProperty("items")[0].GetProperty("totalDelivered").GetDecimal(), Is.EqualTo(10m));
+        }
+        using (var cancelledPage = JsonDocument.Parse(await _client.GetStringAsync($"/api/delivery-lots?orchardId={s.OrchardId}&status=Cancelled")))
+        {
+            var row = cancelledPage.RootElement.GetProperty("items")[0];
+            Assert.That(row.GetProperty("status").GetString(), Is.EqualTo("Cancelled"));
+            Assert.That(row.GetProperty("cancellationReason").GetString(), Is.EqualTo("Wrong orchard zone"));
+        }
+
+        As(s.OwnerToken);
+        var second = await _client.PostAsJsonAsync($"/api/delivery-lots/{replacementId}/cancel", new { rowVersion = replacementVersion, reason = "Duplicate" });
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        As(htxToken);
+        byte[] contractVersion;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            contractVersion = (await db.OutputContracts.AsNoTracking().SingleAsync(c => c.Id == s.ContractId)).RowVersion;
+            Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == lotId && h.Action == "StatusChange" && h.Reason == "Wrong orchard zone"), Is.EqualTo(1));
+            Assert.That(await db.Database.SqlQuery<int>(
+                $"SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={lotId} AND EventKind='DeliveryChanged'").SingleAsync(), Is.EqualTo(1));
+        }
+        var contractCancel = await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/cancel",
+            new { rowVersion = Convert.ToBase64String(contractVersion), reason = "Buyer withdrew" });
+        Assert.That(contractCancel.StatusCode, Is.EqualTo(HttpStatusCode.OK), await contractCancel.Content.ReadAsStringAsync());
+    }
+
+    [Test]
+    public async Task InspectedLot_CannotBeEditedOrCancelled_AndRepresentativeCannotEdit()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        var (lotId, rowVersion) = await ReadLotAsync(await CreateLotAsync(s, 5m));
+
+        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(htxToken);
+        Assert.That((await UpdateAsync(lotId, rowVersion, 4m)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        var inspected = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect",
+            new { rowVersion, acceptedQuantity = 5m, rejectedQuantity = 0m, qualityResult = "Good" });
+        Assert.That(inspected.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var json = JsonDocument.Parse(await inspected.Content.ReadAsStringAsync());
+        var inspectedVersion = json.RootElement.GetProperty("rowVersion").GetString()!;
+
+        As(s.OwnerToken);
+        await AssertProblemAsync(await UpdateAsync(lotId, inspectedVersion, 4m), HttpStatusCode.Conflict, "DeliveryLot.NotEditable");
+        await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/cancel", new { rowVersion = inspectedVersion, reason = "Late" }),
+            HttpStatusCode.Conflict, "DeliveryLot.NotEditable");
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That((await db.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == lotId)).Status, Is.EqualTo(DeliveryLotStatus.Inspected));
+    }
+}

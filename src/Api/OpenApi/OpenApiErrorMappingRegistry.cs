@@ -90,9 +90,31 @@ public sealed partial class OpenApiErrorMappingRegistry
                 DeliveryLotValidationCodes.FieldRequired, DeliveryLotValidationCodes.FieldInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.CropSeasonVarietyMismatchCode,
                 DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.OrchardNotEligibleForDeliveryCode,
-                DeliveryLotErrors.SupplementaryRequestMismatchCode);
+                DeliveryLotErrors.SupplementaryRequestMismatchCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.UpdateAsync), "DeliveryLots_Update", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired,
+                DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NoChangesCode,
+                DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotEditableCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.CancelAsync), "DeliveryLots_Cancel", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired,
+                DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotEditableCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
         });
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetByIdAsync), "DeliveryLots_GetById", mapping =>
         {

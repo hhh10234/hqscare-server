@@ -38,7 +38,7 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                 item.SupplyRequestItems.SelectMany(x => x.ContractAllocations)
                     .Where(x => x.MemberOrchardId == orchardId).Sum(x => (decimal?)x.AllocatedQuantity) ?? 0m,
                 item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
-                    .Where(x => x.MemberOrchardId == orchardId).Sum(x => (decimal?)x.DeliveredQuantity) ?? 0m,
+                    .Where(x => x.MemberOrchardId == orchardId && x.Status != DeliveryLotStatus.Cancelled).Sum(x => (decimal?)x.DeliveredQuantity) ?? 0m,
                 item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
                     .Where(x => x.MemberOrchardId == orchardId && x.Status == DeliveryLotStatus.Inspected).Sum(x => x.AcceptedQuantity) ?? 0m,
                 item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
@@ -93,7 +93,8 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                     .Sum(x => (decimal?)x.CommittedQuantity) ?? 0m,
                 context.ContractAllocations.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id)
                     .Sum(x => (decimal?)x.AllocatedQuantity) ?? 0m,
-                context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id)
+                context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id &&
+                        x.Status != DeliveryLotStatus.Cancelled)
                     .Sum(x => (decimal?)x.DeliveredQuantity) ?? 0m,
                 context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id && x.Status == DeliveryLotStatus.Inspected)
                     .Sum(x => x.AcceptedQuantity) ?? 0m,
@@ -127,6 +128,7 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                         Allocated = item.SupplyRequestItems.SelectMany(request => request.ContractAllocations)
                             .Sum(allocation => (decimal?)allocation.AllocatedQuantity) ?? 0m,
                         Delivered = item.SupplyRequestItems.SelectMany(request => request.DeliveryLots)
+                            .Where(lot => lot.Status != DeliveryLotStatus.Cancelled)
                             .Sum(lot => (decimal?)lot.DeliveredQuantity) ?? 0m,
                         Accepted = item.SupplyRequestItems.SelectMany(request => request.DeliveryLots)
                             .Where(lot => lot.Status == DeliveryLotStatus.Inspected)

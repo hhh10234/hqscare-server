@@ -14,6 +14,25 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-06 — FE-02 AMENDMENT-v0.5 §3: Sửa/hủy lô giao, mã chuyến, xác nhận giao vượt phân bổ (UC-028 6.1/9.1/9.2, GBR-125, GBR-128, GBR-129)
+
+> **`openapi.json` SHA-256:** `58E2D850A52FF80EED0F8241BFA7967E0E3F36E61FF5E5CF35F712333F94F8A3` (4,022,838 byte, 255 operation) — trên nhánh FE-02 phần 3 tách từ `develop` `b103823`.
+
+- ➕ **ADDED** 2 endpoint trên `DeliveryLotsController` (chỉ `OrchardOwner` sở hữu lô, chạy trong khóa hợp đồng, hợp đồng phải `Open`, trả `200 DeliveryLotMutationDto {id, status, deliveredQuantity, rowVersion}`):
+  - `PUT /api/delivery-lots/{id}` (`DeliveryLots_Update`): body `rowVersion`, `reason` (1–500), `deliveryDate`, `deliveredQuantity`, `deliveryInformation`, `deliveryTripReference?` (≤ 50), `confirmAboveAllocation` (mặc định `false`).
+    Chỉ lô `Delivered` (chờ kiểm); không đổi mã lô, vụ, vùng, mặt hàng, yêu cầu bổ sung (sai thì hủy rồi tạo lại). Không đổi gì → `400 DeliveryLot.NoChanges`.
+  - `POST /api/delivery-lots/{id}/cancel` (`DeliveryLots_Cancel`): body `rowVersion`, `reason`. `Delivered → Cancelled`.
+  - Lô của người khác → `404 DeliveryLot.NotFound`; lô đã kiểm/đã hủy → `409 DeliveryLot.NotEditable`.
+  - Mỗi lần sửa/hủy tạo thông báo trong hệ thống `DeliveryChanged` (MSG-89, đích `DeliveryLot`) cho đại diện HTX, kèm lý do; ghi `ChangeHistory` (cũ/mới + lý do).
+- 🔧 **CHANGED — tạo lô:** `POST /api/orchards/{orchardId}/delivery-lots` thêm `deliveryTripReference?` và `confirmAboveAllocation` (mặc định `false`).
+  Lô thường (không theo yêu cầu bổ sung) làm tổng giao của vườn cho mặt hàng vượt phân bổ mà chưa xác nhận → `400 DeliveryLot.AllocationExceededConfirmationRequired` (MSG-88); gửi lại với `confirmAboveAllocation: true`.
+  Tổng giao = lô chờ kiểm theo `deliveredQuantity` + lô đã kiểm theo `acceptedQuantity`; không tính lô hủy và lô bổ sung. **FE cần xử lý mã này** (trước đây giao vượt phân bổ không bị chặn).
+- 🔧 **CHANGED — enum response:** `DeliveryLotStatus` thêm `Cancelled` (3). `DeliveryLotDetailDto` thêm `deliveryTripReference?`, `cancellationReason?`, `cancelledAt?`.
+- 🔧 **CHANGED — tổng lượng:** lô `Cancelled` không tính vào tổng đã giao, chờ kiểm, quota/giữ chỗ yêu cầu bổ sung; hợp đồng chỉ còn lô hủy vẫn hủy được (`OutputContract.ContractHasDeliveryLots` bỏ qua lô hủy).
+- ➕ **ADDED — mã lỗi:** Domain `DeliveryLot.NotEditable` (409), `DeliveryLot.NoChanges` (400), `DeliveryLot.AllocationExceededConfirmationRequired` (400, MSG-88),
+  `DeliveryLot.DeliveryTripReferenceTooLong` (400, không trả qua HTTP vì validator chặn trước); Application `DeliveryLot.Reason.Required`, `DeliveryLot.Reason.TooLong`.
+- 📦 **Hợp đồng:** **`255` operations** (`253` + `2`), catalog **`1,180`** mã (`1,169` non-G6/non-staging: `481` Domain, `676` Application, `12` Api). Migration `20261205180735_AddDeliveryLotChanges` thêm `DeliveryLots.DeliveryTripReference`, `CancellationReason`, `CancelledAt`, CHECK trạng thái và EventKind `DeliveryChanged`.
+
 ### 2026-12-05 — `feat/fe05-structured-package` hợp nhất `develop` `7c00536` (PR #75 Issue #72 FE-02 đóng thiếu/hủy hợp đồng, PR #77 FE-02 điều chỉnh thông báo nhu cầu)
 
 > **`openapi.json` SHA-256:** `C951C4B1CE5B1BF28D90D99E7E8BAA3154F62AE4C6B2341804B593ACF03C1424` (3,989,665 byte, 253 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `9E2218FD…DA41` của mục hợp nhất `89b0743` (nhánh này) và hash `BDFF30FC…7C82` của mục hợp nhất `feat/issue-72-fe02-contract-closure` bên dưới cho nhánh này.

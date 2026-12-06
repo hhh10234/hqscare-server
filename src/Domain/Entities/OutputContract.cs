@@ -258,7 +258,7 @@ public sealed class OutputContract : BaseAuditableEntity
 
             if (input.RequiredQuantity < facts.AcceptedQuantity)
             {
-                return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.RequiredBelowAccepted);
+                return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.RequiredBelowAccepted(id, facts.AcceptedQuantity));
             }
 
             changed.Add((item, input));

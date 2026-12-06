@@ -85,7 +85,9 @@ public class OutputContractAmendmentTests
     {
         var (contract, item) = NewContract();
         var usage = new Dictionary<Guid, ContractItemUsage> { [item.Id] = new(true, 80m, null) };
-        Assert.That(Amend(contract, [Same(item) with { RequiredQuantity = 79m }], usage: usage).Error.Code, Is.EqualTo("ContractItem.RequiredBelowAccepted"));
+        var error = Amend(contract, [Same(item) with { RequiredQuantity = 79m }], usage: usage).Error;
+        Assert.That(error.Code, Is.EqualTo("ContractItem.RequiredBelowAccepted"));
+        Assert.That(error.Description, Does.Contain($"'{item.Id}'").And.EndWith("accepted quantity 80."));
         Assert.That(Amend(contract, [Same(item) with { RequiredQuantity = 80m }], usage: usage).IsSuccess, Is.True);
     }
 

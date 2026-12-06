@@ -9,14 +9,15 @@ public static class ContractItemErrors
     public const string RequiredBelowAcceptedCode = "ContractItem.RequiredBelowAccepted";
     public const string InUseCode = "ContractItem.InUse";
 
-    [ErrorMetadata(
+    [ErrorMetadata(RequiredBelowAcceptedCode,
         Description = "The required quantity cannot be below the quantity already accepted for the contract item (MSG-96).",
         Conditions = "An amended contract item has a required quantity lower than the accepted quantity of its inspected lots.",
-        Distinctions = "Raised by contract amendment only; cancelled lots and rejected quantities are not counted.",
+        Distinctions = "Raised by contract amendment only; cancelled lots and rejected quantities are not counted. The detail names the contract item and its accepted quantity.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error RequiredBelowAccepted =
-        Error.Validation(RequiredBelowAcceptedCode, "The required quantity cannot be below the accepted quantity.");
+    public static Error RequiredBelowAccepted(Guid contractItemId, decimal accepted) =>
+        Error.Validation(RequiredBelowAcceptedCode, string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"The required quantity of contract item '{contractItemId}' cannot be below the accepted quantity {accepted:0.####}."));
 
     [ErrorMetadata(
         Description = "The contract item is already used by supply request items or supplementary requests (MSG-14).",

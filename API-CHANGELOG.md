@@ -16,7 +16,7 @@
 
 ### 2026-12-06 — FE-02 AMENDMENT-v0.5 §6: Sửa hợp đồng tiêu thụ, phụ lục và lịch sử sửa (UC-088, GBR-122)
 
-> **`openapi.json` SHA-256:** `CC461C0BE147F8539B60BD0A8AF2CCF84C57D8248C90C55945C266E08A3B64EF` (4,077,084 byte, 258 operation) — xếp chồng trên §5 bên dưới. **Thay thế** hash `88A04ECB…CBD1` của §5 cho nhánh này.
+> **`openapi.json` SHA-256:** `3687055A04837178179391CAC38C714A4E87376421F25FE0EDF5098B0FB69FAC` (4,077,146 byte, 258 operation) — xếp chồng trên §5 bên dưới. **Thay thế** hash `88A04ECB…CBD1` của §5 cho nhánh này.
 
 - ➕ **ADDED** `PUT /api/output-contracts/{id}` (`OutputContracts_Update`, chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng, hợp đồng phải `Open`, trả `200 OutputContractDetailDto`):
   body `rowVersion`, `reason` (1–500), `buyerName`, `signingDate`, `expiryDate`, `notes?`,
@@ -24,7 +24,7 @@
   `removedItemIds[]`, `appendixUploadId?`, `uploadRowVersions` (rỗng khi không có phụ lục; đúng 1 khóa = `appendixUploadId` khi có). Mặt hàng không nêu và không xóa giữ nguyên; **không sửa mã hợp đồng**.
   - Kiểm như tạo hợp đồng (UC-023). Hạn giao của dòng mới, hoặc dòng cũ bị đổi hạn, không được ở quá khứ (`OutputContract.DeliveryDeadline.InPast`).
   - Mặt hàng đã có mặt hàng thông báo hoặc yêu cầu bổ sung: xóa, đổi loại quả/giống/đơn vị, hoặc dời hạn giao sớm hơn hạn giao của mặt hàng thông báo → `409 ContractItem.InUse` (MSG-14, H6).
-  - `requiredQuantity` nhỏ hơn lượng đạt của lô đã kiểm → `400 ContractItem.RequiredBelowAccepted` (MSG-96). Không đổi gì và không có phụ lục → `400 OutputContract.NoChanges`.
+  - `requiredQuantity` nhỏ hơn lượng đạt của lô đã kiểm → `400 ContractItem.RequiredBelowAccepted` (MSG-96; `detail` nêu id mặt hàng và lượng đã đạt). Không đổi gì và không có phụ lục → `400 OutputContract.NoChanges`.
   - Id dòng hoặc id xóa không thuộc hợp đồng → `404 ContractItem.NotFound`.
   - Mỗi lần sửa ghi `ContractAmendment` (cũ/mới dạng JSON + lý do + phụ lục) và `ChangeHistory`. Nếu có mặt hàng đang được cung cấp bị đổi, chủ vườn có cam kết còn hiệu lực
     hoặc phân bổ `> 0` trên mặt hàng đó nhận thông báo trong hệ thống `OutputContractAmended` (đích `OutputContract`).

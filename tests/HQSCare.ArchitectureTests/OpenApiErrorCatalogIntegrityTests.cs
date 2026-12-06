@@ -214,7 +214,7 @@ public class OpenApiErrorCatalogIntegrityTests
             (DeliveryLotErrors.AllocationExceededConfirmationRequired, ErrorType.Validation, 400),
             (DeliveryLotErrors.NotInspected, ErrorType.Conflict, 409),
             (ContractAllocationErrors.BelowDeliveredQuantity(Guid.Empty, Guid.Empty, 0m), ErrorType.Validation, 400),
-            (ContractItemErrors.RequiredBelowAccepted, ErrorType.Validation, 400),
+            (ContractItemErrors.RequiredBelowAccepted(Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.InUse, ErrorType.Conflict, 409),
             (OutputContractErrors.NoChanges, ErrorType.Validation, 400)
         ];

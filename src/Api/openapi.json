@@ -77690,15 +77690,6 @@
         "conditions": "The specified contract allocation identifier does not exist or does not belong to the orchard.",
         "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
       },
-      "ContractItem.RequiredBelowAccepted": {
-        "code": "ContractItem.RequiredBelowAccepted",
-        "layer": "Domain",
-        "defaultHttpStatus": 400,
-        "defaultLocation": "errorCode",
-        "description": "The required quantity cannot be below the quantity already accepted for the contract item (MSG-96).",
-        "conditions": "An amended contract item has a required quantity lower than the accepted quantity of its inspected lots.",
-        "distinctions": "Raised by contract amendment only; cancelled lots and rejected quantities are not counted."
-      },
       "ContractItem.InUse": {
         "code": "ContractItem.InUse",
         "layer": "Domain",
@@ -77716,6 +77707,15 @@
         "description": "Quality criteria is mandatory and cannot be empty.",
         "conditions": "Contract item quality criteria is null, empty, or whitespace.",
         "distinctions": "Enforces non-empty quality specifications per SPEC FE-02:156."
+      },
+      "ContractItem.RequiredBelowAccepted": {
+        "code": "ContractItem.RequiredBelowAccepted",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The required quantity cannot be below the quantity already accepted for the contract item (MSG-96).",
+        "conditions": "An amended contract item has a required quantity lower than the accepted quantity of its inspected lots.",
+        "distinctions": "Raised by contract amendment only; cancelled lots and rejected quantities are not counted. The detail names the contract item and its accepted quantity."
       },
       "ContractItem.NotFound": {
         "code": "ContractItem.NotFound",

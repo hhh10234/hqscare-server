@@ -6,6 +6,6 @@ public interface IOutputContractCompletionReads
     Task<OutputContractCompletionState> GetStateAsync(Guid contractId, CancellationToken ct);
 }
 
-// HasDeliveryLots counts every lot of the contract regardless of status; it decides whether the contract can be cancelled.
+// HasDeliveryLots counts every lot of the contract except cancelled ones (GBR-121); it decides whether the contract can be cancelled.
 public sealed record OutputContractCompletionState(IReadOnlyDictionary<Guid, decimal> AcceptedByItem, bool HasPendingLots,
     bool HasDeliveryLots = false);

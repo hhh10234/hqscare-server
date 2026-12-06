@@ -1,4 +1,5 @@
 using HQSCare.Application.Features.DeliveryLots.Commands.CancelDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.Commands.CorrectInspection;
 using HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.Commands.UpdateDeliveryLot;
@@ -67,6 +68,18 @@ public sealed class DeliveryLotsController : ApiControllerBase
         HandleResult(await Sender.Send(new InspectDeliveryLotCommand(id, body.RowVersion, body.AcceptedQuantity,
             body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason), ct));
 
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("/api/delivery-lots/{id:guid}/inspection-corrections")]
+    [ProducesResponseType<InspectedDeliveryLotDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CorrectInspectionAsync(Guid id, CorrectInspectionBody body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new CorrectInspectionCommand(id, body.RowVersion, body.Reason, body.AcceptedQuantity,
+            body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason), ct));
+
     [HttpGet("/api/delivery-lots")]
     [ProducesResponseType<PaginatedList<DeliveryLotDetailDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -97,3 +110,6 @@ public sealed record UpdateDeliveryLotBody(byte[] RowVersion, string? Reason, Da
     string DeliveryInformation, string? DeliveryTripReference = null, bool ConfirmAboveAllocation = false);
 
 public sealed record CancelDeliveryLotBody(byte[] RowVersion, string? Reason);
+
+public sealed record CorrectInspectionBody(byte[] RowVersion, string? Reason, decimal? AcceptedQuantity, decimal? RejectedQuantity,
+    string QualityResult, string? Grade, string? RejectionReason);

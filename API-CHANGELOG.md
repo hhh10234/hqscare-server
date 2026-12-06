@@ -14,6 +14,17 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-06 — FE-02 AMENDMENT-v0.5 §4: Sửa kết quả kiểm định (UC-029 1.1, GBR-126)
+
+> **`openapi.json` SHA-256:** `4596D6C2DC3ABB37AA08403A17C8DC41A9AAB3DC1285D5D572523A9D9166EF53` (4,038,706 byte, 256 operation) — xếp chồng trên §3 bên dưới. **Thay thế** hash `58E2D850…F8A3` của §3 cho nhánh này.
+
+- ➕ **ADDED** `POST /api/delivery-lots/{id}/inspection-corrections` (`DeliveryLots_CorrectInspection`, chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng, hợp đồng phải `Open`, trả `200 InspectedDeliveryLotDto` như `inspect`):
+  body `rowVersion`, `reason` (1–500), `acceptedQuantity`, `rejectedQuantity`, `qualityResult`, `grade?`, `rejectionReason?` — kiểm như lần kiểm định đầu (bảo toàn khối lượng, lý do loại khi có lượng loại).
+  - Chỉ lô `Inspected` (khác → `409 DeliveryLot.NotInspected`); kết quả giống cũ → `400 DeliveryLot.NoChanges`.
+  - Ghi `ChangeHistory` (`Update`, cũ/mới + lý do); thông báo trực tiếp `DeliveryInspectionCorrected` (MSG-90) cho chủ vườn. Tiến độ, quota bổ sung, cảnh báo phân bổ dùng kết quả mới.
+- ➕ **ADDED — mã lỗi:** Domain `DeliveryLot.NotInspected` (409).
+- 📦 **Hợp đồng:** **`256` operations** (`255` + `1`), catalog **`1,181`** mã (`1,170` non-G6/non-staging: `482` Domain, `676` Application, `12` Api). Không migration.
+
 ### 2026-12-06 — FE-02 AMENDMENT-v0.5 §3: Sửa/hủy lô giao, mã chuyến, xác nhận giao vượt phân bổ (UC-028 6.1/9.1/9.2, GBR-125, GBR-128, GBR-129)
 
 > **`openapi.json` SHA-256:** `58E2D850A52FF80EED0F8241BFA7967E0E3F36E61FF5E5CF35F712333F94F8A3` (4,022,838 byte, 255 operation) — trên nhánh FE-02 phần 3 tách từ `develop` `b103823`.

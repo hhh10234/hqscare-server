@@ -164,4 +164,10 @@ public static class DeliveryLotErrors
     [ErrorMetadata(Description = "The delivery exceeds the orchard allocation and must be confirmed.", Conditions = "The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.",
         Distinctions = "Warning gate (MSG-88): resubmit with confirmAboveAllocation=true; accepted quantity above allocation still counts toward progress.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error AllocationExceededConfirmationRequired = Error.Validation(AllocationExceededConfirmationRequiredCode, "The delivery exceeds the orchard allocation; confirm to continue.");
+
+    // FE-02 AMENDMENT-v0.5 §4 (GBR-126).
+    public const string NotInspectedCode = "DeliveryLot.NotInspected";
+    [ErrorMetadata(Description = "Only an inspected delivery lot can have its inspection result corrected.", Conditions = "The lot is still awaiting inspection or has been cancelled.",
+        Distinctions = "First inspection uses the inspect endpoint; corrections require an existing result.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NotInspected = Error.Conflict(NotInspectedCode, "Only an inspected delivery lot can have its inspection result corrected.");
 }

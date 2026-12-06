@@ -348,22 +348,68 @@ public sealed class DeliveryLot : BaseAuditableEntity
         return Result.Success();
     }
 
-    private static string? NormalizeTripReference(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    public Result Inspect(
+    // GBR-126: the cooperative corrects an inspection result while the contract is open; the previous result goes to history.
+    public Result<IReadOnlyList<string>> CorrectInspection(
         decimal acceptedQuantity,
         decimal rejectedQuantity,
         string qualityResult,
-        DateTimeOffset inspectedAt,
-        Guid inspectedBy,
+        DateTimeOffset correctedAt,
+        Guid correctedBy,
         string? grade = null,
         string? rejectionReason = null)
     {
-        if (Status != DeliveryLotStatus.Delivered)
+        if (Status != DeliveryLotStatus.Inspected)
         {
-            return Result.Failure(DeliveryLotErrors.InvalidStatusForInspection);
+            return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NotInspected);
         }
 
+        var valid = ValidateInspection(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+        if (valid.IsFailure)
+        {
+            return Result.Failure<IReadOnlyList<string>>(valid.Error);
+        }
+
+        var quality = qualityResult.Trim();
+        var newGrade = string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
+        var newReason = string.IsNullOrWhiteSpace(rejectionReason) ? null : rejectionReason.Trim();
+        var changed = new List<string>();
+        if (acceptedQuantity != AcceptedQuantity)
+        {
+            changed.Add(nameof(AcceptedQuantity));
+        }
+        if (rejectedQuantity != RejectedQuantity)
+        {
+            changed.Add(nameof(RejectedQuantity));
+        }
+        if (quality != QualityResult)
+        {
+            changed.Add(nameof(QualityResult));
+        }
+        if (newGrade != Grade)
+        {
+            changed.Add(nameof(Grade));
+        }
+        if (newReason != RejectionReason)
+        {
+            changed.Add(nameof(RejectionReason));
+        }
+        if (changed.Count == 0)
+        {
+            return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NoChanges);
+        }
+
+        AcceptedQuantity = acceptedQuantity;
+        RejectedQuantity = rejectedQuantity;
+        QualityResult = quality;
+        Grade = newGrade;
+        RejectionReason = newReason;
+        InspectedAt = correctedAt;
+        InspectedBy = correctedBy;
+        return Result.Success<IReadOnlyList<string>>(changed);
+    }
+
+    private Result ValidateInspection(decimal acceptedQuantity, decimal rejectedQuantity, string qualityResult, string? rejectionReason)
+    {
         if (string.IsNullOrWhiteSpace(qualityResult))
         {
             return Result.Failure(DeliveryLotErrors.QualityResultRequired);
@@ -391,6 +437,31 @@ public sealed class DeliveryLot : BaseAuditableEntity
         if (rejectedQuantity > 0 && string.IsNullOrWhiteSpace(rejectionReason))
         {
             return Result.Failure(DeliveryLotErrors.RejectionReasonRequired);
+        }
+
+        return Result.Success();
+    }
+
+    private static string? NormalizeTripReference(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public Result Inspect(
+        decimal acceptedQuantity,
+        decimal rejectedQuantity,
+        string qualityResult,
+        DateTimeOffset inspectedAt,
+        Guid inspectedBy,
+        string? grade = null,
+        string? rejectionReason = null)
+    {
+        if (Status != DeliveryLotStatus.Delivered)
+        {
+            return Result.Failure(DeliveryLotErrors.InvalidStatusForInspection);
+        }
+
+        var valid = ValidateInspection(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+        if (valid.IsFailure)
+        {
+            return valid;
         }
 
         Status = DeliveryLotStatus.Inspected;

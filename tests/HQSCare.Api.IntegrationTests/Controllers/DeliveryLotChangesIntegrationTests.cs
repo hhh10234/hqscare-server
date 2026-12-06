@@ -231,4 +231,50 @@ public class DeliveryLotChangesIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.That((await db.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == lotId)).Status, Is.EqualTo(DeliveryLotStatus.Inspected));
     }
+
+    [Test]
+    public async Task CorrectInspection_UpdatesResultHistoryAndNotifiesOwner()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        var (lotId, rowVersion) = await ReadLotAsync(await CreateLotAsync(s, 10m));
+        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(htxToken);
+        var body = new { rowVersion, reason = "Recount", acceptedQuantity = 7m, rejectedQuantity = 3m, qualityResult = "Good", rejectionReason = "Bruised" };
+        await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspection-corrections", body),
+            HttpStatusCode.Conflict, "DeliveryLot.NotInspected");
+        var inspected = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect",
+            new { rowVersion, acceptedQuantity = 10m, rejectedQuantity = 0m, qualityResult = "Good" });
+        var (_, inspectedVersion) = await ReadLotAsync(inspected);
+
+        await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspection-corrections", body with { rowVersion = inspectedVersion, reason = " " }),
+            HttpStatusCode.BadRequest, "DeliveryLot.Reason.Required");
+        await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspection-corrections",
+                body with { rowVersion = inspectedVersion, acceptedQuantity = 10m, rejectedQuantity = 0m, rejectionReason = (string?)null! }),
+            HttpStatusCode.BadRequest, "DeliveryLot.NoChanges");
+        await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspection-corrections", body with { rowVersion = inspectedVersion, acceptedQuantity = 6m }),
+            HttpStatusCode.BadRequest, "DeliveryLot.MassConservationViolation");
+        var corrected = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspection-corrections", body with { rowVersion = inspectedVersion });
+        Assert.That(corrected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await corrected.Content.ReadAsStringAsync());
+        await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspection-corrections", body with { rowVersion = inspectedVersion }),
+            HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+
+        using (var summary = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/fulfillment/summary?itemId={s.ItemId}")))
+        {
+            Assert.That(summary.RootElement.GetProperty("items")[0].GetProperty("totalAccepted").GetDecimal(), Is.EqualTo(7m));
+        }
+        As(s.OwnerToken);
+        Assert.That((await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspection-corrections", body)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var history = await db.ChangeHistories.AsNoTracking().Where(h => h.EntityId == lotId && h.Action == "Update").ToListAsync();
+        var correction = history.Single(h => h.Reason == "Recount");
+        var notified = await db.Notifications.CountAsync(n => n.ReferenceRecordId == lotId && n.EventType == "DeliveryInspectionCorrected");
+        Assert.Multiple(() =>
+        {
+            Assert.That(correction.ChangedFields, Is.EqualTo("AcceptedQuantity,RejectedQuantity,RejectionReason"));
+            Assert.That(correction.OldValues, Does.Contain("\"AcceptedQuantity\":10"));
+            Assert.That(notified, Is.EqualTo(1));
+        });
+    }
 }

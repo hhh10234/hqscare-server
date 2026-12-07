@@ -730,7 +730,8 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         supplementaryRequestId,
         deliveryDate = HarvestRecordTestData.VietnamToday(),
         deliveredQuantity = 10m,
-        deliveryInformation = "Orchard collection point"
+        deliveryInformation = "Orchard collection point",
+        confirmAboveAllocation = true
     };
 
     private static Task<HttpResponseMessage> InspectAsync(HttpClient representative, LegacyDelivery delivery,

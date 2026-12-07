@@ -19,7 +19,7 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class OpenApiErrorMappingIntegrityTests
 {
-    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 2 + 2 + 2 + 1;
+    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 2 + 2 + 2 + 1 + 2;
     private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -9584,6 +9584,53 @@ public class OpenApiErrorMappingIntegrityTests
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
+        ["OutputContracts_Update"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OutputContractsController),
+            ActionMethodName = nameof(OutputContractsController.UpdateAsync),
+            OperationId = "OutputContracts_Update",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("OutputContract.RowVersion.Required", "validationErrorItem"), ("OutputContract.Reason.Required", "validationErrorItem"),
+                    ("OutputContract.Reason.TooLong", "validationErrorItem"),
+                    ("OutputContract.BuyerName.Required", "validationErrorItem"), ("OutputContract.BuyerName.TooLong", "validationErrorItem"),
+                    ("OutputContract.SigningDate.Required", "validationErrorItem"), ("OutputContract.ExpiryDate.Required", "validationErrorItem"),
+                    ("OutputContract.ExpiryDate.PrecedesSigning", "validationErrorItem"), ("OutputContract.Items.Required", "validationErrorItem"),
+                    ("OutputContract.Notes.TooLong", "validationErrorItem"), ("OutputContract.Items.RequiredField", "validationErrorItem"),
+                    ("OutputContract.Items.InvalidValue", "validationErrorItem"), ("OutputContract.DeliveryDeadline.InPast", "validationErrorItem"),
+                    ("OutputContract.UploadRowVersions.InvalidValue", "validationErrorItem"), ("OutputContract.NoChanges", "errorCode"),
+                    ("ContractItem.RequiredBelowAccepted", "errorCode"), ("Attachment.InvalidUploadPurpose", "errorCode"),
+                    ("Attachment.UploadExpired", "errorCode"), ("Attachment.InvalidFileContent", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode"), ("ContractItem.NotFound", "errorCode"), ("FruitType.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode"), ("Variety.NotFound", "errorCode"), ("Attachment.UploadNotFound", "errorCode")],
+                [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                    ("ContractItem.InUse", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"), ("Attachment.UploadConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["OutputContracts_GetAmendments"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OutputContractsController),
+            ActionMethodName = nameof(OutputContractsController.GetAmendmentsAsync),
+            OperationId = "OutputContracts_GetAmendments",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"), ("Common.PageSize.OutOfRange", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode")]
+            }
+        },
         ["OutputContracts_GetAttachments"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(OutputContractsController),
@@ -9765,7 +9812,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 2 + 2 + 2 + 1), "Main, FE-06, FE-01 document upload, and four Issue #48 create-by-name operations, plus two FE-02 closure and two FE-02 supply request change operations, must retain their request body contracts.");
+        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 2 + 2 + 2 + 1 + 1), "Main, FE-06, FE-01 document upload, and four Issue #48 create-by-name operations, plus two FE-02 closure and two FE-02 supply request change operations, must retain their request body contracts.");
 
         foreach (var (opId, spec) in bodyOps)
         {

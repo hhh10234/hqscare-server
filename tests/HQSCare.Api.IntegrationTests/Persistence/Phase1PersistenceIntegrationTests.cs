@@ -707,7 +707,11 @@ public class Phase1PersistenceIntegrationTests
         ("FK_Fe02NotificationRecipients_Fe02NotificationJobs_EventId", "Fe02NotificationRecipients", "EventId", "Fe02NotificationJobs", "EventId", "NO_ACTION"),
         ("FK_Fe02NotificationRecipients_Users_RecipientId", "Fe02NotificationRecipients", "RecipientId", "Users", "Id", "NO_ACTION"),
         ("FK_Fe02NotificationRecipients_Notifications_NotificationId", "Fe02NotificationRecipients", "NotificationId", "Notifications", "Id", "NO_ACTION"),
-        ("FK_OutputContracts_Attachments_PrimaryFinalAttachmentId", "OutputContracts", "PrimaryFinalAttachmentId", "Attachments", "Id", "NO_ACTION")
+        ("FK_OutputContracts_Attachments_PrimaryFinalAttachmentId", "OutputContracts", "PrimaryFinalAttachmentId", "Attachments", "Id", "NO_ACTION"),
+        // FE-02 AMENDMENT-v0.5 §6 (UC-088): append-only contract amendment log.
+        ("FK_ContractAmendments_OutputContracts_OutputContractId", "ContractAmendments", "OutputContractId", "OutputContracts", "Id", "NO_ACTION"),
+        ("FK_ContractAmendments_Users_ActorId", "ContractAmendments", "ActorId", "Users", "Id", "NO_ACTION"),
+        ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", "NO_ACTION")
     ];
 
     // FE-05 structured purchase package (SPEC inventory-costing §22.5): optional package-unit FKs, Restrict.

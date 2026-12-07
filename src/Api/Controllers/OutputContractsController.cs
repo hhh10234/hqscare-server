@@ -3,7 +3,9 @@ using HQSCare.Application.Features.OutputContracts.Commands.CancelOutputContract
 using HQSCare.Application.Features.OutputContracts.Commands.CloseShortOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
+using HQSCare.Application.Features.OutputContracts.Commands.UpdateOutputContract;
 using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Application.Features.OutputContracts.Queries.GetContractAmendments;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContract;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContractAttachmentContent;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContractAttachments;
@@ -73,6 +75,32 @@ public sealed class OutputContractsController : ApiControllerBase
     public async Task<IActionResult> CancelAsync(Guid id, CancelOutputContractBody body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new CancelOutputContractCommand(id, body.RowVersion, body.Reason), ct));
 
+    // UC-088 (AMENDMENT-v0.5 §6): amends an open contract with a reason and an optional appendix.
+    [HttpPut("/api/output-contracts/{id:guid}")]
+    [ProducesResponseType<OutputContractDetailDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateAsync(Guid id, UpdateOutputContractBody body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new UpdateOutputContractCommand
+        {
+            Id = id, RowVersion = body.RowVersion, Reason = body.Reason, BuyerName = body.BuyerName, SigningDate = body.SigningDate,
+            ExpiryDate = body.ExpiryDate, Notes = body.Notes, Items = body.Items, RemovedItemIds = body.RemovedItemIds,
+            AppendixUploadId = body.AppendixUploadId, UploadRowVersions = body.UploadRowVersions
+        }, ct));
+
+    [HttpGet("/api/output-contracts/{id:guid}/amendments")]
+    [ProducesResponseType<PaginatedList<ContractAmendmentDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAmendmentsAsync(Guid id, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20,
+        CancellationToken ct = default) =>
+        HandleResult(await Sender.Send(new GetContractAmendmentsQuery(id, pageNumber, pageSize), ct));
+
     [HttpGet("/api/output-contracts/{id:guid}/attachments")]
     [ProducesResponseType<PaginatedList<AttachmentMetadataDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -114,3 +142,7 @@ public sealed record CloseShortOutputContractBody(byte[] RowVersion, string? Rea
     IReadOnlyDictionary<string, string> UploadRowVersions);
 
 public sealed record CancelOutputContractBody(byte[] RowVersion, string? Reason);
+
+public sealed record UpdateOutputContractBody(byte[] RowVersion, string? Reason, string BuyerName, DateOnly? SigningDate, DateOnly? ExpiryDate,
+    string? Notes, IReadOnlyList<UpdateOutputContractItem> Items, IReadOnlyList<Guid> RemovedItemIds, Guid? AppendixUploadId,
+    IReadOnlyDictionary<string, string> UploadRowVersions);

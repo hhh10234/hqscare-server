@@ -707,7 +707,11 @@ public class Phase1PersistenceIntegrationTests
         ("FK_Fe02NotificationRecipients_Fe02NotificationJobs_EventId", "Fe02NotificationRecipients", "EventId", "Fe02NotificationJobs", "EventId", "NO_ACTION"),
         ("FK_Fe02NotificationRecipients_Users_RecipientId", "Fe02NotificationRecipients", "RecipientId", "Users", "Id", "NO_ACTION"),
         ("FK_Fe02NotificationRecipients_Notifications_NotificationId", "Fe02NotificationRecipients", "NotificationId", "Notifications", "Id", "NO_ACTION"),
-        ("FK_OutputContracts_Attachments_PrimaryFinalAttachmentId", "OutputContracts", "PrimaryFinalAttachmentId", "Attachments", "Id", "NO_ACTION")
+        ("FK_OutputContracts_Attachments_PrimaryFinalAttachmentId", "OutputContracts", "PrimaryFinalAttachmentId", "Attachments", "Id", "NO_ACTION"),
+        // FE-02 AMENDMENT-v0.5 §6 (UC-088): append-only contract amendment log.
+        ("FK_ContractAmendments_OutputContracts_OutputContractId", "ContractAmendments", "OutputContractId", "OutputContracts", "Id", "NO_ACTION"),
+        ("FK_ContractAmendments_Users_ActorId", "ContractAmendments", "ActorId", "Users", "Id", "NO_ACTION"),
+        ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", "NO_ACTION")
     ];
 
     private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedOrchardLayoutVersionForeignKeys =
@@ -747,6 +751,13 @@ public class Phase1PersistenceIntegrationTests
         ("FK_VerifiedCareOccurrences_ExpectedCares_ExpectedCareId", "VerifiedCareOccurrences", "ExpectedCareId", "ExpectedCares", "Id", "NO_ACTION")
     ];
 
+    // FE-05 structured purchase package (SPEC inventory-costing §22.5): optional package-unit FKs, Restrict.
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedFe05PurchasePackageForeignKeys =
+    [
+        ("FK_InventoryItems_Units_PurchasePackageUnitId", "InventoryItems", "PurchasePackageUnitId", "Units", "Id", "NO_ACTION"),
+        ("FK_InventoryMovements_Units_PackageUnitId", "InventoryMovements", "PackageUnitId", "Units", "Id", "NO_ACTION")
+    ];
+
     private static bool IsPhiEvidenceReleaseForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
         => _expectedPhiEvidenceReleaseForeignKeys.Contains(definition);
@@ -758,6 +769,10 @@ public class Phase1PersistenceIntegrationTests
     private static bool IsCooperativeProtocolForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
         => _expectedCooperativeProtocolForeignKeys.Contains(definition);
+
+    private static bool IsFe05PurchasePackageForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedFe05PurchasePackageForeignKeys.Contains(definition);
 
     private static bool IsFe02ForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
@@ -1015,7 +1030,8 @@ public class Phase1PersistenceIntegrationTests
                 && !IsWorkerPortalModelForeignKey(def)
                 && !IsOrchardLayoutVersionForeignKey(def)
                 && !IsCooperativeProtocolForeignKey(def)
-                && !IsPhiEvidenceReleaseForeignKey(def);
+                && !IsPhiEvidenceReleaseForeignKey(def)
+                && !IsFe05PurchasePackageForeignKey(def);
         }).ToList();
         var securityOperationModelForeignKeys = allModelForeignKeys.Where(fk => IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk))).ToList();
         var workerPortalModelForeignKeys = allModelForeignKeys.Where(fk => IsWorkerPortalModelForeignKey(GetForeignKeyDefinition(fk))).ToList();
@@ -1025,7 +1041,8 @@ public class Phase1PersistenceIntegrationTests
             && !IsWorkerPortalSqlForeignKey(fk)
             && !IsOrchardLayoutVersionForeignKey(fk)
             && !IsCooperativeProtocolForeignKey(fk)
-            && !IsPhiEvidenceReleaseForeignKey(fk)).ToList();
+            && !IsPhiEvidenceReleaseForeignKey(fk)
+            && !IsFe05PurchasePackageForeignKey(fk)).ToList();
 
         Assert.Multiple(() =>
         {
@@ -1080,6 +1097,18 @@ public class Phase1PersistenceIntegrationTests
                         key.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties));
                 Assert.That(hasCoveringIndexOrKey, Is.True,
                     $"Worker Portal foreign key '{foreignKey.GetConstraintName()}' must have a leading index or key.");
+            }
+
+            Assert.That(foreignKeys.Where(IsFe05PurchasePackageForeignKey), Is.EquivalentTo(_expectedFe05PurchasePackageForeignKeys));
+            var fe05ModelForeignKeys = allModelForeignKeys.Where(fk => IsFe05PurchasePackageForeignKey(GetForeignKeyDefinition(fk))).ToList();
+            Assert.That(fe05ModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedFe05PurchasePackageForeignKeys));
+            foreach (var foreignKey in fe05ModelForeignKeys)
+            {
+                Assert.That(foreignKey.DeleteBehavior, Is.EqualTo(DeleteBehavior.Restrict));
+                Assert.That(foreignKey.IsRequired, Is.False);
+                Assert.That(foreignKey.DeclaringEntityType.GetIndexes().Any(index =>
+                    index.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties)), Is.True,
+                    $"FE-05 purchase package foreign key '{foreignKey.GetConstraintName()}' must have a leading index.");
             }
 
             // Verify exact foreign key definitions (name, child endpoint, principal endpoint, delete action)

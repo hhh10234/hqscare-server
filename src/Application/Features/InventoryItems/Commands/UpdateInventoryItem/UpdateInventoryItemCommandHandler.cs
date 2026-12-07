@@ -38,15 +38,22 @@ internal sealed class UpdateInventoryItemCommandHandler(
         }
 
         var before = InventoryItemSnapshot.Of(item);
+        var previousPackageUnitId = item.PurchasePackageUnitId;
+        var conversionFactor = request.ConversionFactor ?? 1.0m;
         var unitChanged = request.StockUnitId != item.StockUnitId;
         var productChanged = request.InputProductId.HasValue && request.InputProductId != item.InputProductId;
+        var packageUnitChanged = request.PurchasePackageUnitId.HasValue && request.PurchasePackageUnitId != previousPackageUnitId;
+        var nameChanged = !string.Equals(InventoryItem.NormalizeItemName(request.ItemName), item.ItemName, StringComparison.Ordinal);
         var hasStockMovements = unitChanged && await itemRepository.HasMovementsAsync(item.Id, cancellationToken);
+        // The receipt lookup runs only when the factor actually changes (SPEC §22.3).
+        var hasReceipts = conversionFactor != item.ConversionFactor
+            && await itemRepository.HasReceiptMovementsAsync(item.Id, cancellationToken);
 
         // The entity rules (retired, tool restrictions, unit lock) run before the reference lookups so they win;
         // a failure result is never saved (ADR-009), so changing the tracked entity first is safe.
         var update = item.UpdateDefinition(
-            request.ItemName, request.StockUnitId, request.InputProductId, request.PurchasePackage,
-            request.ConversionFactor ?? 1.0m, hasStockMovements);
+            request.ItemName, request.StockUnitId, request.InputProductId, request.PurchasePackageUnitId,
+            conversionFactor, hasStockMovements, hasReceipts);
         if (update.IsFailure)
         {
             return update;
@@ -62,6 +69,16 @@ internal sealed class UpdateInventoryItemCommandHandler(
             }
         }
 
+        if (packageUnitChanged)
+        {
+            var packageUnitCheck = await InventoryItemReferenceRules.CheckPackageUnitAsync(
+                unitRepository, request.PurchasePackageUnitId!.Value, cancellationToken);
+            if (packageUnitCheck.IsFailure)
+            {
+                return packageUnitCheck;
+            }
+        }
+
         if (productChanged)
         {
             var productCheck = await InventoryItemReferenceRules.CheckInputProductAsync(
@@ -69,6 +86,16 @@ internal sealed class UpdateInventoryItemCommandHandler(
             if (productCheck.IsFailure)
             {
                 return productCheck;
+            }
+        }
+
+        if (nameChanged)
+        {
+            var nameCheck = await InventoryItemReferenceRules.CheckDuplicateNameAsync(
+                itemRepository, orchard.Id, request.ItemName, item.Id, cancellationToken);
+            if (nameCheck.IsFailure)
+            {
+                return nameCheck;
             }
         }
 
@@ -110,6 +137,11 @@ internal sealed class UpdateInventoryItemCommandHandler(
         if (before.PurchasePackage != after.PurchasePackage)
         {
             changed.Add(nameof(InventoryItem.PurchasePackage));
+        }
+
+        if (before.PurchasePackageUnitId != after.PurchasePackageUnitId)
+        {
+            changed.Add(nameof(InventoryItem.PurchasePackageUnitId));
         }
 
         if (before.ConversionFactor != after.ConversionFactor)

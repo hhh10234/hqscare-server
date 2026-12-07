@@ -48,9 +48,10 @@ public sealed class NameKeyExpandMigrationTests
         using var context = CreateContext();
         var migrations = context.GetService<IMigrationsAssembly>();
         var migrationIds = migrations.Migrations.Keys.ToArray();
+        // Feature migrations may follow Expand; Expand itself must still directly follow its baseline.
         var expandIndex = Array.FindIndex(migrationIds, id => id.EndsWith("_ExpandNormalizedNameKeys", StringComparison.Ordinal));
         Assert.That(expandIndex, Is.GreaterThanOrEqualTo(1), "Expand migration must follow Baseline.");
-        Assert.That(migrationIds[expandIndex - 1], Is.EqualTo(Baseline));
+        Assert.That(migrationIds[expandIndex - 1], Is.EqualTo(Baseline), "Expand must stand alone right after its baseline.");
         var provider = context.Database.ProviderName!;
         var expand = migrations.CreateMigration(migrations.Migrations[migrationIds[expandIndex]], provider);
         var latest = migrations.CreateMigration(migrations.Migrations[migrationIds[^1]], provider);

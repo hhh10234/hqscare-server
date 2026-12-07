@@ -21,7 +21,7 @@ internal sealed class CommitmentMutationContext(ApplicationDbContext db) : IComm
             return Result.Failure<Guid>(MemberOrchardErrors.NotFound(orchardId));
         }
         var items = await db.SupplyRequestItems.AsNoTracking().Where(i => itemIds.Contains(i.Id) &&
-            i.OrchardSupplyRequest!.Status == SupplyRequestStatus.Published)
+            i.OrchardSupplyRequest!.Status != SupplyRequestStatus.Draft)
             .Select(i => new { i.Id, i.OrchardSupplyRequest!.OutputContractId }).ToListAsync(ct);
         if (items.Count != itemIds.Count)
         {
@@ -42,6 +42,26 @@ internal sealed class CommitmentMutationContext(ApplicationDbContext db) : IComm
 
     public async Task<IReadOnlyList<SupplyRequestItem>> LoadItemsAsync(IReadOnlyList<Guid> ids, CancellationToken ct) =>
         await db.SupplyRequestItems.Include(i => i.OrchardSupplyRequest).Where(i => ids.Contains(i.Id)).ToListAsync(ct);
+
+    public Task<CommitmentAllocationInfo?> GetAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) =>
+        db.ContractAllocations.AsNoTracking().Where(a => a.MemberOrchardId == orchardId && a.SupplyRequestItemId == supplyRequestItemId)
+            .Select(a => new CommitmentAllocationInfo(a.MemberOrchard!.OrchardName, a.AllocatedQuantity)).SingleOrDefaultAsync(ct);
+
+    public async Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Commitment notification snapshot requires a contract transaction.");
+        }
+        var eventId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Fe02NotificationJobs (EventId,EventKind,TargetId,OriginalActorId,OccurredAt,Detail,Status,LeaseGeneration)
+            VALUES ({eventId},{"CommitmentChanged"},{commitmentId},{actorId},{occurredAt},{message},{"Pending"},{0L});
+            INSERT INTO Fe02NotificationRecipients (EventId,RecipientId,Status)
+            SELECT {eventId},Id,{"Pending"} FROM Users
+            WHERE IsActive=1 AND IsDeleted=0 AND Role={"CooperativeRepresentative"};
+            """, ct);
+    }
 
     public Task AddRangeAsync(IReadOnlyList<OutputCommitment> commitments, CancellationToken ct) => db.OutputCommitments.AddRangeAsync(commitments, ct);
     public Task<OutputCommitment?> GetByIdAsync(Guid orchardId, Guid id, CancellationToken ct) =>

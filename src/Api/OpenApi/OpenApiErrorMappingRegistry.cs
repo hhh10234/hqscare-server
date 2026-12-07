@@ -38,7 +38,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.InvalidFileContentCode, AttachmentErrors.UnsupportedFileTypeCode);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, HQSCare.Api.Errors.ApiErrorCodes.InvalidInput);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, AttachmentErrors.UploadNotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, AttachmentErrors.UploadConflictCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, AttachmentErrors.UploadConflictCode);
             mapping.AddOperationErrors(413, ErrorPayloadLocation.ErrorCode, HQSCare.Api.Errors.ApiErrorCodes.PayloadTooLarge);
             mapping.AddOperationErrors(415, ErrorPayloadLocation.ErrorCode, HQSCare.Api.Errors.ApiErrorCodes.UnsupportedMediaType);
         });
@@ -55,7 +55,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 FulfillmentValidationCodes.ItemIdRequired, SupplementaryRequestValidationCodes.FieldRequired, SupplementaryRequestValidationCodes.FieldInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, SupplementaryRequestErrors.QuantityExceedsRemainingCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, MemberOrchardErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, CommonErrors.ConcurrencyConflict.Code);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
         });
         ForAction<SupplementaryRequestsController>(nameof(SupplementaryRequestsController.GetByIdAsync), "SupplementaryRequests_GetById", mapping =>
         {
@@ -77,7 +77,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 DeliveryLotErrors.QualityResultRequiredCode, DeliveryLotErrors.MassConservationViolationCode, DeliveryLotErrors.RejectionReasonRequiredCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
-                CommonErrors.ConcurrencyConflict.Code, DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
+                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
         });
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetPagedAsync), "DeliveryLots_GetPaged", mapping =>
         {
@@ -94,10 +95,45 @@ public sealed partial class OpenApiErrorMappingRegistry
                 DeliveryLotValidationCodes.FieldRequired, DeliveryLotValidationCodes.FieldInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.CropSeasonVarietyMismatchCode,
                 DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.OrchardNotEligibleForDeliveryCode,
-                DeliveryLotErrors.SupplementaryRequestMismatchCode);
+                DeliveryLotErrors.SupplementaryRequestMismatchCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
-                CommonErrors.ConcurrencyConflict.Code, DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
+                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.UpdateAsync), "DeliveryLots_Update", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired,
+                DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NoChangesCode,
+                DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotEditableCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.CancelAsync), "DeliveryLots_Cancel", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired,
+                DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotEditableCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.CorrectInspectionAsync), "DeliveryLots_CorrectInspection", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired,
+                DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NoChangesCode, DeliveryLotErrors.QualityResultRequiredCode,
+                DeliveryLotErrors.MassConservationViolationCode, DeliveryLotErrors.RejectionReasonRequiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotInspectedCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
         });
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetByIdAsync), "DeliveryLots_GetById", mapping =>
         {
@@ -112,8 +148,9 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
                 AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue, AllocationValidationCodes.ApplyInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code, ContractAllocationErrors.SnapshotStaleCode, ContractAllocationErrors.ConfirmationRequiredCode);
         });
         ForAction<AllocationsController>(nameof(AllocationsController.PreviewAsync), "Allocations_Preview", mapping =>
@@ -122,8 +159,9 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
                 AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
         });
         ForAction<ContractCommitmentsController>(nameof(ContractCommitmentsController.GetPagedAsync), "ContractCommitments_GetPaged", mapping =>
         {
@@ -146,9 +184,10 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
                 CommitmentValidationCodes.IdRequired, CommitmentValidationCodes.RowVersionRequired, CommitmentValidationCodes.UpdateInvalidValue);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode,
+                OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
         });
         ForAction<CommitmentsController>(nameof(CommitmentsController.WithdrawAsync), "Commitments_Withdraw", mapping =>
         {
@@ -156,9 +195,10 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
                 CommitmentValidationCodes.IdRequired, CommitmentValidationCodes.RowVersionRequired, CommitmentValidationCodes.UpdateInvalidValue);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode,
+                OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
         });
         ForAction<CommitmentsController>(nameof(CommitmentsController.SubmitAsync), "Commitments_Submit", mapping =>
         {
@@ -169,11 +209,12 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
                 CommitmentValidationCodes.ItemsRequired, CommitmentValidationCodes.ItemsInvalidValue);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode,
+                OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode,
                 OutputCommitmentErrors.NotFoundCode, OutputContractErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyCommittedCode,
-                OutputContractErrors.ContractAlreadyCompletedCode, CommonErrors.ConcurrencyConflict.Code);
+                OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
         });
         ForAction<CommitmentsController>(nameof(CommitmentsController.GetByIdAsync), "Commitments_GetById", mapping =>
         {
@@ -207,7 +248,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 SupplyRequestValidationCodes.ItemsInvalidValue, SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code);
         });
         ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.PublishAsync), "SupplyRequests_Publish", mapping =>
@@ -220,10 +261,44 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
                 SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
-                OrchardSupplyRequestErrors.ResponseDeadlineExpiredCode);
+                OrchardSupplyRequestErrors.ResponseDeadlineExpiredCode, SupplyRequestItemErrors.MemberPurchasePriceRequiredCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.ChangeAsync), "SupplyRequests_Change", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
+                SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue,
+                SupplyRequestValidationCodes.ReasonRequired, SupplyRequestValidationCodes.ReasonTooLong,
+                SupplyRequestValidationCodes.ItemsRequired, SupplyRequestValidationCodes.ItemsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
+                OrchardSupplyRequestErrors.NoChangesCode, SupplyRequestItemErrors.ResponseDeadlineNotExtendedCode,
+                SupplyRequestItemErrors.ResponseDeadlineInPastCode, SupplyRequestItemErrors.ResponseDeadlineExceedsDeliveryCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode, SupplyRequestItemErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.AlreadyClosedCode,
+                SupplyRequestItemErrors.HasActiveCommitmentsCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.CloseAsync), "SupplyRequests_Close", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
+                SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue,
+                SupplyRequestValidationCodes.ReasonRequired, SupplyRequestValidationCodes.ReasonTooLong);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.AlreadyClosedCode,
+                OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
         });
         ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.CreateAsync), "SupplyRequests_Create", mapping =>
         {
@@ -237,7 +312,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 SupplyRequestValidationCodes.NotesTooLong, SupplyRequestValidationCodes.ItemsRequired,
                 SupplyRequestValidationCodes.ItemsInvalidValue, SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code, CommonErrors.UniqueConstraintViolation.Code);
         });
         ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.GetByIdAsync), "SupplyRequests_GetById", mapping =>
@@ -306,8 +381,73 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantityCode, OutputContractErrors.FinalHandoverDocumentRequiredCode,
                 AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, AttachmentErrors.UploadNotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code, AttachmentErrors.UploadConflictCode);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.CloseShortAsync), "OutputContracts_CloseShort", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                OutputContractValidationCodes.RowVersionRequired, OutputContractValidationCodes.ReasonRequired, OutputContractValidationCodes.ReasonTooLong,
+                OutputContractValidationCodes.HandoverDateRequired, OutputContractValidationCodes.HandoverDateInFuture,
+                OutputContractValidationCodes.BuyerDeliveriesRequired, OutputContractValidationCodes.BuyerDeliveriesInvalidValue,
+                OutputContractValidationCodes.FinalUploadIdsInvalidValue, OutputContractValidationCodes.PrimaryFinalUploadIdNotInFinalUploads,
+                OutputContractValidationCodes.UploadRowVersionsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputContractErrors.DeliveryLotAwaitingInspectionCode,
+                OutputContractErrors.BuyerDeliveriesMismatchCode, OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantityCode,
+                AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, AttachmentErrors.UploadNotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                CommonErrors.ConcurrencyConflict.Code, AttachmentErrors.UploadConflictCode);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.CancelAsync), "OutputContracts_Cancel", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                OutputContractValidationCodes.RowVersionRequired, OutputContractValidationCodes.ReasonRequired, OutputContractValidationCodes.ReasonTooLong);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                OutputContractErrors.ContractHasDeliveryLotsCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.UpdateAsync), "OutputContracts_Update", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                OutputContractValidationCodes.RowVersionRequired, OutputContractValidationCodes.ReasonRequired, OutputContractValidationCodes.ReasonTooLong,
+                OutputContractValidationCodes.BuyerNameRequired, OutputContractValidationCodes.BuyerNameTooLong,
+                OutputContractValidationCodes.SigningDateRequired, OutputContractValidationCodes.ExpiryDateRequired,
+                OutputContractValidationCodes.ExpiryDatePrecedesSigning, OutputContractValidationCodes.ItemsRequired,
+                OutputContractValidationCodes.NotesTooLong, OutputContractValidationCodes.ItemsRequiredField,
+                OutputContractValidationCodes.ItemsInvalidValue, OutputContractValidationCodes.DeliveryDeadlineInPast,
+                OutputContractValidationCodes.UploadRowVersionsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NoChangesCode, ContractItemErrors.RequiredBelowAcceptedCode,
+                AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractItemErrors.NotFoundCode,
+                FruitTypeErrors.NotFoundCode, UnitErrors.NotFoundCode, VarietyErrors.NotFoundCode, AttachmentErrors.UploadNotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                ContractItemErrors.InUseCode, CommonErrors.ConcurrencyConflict.Code, AttachmentErrors.UploadConflictCode);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.GetAmendmentsAsync), "OutputContracts_GetAmendments", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
         });
         ForAction<OutputContractsController>(nameof(OutputContractsController.GetAttachmentsAsync), "OutputContracts_GetAttachments", mapping =>
         {
@@ -1028,7 +1168,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CommonValidationCodes.PageSizeOutOfRange,
                     CommonValidationCodes.SearchTermTooLong,
                     InventoryItemValidationCodes.ItemTypeInvalidValue,
-                    InventoryItemValidationCodes.StatusInvalidValue);
+                    InventoryItemValidationCodes.StatusInvalidValue,
+                    InventoryItemValidationCodes.SortByInvalidValue,
+                    CommonValidationCodes.SortDirectionInvalidValue);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
@@ -1102,19 +1244,24 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemValidationCodes.ItemNameTooLong,
                     InventoryItemValidationCodes.StockUnitIdRequired,
                     InventoryItemValidationCodes.InputProductIdInvalidValue,
-                    InventoryItemValidationCodes.PurchasePackageTooLong,
-                    InventoryItemValidationCodes.ConversionFactorOutOfRange);
+                    InventoryItemValidationCodes.ConversionFactorOutOfRange,
+                    InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue,
+                    InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1.");
+                    "A reusable tool cannot have a shared product, a purchase package unit or a conversion factor other than 1.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidPackageSize.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The purchase package unit equals the stock unit while the conversion factor is not 1.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The member orchard was not found or does not belong to the authenticated owner.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode, "The stock unit does not exist.");
+                    ErrorPayloadLocation.ErrorCode, "The stock unit or the purchase package unit does not exist.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The shared input product does not exist.");
@@ -1128,6 +1275,13 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict, InventoryItemErrors.ProductAlreadyMapped.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The shared input product is already mapped to another inventory item of this orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.PackageUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The purchase package unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Another active inventory item of this orchard already has this name.");
             });
 
         ForAction<InventoryItemsController>(
@@ -1151,12 +1305,17 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemValidationCodes.ItemNameTooLong,
                     InventoryItemValidationCodes.StockUnitIdRequired,
                     InventoryItemValidationCodes.InputProductIdInvalidValue,
-                    InventoryItemValidationCodes.PurchasePackageTooLong,
-                    InventoryItemValidationCodes.ConversionFactorOutOfRange);
+                    InventoryItemValidationCodes.ConversionFactorOutOfRange,
+                    InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue,
+                    InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1.");
+                    "A reusable tool cannot have a shared product, a purchase package unit or a conversion factor other than 1.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidPackageSize.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The purchase package unit equals the stock unit while the conversion factor is not 1.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
@@ -1166,7 +1325,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode, "The newly selected stock unit does not exist.");
+                    ErrorPayloadLocation.ErrorCode, "The newly selected stock unit or purchase package unit does not exist.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The newly mapped shared input product does not exist.");
@@ -1186,6 +1345,18 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict, InventoryItemErrors.ProductAlreadyMapped.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The shared input product is already mapped to another inventory item of this orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ConversionFactorLocked.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The default conversion factor cannot change after the first stock receipt.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.PackageUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The newly selected purchase package unit is inactive.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Another active inventory item of this orchard already has this name.");
             });
 
         ForAction<InventoryItemsController>(
@@ -1219,6 +1390,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict, InventoryItemErrors.AlreadyRetired.Code,
                     ErrorPayloadLocation.ErrorCode, "The inventory item is already retired.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Reactivating would create a second active item with the same name in this orchard.");
             });
 
         ForAction<InventoryItemsController>(
@@ -1246,7 +1421,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemValidationCodes.PackagePriceOutOfRange,
                     InventoryItemValidationCodes.SourceTypeRequired,
                     InventoryItemValidationCodes.SourceTypeInvalidValue,
-                    InventoryItemValidationCodes.NoteTooLong);
+                    InventoryItemValidationCodes.NoteTooLong,
+                    InventoryItemValidationCodes.PackageUnitIdInvalidValue,
+                    InventoryItemValidationCodes.PackageUnitIdRequired,
+                    InventoryItemValidationCodes.QuantityPerPackageRequired,
+                    InventoryItemValidationCodes.QuantityPerPackageOutOfRange);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
                     ErrorPayloadLocation.ErrorCode,
@@ -1264,6 +1443,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     "Derived stock receipt quantity, price, or cost exceeds supported range or precision.");
                 mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidPackageSize.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The package unit equals the stock unit while the quantity per package is not 1.");
+                mapping.AddOperationError(
                     StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The member orchard was not found or does not belong to the authenticated owner.");
@@ -1271,8 +1454,14 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
                 mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The selected package unit does not exist.");
+                mapping.AddOperationError(
                     StatusCodes.Status409Conflict, InventoryItemErrors.ItemRetired.Code,
                     ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording receipts.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.PackageUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The selected package unit is inactive.");
             });
 
         ForAction<InventoryItemsController>(
@@ -4979,7 +5168,13 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemValidationCodes.ConversionFactorPositive,
                     InventoryItemValidationCodes.ConversionFactorOutOfRange,
                     InventoryItemValidationCodes.ConversionFactorPrecisionInvalid,
-                    InventoryItemValidationCodes.PurchasePackageTooLong);
+                    InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue,
+                    InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    InventoryItemErrors.InvalidPackageSize.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The purchase package unit equals the stock unit while the conversion factor is not 1.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundCode,
@@ -4989,12 +5184,22 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status404NotFound,
                     UnitErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "The requested unit does not exist.");
+                    "The stock unit or the purchase package unit does not exist.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     InventoryItemErrors.StockUnitInactiveCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The stock unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    InventoryItemErrors.PackageUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The purchase package unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Another active inventory item of this orchard already has this name.");
             });
 
         // InventoryItems_CreateLocalTool
@@ -5030,6 +5235,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemErrors.StockUnitInactiveCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The stock unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Another active inventory item of this orchard already has this name.");
             });
 
         // CareTasks_GetPaged

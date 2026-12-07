@@ -19,13 +19,13 @@ internal sealed class StagedContractUploads(ApplicationDbContext db, IContractFi
     {
         if (!actor.IsInRole(Roles.CooperativeRepresentative)) { throw new InvalidOperationException("Staging requires an authorized cooperative representative."); }
         if (!Enum.IsDefined(input.Purpose) || input.Purpose == ContractDocumentPurpose.Commercial && input.TargetContractId.HasValue ||
-            input.Purpose == ContractDocumentPurpose.FinalDeliveryReceipt && !input.TargetContractId.HasValue)
+            input.Purpose is ContractDocumentPurpose.FinalDeliveryReceipt or ContractDocumentPurpose.Amendment && !input.TargetContractId.HasValue)
         { return Result.Failure<StagedContractUploadReceipt>(AttachmentErrors.InvalidUploadPurpose); }
         if (input.TargetContractId.HasValue)
         {
             var contract = await db.OutputContracts.AsNoTracking().SingleOrDefaultAsync(c => c.Id == input.TargetContractId, ct);
             if (contract is null) { return Result.Failure<StagedContractUploadReceipt>(AttachmentErrors.UploadNotFound); }
-            if (contract.Status != OutputContractStatus.Open) { return Result.Failure<StagedContractUploadReceipt>(OutputContractErrors.ContractAlreadyCompleted); }
+            if (contract.Status != OutputContractStatus.Open) { return Result.Failure<StagedContractUploadReceipt>(OutputContract.NotOpenError(contract.Status)); }
         }
         var validation = await ContractFileContentValidator.ValidateAsync(input.Content, input.OriginalFileName, input.ContentType, ct);
         if (!validation.IsValid)
@@ -41,7 +41,7 @@ internal sealed class StagedContractUploads(ApplicationDbContext db, IContractFi
         {
             Id = Guid.NewGuid(), BlobObjectKey = options.OwnedPrefix + Guid.NewGuid().ToString("N"), OriginalFileName = validation.FileName,
             ContentType = validation.ContentType, FileSize = input.Content.Length, UploadedBy = actor.Id,
-            Purpose = input.Purpose == ContractDocumentPurpose.Commercial ? ContractUploadPurpose.Commercial : ContractUploadPurpose.FinalDeliveryReceipt,
+            Purpose = ToLedger(input.Purpose),
             TargetContractId = input.TargetContractId, Status = StagedUploadStatus.Uploading, CreatedAt = now, ExpiresAt = now.AddHours(24)
         };
         db.Set<StagedUpload>().Add(row);
@@ -78,7 +78,20 @@ internal sealed class StagedContractUploads(ApplicationDbContext db, IContractFi
     private ChangeHistory History(StagedUpload row, string action, DateTimeOffset now) => ChangeHistory.Create("StagedUpload", row.Id,
         action, "Status,Purpose,TargetContractId", null, JsonSerializer.Serialize(new { row.Status, row.Purpose, row.TargetContractId }), null,
         actor.Id, ActorType.User, now, clientIp: ip.ClientIp);
-    private static StagedContractUploadReceipt Receipt(StagedUpload row) => new(row.Id,
-        row.Purpose == ContractUploadPurpose.Commercial ? ContractDocumentPurpose.Commercial : ContractDocumentPurpose.FinalDeliveryReceipt,
+    internal static ContractUploadPurpose ToLedger(ContractDocumentPurpose purpose) => purpose switch
+    {
+        ContractDocumentPurpose.Commercial => ContractUploadPurpose.Commercial,
+        ContractDocumentPurpose.FinalDeliveryReceipt => ContractUploadPurpose.FinalDeliveryReceipt,
+        _ => ContractUploadPurpose.Amendment
+    };
+
+    private static ContractDocumentPurpose FromLedger(ContractUploadPurpose purpose) => purpose switch
+    {
+        ContractUploadPurpose.Commercial => ContractDocumentPurpose.Commercial,
+        ContractUploadPurpose.FinalDeliveryReceipt => ContractDocumentPurpose.FinalDeliveryReceipt,
+        _ => ContractDocumentPurpose.Amendment
+    };
+
+    private static StagedContractUploadReceipt Receipt(StagedUpload row) => new(row.Id, FromLedger(row.Purpose),
         row.TargetContractId, row.OriginalFileName, row.ContentType, row.FileSize, row.ExpiresAt, row.Status.ToString(), row.RowVersion);
 }

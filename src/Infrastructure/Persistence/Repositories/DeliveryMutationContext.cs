@@ -1,5 +1,6 @@
 using HQSCare.Application.Features.DeliveryLots;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using Microsoft.EntityFrameworkCore;
 
@@ -46,13 +47,48 @@ internal sealed class DeliveryMutationContext(ApplicationDbContext db) : IDelive
             return Result.Failure<DeliverySourceContext>(DeliveryLotErrors.NotFound(Guid.Empty));
         }
         var allocation = await db.ContractAllocations.SingleOrDefaultAsync(a => a.MemberOrchardId == orchardId && a.SupplyRequestItemId == supplyItemId, ct);
-        var delivered = supplementaryId is null ? 0m : await db.DeliveryLots.Where(l => l.SupplementaryRequestId == supplementaryId)
-            .SumAsync(l => (decimal?)l.DeliveredQuantity, ct) ?? 0m;
+        var delivered = supplementaryId is null ? 0m : await SupplementaryDeliveredAsync(supplementaryId.Value, null, ct);
+        var orchardDelivered = await OrchardDeliveredAsync(orchardId, supplyItemId, null, ct);
         return Result.Success(new DeliverySourceContext(season, zone, supply.ContractItem.OutputContract, supply,
-            supply.ContractItem, allocation, supplementary, harvest, delivered));
+            supply.ContractItem, allocation, supplementary, harvest, delivered, orchardDelivered));
     }
 
-    public async Task StageDeliveryRecipientsAsync(Guid deliveryId, Guid actorId, DateTimeOffset occurredAt, CancellationToken ct)
+    public async Task<Result<DeliveryLotEditContext>> LoadLotAsync(Guid deliveryLotId, Guid actorId, CancellationToken ct)
+    {
+        var lot = await db.DeliveryLots.Include(l => l.SupplyRequestItem).ThenInclude(i => i!.ContractItem).ThenInclude(i => i!.OutputContract)
+            .SingleOrDefaultAsync(l => l.Id == deliveryLotId && l.MemberOrchard!.OwnerId == actorId, ct);
+        if (lot?.SupplyRequestItem?.ContractItem?.OutputContract is not { } contract)
+        {
+            return Result.Failure<DeliveryLotEditContext>(DeliveryLotErrors.NotFound(deliveryLotId));
+        }
+        var allocation = await db.ContractAllocations.SingleOrDefaultAsync(a => a.MemberOrchardId == lot.MemberOrchardId &&
+            a.SupplyRequestItemId == lot.SupplyRequestItemId, ct);
+        var supplementary = lot.SupplementaryRequestId is null ? null
+            : await db.SupplementaryRequests.SingleOrDefaultAsync(s => s.Id == lot.SupplementaryRequestId, ct);
+        var supplementaryDelivered = supplementary is null ? 0m : await SupplementaryDeliveredAsync(supplementary.Id, lot.Id, ct);
+        var orchardDelivered = await OrchardDeliveredAsync(lot.MemberOrchardId, lot.SupplyRequestItemId, lot.Id, ct);
+        return Result.Success(new DeliveryLotEditContext(lot, contract, allocation, supplementary, supplementaryDelivered, orchardDelivered));
+    }
+
+    public Task StageDeliveryChangedRecipientsAsync(Guid deliveryId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct) =>
+        StageRepresentativesAsync("DeliveryChanged", deliveryId, actorId, occurredAt, message, ct);
+
+    // Rejected quantities do not reopen a supplementary quota; cancelled lots release it (GBR-125).
+    private async Task<decimal> SupplementaryDeliveredAsync(Guid supplementaryId, Guid? excludedLotId, CancellationToken ct) =>
+        await db.DeliveryLots.Where(l => l.SupplementaryRequestId == supplementaryId && l.Status != DeliveryLotStatus.Cancelled &&
+            (excludedLotId == null || l.Id != excludedLotId)).SumAsync(l => (decimal?)l.DeliveredQuantity, ct) ?? 0m;
+
+    // H2: ordinary (non-supplementary) lots of the orchard for the item, pending by delivered and inspected by accepted quantity.
+    private async Task<decimal> OrchardDeliveredAsync(Guid orchardId, Guid supplyItemId, Guid? excludedLotId, CancellationToken ct) =>
+        await db.DeliveryLots.Where(l => l.MemberOrchardId == orchardId && l.SupplyRequestItemId == supplyItemId &&
+                l.SupplementaryRequestId == null && l.Status != DeliveryLotStatus.Cancelled && (excludedLotId == null || l.Id != excludedLotId))
+            .SumAsync(l => (decimal?)(l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m : l.DeliveredQuantity), ct) ?? 0m;
+
+    public Task StageDeliveryRecipientsAsync(Guid deliveryId, Guid actorId, DateTimeOffset occurredAt, CancellationToken ct) =>
+        StageRepresentativesAsync("DeliveryRecorded", deliveryId, actorId, occurredAt, null, ct);
+
+    private async Task StageRepresentativesAsync(string eventKind, Guid deliveryId, Guid actorId, DateTimeOffset occurredAt, string? detail,
+        CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null)
         {
@@ -60,8 +96,8 @@ internal sealed class DeliveryMutationContext(ApplicationDbContext db) : IDelive
         }
         var eventId = Guid.NewGuid();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO Fe02NotificationJobs (EventId,EventKind,TargetId,OriginalActorId,OccurredAt,Status,LeaseGeneration)
-            VALUES ({eventId},{"DeliveryRecorded"},{deliveryId},{actorId},{occurredAt},{"Pending"},{0L});
+            INSERT INTO Fe02NotificationJobs (EventId,EventKind,TargetId,OriginalActorId,OccurredAt,Detail,Status,LeaseGeneration)
+            VALUES ({eventId},{eventKind},{deliveryId},{actorId},{occurredAt},{detail},{"Pending"},{0L});
             INSERT INTO Fe02NotificationRecipients (EventId,RecipientId,Status)
             SELECT {eventId},Id,{"Pending"} FROM Users
             WHERE IsActive=1 AND IsDeleted=0 AND Role={"CooperativeRepresentative"};

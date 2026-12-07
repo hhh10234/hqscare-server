@@ -35,5 +35,6 @@ internal sealed class OutputContractAttachmentQueries(ApplicationDbContext db) :
 
     private IQueryable<Attachment> Scope(Guid contractId) =>
         db.Set<Attachment>().AsNoTracking().Where(a => a.EntityType == EntityType && a.EntityId == contractId
-            && (a.DocumentKind == DocumentKind.ContractDocument || a.DocumentKind == DocumentKind.FinalDeliveryReceipt));
+            && (a.DocumentKind == DocumentKind.ContractDocument || a.DocumentKind == DocumentKind.FinalDeliveryReceipt
+                || a.DocumentKind == DocumentKind.ContractAmendment));
 }

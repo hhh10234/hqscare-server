@@ -7,14 +7,14 @@ public sealed record CreateInventoryItemRequest(
     string ItemName,
     Guid StockUnitId,
     Guid? InputProductId,
-    string? PurchasePackage,
+    Guid? PurchasePackageUnitId,
     decimal? ConversionFactor);
 
 public sealed record UpdateInventoryItemRequest(
     string ItemName,
     Guid StockUnitId,
     Guid? InputProductId,
-    string? PurchasePackage,
+    Guid? PurchasePackageUnitId,
     decimal? ConversionFactor,
     byte[] RowVersion);
 
@@ -24,7 +24,7 @@ public sealed record CreateLocalMaterialRequest(
     string ItemName,
     Guid StockUnitId,
     decimal? ConversionFactor = 1.0m,
-    string? PurchasePackage = null);
+    Guid? PurchasePackageUnitId = null);
 
 public sealed record CreateLocalToolRequest(
     string ItemName,

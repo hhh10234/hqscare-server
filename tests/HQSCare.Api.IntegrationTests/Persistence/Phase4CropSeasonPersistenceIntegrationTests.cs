@@ -617,17 +617,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             await context.Plants.AddAsync(plant);
             plantId = plant.Id;
 
-            // Batch 3 Financial: InventoryItem, OperationalExpense
-            var item = InventoryItem.CreateConsumableMaterial(
-                orchard.Id,
-                "Phân bón NPK kho",
-                unit.Id,
-                conversionFactor: 1.0000m,
-                inputProductId: product.Id).Value;
-            item.RecordStockReceipt(packageQuantity: 100m, packagePrice: 50000m, movementDate: DateTimeOffset.UtcNow);
-            await context.InventoryItems.AddAsync(item);
-            inventoryItemId = item.Id;
-
+            // Batch 3 Financial: OperationalExpense here; the inventory rows are inserted with SQL below
             var expense = OperationalExpense.Create(
                 orchard.Id,
                 _today,
@@ -640,6 +630,25 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             expenseId = expense.Id;
 
             await context.SaveChangesAsync();
+
+            // The current entity maps columns added after Batch 3 (FE-05 package size), so EF cannot insert it into
+            // this older schema. Raw SQL with only Batch 3 columns models a legacy row: a free-text package and a
+            // receipt without QuantityPerPackage, which the FE-05 migration must backfill (SPEC §22.5).
+            var itemId = Guid.NewGuid();
+            var movementId = Guid.NewGuid();
+            var receivedAt = DateTimeOffset.UtcNow;
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO [InventoryItems] ([Id], [MemberOrchardId], [ItemType], [ItemName], [StockUnitId], [InputProductId],
+                    [PurchasePackage], [ConversionFactor], [OnHandQuantity], [WeightedAverageCost], [Status])
+                VALUES ({itemId}, {orchard.Id}, 'ConsumableMaterial', N'Phân bón NPK kho', {unit.Id}, {product.Id},
+                    N'Bao 25kg', 25.0000, 100.0000, 2000.0000, 'Active')
+                """);
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO [InventoryMovements] ([Id], [InventoryItemId], [MovementType], [MovementDate], [Quantity],
+                    [PackageQuantity], [UnitPrice], [Amount], [SourceType])
+                VALUES ({movementId}, {itemId}, 'Receipt', {receivedAt}, 100.0000, 4.0000, 2000.0000, 200000.00, 'PrivatePurchase')
+                """);
+            inventoryItemId = itemId;
 
             // 3. Upgrade database schema to latest migration (Batch 4: 20261023155910_AddLifecycleAndCropSeasons)
             await lease.MigrateAsync(ct);
@@ -680,7 +689,9 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             Assert.That(reloadedPlant!.PlantPositionId, Is.EqualTo(posId), "Plant must retain PlantPositionId relationship.");
             Assert.That(reloadedPlant.VarietyId, Is.EqualTo(varietyId), "Plant must retain VarietyId relationship.");
 
-            var reloadedItem = await context.InventoryItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == inventoryItemId);
+            var reloadedItem = await context.InventoryItems.AsNoTracking()
+                .Include(i => i.Movements)
+                .FirstOrDefaultAsync(i => i.Id == inventoryItemId);
             Assert.That(reloadedItem, Is.Not.Null);
             Assert.Multiple(() =>
             {
@@ -688,9 +699,15 @@ public class Phase4CropSeasonPersistenceIntegrationTests
                 Assert.That(reloadedItem.StockUnitId, Is.EqualTo(unitId), "InventoryItem must retain StockUnitId relationship.");
                 Assert.That(reloadedItem.InputProductId, Is.EqualTo(productId), "InventoryItem must retain InputProductId relationship.");
                 Assert.That(reloadedItem.OnHandQuantity, Is.EqualTo(100.0000m));
-                Assert.That(reloadedItem.ConversionFactor, Is.EqualTo(1.0000m));
-                Assert.That(reloadedItem.WeightedAverageCost, Is.EqualTo(50000.0000m));
+                Assert.That(reloadedItem.ConversionFactor, Is.EqualTo(25.0000m));
+                Assert.That(reloadedItem.WeightedAverageCost, Is.EqualTo(2000.0000m));
                 Assert.That(reloadedItem.Status, Is.EqualTo(InventoryItemStatus.Active));
+                Assert.That(reloadedItem.PurchasePackage, Is.EqualTo("Bao 25kg"), "The legacy free-text package must stay readable.");
+                Assert.That(reloadedItem.PurchasePackageUnitId, Is.Null, "The migration must not invent a package unit from free text.");
+
+                var receipt = reloadedItem.Movements.Single();
+                Assert.That(receipt.QuantityPerPackage, Is.EqualTo(25.0000m), "The migration must backfill Quantity / PackageQuantity.");
+                Assert.That(receipt.PackageUnitId, Is.Null);
             });
 
             var reloadedExpense = await context.OperationalExpenses.AsNoTracking().FirstOrDefaultAsync(e => e.Id == expenseId);

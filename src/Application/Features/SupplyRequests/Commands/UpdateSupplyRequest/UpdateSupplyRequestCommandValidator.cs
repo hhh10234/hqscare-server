@@ -1,5 +1,6 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Domain.Entities;
 
 namespace HQSCare.Application.Features.SupplyRequests.Commands.UpdateSupplyRequest;
 
@@ -25,6 +26,8 @@ public sealed class UpdateSupplyRequestCommandValidator : AbstractValidator<Upda
             item.RuleFor(x => x.QualityCriteria).MaximumLength(1000).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.ResponseDeadline).NotNull().WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.DeliveryDeadline).NotNull().WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
+            item.RuleFor(x => x.MemberPurchasePrice).Must(p => p.HasValue && SupplyRequestItem.IsValidMemberPurchasePrice(p.Value))
+                .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.ResponseDeadline).Must((x, date) => date is null || x.DeliveryDeadline is null || date <= x.DeliveryDeadline)
                 .WithErrorCode(SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);
         }).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);

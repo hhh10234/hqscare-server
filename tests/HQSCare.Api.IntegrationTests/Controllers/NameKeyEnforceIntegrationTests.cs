@@ -22,8 +22,17 @@ public sealed partial class NameKeyEnforceIntegrationTests
         "20261204185103_ExpandNormalizedNameKeys",
         "20261205003004_AddHybridDeleteAndOrchardLayoutVersions",
         "20261205041027_AddCooperativeVietGapProtocolGovernance",
+        "20261205091906_AddOutputContractClosure",
+        "20261205104617_AddSupplyRequestChanges",
         "20261205122720_AddVietGapPhiEvidence",
+        "20261205123141_MergeStructuredPurchasePackageAfterDevelop",
         "20261205141700_RestrictVerifiedCareOccurrenceDeletion",
+        "20261205161755_MergeStructuredPurchasePackageAfterDevelopFe02",
+        "20261205180735_AddDeliveryLotChanges",
+        "20261205182801_AddCommitmentChangedNotification",
+        "20261205185035_AddContractAmendments",
+        "20261206104500_AddCareTaskPendingScheduling",
+        "20261207082625_MergeVietGapGovernanceAfterDevelop",
     ];
     private static readonly string[] ExpectedIndexes =
     [

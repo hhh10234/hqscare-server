@@ -15,7 +15,7 @@ internal sealed class DeliveryLotQueries(ApplicationDbContext db, IPhiCompliance
         l.Id, l.LotCode, l.MemberOrchardId, l.SupplyRequestItemId, l.CropSeasonId,
         l.ZoneId, l.HarvestRecordId, l.SupplementaryRequestId, l.DeliveryDate, l.DeliveredQuantity, l.DeliveryInformation,
         l.DeliveredAt, l.Status, l.AcceptedQuantity, l.RejectedQuantity, l.QualityResult, l.Grade, l.RejectionReason,
-        l.InspectedAt, l.InspectedBy, l.RowVersion);
+        l.InspectedAt, l.InspectedBy, l.DeliveryTripReference, l.CancellationReason, l.CancelledAt, l.RowVersion);
 
     public async Task<PaginatedList<DeliveryLotDetailDto>> GetPagedAsync(Guid actorId, bool representative,
         DeliveryLotStatus? status, Guid? itemId, Guid? orchardId, int pageNumber, int pageSize, CancellationToken ct)

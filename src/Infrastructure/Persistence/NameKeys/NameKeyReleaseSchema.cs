@@ -63,6 +63,7 @@ internal static class NameKeyReleaseSchema
     {
         var built = db.Database.GetMigrations().ToArray();
         var applied = await db.Database.GetAppliedMigrationsAsync(ct);
+        // Feature migrations may follow Expand; the applied history must still match this artifact (including PHI evidence release).
         if (!built.Contains(Expand, StringComparer.Ordinal)
             || !built.Contains(PhiEvidenceReleaseSchema.MigrationId, StringComparer.Ordinal)
             || !built.SequenceEqual(applied, StringComparer.Ordinal))

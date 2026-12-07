@@ -1,3 +1,4 @@
+using System.Text;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -20,16 +21,17 @@ public sealed partial class InventoryItem : BaseEntity
         Guid stockUnitId,
         decimal conversionFactor,
         Guid? inputProductId,
-        string? purchasePackage)
+        Guid? purchasePackageUnitId)
         : base(id)
     {
         MemberOrchardId = memberOrchardId;
         ItemType = itemType;
-        ItemName = itemName.Trim();
+        ItemName = NormalizeItemName(itemName);
         StockUnitId = stockUnitId;
         ConversionFactor = conversionFactor;
         InputProductId = inputProductId;
-        PurchasePackage = string.IsNullOrWhiteSpace(purchasePackage) ? null : purchasePackage.Trim();
+        PurchasePackage = null;
+        PurchasePackageUnitId = purchasePackageUnitId;
         OnHandQuantity = 0m;
         ReservedQuantity = 0m;
         AvailableQuantity = 0m;
@@ -55,6 +57,8 @@ public sealed partial class InventoryItem : BaseEntity
 
     public string? PurchasePackage { get; private set; }
 
+    public Guid? PurchasePackageUnitId { get; private set; }
+
     public decimal ConversionFactor { get; private set; } = 1.0m;
 
     public decimal OnHandQuantity { get; private set; }
@@ -79,11 +83,45 @@ public sealed partial class InventoryItem : BaseEntity
 
     public Unit? StockUnit { get; private set; }
 
+    public Unit? PurchasePackageUnit { get; private set; }
+
     public InputProduct? InputProduct { get; private set; }
 
     public IReadOnlyCollection<InventoryMovement> Movements => _movements.AsReadOnly();
 
     public decimal MaterialAvailableQuantity => OnHandQuantity - ReservedQuantity;
+
+    // Duplicate-name check compares normalized names (SPEC §22.6).
+    public static string NormalizeItemName(string itemName)
+    {
+        string trimmed = itemName.Trim();
+        if (trimmed.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(trimmed.Length);
+        bool previousWasWhitespace = false;
+
+        foreach (char ch in trimmed)
+        {
+            if (char.IsWhiteSpace(ch))
+            {
+                if (!previousWasWhitespace)
+                {
+                    builder.Append(' ');
+                    previousWasWhitespace = true;
+                }
+            }
+            else
+            {
+                builder.Append(ch);
+                previousWasWhitespace = false;
+            }
+        }
+
+        return builder.ToString();
+    }
 
     public static Result<InventoryItem> CreateConsumableMaterial(
         Guid memberOrchardId,
@@ -91,7 +129,7 @@ public sealed partial class InventoryItem : BaseEntity
         Guid stockUnitId,
         decimal conversionFactor = 1.0m,
         Guid? inputProductId = null,
-        string? purchasePackage = null)
+        Guid? purchasePackageUnitId = null)
     {
         if (string.IsNullOrWhiteSpace(itemName))
         {
@@ -103,6 +141,11 @@ public sealed partial class InventoryItem : BaseEntity
             return Result.Failure<InventoryItem>(InventoryItemErrors.InvalidConversionFactor);
         }
 
+        if (purchasePackageUnitId == stockUnitId && conversionFactor != 1.0m)
+        {
+            return Result.Failure<InventoryItem>(InventoryItemErrors.InvalidPackageSize);
+        }
+
         var item = new InventoryItem(
             Guid.NewGuid(),
             memberOrchardId,
@@ -111,7 +154,7 @@ public sealed partial class InventoryItem : BaseEntity
             stockUnitId,
             conversionFactor,
             inputProductId,
-            purchasePackage);
+            purchasePackageUnitId);
 
         return Result.Success(item);
     }
@@ -135,7 +178,7 @@ public sealed partial class InventoryItem : BaseEntity
             stockUnitId,
             1.0m,
             inputProductId,
-            purchasePackage: null);
+            purchasePackageUnitId: null);
 
         return Result.Success(item);
     }
@@ -146,7 +189,9 @@ public sealed partial class InventoryItem : BaseEntity
         DateTimeOffset movementDate,
         MovementSourceType sourceType = MovementSourceType.PrivatePurchase,
         Guid? sourceReferenceId = null,
-        string? note = null)
+        string? note = null,
+        decimal? quantityPerPackage = null,
+        Guid? packageUnitId = null)
     {
         if (ItemType != InventoryItemType.ConsumableMaterial)
         {
@@ -158,8 +203,27 @@ public sealed partial class InventoryItem : BaseEntity
             return Result.Failure(InventoryItemErrors.InvalidReceiptPrice);
         }
 
-        decimal stockQuantity = packageQuantity * ConversionFactor;
-        decimal unitPriceInStockUnit = packagePrice / ConversionFactor;
+        if (quantityPerPackage.HasValue != packageUnitId.HasValue)
+        {
+            return Result.Failure(InventoryItemErrors.InvalidPackageSize);
+        }
+
+        // A receipt may use another bag size than the item default; stock and WAC stay in the stock unit (SPEC §22.4).
+        decimal effectiveQuantityPerPackage = quantityPerPackage ?? ConversionFactor;
+        Guid? effectivePackageUnitId = quantityPerPackage.HasValue ? packageUnitId : PurchasePackageUnitId;
+
+        if (effectiveQuantityPerPackage <= 0m)
+        {
+            return Result.Failure(InventoryItemErrors.InvalidConversionFactor);
+        }
+
+        if (effectivePackageUnitId == StockUnitId && effectiveQuantityPerPackage != 1.0m)
+        {
+            return Result.Failure(InventoryItemErrors.InvalidPackageSize);
+        }
+
+        decimal stockQuantity = packageQuantity * effectiveQuantityPerPackage;
+        decimal unitPriceInStockUnit = packagePrice / effectiveQuantityPerPackage;
         decimal amount = Math.Round(packageQuantity * packagePrice, 2, MidpointRounding.ToEven);
 
         decimal previousOnHand = OnHandQuantity;
@@ -187,7 +251,9 @@ public sealed partial class InventoryItem : BaseEntity
             amount,
             sourceType,
             sourceReferenceId,
-            note);
+            note,
+            quantityPerPackage: effectiveQuantityPerPackage,
+            packageUnitId: effectivePackageUnitId);
 
         _movements.Add(movement);
 
@@ -419,15 +485,16 @@ public sealed partial class InventoryItem : BaseEntity
         return Result.Success();
     }
 
-    // The caller passes hasStockMovements from a database check instead of relying on the Movements collection,
-    // which is empty when it was not loaded and would then silently allow a stock unit change.
+    // The caller passes hasStockMovements and hasReceipts from database checks instead of relying on the Movements
+    // collection, which is empty when it was not loaded and would then silently allow a stock unit or factor change.
     public Result UpdateDefinition(
         string itemName,
         Guid stockUnitId,
         Guid? inputProductId,
-        string? purchasePackage,
+        Guid? purchasePackageUnitId,
         decimal conversionFactor,
-        bool hasStockMovements)
+        bool hasStockMovements,
+        bool hasReceipts)
     {
         if (Status == InventoryItemStatus.Retired)
         {
@@ -446,9 +513,14 @@ public sealed partial class InventoryItem : BaseEntity
 
         // Tools are tracked by type and quantity only and are not part of the shared product catalog (GBR-82).
         if (ItemType == InventoryItemType.ReusableTool
-            && (inputProductId.HasValue || !string.IsNullOrWhiteSpace(purchasePackage) || conversionFactor != 1.0m))
+            && (inputProductId.HasValue || purchasePackageUnitId.HasValue || conversionFactor != 1.0m))
         {
             return Result.Failure(InventoryItemErrors.InvalidItemType);
+        }
+
+        if (purchasePackageUnitId.HasValue && purchasePackageUnitId == stockUnitId && conversionFactor != 1.0m)
+        {
+            return Result.Failure(InventoryItemErrors.InvalidPackageSize);
         }
 
         if (stockUnitId != StockUnitId && hasStockMovements)
@@ -456,10 +528,16 @@ public sealed partial class InventoryItem : BaseEntity
             return Result.Failure(InventoryItemErrors.UnitCannotBeChanged);
         }
 
-        ItemName = itemName.Trim();
+        if (conversionFactor != ConversionFactor && hasReceipts)
+        {
+            return Result.Failure(InventoryItemErrors.ConversionFactorLocked);
+        }
+
+        ItemName = NormalizeItemName(itemName);
         StockUnitId = stockUnitId;
         InputProductId = inputProductId;
-        PurchasePackage = string.IsNullOrWhiteSpace(purchasePackage) ? null : purchasePackage.Trim();
+        PurchasePackageUnitId = purchasePackageUnitId;
+        PurchasePackage = null;
         ConversionFactor = conversionFactor;
         return Result.Success();
     }

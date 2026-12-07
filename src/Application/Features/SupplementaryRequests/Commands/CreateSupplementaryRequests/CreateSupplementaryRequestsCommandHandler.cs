@@ -20,7 +20,7 @@ internal sealed class CreateSupplementaryRequestsCommandHandler(ISupplementaryRe
     {
         var loaded = await context.LoadAsync(command.OutputContractId, command.ItemId, command.Recipients.Select(r => r.MemberOrchardId).ToArray(), ct);
         if (loaded is null) { return Result.Failure<SupplementaryBatchResultDto>(OutputContractErrors.NotFound(command.OutputContractId)); }
-        if (loaded.Contract.Status != OutputContractStatus.Open) { return Result.Failure<SupplementaryBatchResultDto>(OutputContractErrors.ContractAlreadyCompleted); }
+        if (loaded.Contract.Status != OutputContractStatus.Open) { return Result.Failure<SupplementaryBatchResultDto>(OutputContract.NotOpenError(loaded.Contract.Status)); }
         var missing = command.Recipients.FirstOrDefault(r => !loaded.Owners.ContainsKey(r.MemberOrchardId));
         if (missing is not null) { return Result.Failure<SupplementaryBatchResultDto>(MemberOrchardErrors.NotFound(missing.MemberOrchardId)); }
         var today = clock.GetVietnamToday();

@@ -69,12 +69,12 @@ internal sealed class ContractTransactionBehaviour<TRequest, TResponse>(
                 }
                 contractId = resolved.Value;
             }
-            if (command is IInspectionMutationCommand inspection)
+            if (command is IDeliveryLotMutationCommand existingLot)
             {
-                var candidate = await inspections!.ResolveContractAsync(inspection.DeliveryLotId, cancellationToken);
+                var candidate = await inspections!.ResolveContractAsync(existingLot.DeliveryLotId, cancellationToken);
                 if (candidate is null)
                 {
-                    return failureFactory.Create(HQSCare.Domain.Errors.DeliveryLotErrors.NotFound(inspection.DeliveryLotId));
+                    return failureFactory.Create(HQSCare.Domain.Errors.DeliveryLotErrors.NotFound(existingLot.DeliveryLotId));
                 }
                 contractId = candidate.Value;
             }

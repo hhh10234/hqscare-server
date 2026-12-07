@@ -124,14 +124,14 @@ public sealed class ContractItem : BaseAuditableEntity
             return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
         }
 
-        if (effectiveContract.Status == Enums.OutputContractStatus.Completed)
+        if (effectiveContract.Status != Enums.OutputContractStatus.Open)
         {
-            return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure(OutputContract.NotOpenError(effectiveContract.Status));
         }
 
-        if (OutputContract is not null && OutputContract.Status == Enums.OutputContractStatus.Completed)
+        if (OutputContract is not null && OutputContract.Status != Enums.OutputContractStatus.Open)
         {
-            return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure(OutputContract.NotOpenError(OutputContract.Status));
         }
 
         if (quantityDeliveredToBuyer < 0)
@@ -142,6 +142,27 @@ public sealed class ContractItem : BaseAuditableEntity
         QuantityDeliveredToBuyer = quantityDeliveredToBuyer;
         return Result.Success();
     }
+
+    internal bool ChangesIdentity(ContractItemAmendment input) =>
+        input.FruitTypeId != FruitTypeId || input.VarietyId != VarietyId || input.UnitId != UnitId;
+
+    internal bool Differs(ContractItemAmendment input) => ChangesIdentity(input) ||
+        input.QualityCriteria.Trim() != QualityCriteria || NormalizeGrade(input.Grade) != Grade ||
+        input.RequiredQuantity != RequiredQuantity || input.AgreedUnitPrice != AgreedUnitPrice || input.DeliveryDeadline != DeliveryDeadline;
+
+    internal void Apply(ContractItemAmendment input)
+    {
+        FruitTypeId = input.FruitTypeId;
+        VarietyId = input.VarietyId;
+        UnitId = input.UnitId;
+        QualityCriteria = input.QualityCriteria.Trim();
+        Grade = NormalizeGrade(input.Grade);
+        RequiredQuantity = input.RequiredQuantity;
+        AgreedUnitPrice = input.AgreedUnitPrice;
+        DeliveryDeadline = input.DeliveryDeadline;
+    }
+
+    private static string? NormalizeGrade(string? grade) => string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
 
     internal void ApplyBuyerDelivery(decimal quantityDeliveredToBuyer)
     {

@@ -1,4 +1,5 @@
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -50,6 +51,24 @@ internal sealed class InventoryItemRepository(ApplicationDbContext context)
     public async Task<bool> HasMovementsAsync(Guid id, CancellationToken ct = default)
     {
         return await context.InventoryMovements.AnyAsync(m => m.InventoryItemId == id, ct);
+    }
+
+    // The default conversion factor locks after the first receipt of any source (SPEC §22.3).
+    public async Task<bool> HasReceiptMovementsAsync(Guid id, CancellationToken ct = default)
+    {
+        return await context.InventoryMovements
+            .AnyAsync(m => m.InventoryItemId == id && m.MovementType == MovementType.Receipt, ct);
+    }
+
+    // Equality runs in SQL so the database collation decides case-insensitivity (SPEC §22.6).
+    public async Task<bool> ExistsActiveWithNameAsync(
+        Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default)
+    {
+        return await context.InventoryItems
+            .AnyAsync(x => x.MemberOrchardId == memberOrchardId
+                && x.Status == InventoryItemStatus.Active
+                && x.ItemName == normalizedName
+                && (!excludedItemId.HasValue || x.Id != excludedItemId.Value), ct);
     }
 
     public async Task<bool> ExistsForInputProductAsync(

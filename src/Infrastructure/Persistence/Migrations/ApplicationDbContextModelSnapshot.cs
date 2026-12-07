@@ -93,7 +93,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Attachments_ActorType", "[ActorType] IN ('User', 'WorkerToken', 'BackgroundJob')");
 
-                            t.HasCheckConstraint("CK_Attachments_DocumentKind", "[DocumentKind] IN ('PurchaseDocument', 'ContractDocument', 'FinalDeliveryReceipt', 'CompletionPhoto', 'FindingPhoto', 'RevenueBill')");
+                            t.HasCheckConstraint("CK_Attachments_DocumentKind", "[DocumentKind] IN ('PurchaseDocument', 'ContractDocument', 'FinalDeliveryReceipt', 'CompletionPhoto', 'FindingPhoto', 'RevenueBill', 'ContractAmendment')");
 
                             t.HasCheckConstraint("CK_Attachments_FileType", "[FileType] IN ('Photo', 'Document')");
                         });
@@ -1052,6 +1052,52 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.ToTable("ContractAllocations", (string)null);
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.ContractAmendment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AppendixAttachmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NewValues")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OutputContractId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PreviousValues")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("AppendixAttachmentId")
+                        .IsUnique()
+                        .HasFilter("[AppendixAttachmentId] IS NOT NULL");
+
+                    b.HasIndex("OutputContractId", "OccurredAt", "Id");
+
+                    b.ToTable("ContractAmendments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ContractAmendments_Reason", "LEN(LTRIM(RTRIM([Reason]))) > 0");
+                        });
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.ContractItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1285,6 +1331,13 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1308,6 +1361,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("DeliveryTripReference")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("Grade")
                         .HasMaxLength(100)
@@ -1391,7 +1448,12 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("ZoneId")
                         .HasDatabaseName("IX_DeliveryLots_ZoneId");
 
-                    b.ToTable("DeliveryLots", (string)null);
+                    b.ToTable("DeliveryLots", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DeliveryLots_Cancellation", "([Status] = 3 AND [CancellationReason] IS NOT NULL AND [CancelledAt] IS NOT NULL) OR ([Status] <> 3 AND [CancellationReason] IS NULL AND [CancelledAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_DeliveryLots_Status", "[Status] IN (1,2,3)");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.ExpectedCare", b =>
@@ -2255,6 +2317,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid?>("PurchasePackageUnitId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("ReservedQuantity")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 4)
@@ -2293,6 +2358,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("InputProductId");
 
                     b.HasIndex("MemberOrchardId");
+
+                    b.HasIndex("PurchasePackageUnitId");
 
                     b.HasIndex("StockUnitId");
 
@@ -2357,7 +2424,14 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<Guid?>("PackageUnitId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("QuantityPerPackage")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
@@ -2389,11 +2463,15 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MovementDate");
 
+                    b.HasIndex("PackageUnitId");
+
                     b.ToTable("InventoryMovements", null, t =>
                         {
                             t.HasCheckConstraint("CK_InventoryMovements_Amount_NonNegative", "[Amount] IS NULL OR [Amount] >= 0");
 
                             t.HasCheckConstraint("CK_InventoryMovements_MovementType", "[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange')");
+
+                            t.HasCheckConstraint("CK_InventoryMovements_QuantityPerPackage_Positive", "[QuantityPerPackage] IS NULL OR [QuantityPerPackage] > 0");
 
                             t.HasCheckConstraint("CK_InventoryMovements_UnitPrice_NonNegative", "[UnitPrice] IS NULL OR [UnitPrice] >= 0");
                         });
@@ -2710,6 +2788,13 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2831,6 +2916,13 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2891,6 +2983,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("OutputContracts", null, t =>
                         {
+                            t.HasCheckConstraint("CK_OutputContracts_ClosureMetadata", "([Status] IN (3, 4) AND [ClosureReason] IS NOT NULL AND [ClosedAt] IS NOT NULL) OR ([Status] NOT IN (3, 4) AND [ClosureReason] IS NULL AND [ClosedAt] IS NULL)");
+
                             t.HasCheckConstraint("CK_OutputContracts_CompletionMetadata", "[Status] <> 1 OR ([CompletedAt] IS NULL AND [PrimaryFinalAttachmentId] IS NULL)");
                         });
                 });
@@ -3898,6 +3992,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<Guid>("ContractItemId")
                         .HasColumnType("uniqueidentifier");
 
@@ -4048,6 +4145,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("DeliveryDeadline")
                         .HasColumnType("date");
 
+                    b.Property<decimal?>("MemberPurchasePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTimeOffset?>("ModifiedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -4077,7 +4178,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrchardSupplyRequestId")
                         .HasDatabaseName("IX_SupplyRequestItems_OrchardSupplyRequestId");
 
-                    b.ToTable("SupplyRequestItems", (string)null);
+                    b.ToTable("SupplyRequestItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SupplyRequestItems_MemberPurchasePrice", "[MemberPurchasePrice] IS NULL OR [MemberPurchasePrice] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.TaskPhotoUploadReservation", b =>
@@ -5114,6 +5218,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EventId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Detail")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("EventKind")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -5158,7 +5266,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Fe02NotificationJobs", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Fe02NotificationJobs_EventKind", "[EventKind] IN ('SupplyRequestPublished','DeliveryRecorded')");
+                            t.HasCheckConstraint("CK_Fe02NotificationJobs_Detail", "([EventKind] IN ('SupplyRequestChanged','DeliveryChanged','CommitmentChanged','OutputContractAmended') AND [Detail] IS NOT NULL) OR ([EventKind] NOT IN ('SupplyRequestChanged','DeliveryChanged','CommitmentChanged','OutputContractAmended') AND [Detail] IS NULL)");
+
+                            t.HasCheckConstraint("CK_Fe02NotificationJobs_EventKind", "[EventKind] IN ('SupplyRequestPublished','DeliveryRecorded','OutputContractEnded','SupplyRequestChanged','DeliveryChanged','CommitmentChanged','OutputContractAmended')");
 
                             t.HasCheckConstraint("CK_Fe02NotificationJobs_Lease", "([Status] = 'Processing' AND [LeaseOwner] IS NOT NULL AND [LeaseExpiresAt] IS NOT NULL AND [LeaseGeneration] > 0) OR ([Status] <> 'Processing' AND [LeaseOwner] IS NULL AND [LeaseExpiresAt] IS NULL)");
 
@@ -5286,6 +5396,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("StagedUploads", null, t =>
                         {
+                            t.HasCheckConstraint("CK_StagedUploads_AmendmentTarget", "[Purpose] <> 'Amendment' OR [TargetContractId] IS NOT NULL");
+
                             t.HasCheckConstraint("CK_StagedUploads_Claim", "([Status] = 'Claimed' AND [AttachmentId] IS NOT NULL AND [ClaimedAt] IS NOT NULL AND [TargetContractId] IS NOT NULL) OR ([Status] <> 'Claimed' AND [AttachmentId] IS NULL AND [ClaimedAt] IS NULL)");
 
                             t.HasCheckConstraint("CK_StagedUploads_Expiry", "[ExpiresAt] > [CreatedAt]");
@@ -5294,7 +5406,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_StagedUploads_FinalTarget", "[Purpose] <> 'FinalDeliveryReceipt' OR [TargetContractId] IS NOT NULL");
 
-                            t.HasCheckConstraint("CK_StagedUploads_Purpose", "[Purpose] IN ('Commercial','FinalDeliveryReceipt')");
+                            t.HasCheckConstraint("CK_StagedUploads_Purpose", "[Purpose] IN ('Commercial','FinalDeliveryReceipt','Amendment')");
 
                             t.HasCheckConstraint("CK_StagedUploads_Status", "[Status] IN ('Uploading','Staged','Claimed','Deleting','Deleted')");
                         });
@@ -5575,6 +5687,26 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("MemberOrchard");
 
                     b.Navigation("SupplyRequestItem");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.ContractAmendment", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Attachment", null)
+                        .WithMany()
+                        .HasForeignKey("AppendixAttachmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HQSCare.Domain.Entities.OutputContract", null)
+                        .WithMany()
+                        .HasForeignKey("OutputContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.ContractItem", b =>
@@ -5980,6 +6112,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("HQSCare.Domain.Entities.Unit", "PurchasePackageUnit")
+                        .WithMany()
+                        .HasForeignKey("PurchasePackageUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HQSCare.Domain.Entities.Unit", "StockUnit")
                         .WithMany()
                         .HasForeignKey("StockUnitId")
@@ -5989,6 +6126,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("InputProduct");
 
                     b.Navigation("MemberOrchard");
+
+                    b.Navigation("PurchasePackageUnit");
 
                     b.Navigation("StockUnit");
                 });
@@ -6001,7 +6140,14 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("HQSCare.Domain.Entities.Unit", "PackageUnit")
+                        .WithMany()
+                        .HasForeignKey("PackageUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("InventoryItem");
+
+                    b.Navigation("PackageUnit");
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.LifecycleStage", b =>

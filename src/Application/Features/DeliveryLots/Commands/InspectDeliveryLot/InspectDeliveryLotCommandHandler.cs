@@ -29,7 +29,7 @@ internal sealed class InspectDeliveryLotCommandHandler(IDeliveryLotRepository lo
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<InspectedDeliveryLotDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<InspectedDeliveryLotDto>(OutputContract.NotOpenError(contract.Status));
         }
         if (!lot.RowVersion.SequenceEqual(command.RowVersion))
         {

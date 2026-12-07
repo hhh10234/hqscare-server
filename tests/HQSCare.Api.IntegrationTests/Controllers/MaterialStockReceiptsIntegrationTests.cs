@@ -251,10 +251,11 @@ public partial class MaterialStockReceiptsIntegrationTests
     {
         var (client, orchardId, _, _) = await SetupOwnerAsync();
         var unitId = await SeedUnitAsync();
+        var packageUnitId = await SeedUnitAsync();
         var productId = await CreateProductAsync();
 
         var item = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
-            InventoryItemType.ConsumableMaterial, "Mapped Fertilizer 25kg", unitId, productId, "Bao 25kg", 25m));
+            InventoryItemType.ConsumableMaterial, "Mapped Fertilizer 25kg", unitId, productId, packageUnitId, 25m));
 
         var receivedAt = Clock.GetUtcNow().AddMinutes(-10);
         var request = new RecordMaterialStockReceiptRequest(
@@ -460,10 +461,11 @@ public partial class MaterialStockReceiptsIntegrationTests
     {
         var (client, orchardId, _, _) = await SetupOwnerAsync();
         var unitId = await SeedUnitAsync(active: true);
+        var packageUnitId = await SeedUnitAsync(active: true);
         var productId = await CreateProductAsync(active: true);
 
         var item = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
-            InventoryItemType.ConsumableMaterial, "Item In Inactive Environment", unitId, productId, "Bao", 10m));
+            InventoryItemType.ConsumableMaterial, "Item In Inactive Environment", unitId, productId, packageUnitId, 10m));
 
         // Now retire unit, inactivate product, inactivate orchard
         using (var mutateScope = _factory.Services.CreateScope())
@@ -1071,9 +1073,10 @@ public partial class MaterialStockReceiptsIntegrationTests
     {
         var (client, orchardId, _, _) = await SetupOwnerAsync();
         var unitId = await SeedUnitAsync();
+        var packageUnitId = await SeedUnitAsync();
         // Create item with conversion factor 0.0001
         var item = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
-            InventoryItemType.ConsumableMaterial, "Scale Loss Item", unitId, null, null, 0.0001m));
+            InventoryItemType.ConsumableMaterial, "Scale Loss Item", unitId, null, packageUnitId, 0.0001m));
 
         // quantity 0.0001 * factor 0.0001 = 0.00000001 (exceeds scale 4)
         var request = new RecordMaterialStockReceiptRequest(
@@ -1110,9 +1113,10 @@ public partial class MaterialStockReceiptsIntegrationTests
     {
         var (client, orchardId, _, _) = await SetupOwnerAsync();
         var unitId = await SeedUnitAsync();
+        var packageUnitId = await SeedUnitAsync();
         // factor 50,000
         var item = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
-            InventoryItemType.ConsumableMaterial, "Zero UnitPrice Item", unitId, null, null, 50000m));
+            InventoryItemType.ConsumableMaterial, "Zero UnitPrice Item", unitId, null, packageUnitId, 50000m));
 
         // packagePrice 0.0001 / 50000 = 0.000000002 -> rounds to 0.0000
         var request = new RecordMaterialStockReceiptRequest(

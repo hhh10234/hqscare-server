@@ -17,9 +17,17 @@ public sealed class NameKeyBridgeMigratorTests
     private const string Expand = "20261204185103_ExpandNormalizedNameKeys";
     private const string HybridDeleteLayoutVersions = "20261205003004_AddHybridDeleteAndOrchardLayoutVersions";
     private const string CooperativeVietGapProtocolGovernance = "20261205041027_AddCooperativeVietGapProtocolGovernance";
+    private const string OutputContractClosure = "20261205091906_AddOutputContractClosure";
+    private const string SupplyRequestChanges = "20261205104617_AddSupplyRequestChanges";
     private const string PhiEvidenceMigration = "20261205122720_AddVietGapPhiEvidence";
+    private const string MergeStructuredPurchasePackageAfterDevelop = "20261205123141_MergeStructuredPurchasePackageAfterDevelop";
     private const string RestrictVerifiedCareOccurrenceDeletion = "20261205141700_RestrictVerifiedCareOccurrenceDeletion";
+    private const string MergeStructuredPurchasePackageAfterDevelopFe02 = "20261205161755_MergeStructuredPurchasePackageAfterDevelopFe02";
+    private const string DeliveryLotChanges = "20261205180735_AddDeliveryLotChanges";
+    private const string CommitmentChangedNotification = "20261205182801_AddCommitmentChangedNotification";
+    private const string ContractAmendments = "20261205185035_AddContractAmendments";
     private const string AddCareTaskPendingScheduling = "20261206104500_AddCareTaskPendingScheduling";
+    private const string MergeVietGapGovernanceAfterDevelop = "20261207082625_MergeVietGapGovernanceAfterDevelop";
 
     private static readonly string[] ExpectedMigrations =
     [
@@ -27,9 +35,17 @@ public sealed class NameKeyBridgeMigratorTests
         Expand,
         HybridDeleteLayoutVersions,
         CooperativeVietGapProtocolGovernance,
+        OutputContractClosure,
+        SupplyRequestChanges,
         PhiEvidenceMigration,
+        MergeStructuredPurchasePackageAfterDevelop,
         RestrictVerifiedCareOccurrenceDeletion,
+        MergeStructuredPurchasePackageAfterDevelopFe02,
+        DeliveryLotChanges,
+        CommitmentChangedNotification,
+        ContractAmendments,
         AddCareTaskPendingScheduling,
+        MergeVietGapGovernanceAfterDevelop,
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

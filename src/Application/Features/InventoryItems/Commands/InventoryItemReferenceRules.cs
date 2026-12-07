@@ -1,4 +1,5 @@
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
@@ -51,5 +52,27 @@ internal static class InventoryItemReferenceRules
         // error without a failed write when nobody else is writing.
         var mapped = await items.ExistsForInputProductAsync(orchardId, inputProductId, excludedItemId, ct);
         return mapped ? Result.Failure(InventoryItemErrors.ProductAlreadyMapped) : Result.Success();
+    }
+
+    public static async Task<Result> CheckPackageUnitAsync(IUnitRepository units, Guid packageUnitId, CancellationToken ct)
+    {
+        var unit = await units.GetByIdAsync(packageUnitId, ct);
+        if (unit is null)
+        {
+            return Result.Failure(UnitErrors.NotFound(packageUnitId));
+        }
+
+        return unit.Status == MasterDataStatus.Active
+            ? Result.Success()
+            : Result.Failure(InventoryItemErrors.PackageUnitInactive);
+    }
+
+    // Equality runs in SQL with the database collation; there is no unique index, so this is the only guard (SPEC §22.6).
+    public static async Task<Result> CheckDuplicateNameAsync(
+        IInventoryItemRepository items, Guid orchardId, string itemName, Guid? excludedItemId, CancellationToken ct)
+    {
+        var exists = await items.ExistsActiveWithNameAsync(
+            orchardId, InventoryItem.NormalizeItemName(itemName), excludedItemId, ct);
+        return exists ? Result.Failure(InventoryItemErrors.DuplicateName) : Result.Success();
     }
 }

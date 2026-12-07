@@ -30,7 +30,7 @@ internal sealed class PublishSupplyRequestCommandHandler(IOrchardSupplyRequestRe
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<SupplyRequestMutationDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<SupplyRequestMutationDto>(OutputContract.NotOpenError(contract.Status));
         }
         if (!request.RowVersion.SequenceEqual(command.RowVersion))
         {
@@ -44,6 +44,10 @@ internal sealed class PublishSupplyRequestCommandHandler(IOrchardSupplyRequestRe
         if (request.SupplyRequestItems.Any(i => i.ResponseDeadline < today))
         {
             return Result.Failure<SupplyRequestMutationDto>(OrchardSupplyRequestErrors.ResponseDeadlineExpired);
+        }
+        if (request.SupplyRequestItems.Any(i => i.MemberPurchasePrice is null))
+        {
+            return Result.Failure<SupplyRequestMutationDto>(SupplyRequestItemErrors.MemberPurchasePriceRequired);
         }
         var result = request.Publish(today);
         if (result.IsFailure)

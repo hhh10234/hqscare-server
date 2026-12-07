@@ -30,7 +30,7 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
         var source = loaded.Value;
         if (source.Contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<CreatedDeliveryLotDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<CreatedDeliveryLotDto>(OutputContract.NotOpenError(source.Contract.Status));
         }
         if (source.Season.Variety!.FruitTypeId != source.ContractItem.FruitTypeId ||
             source.ContractItem.VarietyId.HasValue && source.Season.VarietyId != source.ContractItem.VarietyId)
@@ -42,11 +42,22 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
         {
             return Result.Failure<CreatedDeliveryLotDto>(DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuota);
         }
+        // Supplementary lots have their own quota; eligibility (allocation > 0) is still enforced by the domain first.
+        if (source.Supplementary is null && source.Allocation is { AllocatedQuantity: > 0 })
+        {
+            var allocationCheck = DeliveryAllocationRule.Check(source.Allocation, source.OrchardDelivered, command.DeliveredQuantity!.Value,
+                command.ConfirmAboveAllocation);
+            if (allocationCheck.IsFailure)
+            {
+                return Result.Failure<CreatedDeliveryLotDto>(allocationCheck.Error);
+            }
+        }
         var now = clock.GetUtcNow();
         var created = DeliveryLot.Create(command.LotCode, command.OrchardId, command.SupplyRequestItemId, command.CropSeasonId,
             command.ZoneId, command.DeliveryDate!.Value, command.DeliveredQuantity!.Value, now, source.Season, source.Zone,
             source.Contract, source.SupplyItem, source.ContractItem, command.DeliveryInformation, source.Allocation,
-            command.SupplementaryRequestId, source.Supplementary, command.HarvestRecordId, source.Harvest);
+            command.SupplementaryRequestId, source.Supplementary, command.HarvestRecordId, source.Harvest,
+            deliveryTripReference: command.DeliveryTripReference);
         if (created.IsFailure)
         {
             return Result.Failure<CreatedDeliveryLotDto>(created.Error);
@@ -63,7 +74,7 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
         await histories.AddAsync(ChangeHistory.Create("DeliveryLot", lot.Id, "Create",
             "LotCode,MemberOrchardId,SupplyRequestItemId,CropSeasonId,ZoneId,DeliveredQuantity,DeliveryInformation,Status",
             null, JsonSerializer.Serialize(new { lot.LotCode, lot.MemberOrchardId, lot.SupplyRequestItemId, lot.CropSeasonId,
-                lot.ZoneId, lot.HarvestRecordId, lot.SupplementaryRequestId, lot.DeliveryDate, lot.DeliveredQuantity, lot.DeliveryInformation, lot.Status }),
+                lot.ZoneId, lot.HarvestRecordId, lot.SupplementaryRequestId, lot.DeliveryDate, lot.DeliveredQuantity, lot.DeliveryInformation, lot.DeliveryTripReference, lot.Status }),
             null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         await context.StageDeliveryRecipientsAsync(lot.Id, actor.Id, now, ct);
         return Result.Success(new CreatedDeliveryLotDto(lot.Id, lot.LotCode, lot.DeliveredQuantity, () => lot.RowVersion));

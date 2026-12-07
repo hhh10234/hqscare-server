@@ -101,7 +101,8 @@ public class SupplyChainModelMetadataTests
                 && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk)
                 && !OrchardLayoutVersionForeignKeyScope.IsOrchardLayoutVersionRelationship(fk)
                 && !CooperativeProtocolForeignKeyScope.IsCooperativeProtocolRelationship(fk)
-                && !PhiEvidenceForeignKeyScope.IsReleaseRelationship(fk))
+                && !PhiEvidenceForeignKeyScope.IsReleaseRelationship(fk)
+                && !Fe05PurchasePackageForeignKeyScope.IsPurchasePackageRelationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();

@@ -87,7 +87,8 @@ public class DeliveryLotsIntegrationTests
             harvestRecordId = harvestId,
             deliveryDate = harvestDate.AddDays(1),
             deliveredQuantity = 10m,
-            deliveryInformation = "Orchard collection point"
+            deliveryInformation = "Orchard collection point",
+            confirmAboveAllocation = true
         });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), await response.Content.ReadAsStringAsync());
         using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

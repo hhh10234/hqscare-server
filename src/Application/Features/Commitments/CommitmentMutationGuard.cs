@@ -33,17 +33,32 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<OutputCommitment>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<OutputCommitment>(OutputContract.NotOpenError(contract.Status));
         }
         var commitment = await commitments.GetByIdAsync(orchardId, id, ct);
         if (commitment is null)
         {
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.NotFound(id));
         }
+        if (commitment.SupplyRequestItem?.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed)
+        {
+            return Result.Failure<OutputCommitment>(OutputCommitmentErrors.SupplyRequestClosed);
+        }
         if (!commitment.RowVersion.SequenceEqual(token))
         {
             return Result.Failure<OutputCommitment>(CommonErrors.ConcurrencyConflict);
         }
         return Result.Success(commitment);
+    }
+
+    // MSG-84: the cooperative is told only when the orchard already holds an allocation (> 0); the allocation itself is not changed.
+    public async Task NotifyIfAllocatedAsync(OutputCommitment commitment, DateTimeOffset occurredAt,
+        Func<CommitmentAllocationInfo, string> message, CancellationToken ct)
+    {
+        var allocation = await context.GetAllocationAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct);
+        if (allocation is { AllocatedQuantity: > 0m })
+        {
+            await context.StageCommitmentChangedAsync(commitment.Id, actor.Id, occurredAt, message(allocation), ct);
+        }
     }
 }

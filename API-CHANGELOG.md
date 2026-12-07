@@ -16,7 +16,7 @@
 
 ### FE #99 · Phiếu chăm sóc bắt buộc chờ bố trí
 
-Bản 271 operations bàn giao FE để đồng bộ và kiểm thử tích hợp. SHA-256 của `src/Api/openapi.json` là `9F7F976378CB6A733F1442CFF8641F2841A2680CA80DBDEA4E00FB579E920EB5`. Tệp trùng từng byte với OpenAPI sinh từ build 13. Nghiệm thu backend còn chạy.
+Bản 280 operations sau hợp nhất `origin/develop` (`a83f0f3`, gồm các thay đổi FE-02/FE-05 và cụm `#99`/VietGAP/PHI/bố trí vườn). SHA-256 của `src/Api/openapi.json` là `B3FFFC5DE65FB2BD58F774A743764612E61B205EA7FBD364B563FB25BF35875A` (`4,551,888` byte, UTF-8 không BOM, LF, sinh từ build `135` và kiểm khớp OpenAPI disk artifact trong `ArchitectureTests` `139`). Nghiệm thu backend còn chạy.
 
 - 💥 **BREAKING** — `CareTaskStatus` thêm `PendingScheduling`. `GET /api/care-tasks` nhận `status=PendingScheduling`. Danh sách và chi tiết có `canSchedule`, `expectedCareId`, `expectedCareOccurrenceNumber`, `expectedDate`, `dueWindowStart` và `dueWindowEnd`. Ba trường `executionDate`, `targetScope`, `executionMethod` ở cả hai phản hồi và `targetDescription` ở danh sách có thể là `null`. Phiếu chờ bị loại khi lọc theo ngày thực hiện và có `isOverdue=false`. FE lấy ngày dự kiến và hạn từ nghĩa vụ, lấy `rowVersion` hiện hành trong phản hồi GET khi gửi bố trí.
 - ➕ **ADDED** — `PUT /api/care-tasks/{id}/schedule` (`CareTasks_Schedule`) dành cho Chủ vườn. Gửi `rowVersion` Base64 8 byte, `executionDate`, `targetScope`, định danh mục tiêu theo phạm vi và `executionMethod`. Hỗ trợ ghi chú, hướng dẫn và vật tư theo shape Routine. Bỏ hoặc gửi `null` cho `plannedResources` dùng mặc định có cấu trúc, còn `[]` chọn không giữ vật tư. HTTP 200 trả `id` hiện hữu, `status=Scheduled`, `rowVersion` mới và `shortageWarnings`.
@@ -96,6 +96,202 @@ So với baseline 265 operations, hợp đồng có thêm 5 operations, 19 schem
 - ➕ **ADDED — Mã lỗi Domain & Validation mới (Step 1):**
   - Domain (`+10`): `MemberOrchard.BoundaryRequiredForRelocation` (409), `Zone.AlreadyHasPlantingRows` (409), `Zone.InsufficientAreaForAutoLayout` (400), `Zone.VersionLayoutIncompatibleWithCurrentPolygon` (409), `PlantPosition.CannotDeleteWithActivePlant` (409), `PlantPosition.CannotClearRowWithActivePlants` (409), `OrchardLayoutVersion.NotFound` (404), `OrchardLayoutVersion.CannotDeleteSystemVersion` (409), `OrchardLayoutVersion.MaxManualVersionsExceeded` (409), `OrchardLayoutVersion.SourceZoneNotFoundInVersion` (404).
   - Application validation (`+39`): `Orchard.*` (`+7`), `PlantingRow.*` (`+23`), `OrchardLayoutVersion.*` (`+9`).
+
+### 2026-12-06 — FE-02 AMENDMENT-v0.5 §6: Sửa hợp đồng tiêu thụ, phụ lục và lịch sử sửa (UC-088, GBR-122)
+
+> **`openapi.json` SHA-256:** `3687055A04837178179391CAC38C714A4E87376421F25FE0EDF5098B0FB69FAC` (4,077,146 byte, 258 operation) — xếp chồng trên §5 bên dưới. **Thay thế** hash `88A04ECB…CBD1` của §5 cho nhánh này.
+
+- ➕ **ADDED** `PUT /api/output-contracts/{id}` (`OutputContracts_Update`, chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng, hợp đồng phải `Open`, trả `200 OutputContractDetailDto`):
+  body `rowVersion`, `reason` (1–500), `buyerName`, `signingDate`, `expiryDate`, `notes?`,
+  `items[] {id?, fruitTypeId, varietyId?, unitId, qualityCriteria, grade?, requiredQuantity, agreedUnitPrice, deliveryDeadline}` (có `id` = sửa, không `id` = thêm; ít nhất 1 dòng),
+  `removedItemIds[]`, `appendixUploadId?`, `uploadRowVersions` (rỗng khi không có phụ lục; đúng 1 khóa = `appendixUploadId` khi có). Mặt hàng không nêu và không xóa giữ nguyên; **không sửa mã hợp đồng**.
+  - Kiểm như tạo hợp đồng (UC-023). Hạn giao của dòng mới, hoặc dòng cũ bị đổi hạn, không được ở quá khứ (`OutputContract.DeliveryDeadline.InPast`).
+  - Mặt hàng đã có mặt hàng thông báo hoặc yêu cầu bổ sung: xóa, đổi loại quả/giống/đơn vị, hoặc dời hạn giao sớm hơn hạn giao của mặt hàng thông báo → `409 ContractItem.InUse` (MSG-14, H6).
+  - `requiredQuantity` nhỏ hơn lượng đạt của lô đã kiểm → `400 ContractItem.RequiredBelowAccepted` (MSG-96; `detail` nêu id mặt hàng và lượng đã đạt). Không đổi gì và không có phụ lục → `400 OutputContract.NoChanges`.
+  - Id dòng hoặc id xóa không thuộc hợp đồng → `404 ContractItem.NotFound`.
+  - Mỗi lần sửa ghi `ContractAmendment` (cũ/mới dạng JSON + lý do + phụ lục) và `ChangeHistory`. Nếu có mặt hàng đang được cung cấp bị đổi, chủ vườn có cam kết còn hiệu lực
+    hoặc phân bổ `> 0` trên mặt hàng đó nhận thông báo trong hệ thống `OutputContractAmended` (đích `OutputContract`).
+- ➕ **ADDED** `GET /api/output-contracts/{id}/amendments` (`OutputContracts_GetAmendments`, `CooperativeRepresentative`, phân trang `pageNumber`/`pageSize` 1–100, mới nhất trước):
+  `ContractAmendmentDto {id, actorId, actorName?, occurredAt, reason, previousValues, newValues, appendixAttachmentId?}` — `previousValues`/`newValues` là **chuỗi JSON** (header + items).
+- 🔧 **CHANGED — upload:** `POST /api/contract-document-uploads` nhận `purpose=Amendment` (bắt buộc `targetContractId`, hợp đồng phải `Open`; thiếu → `400 Attachment.InvalidUploadPurpose`).
+  Receipt `purpose` có thêm giá trị `Amendment`. Danh sách tệp `GET /api/output-contracts/{id}/attachments` có thêm `documentKind: "Amendment"`. **FE cần xử lý giá trị enum mới.**
+- ➕ **ADDED — mã lỗi:** Domain `ContractItem.RequiredBelowAccepted` (400), `ContractItem.InUse` (409), `OutputContract.NoChanges` (400). `OutputContract.Reason.*` dùng lại.
+- 📦 **Hợp đồng:** **`258` operations** (`256` + `2`), catalog **`1,185`** mã (`1,174` non-G6/non-staging: `486` Domain, `676` Application, `12` Api).
+  Migration `20261205185035_AddContractAmendments`: bảng `ContractAmendments` (3 FK Restrict), CHECK `Attachments.DocumentKind` thêm `ContractAmendment`,
+  CHECK `StagedUploads.Purpose` thêm `Amendment` + `CK_StagedUploads_AmendmentTarget`, CHECK `EventKind`/`Detail` thêm `OutputContractAmended`.
+  Test Live Azure opt-in `ContractAmendmentLiveTests` (chỉ chạy khi `HQSCARE_RUN_LIVE_AZURE=1`, chưa chạy).
+
+### 2026-12-06 — FE-02 AMENDMENT-v0.5 §5: Phân bổ không thấp hơn lượng đã giao, thông báo khi vườn có chỉ tiêu đổi cam kết (UC-027, UC-025 6.1, GBR-127)
+
+> **`openapi.json` SHA-256:** `88A04ECB9DAA870F027521CEB0666CD40AC48BC43890D9219626CBFE21EACBD1` (4,041,114 byte, 256 operation) — xếp chồng trên §4 bên dưới. **Thay thế** hash `4596D6C2…EF53` của §4 cho nhánh này.
+
+- 🔧 **CHANGED — phân bổ:** `POST /api/output-contracts/{id}/allocations/preview` (`Allocations_Preview`) và `PUT /api/output-contracts/{id}/allocations` (`Allocations_Apply`)
+  trả `400 ContractAllocation.BelowDeliveredQuantity` (MSG-86) khi một cặp vườn × mặt hàng thông báo **bị đổi** có chỉ tiêu mới nhỏ hơn lượng vườn đã giao
+  (lô chờ kiểm theo `deliveredQuantity`, lô đã kiểm theo `acceptedQuantity`; không tính lô hủy và lô theo yêu cầu bổ sung). `detail` nêu id vườn, id mặt hàng thông báo và lượng đã giao.
+  Không phải cảnh báo xác nhận được (khác `BelowTarget`/`AboveCommitment`). **FE cần xử lý mã này.**
+- 🔧 **CHANGED — cam kết:** `PUT /api/orchards/{orchardId}/output-commitments/{id}` (đổi số lượng) và `POST …/withdraw`: nếu vườn đã có chỉ tiêu `> 0` cho mặt hàng đó,
+  đại diện HTX nhận thông báo trong hệ thống `CommitmentChanged` (MSG-84, đích `OutputCommitment`) nêu lượng cũ/mới, chỉ tiêu hiện tại và lý do. Không tự đổi phân bổ. Request/response không đổi.
+- ➕ **ADDED — mã lỗi:** Domain `ContractAllocation.BelowDeliveredQuantity` (400).
+- 📦 **Hợp đồng:** **`256` operations**, catalog **`1,182`** mã (`1,171` non-G6/non-staging: `483` Domain, `676` Application, `12` Api).
+  Migration `20261205182801_AddCommitmentChangedNotification` chỉ cập nhật CHECK `EventKind`/`Detail` của `Fe02NotificationJobs`.
+
+### 2026-12-06 — FE-02 AMENDMENT-v0.5 §4: Sửa kết quả kiểm định (UC-029 1.1, GBR-126)
+
+> **`openapi.json` SHA-256:** `4596D6C2DC3ABB37AA08403A17C8DC41A9AAB3DC1285D5D572523A9D9166EF53` (4,038,706 byte, 256 operation) — xếp chồng trên §3 bên dưới. **Thay thế** hash `58E2D850…F8A3` của §3 cho nhánh này.
+
+- ➕ **ADDED** `POST /api/delivery-lots/{id}/inspection-corrections` (`DeliveryLots_CorrectInspection`, chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng, hợp đồng phải `Open`, trả `200 InspectedDeliveryLotDto` như `inspect`):
+  body `rowVersion`, `reason` (1–500), `acceptedQuantity`, `rejectedQuantity`, `qualityResult`, `grade?`, `rejectionReason?` — kiểm như lần kiểm định đầu (bảo toàn khối lượng, lý do loại khi có lượng loại).
+  - Chỉ lô `Inspected` (khác → `409 DeliveryLot.NotInspected`); kết quả giống cũ → `400 DeliveryLot.NoChanges`.
+  - Ghi `ChangeHistory` (`Update`, cũ/mới + lý do); thông báo trực tiếp `DeliveryInspectionCorrected` (MSG-90) cho chủ vườn. Tiến độ, quota bổ sung, cảnh báo phân bổ dùng kết quả mới.
+- ➕ **ADDED — mã lỗi:** Domain `DeliveryLot.NotInspected` (409).
+- 📦 **Hợp đồng:** **`256` operations** (`255` + `1`), catalog **`1,181`** mã (`1,170` non-G6/non-staging: `482` Domain, `676` Application, `12` Api). Không migration.
+
+### 2026-12-06 — FE-02 AMENDMENT-v0.5 §3: Sửa/hủy lô giao, mã chuyến, xác nhận giao vượt phân bổ (UC-028 6.1/9.1/9.2, GBR-125, GBR-128, GBR-129)
+
+> **`openapi.json` SHA-256:** `58E2D850A52FF80EED0F8241BFA7967E0E3F36E61FF5E5CF35F712333F94F8A3` (4,022,838 byte, 255 operation) — trên nhánh FE-02 phần 3 tách từ `develop` `b103823`.
+
+- ➕ **ADDED** 2 endpoint trên `DeliveryLotsController` (chỉ `OrchardOwner` sở hữu lô, chạy trong khóa hợp đồng, hợp đồng phải `Open`, trả `200 DeliveryLotMutationDto {id, status, deliveredQuantity, rowVersion}`):
+  - `PUT /api/delivery-lots/{id}` (`DeliveryLots_Update`): body `rowVersion`, `reason` (1–500), `deliveryDate`, `deliveredQuantity`, `deliveryInformation`, `deliveryTripReference?` (≤ 50), `confirmAboveAllocation` (mặc định `false`).
+    Chỉ lô `Delivered` (chờ kiểm); không đổi mã lô, vụ, vùng, mặt hàng, yêu cầu bổ sung (sai thì hủy rồi tạo lại). Không đổi gì → `400 DeliveryLot.NoChanges`.
+  - `POST /api/delivery-lots/{id}/cancel` (`DeliveryLots_Cancel`): body `rowVersion`, `reason`. `Delivered → Cancelled`.
+  - Lô của người khác → `404 DeliveryLot.NotFound`; lô đã kiểm/đã hủy → `409 DeliveryLot.NotEditable`.
+  - Mỗi lần sửa/hủy tạo thông báo trong hệ thống `DeliveryChanged` (MSG-89, đích `DeliveryLot`) cho đại diện HTX, kèm lý do; ghi `ChangeHistory` (cũ/mới + lý do).
+- 🔧 **CHANGED — tạo lô:** `POST /api/orchards/{orchardId}/delivery-lots` thêm `deliveryTripReference?` và `confirmAboveAllocation` (mặc định `false`).
+  Lô thường (không theo yêu cầu bổ sung) làm tổng giao của vườn cho mặt hàng vượt phân bổ mà chưa xác nhận → `400 DeliveryLot.AllocationExceededConfirmationRequired` (MSG-88); gửi lại với `confirmAboveAllocation: true`.
+  Tổng giao = lô chờ kiểm theo `deliveredQuantity` + lô đã kiểm theo `acceptedQuantity`; không tính lô hủy và lô bổ sung. **FE cần xử lý mã này** (trước đây giao vượt phân bổ không bị chặn).
+- 🔧 **CHANGED — enum response:** `DeliveryLotStatus` thêm `Cancelled` (3). `DeliveryLotDetailDto` thêm `deliveryTripReference?`, `cancellationReason?`, `cancelledAt?`.
+- 🔧 **CHANGED — tổng lượng:** lô `Cancelled` không tính vào tổng đã giao, chờ kiểm, quota/giữ chỗ yêu cầu bổ sung; hợp đồng chỉ còn lô hủy vẫn hủy được (`OutputContract.ContractHasDeliveryLots` bỏ qua lô hủy).
+- ➕ **ADDED — mã lỗi:** Domain `DeliveryLot.NotEditable` (409), `DeliveryLot.NoChanges` (400), `DeliveryLot.AllocationExceededConfirmationRequired` (400, MSG-88),
+  `DeliveryLot.DeliveryTripReferenceTooLong` (400, không trả qua HTTP vì validator chặn trước); Application `DeliveryLot.Reason.Required`, `DeliveryLot.Reason.TooLong`.
+- 📦 **Hợp đồng:** **`255` operations** (`253` + `2`), catalog **`1,180`** mã (`1,169` non-G6/non-staging: `481` Domain, `676` Application, `12` Api). Migration `20261205180735_AddDeliveryLotChanges` thêm `DeliveryLots.DeliveryTripReference`, `CancellationReason`, `CancelledAt`, CHECK trạng thái và EventKind `DeliveryChanged`.
+
+### 2026-12-05 — `feat/fe05-structured-package` hợp nhất `develop` `7c00536` (PR #75 Issue #72 FE-02 đóng thiếu/hủy hợp đồng, PR #77 FE-02 điều chỉnh thông báo nhu cầu)
+
+> **`openapi.json` SHA-256:** `C951C4B1CE5B1BF28D90D99E7E8BAA3154F62AE4C6B2341804B593ACF03C1424` (3,989,665 byte, 253 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `9E2218FD…DA41` của mục hợp nhất `89b0743` (nhánh này) và hash `BDFF30FC…7C82` của mục hợp nhất `feat/issue-72-fe02-contract-closure` bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `7c00536` (253 operation, SHA-256 `BDFF30FC…7C82`) + đúng phần thay đổi của mục FE-05 2026-12-03 bên dưới (6 operation `InventoryItems_*`, 7 schema). Các mục của hai bên bên dưới giữ nguyên nội dung.
+- **Schema dùng chung:** so với `develop` `7c00536`: không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên. Catalog lỗi 1.174 mã (+10 của FE-05 task B; 1.163 không tính G6 và staging: Domain 477, Application 674, Api 12).
+- **Migration:** thêm `20261205161755_MergeStructuredPurchasePackageAfterDevelopFe02` (rỗng, chỉ mang model đích hợp nhất) sau `20261205104617_AddSupplyRequestChanges` của `develop`; không đổi schema.
+- **FE:** nhánh FE của task B `api:sync` bằng hash này.
+
+### 2026-12-05 — `feat/fe05-structured-package` hợp nhất `develop` `89b0743` (PR #74 FE-05 sắp xếp, PR #71 Issue #48, PR #73 `improve-batch-1`)
+
+> **`openapi.json` SHA-256:** `9E2218FD455570C93737D5EB3E03B391A000CF02F8836E9C9E8D8BA8D0D7DA41` (3,908,439 byte, 249 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `CC472710…13E1` của mục FE-05 2026-12-03 và hash `1ED3504C…E219` của mục hợp nhất 2026-12-05 (`feat/fe05-inventory-sort`) bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `89b0743` (249 operation, SHA-256 `1ED3504C…E219`) + đúng phần thay đổi của mục FE-05 2026-12-03 bên dưới (quy cách đóng gói có cấu trúc, cỡ bao khi nhập kho, khoá hệ số, chặn trùng tên). Các mục của hai bên bên dưới giữ nguyên nội dung.
+- **Schema dùng chung:** so với `develop` `89b0743`: không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên; 7 schema và khai báo lỗi của 6 operation `InventoryItems_*` đổi đúng như mục FE-05 2026-12-03. Catalog lỗi 1.157 mã (+10; 1.146 không tính G6 và staging: Domain 464, Application 670, Api 12).
+- **FE:** nhánh FE của task B (`feat/fe05-structured-package`) `api:sync` bằng hash này.
+
+### 2026-12-05 — `feat/issue-72-fe02-contract-closure` hợp nhất `develop` (PR #74 FE-05 sắp xếp danh sách kho)
+
+> **`openapi.json` SHA-256:** `BDFF30FC0B74B5D52B2A68DB5C08388AFA7FEAE2F7A39F476916D00E28F17C82` (3,972,207 byte, 253 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `79F6CD98…A6C9` của mục FE-02 §2 và `1ED3504C…E219` của mục FE-05 bên dưới.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** hợp đồng = FE-02 §0–§2 (mục 2026-12-05 bên dưới) + FE-05 sắp xếp kho (`sortBy`, `sortDirection` trên `InventoryItems_GetItems`).
+- 📦 **Hợp đồng:** **`253` operations**, **`126` request-body operations**, **`1,164` catalog codes** (`1,153` non-G6/non-staging: `473` Domain, `668` Application, `12` Api; `4` G6; `7` FE-02 staging). Không có migration mới từ `develop`.
+
+### 2026-12-05 — FE-02 AMENDMENT-v0.5 §2: Điều chỉnh thông báo nhu cầu sau phát hành và giá thu mua thành viên (UC-024 6.1–6.3, GBR-123, GBR-124)
+
+> Xếp chồng trên Issue #72 (`feat/issue-72-fe02-contract-closure`); số liệu hợp đồng dưới đây tính trên nhánh đó.
+
+- 💥 **BREAKING — request:** `POST /api/output-contracts/{id}/supply-requests` và `PUT /api/supply-requests/{id}`: mỗi `items[]` bắt buộc thêm `memberPurchasePrice`
+  (VND/đơn vị tính, `≥ 0`, tối đa 2 số lẻ, `decimal(18,2)`). Thiếu hoặc sai → `400 Common.ValidationFailed` với `OrchardSupplyRequest.Items.InvalidValue`. FE phải gửi trường này cùng đợt.
+- 🔧 **CHANGED — publish:** `POST /api/supply-requests/{id}/publish` trả `400 SupplyRequestItem.MemberPurchasePriceRequired` nếu nháp cũ còn mặt hàng chưa có giá (sửa nháp để nhập giá).
+- ➕ **ADDED** 2 endpoint trên `SupplyRequestsController` (chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng, trả `200 SupplyRequestMutationDto`):
+  - `POST /api/supply-requests/{id}/changes` (`SupplyRequests_Change`): body `rowVersion`, `reason` (1–500 ký tự, chỉ lưu lịch sử, chủ vườn không thấy),
+    `items[] {id, responseDeadline?, quantityNeeded?, qualityCriteria?, memberPurchasePrice?}` (mỗi dòng ít nhất 1 trường, không trùng `id`; trường bỏ trống giữ nguyên).
+    Quy tắc GBR-123: hạn phản hồi chỉ được lùi về sau, `≥` hôm nay (giờ VN), `≤` hạn giao; tăng lượng luôn được; giảm lượng, đổi tiêu chuẩn hoặc đổi giá chỉ khi mặt hàng không có cam kết đang hiệu lực.
+    Thông báo phải `Published`. Gia hạn mở lại việc cam kết cho mặt hàng đã quá hạn.
+  - `POST /api/supply-requests/{id}/close` (`SupplyRequests_Close`): body `rowVersion`, `reason`. `Published → Closed`; giữ nguyên cam kết và phân bổ.
+  - Mỗi lần thay đổi hoặc đóng tạo thông báo trong hệ thống `SupplyRequestChanged` (MSG-81, đích `OrchardSupplyRequest`) cho chủ vườn đã nhận thông báo phát hành và chủ vườn có cam kết đang hiệu lực; nội dung nêu phần thay đổi, không chứa lý do.
+- 🔧 **CHANGED (tương thích ngược):** `SupplyRequestItemDto` thêm `memberPurchasePrice?` (cả HTX và chủ vườn; `null` với dữ liệu cũ). Chủ vườn xem được (`GET /api/supply-requests`, `/{id}`) cả thông báo `Closed` từng phát hành.
+- 🔧 **CHANGED — cam kết:** gửi/sửa/rút cam kết trên thông báo `Closed` trả `400 OutputCommitment.SupplyRequestClosed` (MSG-82) thay vì `404 OutputCommitment.NotFound`. Hợp đồng đã kết thúc vẫn trả `409 OutputContract.ContractNotOpen` trước.
+- ➕ **ADDED — mã lỗi:** Domain `OrchardSupplyRequest.AlreadyClosed` (409, MSG-13), `OrchardSupplyRequest.NoChanges` (400), `SupplyRequestItem.ResponseDeadlineNotExtended` (400),
+  `SupplyRequestItem.ResponseDeadlineInPast` (400), `SupplyRequestItem.HasActiveCommitments` (409, MSG-14), `SupplyRequestItem.MemberPurchasePriceInvalid` (400, không trả qua HTTP vì validator chặn trước),
+  `SupplyRequestItem.MemberPurchasePriceRequired` (400), `OutputCommitment.SupplyRequestClosed` (400, MSG-82); Application `OrchardSupplyRequest.Reason.Required`, `OrchardSupplyRequest.Reason.TooLong`.
+- 📦 **Hợp đồng:** **`253` operations** (`251` + `2`), **`126` request-body operations** (`124` + `2`), **`1,162` catalog codes** (`1,151` non-G6/non-staging: `473` Domain, `666` Application, `12` Api; `4` G6; `7` FE-02 staging).
+  Migration `20261205104617_AddSupplyRequestChanges` (sau `20261205091906_AddOutputContractClosure`) chỉ thêm cột `SupplyRequestItems.MemberPurchasePrice`, `Fe02NotificationJobs.Detail` và CHECK.
+
+> **`openapi.json` SHA-256:** `79F6CD98283C489AF035D199BC8AB8056030076EDD202B75A15E4AB1FD54A6C9` (3,969,589 byte, 253 operations) — sinh qua build `src/Api` trên nhánh phần 2 xếp chồng trên `feat/issue-72-fe02-contract-closure`.
+
+### 2026-12-05 — ADDED (Issue #72 / FE-02 AMENDMENT-v0.5 §0–§1): Đóng thiếu và hủy hợp đồng tiêu thụ (UC-031 Alt 1.1/1.2)
+
+- ➕ **ADDED** 2 endpoint trên `OutputContractsController` (chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng):
+  - `POST /api/output-contracts/{id}/close-short` (`OutputContracts_CloseShort`): body `rowVersion`, `reason` (1–500 ký tự), `handoverDate` (≤ hôm nay giờ VN),
+    `buyerDeliveries[] {contractItemId, quantity}` (đủ mọi mặt hàng, `0 ≤ quantity ≤` lượng đạt), `finalUploadIds[]` (có thể rỗng),
+    `primaryFinalUploadId?` (bắt buộc khi có tệp, phải nằm trong tập; phải `null` khi không có tệp), `uploadRowVersions`. Trả `200 OutputContractDetailDto` trạng thái `ClosedShort`.
+  - `POST /api/output-contracts/{id}/cancel` (`OutputContracts_Cancel`): body `rowVersion`, `reason`. Chỉ khi hợp đồng chưa có lô giao. Trả `200` trạng thái `Cancelled`.
+  - Kết thúc hợp đồng sẽ đóng các thông báo nhu cầu (Draft/Published → `Closed`) và yêu cầu bổ sung đang mở (`Open → Closed`) trong cùng giao dịch; giữ nguyên cam kết, phân bổ, lô; gửi thông báo trong hệ thống `OutputContractEnded` (đích `OrchardSupplyRequest`) tới chủ vườn có cam kết/phân bổ/bổ sung.
+- 🔧 **CHANGED — enum response (FE cần xử lý giá trị mới):** `OutputContractStatus` thêm `ClosedShort`, `Cancelled`; `SupplyRequestStatus` thêm `Closed`; `SupplementaryRequestStatus` thêm `Closed`.
+- 🔧 **CHANGED (tương thích ngược):** `OutputContractDetailDto` thêm `closureReason?`, `closedAt?`. Chủ vườn mở được thông báo nhu cầu `Closed` nếu nó từng được phát hành.
+- ➕ **ADDED — mã lỗi:** Domain `OutputContract.ContractNotOpen` (409), `OutputContract.DeliveryLotAwaitingInspection` (400), `OutputContract.ContractHasDeliveryLots` (409),
+  `OutputContract.BuyerDeliveriesMismatch` (400), `SupplementaryRequest.AlreadyClosed` (409, không trả qua HTTP); Application `OutputContract.Reason.Required`, `OutputContract.Reason.TooLong`.
+- 🔧 **CHANGED — 409 trên 13 operation FE-02 hiện có** (upload chứng từ, cam kết, lô giao, kiểm định, phân bổ, thông báo nhu cầu, bổ sung, hoàn tất): hợp đồng `ClosedShort`/`Cancelled` trả `OutputContract.ContractNotOpen`; hợp đồng `Completed` vẫn trả `OutputContract.ContractAlreadyCompleted` như cũ.
+- 📦 **Hợp đồng (rebase lên `origin/develop` `69cd79e`):** **`251` operations** (`249` + `2`), **`124` request-body operations** (`122` + `2`), **`1,152` catalog codes** (`1,141` non-G6/non-staging: `465` Domain, `664` Application, `12` Api; `4` G6; `7` FE-02 staging). Migration `20261205091906_AddOutputContractClosure` (sau `20261204185103_ExpandNormalizedNameKeys`) chỉ thêm cột/CHECK.
+
+> **`openapi.json` SHA-256:** `E0F113724E0FD0061D72939911E5286A658E2BCCF84AE06AEE23AB7EF4128567` (3,930,052 byte, 251 operations) — sinh qua build `src/Api` trên nhánh `feat/issue-72-fe02-contract-closure`.
+
+### 2026-12-05 — `feat/fe05-inventory-sort` hợp nhất `develop` `69cd79e` (PR #71 Issue #48, PR #73 `improve-batch-1`)
+
+> **`openapi.json` SHA-256:** `1ED3504C5D7334B090FFAC408257EEF2A77C4E8E7598FA850E8A7563090CE219` (3,890,981 byte, 249 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `36C15FDE…B229` của mục FE-05 2026-12-02 và hash `4BC67867…437B` của mục hợp nhất 2026-12-04 bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `69cd79e` (249 operation, SHA-256 `4BC67867…437B`) + phần sắp xếp danh sách kho của mục FE-05 2026-12-02 bên dưới (2 query `sortBy`, `sortDirection` của `InventoryItems_GetItems`). Các mục của hai bên bên dưới giữ nguyên nội dung.
+- **Schema dùng chung:** so với `develop` `69cd79e`: không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên; chỉ `InventoryItems_GetItems` đổi (thêm 2 tham số, 2 mã validation trong khai báo 400). Thêm 2 schema `InventoryItemSortField`, `SortDirection` và 2 mã `InventoryItem.SortBy.InvalidValue`, `Common.SortDirection.InvalidValue`. Catalog lỗi 1.147 mã (1.136 không tính G6 và staging: Domain 460, Application 664, Api 12).
+- **FE:** nhánh FE `feat/fe05-inventory-sort` cần `api:sync` lại bằng hash này.
+
+### 2026-12-03 — FE-05: quy cách đóng gói có cấu trúc, cỡ bao khi nhập kho, khoá hệ số, chặn trùng tên
+
+> Nhánh `feat/fe05-structured-package` (tách từ `feat/fe05-inventory-sort` `91aff36`; PR xếp chồng, merge task A trước). SPEC `feat-inventory-costing` v1.13.0 §22.
+> **`openapi.json` SHA-256:** `CC47271012A461708451670821F9CDDA5F273606E4AB6D643D0E18C257EE13E1` (3,762,600 byte, 236 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `36C15FDE…B229` của mục 2026-12-02 bên dưới.
+
+- 💥 **BREAKING** — bỏ field chữ tự do `purchasePackage` khỏi body `CreateInventoryItemRequest` (`InventoryItems_CreateItem`), `UpdateInventoryItemRequest`
+  (`InventoryItems_UpdateItem`), `CreateLocalMaterialRequest` (`InventoryItems_CreateLocalMaterial`); thay bằng `purchasePackageUnitId` (uuid, nullable — id đơn vị bao
+  trong danh mục `Units`). Client cũ vẫn gửi `purchasePackage` thì **không** bị 400 (field thừa bị bỏ qua) nhưng giá trị **không còn được lưu**.
+  - `conversionFactor` giữ nguyên nghĩa: số đơn vị tồn trong một bao mặc định.
+  - Vật tư không gửi `purchasePackageUnitId` → `conversionFactor` phải bằng 1, nếu không 400 `validationErrors[].code = InventoryItem.ConversionFactor.RequiresPackageUnit`.
+  - Đơn vị bao trùng đơn vị tồn mà hệ số ≠ 1 → 400 `InventoryItem.InvalidPackageSize`. Đơn vị bao không tồn tại → 404 `Unit.NotFound`; đơn vị bao mới chọn đang ngưng dùng
+    → 409 `InventoryItem.PackageUnitInactive` (đơn vị đang gắn sẵn thì giữ được). Công cụ gửi `purchasePackageUnitId` → 400 `InventoryItem.InvalidItemType`.
+  - Mỗi lần `PUT` thành công đặt `purchasePackage` (chữ cũ) về `null`; lịch sử thay đổi vẫn giữ giá trị cũ.
+- 💥 **BREAKING** — khoá hệ số: khi vật tư đã có ít nhất một lần nhập kho (UC-069 hoặc nhận hàng HTX), `PUT` đổi `conversionFactor` → 409 `InventoryItem.ConversionFactorLocked`.
+  Đơn vị bao mặc định vẫn đổi được.
+- 💥 **BREAKING** — chặn trùng tên: tên trùng một mặt hàng `Active` khác cùng vườn (mọi loại, không phân biệt hoa thường, đã gộp khoảng trắng) → 409 `InventoryItem.DuplicateName`
+  ở `InventoryItems_CreateItem`, `InventoryItems_CreateLocalMaterial`, `InventoryItems_CreateLocalTool`, `InventoryItems_UpdateItem` (chỉ khi tên đổi) và
+  `InventoryItems_UpdateItemStatus` (dùng lại `Retired` → `Active`).
+- ➕ **ADDED** — nhập kho theo cỡ bao (`InventoryItems_RecordMaterialReceipt`, `RecordMaterialStockReceiptRequest`): 2 field tuỳ chọn `packageUnitId` (uuid) và
+  `quantityPerPackage` (số đơn vị tồn mỗi bao, > 0, tối đa 4 chữ số thập phân). Gửi cả hai hoặc không gửi (400 `InventoryItem.PackageUnitId.Required` /
+  `InventoryItem.QuantityPerPackage.Required`); không gửi → dùng quy cách mặc định của vật tư (hành vi cũ). Số lượng tồn = `packageQuantity × quantityPerPackage`,
+  đơn giá vốn tính theo đơn vị tồn (WAC không đổi công thức). Đơn vị không tồn tại → 404 `Unit.NotFound`; ngưng dùng → 409 `InventoryItem.PackageUnitInactive`;
+  trùng đơn vị tồn mà `quantityPerPackage` ≠ 1 → 400 `InventoryItem.InvalidPackageSize`. Response vẫn 200 rỗng.
+- ➕ **ADDED** — field đọc: `InventoryItemDto` thêm `purchasePackageUnitId`, `purchasePackageUnitName`, `conversionFactorLocked` (boolean, `true` khi đã có lần nhập kho);
+  `InventoryMovementDto` thêm `packageUnitId`, `packageUnitName`, `quantityPerPackage` (lần nhập cũ có `packageQuantity`: `quantityPerPackage` được điền lại từ dữ liệu,
+  `packageUnitId` = `null`; nhận hàng HTX: cả hai `null`); `LocalInventoryItemDto` thêm `purchasePackageUnitId`. `purchasePackage` trong các DTO đọc giữ nguyên (dữ liệu cũ).
+- ➕ **ADDED** 10 mã lỗi: Domain `InventoryItem.ConversionFactorLocked` (409), `InventoryItem.DuplicateName` (409), `InventoryItem.InvalidPackageSize` (400),
+  `InventoryItem.PackageUnitInactive` (409); Application (`validationErrors[].code`) `InventoryItem.PurchasePackageUnitId.InvalidValue`,
+  `InventoryItem.ConversionFactor.RequiresPackageUnit`, `InventoryItem.PackageUnitId.InvalidValue`, `InventoryItem.PackageUnitId.Required`,
+  `InventoryItem.QuantityPerPackage.Required`, `InventoryItem.QuantityPerPackage.OutOfRange`.
+- 🔧 **CHANGED** — `InventoryItem.PurchasePackage.TooLong` không còn phát ra (field đã bỏ) và đã gỡ khỏi khai báo lỗi của các operation; mã vẫn còn trong catalog.
+- **Schema dùng chung:** không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên. Đổi 7 schema: `CreateInventoryItemRequest`, `UpdateInventoryItemRequest`,
+  `CreateLocalMaterialRequest` (−`purchasePackage`, +`purchasePackageUnitId`), `RecordMaterialStockReceiptRequest`, `InventoryItemDto`, `InventoryMovementDto`,
+  `LocalInventoryItemDto` (chỉ thêm field). Khai báo lỗi đổi ở 6 operation `InventoryItems_*` nêu trên. Catalog lỗi 1.135 mã (+10: Domain +4, Application +6).
+- **FE:** `api:sync` theo hash trên. Form vật tư chọn đơn vị bao + nhập hệ số (khoá ô hệ số khi `conversionFactorLocked`); form nhập kho cho chọn cỡ bao khác mặc định;
+  hiển thị 409 `InventoryItem.DuplicateName`, `InventoryItem.ConversionFactorLocked`, `InventoryItem.PackageUnitInactive` theo `errorCode`.
+
+### 2026-12-02 — FE-05: sắp xếp danh sách mặt hàng tồn kho (`InventoryItems_GetItems`)
+
+> Nhánh `feat/fe05-inventory-sort` (tách từ `develop` `27622ce`). SPEC `feat-inventory-costing` v1.12.0 §21.
+> **`openapi.json` SHA-256:** `36C15FDE73B22756DB71FAEAEA1A0C7891E9C4C99C71274B96559C33C6AAB229` (3,745,142 byte, 236 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `91A4BF8C…D095` của mục 2026-12-01 bên dưới.
+
+- ➕ **ADDED** 2 query tuỳ chọn cho `GET /api/orchards/{orchardId}/inventory-items` (`InventoryItems_GetItems`):
+  - `sortBy` — enum `InventoryItemSortField`: `ItemName`, `ItemType`, `Status`, `OnHandQuantity`, `AvailableQuantity`.
+  - `sortDirection` — enum `SortDirection`: `Asc`, `Desc`.
+  - Thiếu `sortBy` → `ItemName`; thiếu `sortDirection` → `Asc`. Không gửi cả hai → thứ tự cũ `ItemName ASC, Id ASC` (client hiện tại không đổi hành vi).
+  - Khoá phụ: với cột khác `ItemName`, xếp tiếp `itemName` tăng dần; cuối cùng `id` tăng dần. Khoá phụ **không** đổi theo `sortDirection`.
+  - `AvailableQuantity` xếp theo đúng giá trị `availableQuantity` trả về (vật tư = tồn − giữ chỗ; công cụ = pool khả dụng). Công cụ luôn có `onHandQuantity` = 0.
+  - Response, quyền (chỉ chủ vườn, vườn người khác 404) và các endpoint khác không đổi.
+- ➕ **ADDED** 2 mã validation (`validationErrors[].code`, kèm 400 `Common.ValidationFailed`): `InventoryItem.SortBy.InvalidValue`, `Common.SortDirection.InvalidValue`.
+  Giá trị chữ không thuộc enum (vd. `sortBy=Foo`, `sortDirection=Up`) bị model binding từ chối trước: `Common.InvalidInputType` với `field` = `sortBy`/`sortDirection`.
+- **Schema:** thêm `InventoryItemSortField`, `SortDirection`; danh sách `enum` của hai schema có phần tử `null` vì chỉ dùng ở tham số tuỳ chọn. Không operation, schema
+  hay mã lỗi nào bị xoá hoặc đổi tên; catalog lỗi 1.125 mã (+2, Application 650).
+- **FE:** `api:sync` theo hash trên. Màn danh sách kho gửi `sortBy`/`sortDirection` (map `'ASC'|'DESC'` của `app-filter` → `Asc`/`Desc`).
 
 ### 2026-12-04 — Hợp nhất `origin/develop` (`291f8bf`, FE-06 Harvest & `improve-batch-1`) vào Issue #48 (B6)
 - Đồng bộ hợp đồng OpenAPI hợp nhất trên `feat/issue-48-business-codes-names` giữ nguyên B6 (bỏ năm mã danh mục khỏi hợp đồng công khai và FK) đồng thời tích hợp đầy đủ các endpoint/DTO mới từ `origin/develop` (`291f8bf`).

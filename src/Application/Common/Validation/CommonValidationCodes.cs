@@ -107,4 +107,12 @@ public static class CommonValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string PageSizeInvalid = "Common.PageSize.Invalid";
+
+    [ValidationCodeMetadata(
+        Description = "Sort direction is invalid.",
+        Conditions = "Query parameter sortDirection is outside Asc and Desc.",
+        Distinctions = "Unparsable query text is reported by Common.InvalidInputType during model binding, not by this code.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string SortDirectionInvalidValue = "Common.SortDirection.InvalidValue";
 }

@@ -11,4 +11,6 @@ public sealed record RecordMaterialStockReceiptCommand(
     decimal? PackagePrice,
     MovementSourceType? SourceType,
     string? Note,
+    Guid? PackageUnitId,
+    decimal? QuantityPerPackage,
     byte[] RowVersion) : ICommand;

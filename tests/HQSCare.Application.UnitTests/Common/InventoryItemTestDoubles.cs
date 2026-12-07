@@ -69,6 +69,22 @@ public sealed class FakeInventoryItemRepository : IInventoryItemRepository
         return Task.FromResult(Items.FirstOrDefault(i => i.Id == id)?.Movements.Count > 0);
     }
 
+    public Task<bool> HasReceiptMovementsAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(Items.FirstOrDefault(i => i.Id == id)?.Movements.Any(m => m.MovementType == MovementType.Receipt) == true);
+    }
+
+    public Task<bool> ExistsActiveWithNameAsync(
+        Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default)
+    {
+        // Mirrors the case-insensitive SQL collation used in production.
+        return Task.FromResult(Items.Any(i =>
+            i.MemberOrchardId == memberOrchardId &&
+            i.Status == InventoryItemStatus.Active &&
+            string.Equals(i.ItemName, normalizedName, StringComparison.OrdinalIgnoreCase) &&
+            (!excludedItemId.HasValue || i.Id != excludedItemId.Value)));
+    }
+
     public Task<bool> ExistsForInputProductAsync(
         Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default)
     {
@@ -113,6 +129,8 @@ public sealed class FakeInventoryItemQueries : IInventoryItemQueries
         string? searchTerm,
         InventoryItemType? itemType,
         InventoryItemStatus? status,
+        InventoryItemSortField sortBy,
+        SortDirection sortDirection,
         CancellationToken ct = default)
     {
         return Task.FromResult(ItemsPagedResponse ?? new PaginatedList<InventoryItemDto>([], 0, pageNumber, pageSize));
@@ -127,7 +145,7 @@ public sealed class FakeInventoryItemQueries : IInventoryItemQueries
         string? searchTerm,
         CancellationToken ct = default)
     {
-        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
+        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, InventoryItemSortField.ItemName, SortDirection.Asc, ct);
     }
 
     public Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(

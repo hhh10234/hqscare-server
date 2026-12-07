@@ -28,6 +28,17 @@ public static class SupplementaryRequestErrors
     public static readonly Error ResponseInformationTooLong =
         Error.Validation(ResponseInformationTooLongCode, "Response information must not exceed 500 characters.");
 
+    public const string AlreadyClosedCode = "SupplementaryRequest.AlreadyClosed";
+
+    [ErrorMetadata(
+        Description = "The supplementary request is already closed.",
+        Conditions = "Closing a supplementary request that is not open.",
+        Distinctions = "Contract closure skips closed requests, so this is not returned by the HTTP API.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyClosed =
+        Error.Conflict(AlreadyClosedCode, "The supplementary request is already closed.");
+
     public const string NotFoundCode = "SupplementaryRequest.NotFound";
     public const string ShortageConditionNotMetCode = "SupplementaryRequest.ShortageConditionNotMet";
     public const string AdditionalQuantityMustBePositiveCode = "SupplementaryRequest.AdditionalQuantityMustBePositive";

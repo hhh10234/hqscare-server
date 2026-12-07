@@ -12,4 +12,6 @@ public sealed record GetInventoryItemsQuery(
     int PageSize = 20,
     string? SearchTerm = null,
     InventoryItemType? ItemType = null,
-    InventoryItemStatus? Status = null) : IQuery<Result<PaginatedList<InventoryItemDto>>>;
+    InventoryItemStatus? Status = null,
+    InventoryItemSortField? SortBy = null,
+    SortDirection? SortDirection = null) : IQuery<Result<PaginatedList<InventoryItemDto>>>;

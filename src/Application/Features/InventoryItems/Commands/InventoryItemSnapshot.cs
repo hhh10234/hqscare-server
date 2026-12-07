@@ -9,6 +9,7 @@ internal sealed record InventoryItemSnapshot(
     Guid StockUnitId,
     Guid? InputProductId,
     string? PurchasePackage,
+    Guid? PurchasePackageUnitId,
     decimal ConversionFactor,
     string Status)
 {
@@ -18,6 +19,7 @@ internal sealed record InventoryItemSnapshot(
         item.StockUnitId,
         item.InputProductId,
         item.PurchasePackage,
+        item.PurchasePackageUnitId,
         item.ConversionFactor,
         item.Status.ToString());
 }

@@ -12,6 +12,14 @@ public static class ContractAllocationErrors
     [ErrorMetadata(Description = "Allocation warnings require explicit confirmation.", Conditions = "Below-target or above-commitment warning is not confirmed.",
         Distinctions = "No allocation, audit or notification is saved without the required confirmation.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ConfirmationRequired = Error.Conflict(ConfirmationRequiredCode, "Allocation warnings require explicit confirmation.");
+    public const string BelowDeliveredQuantityCode = "ContractAllocation.BelowDeliveredQuantity";
+    [ErrorMetadata(BelowDeliveredQuantityCode, Description = "The new allocation is below the quantity the orchard has already delivered (MSG-86).",
+        Conditions = "A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots).",
+        Distinctions = "Checked by both preview and apply; the detail names the orchard and supply request item. Not a confirmable warning.",
+        DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error BelowDeliveredQuantity(Guid memberOrchardId, Guid supplyRequestItemId, decimal delivered) =>
+        Error.Validation(BelowDeliveredQuantityCode, string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"Allocation for orchard '{memberOrchardId}' on supply request item '{supplyRequestItemId}' cannot be below the delivered quantity {delivered:0.####}."));
     public const string NotFoundCode = "ContractAllocation.NotFound";
     public const string NegativeAllocatedQuantityCode = "ContractAllocation.NegativeAllocatedQuantity";
 

@@ -108,6 +108,7 @@ public class Fe02NegativePathIntegrationTests
         lotCode, supplyRequestItemId = s.SupplyItemId, cropSeasonId = seasonId ?? s.SeasonId, zoneId = zoneId ?? s.ZoneId,
         deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
         deliveredQuantity = quantity, deliveryInformation = "Collection point", harvestRecordId = harvestId,
+        confirmAboveAllocation = true,
     };
 
     private void UseToken(string token) =>

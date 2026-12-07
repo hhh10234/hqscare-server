@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalMaterial;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalTool;
@@ -38,9 +39,11 @@ public sealed class InventoryItemsController : ApiControllerBase
         [FromQuery] string? searchTerm = null,
         [FromQuery] InventoryItemType? itemType = null,
         [FromQuery] InventoryItemStatus? status = null,
+        [FromQuery] InventoryItemSortField? sortBy = null,
+        [FromQuery] SortDirection? sortDirection = null,
         CancellationToken ct = default)
     {
-        var query = new GetInventoryItemsQuery(orchardId, pageNumber, pageSize, searchTerm, itemType, status);
+        var query = new GetInventoryItemsQuery(orchardId, pageNumber, pageSize, searchTerm, itemType, status, sortBy, sortDirection);
         return HandleResult(await Sender.Send(query, ct));
     }
 
@@ -92,7 +95,7 @@ public sealed class InventoryItemsController : ApiControllerBase
     {
         var command = new CreateInventoryItemCommand(
             orchardId, request.ItemType, request.ItemName, request.StockUnitId, request.InputProductId,
-            request.PurchasePackage, request.ConversionFactor);
+            request.PurchasePackageUnitId, request.ConversionFactor);
         var result = await Sender.Send(command, ct);
         var location = result.IsSuccess ? $"/api/orchards/{orchardId}/inventory-items/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
@@ -116,7 +119,7 @@ public sealed class InventoryItemsController : ApiControllerBase
             request.ItemName,
             request.StockUnitId,
             request.ConversionFactor,
-            request.PurchasePackage);
+            request.PurchasePackageUnitId);
 
         var result = await Sender.Send(command, ct);
         var location = result.IsSuccess ? $"/api/orchards/{orchardId}/inventory-items/{result.Value.Id}" : null;
@@ -161,7 +164,7 @@ public sealed class InventoryItemsController : ApiControllerBase
         CancellationToken ct)
     {
         var command = new UpdateInventoryItemCommand(
-            orchardId, itemId, request.ItemName, request.StockUnitId, request.InputProductId, request.PurchasePackage,
+            orchardId, itemId, request.ItemName, request.StockUnitId, request.InputProductId, request.PurchasePackageUnitId,
             request.ConversionFactor, request.RowVersion);
         return HandleResult(await Sender.Send(command, ct));
     }
@@ -200,7 +203,7 @@ public sealed class InventoryItemsController : ApiControllerBase
     {
         var command = new RecordMaterialStockReceiptCommand(
             orchardId, itemId, request.ReceivedAt, request.PackageQuantity, request.PackagePrice,
-            request.SourceType, request.Note, request.RowVersion);
+            request.SourceType, request.Note, request.PackageUnitId, request.QuantityPerPackage, request.RowVersion);
         return HandleResult(await Sender.Send(command, ct));
     }
 

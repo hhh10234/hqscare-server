@@ -1,6 +1,8 @@
 using System.Globalization;
 using FluentValidation.TestHelper;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
@@ -82,12 +84,64 @@ public class InventoryItemValidatorTests
     }
 
     [Test]
-    public void Create_WhenPurchasePackageTooLong_ReturnsPurchasePackageTooLong()
+    public void Create_WhenPurchasePackageUnitIdEmptyGuid_ReturnsPurchasePackageUnitIdInvalidValue()
     {
         var result = new CreateInventoryItemCommandValidator().TestValidate(
-            new CreateInventoryItemCommand(Guid.NewGuid(), InventoryItemType.ConsumableMaterial, "Item", Guid.NewGuid(), null, new string('P', 101), null));
-        result.ShouldHaveValidationErrorFor(x => x.PurchasePackage)
-            .WithErrorCode(InventoryItemValidationCodes.PurchasePackageTooLong);
+            new CreateInventoryItemCommand(Guid.NewGuid(), InventoryItemType.ConsumableMaterial, "Item", Guid.NewGuid(), null, Guid.Empty, null));
+        result.ShouldHaveValidationErrorFor(x => x.PurchasePackageUnitId)
+            .WithErrorCode(InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue);
+    }
+
+    [Test]
+    public void Create_WhenFactorNotOneWithoutPackageUnit_ReturnsRequiresPackageUnit()
+    {
+        var result = new CreateInventoryItemCommandValidator().TestValidate(
+            new CreateInventoryItemCommand(Guid.NewGuid(), InventoryItemType.ConsumableMaterial, "Item", Guid.NewGuid(), null, null, 25m));
+        result.ShouldHaveValidationErrorFor(x => x.ConversionFactor)
+            .WithErrorCode(InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
+    }
+
+    [Test]
+    public void Create_WhenFactorNotOneWithPackageUnit_HasNoConversionFactorError()
+    {
+        var result = new CreateInventoryItemCommandValidator().TestValidate(
+            new CreateInventoryItemCommand(Guid.NewGuid(), InventoryItemType.ConsumableMaterial, "Item", Guid.NewGuid(), null, Guid.NewGuid(), 25m));
+        result.ShouldNotHaveValidationErrorFor(x => x.ConversionFactor);
+    }
+
+    [TestCase("1")]
+    [TestCase(null)]
+    public void Create_WhenFactorOneOrNullWithoutPackageUnit_HasNoConversionFactorError(string? factorStr)
+    {
+        decimal? factor = factorStr is null ? null : decimal.Parse(factorStr, CultureInfo.InvariantCulture);
+        var result = new CreateInventoryItemCommandValidator().TestValidate(
+            new CreateInventoryItemCommand(Guid.NewGuid(), InventoryItemType.ConsumableMaterial, "Item", Guid.NewGuid(), null, null, factor));
+        result.ShouldNotHaveValidationErrorFor(x => x.ConversionFactor);
+    }
+
+    [Test]
+    public void Create_ToolWithFactorNotOne_DoesNotReturnRequiresPackageUnit()
+    {
+        var result = new CreateInventoryItemCommandValidator().TestValidate(
+            new CreateInventoryItemCommand(Guid.NewGuid(), InventoryItemType.ReusableTool, "Item", Guid.NewGuid(), null, null, 10m));
+        Assert.That(
+            result.Errors.Select(e => e.ErrorCode),
+            Does.Not.Contain(InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit));
+    }
+
+    [Test]
+    public void Create_WhenFactorOutOfRangeWithoutPackageUnit_ReturnsOnlyOutOfRange()
+    {
+        var result = new CreateInventoryItemCommandValidator().TestValidate(
+            new CreateInventoryItemCommand(Guid.NewGuid(), InventoryItemType.ConsumableMaterial, "Item", Guid.NewGuid(), null, null, 0m));
+        Assert.Multiple(() =>
+        {
+            result.ShouldHaveValidationErrorFor(x => x.ConversionFactor)
+                .WithErrorCode(InventoryItemValidationCodes.ConversionFactorOutOfRange);
+            Assert.That(
+                result.Errors.Select(e => e.ErrorCode),
+                Does.Not.Contain(InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit));
+        });
     }
 
     [TestCase("0")]
@@ -113,7 +167,7 @@ public class InventoryItemValidatorTests
                 new string('N', 150),
                 Guid.NewGuid(),
                 Guid.NewGuid(),
-                new string('P', 100),
+                Guid.NewGuid(),
                 0.0001m))
             .ShouldNotHaveAnyValidationErrors();
 
@@ -212,12 +266,39 @@ public class InventoryItemValidatorTests
     }
 
     [Test]
-    public void Update_WhenPurchasePackageTooLong_ReturnsPurchasePackageTooLong()
+    public void Update_WhenPurchasePackageUnitIdEmptyGuid_ReturnsPurchasePackageUnitIdInvalidValue()
     {
         var result = new UpdateInventoryItemCommandValidator().TestValidate(
-            new UpdateInventoryItemCommand(Guid.NewGuid(), Guid.NewGuid(), "Item", Guid.NewGuid(), null, new string('P', 101), null, new byte[8]));
-        result.ShouldHaveValidationErrorFor(x => x.PurchasePackage)
-            .WithErrorCode(InventoryItemValidationCodes.PurchasePackageTooLong);
+            new UpdateInventoryItemCommand(Guid.NewGuid(), Guid.NewGuid(), "Item", Guid.NewGuid(), null, Guid.Empty, null, new byte[8]));
+        result.ShouldHaveValidationErrorFor(x => x.PurchasePackageUnitId)
+            .WithErrorCode(InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue);
+    }
+
+    [Test]
+    public void Update_WhenFactorNotOneWithoutPackageUnit_ReturnsRequiresPackageUnit()
+    {
+        var result = new UpdateInventoryItemCommandValidator().TestValidate(
+            new UpdateInventoryItemCommand(Guid.NewGuid(), Guid.NewGuid(), "Item", Guid.NewGuid(), null, null, 25m, new byte[8]));
+        result.ShouldHaveValidationErrorFor(x => x.ConversionFactor)
+            .WithErrorCode(InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
+    }
+
+    [Test]
+    public void Update_WhenFactorNotOneWithPackageUnit_HasNoConversionFactorError()
+    {
+        var result = new UpdateInventoryItemCommandValidator().TestValidate(
+            new UpdateInventoryItemCommand(Guid.NewGuid(), Guid.NewGuid(), "Item", Guid.NewGuid(), null, Guid.NewGuid(), 25m, new byte[8]));
+        result.ShouldNotHaveValidationErrorFor(x => x.ConversionFactor);
+    }
+
+    [TestCase("1")]
+    [TestCase(null)]
+    public void Update_WhenFactorOneOrNullWithoutPackageUnit_HasNoConversionFactorError(string? factorStr)
+    {
+        decimal? factor = factorStr is null ? null : decimal.Parse(factorStr, CultureInfo.InvariantCulture);
+        var result = new UpdateInventoryItemCommandValidator().TestValidate(
+            new UpdateInventoryItemCommand(Guid.NewGuid(), Guid.NewGuid(), "Item", Guid.NewGuid(), null, null, factor, new byte[8]));
+        result.ShouldNotHaveValidationErrorFor(x => x.ConversionFactor);
     }
 
     [TestCase("0")]
@@ -243,7 +324,7 @@ public class InventoryItemValidatorTests
                 new string('N', 150),
                 Guid.NewGuid(),
                 Guid.NewGuid(),
-                new string('P', 100),
+                Guid.NewGuid(),
                 0.0001m,
                 new byte[8]))
             .ShouldNotHaveAnyValidationErrors();
@@ -255,7 +336,7 @@ public class InventoryItemValidatorTests
                 "Valid Item",
                 Guid.NewGuid(),
                 null,
-                null,
+                Guid.NewGuid(),
                 99999999999999.9999m,
                 new byte[8]))
             .ShouldNotHaveAnyValidationErrors();
@@ -393,6 +474,45 @@ public class InventoryItemValidatorTests
         new GetInventoryItemsQueryValidator().TestValidate(
             new GetInventoryItemsQuery(Guid.NewGuid()))
             .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Test]
+    public void GetItems_WhenSortByOutsideEnum_ReturnsSortByInvalidValue()
+    {
+        var result = new GetInventoryItemsQueryValidator().TestValidate(
+            new GetInventoryItemsQuery(Guid.NewGuid(), SortBy: (InventoryItemSortField)99));
+        result.ShouldHaveValidationErrorFor(x => x.SortBy)
+            .WithErrorCode(InventoryItemValidationCodes.SortByInvalidValue);
+    }
+
+    [Test]
+    public void GetItems_WhenSortDirectionOutsideEnum_ReturnsSortDirectionInvalidValue()
+    {
+        var result = new GetInventoryItemsQueryValidator().TestValidate(
+            new GetInventoryItemsQuery(Guid.NewGuid(), SortDirection: (SortDirection)99));
+        result.ShouldHaveValidationErrorFor(x => x.SortDirection)
+            .WithErrorCode(CommonValidationCodes.SortDirectionInvalidValue);
+    }
+
+    [TestCaseSource(nameof(DefinedSortCases))]
+    public void GetItems_WhenSortValuesDefined_IsValid(InventoryItemSortField? sortBy, SortDirection? sortDirection)
+    {
+        new GetInventoryItemsQueryValidator().TestValidate(
+            new GetInventoryItemsQuery(Guid.NewGuid(), SortBy: sortBy, SortDirection: sortDirection))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    private static IEnumerable<TestCaseData> DefinedSortCases()
+    {
+        yield return new TestCaseData((InventoryItemSortField?)null, (SortDirection?)null);
+
+        foreach (var field in Enum.GetValues<InventoryItemSortField>())
+        {
+            foreach (var direction in Enum.GetValues<SortDirection>())
+            {
+                yield return new TestCaseData((InventoryItemSortField?)field, (SortDirection?)direction);
+            }
+        }
     }
 
     // --- GetInventoryItemQueryValidator ---

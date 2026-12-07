@@ -13,6 +13,7 @@ internal sealed class InventoryMovementConfiguration : IEntityTypeConfiguration<
             t.HasCheckConstraint("CK_InventoryMovements_MovementType", "[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange')");
             t.HasCheckConstraint("CK_InventoryMovements_UnitPrice_NonNegative", "[UnitPrice] IS NULL OR [UnitPrice] >= 0");
             t.HasCheckConstraint("CK_InventoryMovements_Amount_NonNegative", "[Amount] IS NULL OR [Amount] >= 0");
+            t.HasCheckConstraint("CK_InventoryMovements_QuantityPerPackage_Positive", "[QuantityPerPackage] IS NULL OR [QuantityPerPackage] > 0");
         });
 
         builder.HasKey(x => x.Id);
@@ -37,6 +38,11 @@ internal sealed class InventoryMovementConfiguration : IEntityTypeConfiguration<
             .IsRequired();
 
         builder.Property(x => x.PackageQuantity)
+            .HasPrecision(18, 4);
+
+        builder.Property(x => x.PackageUnitId);
+
+        builder.Property(x => x.QuantityPerPackage)
             .HasPrecision(18, 4);
 
         builder.Property(x => x.UnitPrice)
@@ -71,10 +77,16 @@ internal sealed class InventoryMovementConfiguration : IEntityTypeConfiguration<
 
         builder.HasIndex(x => x.InventoryItemId);
         builder.HasIndex(x => x.MovementDate);
+        builder.HasIndex(x => x.PackageUnitId);
 
         builder.HasOne(x => x.InventoryItem)
             .WithMany(x => x.Movements)
             .HasForeignKey(x => x.InventoryItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.PackageUnit)
+            .WithMany()
+            .HasForeignKey(x => x.PackageUnitId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

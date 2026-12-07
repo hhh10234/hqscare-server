@@ -159,4 +159,31 @@ public static class DeliveryLotErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error QualityResultRequired =
         Error.Validation(QualityResultRequiredCode, "Quality result conclusion is required and cannot be empty.");
+
+    // FE-02 AMENDMENT-v0.5 §3 (GBR-125, GBR-128, GBR-129).
+    public const string NotEditableCode = "DeliveryLot.NotEditable";
+    [ErrorMetadata(Description = "The delivery lot can no longer be edited or cancelled.", Conditions = "The lot is not in Delivered status (already inspected or cancelled).",
+        Distinctions = "Only lots awaiting inspection can be edited or cancelled by their owner; inspection corrections use their own endpoint.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NotEditable = Error.Conflict(NotEditableCode, "Only delivery lots awaiting inspection can be edited or cancelled.");
+
+    public const string NoChangesCode = "DeliveryLot.NoChanges";
+    [ErrorMetadata(Description = "The request does not change the delivery lot.", Conditions = "Every submitted value equals the current value of the lot.",
+        Distinctions = "Prevents empty history entries and notifications.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NoChanges = Error.Validation(NoChangesCode, "The request does not change the delivery lot.");
+
+    public const string DeliveryTripReferenceTooLongCode = "DeliveryLot.DeliveryTripReferenceTooLong";
+    [ErrorMetadata(Description = "The delivery trip reference must not exceed 50 characters.", Conditions = "The trimmed trip reference is longer than 50 characters.",
+        Distinctions = "Not returned over HTTP because the validator rejects the input first.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DeliveryTripReferenceTooLong = Error.Validation(DeliveryTripReferenceTooLongCode, "The delivery trip reference must not exceed 50 characters.");
+
+    public const string AllocationExceededConfirmationRequiredCode = "DeliveryLot.AllocationExceededConfirmationRequired";
+    [ErrorMetadata(Description = "The delivery exceeds the orchard allocation and must be confirmed.", Conditions = "The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.",
+        Distinctions = "Warning gate (MSG-88): resubmit with confirmAboveAllocation=true; accepted quantity above allocation still counts toward progress.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AllocationExceededConfirmationRequired = Error.Validation(AllocationExceededConfirmationRequiredCode, "The delivery exceeds the orchard allocation; confirm to continue.");
+
+    // FE-02 AMENDMENT-v0.5 §4 (GBR-126).
+    public const string NotInspectedCode = "DeliveryLot.NotInspected";
+    [ErrorMetadata(Description = "Only an inspected delivery lot can have its inspection result corrected.", Conditions = "The lot is still awaiting inspection or has been cancelled.",
+        Distinctions = "First inspection uses the inspect endpoint; corrections require an existing result.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NotInspected = Error.Conflict(NotInspectedCode, "Only an inspected delivery lot can have its inspection result corrected.");
 }

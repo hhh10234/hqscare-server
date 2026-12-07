@@ -19,6 +19,14 @@ public sealed class CatalogCodeDropSchemaGuardTests
     private const string PhiEvidenceMigration = "20261205122720_AddVietGapPhiEvidence";
     private const string RestrictVerifiedCareOccurrenceDeletionMigration = "20261205141700_RestrictVerifiedCareOccurrenceDeletion";
     private const string AddCareTaskPendingSchedulingMigration = "20261206104500_AddCareTaskPendingScheduling";
+    private const string OutputContractClosureMigration = "20261205091906_AddOutputContractClosure";
+    private const string SupplyRequestChangesMigration = "20261205104617_AddSupplyRequestChanges";
+    private const string MergeStructuredPurchasePackageAfterDevelopMigration = "20261205123141_MergeStructuredPurchasePackageAfterDevelop";
+    private const string MergeStructuredPurchasePackageAfterDevelopFe02Migration = "20261205161755_MergeStructuredPurchasePackageAfterDevelopFe02";
+    private const string DeliveryLotChangesMigration = "20261205180735_AddDeliveryLotChanges";
+    private const string CommitmentChangedNotificationMigration = "20261205182801_AddCommitmentChangedNotification";
+    private const string ContractAmendmentsMigration = "20261205185035_AddContractAmendments";
+    private const string MergeVietGapGovernanceAfterDevelopMigration = "20261207082625_MergeVietGapGovernanceAfterDevelop";
 
     private static readonly string[] ExpectedMigrations =
     [
@@ -26,9 +34,17 @@ public sealed class CatalogCodeDropSchemaGuardTests
         ExpandMigration,
         HybridDeleteLayoutVersionsMigration,
         CooperativeVietGapProtocolGovernanceMigration,
+        OutputContractClosureMigration,
+        SupplyRequestChangesMigration,
         PhiEvidenceMigration,
+        MergeStructuredPurchasePackageAfterDevelopMigration,
         RestrictVerifiedCareOccurrenceDeletionMigration,
+        MergeStructuredPurchasePackageAfterDevelopFe02Migration,
+        DeliveryLotChangesMigration,
+        CommitmentChangedNotificationMigration,
+        ContractAmendmentsMigration,
         AddCareTaskPendingSchedulingMigration,
+        MergeVietGapGovernanceAfterDevelopMigration,
     ];
 
     private static readonly string[] ExpectedV1Tables =
@@ -96,6 +112,7 @@ public sealed class CatalogCodeDropSchemaGuardTests
     [TestCase(PhiEvidenceMigration)]
     [TestCase(RestrictVerifiedCareOccurrenceDeletionMigration)]
     [TestCase(AddCareTaskPendingSchedulingMigration)]
+    [TestCase(MergeVietGapGovernanceAfterDevelopMigration)]
     [TestCase(null)]
     public async Task VerifyAsync_WhenMigrationHistoryDoesNotMatchArtifact_ThrowsInvalidOperationException(string? missingMigration)
     {

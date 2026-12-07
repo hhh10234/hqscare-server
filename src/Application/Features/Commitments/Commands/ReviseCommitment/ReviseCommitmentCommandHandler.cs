@@ -21,6 +21,7 @@ internal sealed class ReviseCommitmentCommandHandler(CommitmentMutationGuard gua
             return Result.Failure<CommitmentMutationDto>(loaded.Error);
         }
         var commitment = loaded.Value;
+        var previousQuantity = commitment.CommittedQuantity;
         var previous = JsonSerializer.Serialize(new { commitment.CommittedQuantity, commitment.Notes });
         var now = clock.GetUtcNow();
         var result = commitment.Revise(command.Quantity!.Value, clock.GetVietnamToday(), now, commitment.SupplyRequestItem!.ResponseDeadline, command.Notes);
@@ -31,6 +32,11 @@ internal sealed class ReviseCommitmentCommandHandler(CommitmentMutationGuard gua
         await histories.AddAsync(ChangeHistory.Create("OutputCommitment", commitment.Id, "Update", "CommittedQuantity,Notes,CommitmentDate,CommittedAt",
             previous, JsonSerializer.Serialize(new { commitment.CommittedQuantity, commitment.Notes }), command.Reason,
             actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
+        if (commitment.CommittedQuantity != previousQuantity)
+        {
+            await guard.NotifyIfAllocatedAsync(commitment, now,
+                allocation => CommitmentChangeMessage.Revised(allocation, previousQuantity, commitment.CommittedQuantity, command.Reason), ct);
+        }
         return Result.Success(new CommitmentMutationDto(commitment.Id, commitment.SupplyRequestItemId, commitment.CommittedQuantity,
             commitment.DeletedAt, () => commitment.RowVersion));
     }

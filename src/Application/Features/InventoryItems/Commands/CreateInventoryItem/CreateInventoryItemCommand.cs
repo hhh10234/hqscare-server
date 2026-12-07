@@ -11,5 +11,5 @@ public sealed record CreateInventoryItemCommand(
     string ItemName,
     Guid StockUnitId,
     Guid? InputProductId,
-    string? PurchasePackage,
+    Guid? PurchasePackageUnitId,
     decimal? ConversionFactor) : ICommand<Result<CreateInventoryItemResponseDto>>;

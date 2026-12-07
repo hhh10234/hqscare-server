@@ -17,6 +17,7 @@ public class InventoryItemEntityTests
         var orchardId = Guid.NewGuid();
         var unitId = Guid.NewGuid();
         var productId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
 
         var itemResult = InventoryItem.CreateConsumableMaterial(
             orchardId,
@@ -24,7 +25,7 @@ public class InventoryItemEntityTests
             unitId,
             conversionFactor: 50.0m,
             inputProductId: productId,
-            purchasePackage: "  Bao 50kg  ");
+            purchasePackageUnitId: packageUnitId);
 
         Assert.That(itemResult.IsSuccess, Is.True);
         var item = itemResult.Value;
@@ -37,7 +38,8 @@ public class InventoryItemEntityTests
             Assert.That(item.ItemName, Is.EqualTo("NPK 20-20-15"));
             Assert.That(item.StockUnitId, Is.EqualTo(unitId));
             Assert.That(item.InputProductId, Is.EqualTo(productId));
-            Assert.That(item.PurchasePackage, Is.EqualTo("Bao 50kg"));
+            Assert.That(item.PurchasePackageUnitId, Is.EqualTo(packageUnitId));
+            Assert.That(item.PurchasePackage, Is.Null);
             Assert.That(item.ConversionFactor, Is.EqualTo(50.0m));
             Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
             Assert.That(item.ReservedQuantity, Is.EqualTo(0m));
@@ -862,8 +864,9 @@ public class InventoryItemEntityTests
         var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", Guid.NewGuid()));
         var newUnitId = Guid.NewGuid();
         var productId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
 
-        var result = item.UpdateDefinition("  Phan NPK  ", newUnitId, productId, "  Bao 25kg  ", 25m, hasStockMovements: false);
+        var result = item.UpdateDefinition("  Phan NPK  ", newUnitId, productId, packageUnitId, 25m, hasStockMovements: false, hasReceipts: false);
 
         Assert.Multiple(() =>
         {
@@ -871,25 +874,27 @@ public class InventoryItemEntityTests
             Assert.That(item.ItemName, Is.EqualTo("Phan NPK"));
             Assert.That(item.StockUnitId, Is.EqualTo(newUnitId));
             Assert.That(item.InputProductId, Is.EqualTo(productId));
-            Assert.That(item.PurchasePackage, Is.EqualTo("Bao 25kg"));
+            Assert.That(item.PurchasePackageUnitId, Is.EqualTo(packageUnitId));
+            Assert.That(item.PurchasePackage, Is.Null);
             Assert.That(item.ConversionFactor, Is.EqualTo(25m));
             Assert.That(item.ItemType, Is.EqualTo(InventoryItemType.ConsumableMaterial));
         });
     }
 
     [Test]
-    public void UpdateDefinition_BlankPurchasePackageAndNoProduct_ShouldClearMapping()
+    public void UpdateDefinition_NoPackageUnitAndNoProduct_ShouldClearMappingAndPackageUnit()
     {
         var unitId = Guid.NewGuid();
         var item = Valid(InventoryItem.CreateConsumableMaterial(
-            Guid.NewGuid(), "Phan NPK", unitId, 25m, Guid.NewGuid(), "Bao 25kg"));
+            Guid.NewGuid(), "Phan NPK", unitId, 25m, Guid.NewGuid(), purchasePackageUnitId: Guid.NewGuid()));
 
-        var result = item.UpdateDefinition("Phan NPK", unitId, null, "   ", 1m, hasStockMovements: true);
+        var result = item.UpdateDefinition("Phan NPK", unitId, null, null, 1m, hasStockMovements: true, hasReceipts: false);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(item.InputProductId, Is.Null);
+            Assert.That(item.PurchasePackageUnitId, Is.Null);
             Assert.That(item.PurchasePackage, Is.Null);
             Assert.That(item.ConversionFactor, Is.EqualTo(1m));
         });
@@ -902,7 +907,7 @@ public class InventoryItemEntityTests
         var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
         Assert.That(item.Retire().IsSuccess, Is.True);
 
-        var result = item.UpdateDefinition("Phan moi", unitId, null, null, 1m, hasStockMovements: false);
+        var result = item.UpdateDefinition("Phan moi", unitId, null, null, 1m, hasStockMovements: false, hasReceipts: false);
 
         Assert.Multiple(() =>
         {
@@ -918,7 +923,7 @@ public class InventoryItemEntityTests
         var unitId = Guid.NewGuid();
         var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
 
-        var result = item.UpdateDefinition(name, unitId, null, null, 1m, hasStockMovements: false);
+        var result = item.UpdateDefinition(name, unitId, null, null, 1m, hasStockMovements: false, hasReceipts: false);
 
         Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.ItemNameRequired));
     }
@@ -930,7 +935,7 @@ public class InventoryItemEntityTests
         var unitId = Guid.NewGuid();
         var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
 
-        var result = item.UpdateDefinition("Phan Ure", unitId, null, null, factor, hasStockMovements: false);
+        var result = item.UpdateDefinition("Phan Ure", unitId, null, null, factor, hasStockMovements: false, hasReceipts: false);
 
         Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidConversionFactor));
     }
@@ -941,7 +946,7 @@ public class InventoryItemEntityTests
         var unitId = Guid.NewGuid();
         var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo cat canh", unitId));
 
-        var result = tool.UpdateDefinition("Keo cat canh", unitId, Guid.NewGuid(), null, 1m, hasStockMovements: false);
+        var result = tool.UpdateDefinition("Keo cat canh", unitId, Guid.NewGuid(), null, 1m, hasStockMovements: false, hasReceipts: false);
 
         Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
     }
@@ -952,7 +957,7 @@ public class InventoryItemEntityTests
         var unitId = Guid.NewGuid();
         var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo cat canh", unitId));
 
-        var result = tool.UpdateDefinition("Keo cat canh", unitId, null, "Hop 10 cai", 1m, hasStockMovements: false);
+        var result = tool.UpdateDefinition("Keo cat canh", unitId, null, Guid.NewGuid(), 1m, hasStockMovements: false, hasReceipts: false);
 
         Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
     }
@@ -963,7 +968,7 @@ public class InventoryItemEntityTests
         var unitId = Guid.NewGuid();
         var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo cat canh", unitId));
 
-        var result = tool.UpdateDefinition("Keo cat canh", unitId, null, null, 10m, hasStockMovements: false);
+        var result = tool.UpdateDefinition("Keo cat canh", unitId, null, null, 10m, hasStockMovements: false, hasReceipts: false);
 
         Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
     }
@@ -974,7 +979,7 @@ public class InventoryItemEntityTests
         var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo cat canh", Guid.NewGuid()));
         var newUnitId = Guid.NewGuid();
 
-        var result = tool.UpdateDefinition("Keo cat canh lon", newUnitId, null, null, 1m, hasStockMovements: false);
+        var result = tool.UpdateDefinition("Keo cat canh lon", newUnitId, null, null, 1m, hasStockMovements: false, hasReceipts: false);
 
         Assert.Multiple(() =>
         {
@@ -990,7 +995,7 @@ public class InventoryItemEntityTests
         var unitId = Guid.NewGuid();
         var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
 
-        var result = item.UpdateDefinition("Phan Ure", Guid.NewGuid(), null, null, 1m, hasStockMovements: true);
+        var result = item.UpdateDefinition("Phan Ure", Guid.NewGuid(), null, null, 1m, hasStockMovements: true, hasReceipts: false);
 
         Assert.Multiple(() =>
         {
@@ -1005,13 +1010,375 @@ public class InventoryItemEntityTests
         var unitId = Guid.NewGuid();
         var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
 
-        var result = item.UpdateDefinition("Phan Ure 46%", unitId, null, "Bao 50kg", 50m, hasStockMovements: true);
+        var result = item.UpdateDefinition("Phan Ure 46%", unitId, null, Guid.NewGuid(), 50m, hasStockMovements: true, hasReceipts: false);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(item.ItemName, Is.EqualTo("Phan Ure 46%"));
             Assert.That(item.ConversionFactor, Is.EqualTo(50m));
+        });
+    }
+
+    [Test]
+    public void CreateConsumableMaterial_PackageUnitEqualsStockUnitAndFactorNotOne_ReturnsInvalidPackageSize()
+    {
+        var unitId = Guid.NewGuid();
+
+        var result = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", unitId, 50m, null, unitId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidPackageSize));
+        });
+    }
+
+    [Test]
+    public void CreateConsumableMaterial_PackageUnitEqualsStockUnitAndFactorOne_Succeeds()
+    {
+        var unitId = Guid.NewGuid();
+
+        var result = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", unitId, 1m, null, unitId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.PurchasePackageUnitId, Is.EqualTo(unitId));
+            Assert.That(result.Value.ConversionFactor, Is.EqualTo(1m));
+        });
+    }
+
+    [Test]
+    public void CreateConsumableMaterial_WithoutPackageUnitAndFactorNotOne_StillSucceedsForLegacyState()
+    {
+        var unitId = Guid.NewGuid();
+
+        var result = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", unitId, 25m, null, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.PurchasePackageUnitId, Is.Null);
+            Assert.That(result.Value.ConversionFactor, Is.EqualTo(25m));
+        });
+    }
+
+    [Test]
+    public void CreateConsumableMaterial_WithPackageUnit_StoresUnitAndFactorAndNoLegacyText()
+    {
+        var stockUnitId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
+
+        var result = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", stockUnitId, 50m, null, packageUnitId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.PurchasePackageUnitId, Is.EqualTo(packageUnitId));
+            Assert.That(result.Value.ConversionFactor, Is.EqualTo(50m));
+            Assert.That(result.Value.PurchasePackage, Is.Null);
+        });
+    }
+
+    [TestCase("  Ure   bao  ", "Ure bao")]
+    [TestCase("Ure\t\tbao", "Ure bao")]
+    [TestCase("Ure bao", "Ure bao")]
+    public void NormalizeItemName_CollapsesInnerWhitespaceAndTrims(string input, string expected)
+    {
+        Assert.That(InventoryItem.NormalizeItemName(input), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void CreateConsumableMaterial_NormalizesWhitespaceInName()
+    {
+        var result = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "  Ure   bao  ", Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.ItemName, Is.EqualTo("Ure bao"));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_FactorChangeAfterReceipt_ReturnsConversionFactorLockedAndKeepsValues()
+    {
+        var unitId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", unitId, 25m, null, packageUnitId));
+
+        var result = item.UpdateDefinition(
+            "Ure", unitId, null, packageUnitId, 50m, hasStockMovements: true, hasReceipts: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.ConversionFactorLocked));
+            Assert.That(item.ConversionFactor, Is.EqualTo(25m));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_SameFactorAfterReceipt_ChangesPackageUnitAndClearsLegacyText()
+    {
+        var unitId = Guid.NewGuid();
+        var oldPackageUnitId = Guid.NewGuid();
+        var newPackageUnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", unitId, 25m, null, oldPackageUnitId));
+
+        var result = item.UpdateDefinition(
+            "Ure", unitId, null, newPackageUnitId, 25m, hasStockMovements: true, hasReceipts: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.PurchasePackageUnitId, Is.EqualTo(newPackageUnitId));
+            Assert.That(item.PurchasePackage, Is.Null);
+            Assert.That(item.ConversionFactor, Is.EqualTo(25m));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_FactorChangeWithoutReceipt_Succeeds()
+    {
+        var unitId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", unitId, 25m, null, packageUnitId));
+
+        var result = item.UpdateDefinition(
+            "Ure", unitId, null, packageUnitId, 50m, hasStockMovements: true, hasReceipts: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.ConversionFactor, Is.EqualTo(50m));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_ToolWithPackageUnit_ReturnsInvalidItemType()
+    {
+        var unitId = Guid.NewGuid();
+        var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo", unitId));
+
+        var result = tool.UpdateDefinition(
+            "Keo", unitId, null, Guid.NewGuid(), 1m, hasStockMovements: false, hasReceipts: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_PackageUnitEqualsStockUnitAndFactorNotOne_ReturnsInvalidPackageSize()
+    {
+        var unitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Ure", unitId));
+
+        var result = item.UpdateDefinition(
+            "Ure", unitId, null, unitId, 50m, hasStockMovements: false, hasReceipts: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidPackageSize));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_UnitChangeAndFactorChangeAfterReceipts_ReturnsUnitCannotBeChangedFirst()
+    {
+        var unitId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", unitId, 25m, null, packageUnitId));
+
+        var result = item.UpdateDefinition(
+            "Ure", Guid.NewGuid(), null, packageUnitId, 50m, hasStockMovements: true, hasReceipts: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.UnitCannotBeChanged));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_WithoutPackageOverride_UsesDefaultFactorAndStoresIt()
+    {
+        var stockUnitId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", stockUnitId, 25m, null, packageUnitId));
+
+        var result = item.RecordStockReceipt(2m, 500000m, _now);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var movement = item.Movements.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.Quantity, Is.EqualTo(50m));
+            Assert.That(movement.UnitPrice, Is.EqualTo(20000m));
+            Assert.That(movement.Amount, Is.EqualTo(1000000m));
+            Assert.That(movement.QuantityPerPackage, Is.EqualTo(25m));
+            Assert.That(movement.PackageUnitId, Is.EqualTo(packageUnitId));
+            Assert.That(item.OnHandQuantity, Is.EqualTo(50m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(20000m));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_LegacyItemWithoutPackageUnit_StoresFactorAndNullUnit()
+    {
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", Guid.NewGuid(), 25m, null, null));
+
+        var result = item.RecordStockReceipt(2m, 500000m, _now);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var movement = item.Movements.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.QuantityPerPackage, Is.EqualTo(25m));
+            Assert.That(movement.PackageUnitId, Is.Null);
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_WithPackageOverride_ConvertsByOverrideAndStoresIt()
+    {
+        var stockUnitId = Guid.NewGuid();
+        var defaultPackageUnitId = Guid.NewGuid();
+        var bag50UnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", stockUnitId, 25m, null, defaultPackageUnitId));
+
+        var result = item.RecordStockReceipt(
+            3m, 900000m, _now, quantityPerPackage: 50m, packageUnitId: bag50UnitId);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var movement = item.Movements.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.Quantity, Is.EqualTo(150m));
+            Assert.That(movement.UnitPrice, Is.EqualTo(18000m));
+            Assert.That(movement.Amount, Is.EqualTo(2700000m));
+            Assert.That(movement.QuantityPerPackage, Is.EqualTo(50m));
+            Assert.That(movement.PackageUnitId, Is.EqualTo(bag50UnitId));
+            Assert.That(item.OnHandQuantity, Is.EqualTo(150m));
+            Assert.That(item.ConversionFactor, Is.EqualTo(25m));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_OverrideAfterStock_ComputesWeightedAverageInStockUnit()
+    {
+        var stockUnitId = Guid.NewGuid();
+        var defaultPackageUnitId = Guid.NewGuid();
+        var bag50UnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", stockUnitId, 25m, null, defaultPackageUnitId));
+
+        Assert.That(item.RecordStockReceipt(2m, 500000m, _now).IsSuccess, Is.True);
+
+        var result = item.RecordStockReceipt(
+            3m, 900000m, _now.AddDays(1), quantityPerPackage: 50m, packageUnitId: bag50UnitId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(200m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(18500m));
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void RecordStockReceipt_OnlyOneOverrideField_ReturnsInvalidPackageSizeWithoutMovement(bool supplyQuantityPerPackage)
+    {
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", Guid.NewGuid(), 25m, null, Guid.NewGuid()));
+
+        decimal? quantityPerPackage = supplyQuantityPerPackage ? 50m : null;
+        Guid? packageUnitId = supplyQuantityPerPackage ? null : Guid.NewGuid();
+
+        var result = item.RecordStockReceipt(
+            2m, 500000m, _now, quantityPerPackage: quantityPerPackage, packageUnitId: packageUnitId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidPackageSize));
+            Assert.That(item.Movements, Is.Empty);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_OverrideUnitEqualsStockUnitNotOne_ReturnsInvalidPackageSize()
+    {
+        var stockUnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", stockUnitId, 25m, null, Guid.NewGuid()));
+
+        var result = item.RecordStockReceipt(
+            2m, 500000m, _now, quantityPerPackage: 50m, packageUnitId: stockUnitId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidPackageSize));
+            Assert.That(item.Movements, Is.Empty);
+        });
+    }
+
+    [TestCase(0)]
+    [TestCase(-5)]
+    public void RecordStockReceipt_OverrideFactorNotPositive_ReturnsInvalidConversionFactor(decimal quantityPerPackage)
+    {
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", Guid.NewGuid(), 25m, null, Guid.NewGuid()));
+
+        var result = item.RecordStockReceipt(
+            2m, 500000m, _now, quantityPerPackage: quantityPerPackage, packageUnitId: Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidConversionFactor));
+            Assert.That(item.Movements, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_OverrideWithStockUnitAndOne_Succeeds()
+    {
+        var stockUnitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Ure", stockUnitId, 25m, null, Guid.NewGuid()));
+
+        var result = item.RecordStockReceipt(
+            3m, 20000m, _now, quantityPerPackage: 1m, packageUnitId: stockUnitId);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var movement = item.Movements.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.Quantity, Is.EqualTo(3m));
+            Assert.That(movement.QuantityPerPackage, Is.EqualTo(1m));
+            Assert.That(movement.PackageUnitId, Is.EqualTo(stockUnitId));
+            Assert.That(item.OnHandQuantity, Is.EqualTo(3m));
         });
     }
 }

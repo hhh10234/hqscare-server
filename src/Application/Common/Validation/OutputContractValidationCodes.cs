@@ -46,4 +46,8 @@ public static class OutputContractValidationCodes
     public const string FinalUploadIdsInvalidValue = "OutputContract.FinalUploadIds.InvalidValue";
     [ValidationCodeMetadata(Description = "The primary final upload must be one of the final uploads.", Conditions = "Primary upload is missing or not in the final upload list.", Distinctions = "Selects the primary handover document.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string PrimaryFinalUploadIdNotInFinalUploads = "OutputContract.PrimaryFinalUploadId.NotInFinalUploads";
+    [ValidationCodeMetadata(Description = "A closure reason is required.", Conditions = "Reason is missing, empty or whitespace when closing short, cancelling or amending.", Distinctions = "Stored trimmed with the ended contract.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReasonRequired = "OutputContract.Reason.Required";
+    [ValidationCodeMetadata(Description = "The closure reason must not exceed 500 characters.", Conditions = "Reason exceeds 500 characters.", Distinctions = "SQL storage boundary; 500 characters are allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReasonTooLong = "OutputContract.Reason.TooLong";
 }

@@ -24,7 +24,8 @@ internal static class MonitoringReportingTestHelpers
     public static async Task<(MemberOrchard Orchard, Zone Zone, Variety Variety, CropSeason Season, CareAction CareAction, Unit Unit)> SeedOrchardHierarchyAsync(
         ApplicationDbContext db,
         Guid ownerId,
-        string prefix = "T")
+        string prefix = "T",
+        CareEnforcementLevel enforcementLevel = CareEnforcementLevel.Recommended)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -60,7 +61,7 @@ internal static class MonitoringReportingTestHelpers
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, today, version: 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra hoa").Value;
-        var careAction = sStage.AddCareAction("Phun thuốc sâu", CareActionRecurrence.Recurring, 7, null).Value;
+        var careAction = sStage.AddCareAction("Phun thuốc sâu", CareActionRecurrence.Recurring, 7, null, enforcementLevel: enforcementLevel).Value;
 
         db.VarietyLifecycles.Add(lifecycle);
         await db.SaveChangesAsync();

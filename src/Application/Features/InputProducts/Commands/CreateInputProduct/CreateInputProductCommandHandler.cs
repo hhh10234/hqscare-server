@@ -23,8 +23,17 @@ internal sealed class CreateInputProductCommandHandler(
         // The entity normalizes the text (trim, blank optional value -> null), so the duplicate check compares the
         // values that will actually be stored and hit the unique index.
         var product = InputProduct.Create(
-            request.ProductName, request.Category, request.PurchasePackage,
-            request.Brand, request.Manufacturer, request.ActiveIngredient);
+            request.ProductName,
+            request.Category,
+            request.PurchasePackage,
+            request.Brand,
+            request.Manufacturer,
+            request.ActiveIngredient,
+            request.RegistrationCode,
+            request.VietGapPermittedStatus,
+            request.PreHarvestIntervalDays,
+            request.ReEntryIntervalHours,
+            request.UsageRestrictionNote);
 
         var match = await repository.GetByNameAndManufacturerAsync(
             product.ProductName, product.Manufacturer, ct: cancellationToken);

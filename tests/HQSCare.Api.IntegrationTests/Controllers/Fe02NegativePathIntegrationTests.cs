@@ -40,7 +40,7 @@ public class Fe02NegativePathIntegrationTests
     }
 
     private sealed record Scenario(
-        string OwnerToken, Guid Owner, string RepresentativeToken, Guid OrchardId, Guid ZoneId, Guid SeasonId,
+        string OwnerToken, Guid Owner, string RepresentativeToken, Guid RepresentativeId, Guid OrchardId, Guid ZoneId, Guid SeasonId,
         Guid ContractId, Guid ItemId, Guid SupplyItemId);
 
     /// <summary>
@@ -49,7 +49,7 @@ public class Fe02NegativePathIntegrationTests
     private async Task<Scenario> SeedAsync(string prefix)
     {
         var (ownerToken, _, _, _, owner) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
-        var (representativeToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (representativeToken, _, _, _, representativeId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, owner, prefix);
@@ -62,7 +62,7 @@ public class Fe02NegativePathIntegrationTests
         request.Publish(day);
         await db.AddRangeAsync(contract, request);
         await db.SaveChangesAsync();
-        return new Scenario(ownerToken, owner, representativeToken, orchard.Id, zone.Id, season.Id, contract.Id, item.Id, supply.Id);
+        return new Scenario(ownerToken, owner, representativeToken, representativeId, orchard.Id, zone.Id, season.Id, contract.Id, item.Id, supply.Id);
     }
 
     /// <summary>
@@ -90,17 +90,25 @@ public class Fe02NegativePathIntegrationTests
     private async Task<(Guid Id, string RowVersion)> DeliverAsync(Scenario s, decimal quantity)
     {
         UseToken(s.OwnerToken);
-        var response = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", LotBody(s, $"LOT-{Guid.NewGuid():N}", quantity));
+        var harvestId = await SeedDeliverableHarvestAsync(s);
+        var response = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots",
+            LotBody(s, $"LOT-{Guid.NewGuid():N}", quantity, harvestId: harvestId));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), await response.Content.ReadAsStringAsync());
         using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return (created.RootElement.GetProperty("id").GetGuid(), created.RootElement.GetProperty("rowVersion").GetString()!);
     }
 
-    private static object LotBody(Scenario s, string lotCode, decimal quantity, Guid? seasonId = null, Guid? zoneId = null) => new
+    private Task<Guid> SeedDeliverableHarvestAsync(Scenario s) =>
+        PhiHarvestTestData.SeedDeliverableHarvestAsync(_factory, s.SeasonId, s.Owner, s.RepresentativeId,
+            HarvestRecordTestData.VietnamToday().AddDays(-1));
+
+    private static object LotBody(Scenario s, string lotCode, decimal quantity, Guid? seasonId = null, Guid? zoneId = null,
+        Guid? harvestId = null) => new
     {
         lotCode, supplyRequestItemId = s.SupplyItemId, cropSeasonId = seasonId ?? s.SeasonId, zoneId = zoneId ?? s.ZoneId,
         deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
-        deliveredQuantity = quantity, deliveryInformation = "Collection point", confirmAboveAllocation = true,
+        deliveredQuantity = quantity, deliveryInformation = "Collection point", harvestRecordId = harvestId,
+        confirmAboveAllocation = true,
     };
 
     private void UseToken(string token) =>
@@ -178,9 +186,10 @@ public class Fe02NegativePathIntegrationTests
         await AllocateAsync(s, 10m);
         UseToken(s.OwnerToken);
         var code = $"LOT-{Guid.NewGuid():N}";
-        var first = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", LotBody(s, code, 2m));
+        var harvestId = await SeedDeliverableHarvestAsync(s);
+        var first = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", LotBody(s, code, 2m, harvestId: harvestId));
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created), await first.Content.ReadAsStringAsync());
-        var second = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", LotBody(s, code, 2m));
+        var second = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", LotBody(s, code, 2m, harvestId: harvestId));
         var body = await second.Content.ReadAsStringAsync();
         Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Conflict), body);
         Assert.That(body, Does.Contain("Common.UniqueConstraintViolation"));

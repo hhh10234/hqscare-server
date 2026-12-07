@@ -11,6 +11,11 @@ internal sealed class InputProductRepository(ApplicationDbContext context) : IIn
         return await context.InputProducts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
+    public async Task<InputProduct?> GetTrackedByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return await context.InputProducts.FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
     public async Task<InputProduct?> GetByNameAndManufacturerAsync(
         string productName, string? manufacturer, Guid? excludedId = null, CancellationToken ct = default)
     {

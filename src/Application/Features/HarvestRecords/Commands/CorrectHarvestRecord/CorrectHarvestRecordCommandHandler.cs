@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.HarvestRecords.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -19,7 +20,8 @@ internal sealed class CorrectHarvestRecordCommandHandler(
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
-    TimeProvider clock) : IRequestHandler<CorrectHarvestRecordCommand, Result>
+    TimeProvider clock,
+    IPhiComplianceQueries phiComplianceQueries) : IRequestHandler<CorrectHarvestRecordCommand, Result>
 {
     public async Task<Result> Handle(
         CorrectHarvestRecordCommand request,
@@ -115,6 +117,11 @@ internal sealed class CorrectHarvestRecordCommandHandler(
         {
             return Result.Failure(correctResult.Error);
         }
+
+        var phiAssessment = await phiComplianceQueries.AssessAsync(
+            record.CropSeasonId, record.ZoneId, record.Id, null, record.HarvestDate, cancellationToken);
+        record.SetPhiAssessment(phiAssessment.Status == PhiAssessmentStatus.Violation,
+            PhiAssessmentPresentation.WarningDetails(phiAssessment));
 
         var snapshot = correctResult.Value;
         recordRepository.TrackCorrection(record, snapshot.AddedGrades.Select(g => g.HarvestGradeId).ToList());

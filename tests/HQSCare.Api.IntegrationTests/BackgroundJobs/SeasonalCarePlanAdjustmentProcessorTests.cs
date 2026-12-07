@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.DTOs;
@@ -28,6 +30,11 @@ namespace HQSCare.Api.IntegrationTests.BackgroundJobs;
 [TestFixture]
 public sealed class SeasonalCarePlanAdjustmentProcessorTests
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(TestJsonOptions.CaseInsensitive)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
     private readonly ConcurrentDictionary<Guid, byte> _seededVerifiedTaskIds = new();
 
     [OneTimeTearDown]
@@ -477,7 +484,7 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(immediateResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var immediateDto = await immediateResp.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var immediateDto = await immediateResp.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(JsonOptions);
 
         clock.Advance(TimeSpan.FromSeconds(1));
 

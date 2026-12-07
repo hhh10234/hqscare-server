@@ -14,6 +14,89 @@
 
 ## [Chưa phát hành]
 
+### FE #99 · Phiếu chăm sóc bắt buộc chờ bố trí
+
+Bản 280 operations sau hợp nhất `origin/develop` (`a83f0f3`, gồm các thay đổi FE-02/FE-05 và cụm `#99`/VietGAP/PHI/bố trí vườn). SHA-256 của `src/Api/openapi.json` là `B3FFFC5DE65FB2BD58F774A743764612E61B205EA7FBD364B563FB25BF35875A` (`4,551,888` byte, UTF-8 không BOM, LF, sinh từ build `135` và kiểm khớp OpenAPI disk artifact trong `ArchitectureTests` `139`). Nghiệm thu backend còn chạy.
+
+- 💥 **BREAKING** — `CareTaskStatus` thêm `PendingScheduling`. `GET /api/care-tasks` nhận `status=PendingScheduling`. Danh sách và chi tiết có `canSchedule`, `expectedCareId`, `expectedCareOccurrenceNumber`, `expectedDate`, `dueWindowStart` và `dueWindowEnd`. Ba trường `executionDate`, `targetScope`, `executionMethod` ở cả hai phản hồi và `targetDescription` ở danh sách có thể là `null`. Phiếu chờ bị loại khi lọc theo ngày thực hiện và có `isOverdue=false`. FE lấy ngày dự kiến và hạn từ nghĩa vụ, lấy `rowVersion` hiện hành trong phản hồi GET khi gửi bố trí.
+- ➕ **ADDED** — `PUT /api/care-tasks/{id}/schedule` (`CareTasks_Schedule`) dành cho Chủ vườn. Gửi `rowVersion` Base64 8 byte, `executionDate`, `targetScope`, định danh mục tiêu theo phạm vi và `executionMethod`. Hỗ trợ ghi chú, hướng dẫn và vật tư theo shape Routine. Bỏ hoặc gửi `null` cho `plannedResources` dùng mặc định có cấu trúc, còn `[]` chọn không giữ vật tư. HTTP 200 trả `id` hiện hữu, `status=Scheduled`, `rowVersion` mới và `shortageWarnings`.
+- 🔧 **CHANGED** — `POST /api/crop-seasons/{id}/care-plan` trả `activeStage.expectedCares[].pendingCareTaskId`. Khi Transition, `POST /api/crop-seasons/{id}/stages/{stageId}/reviews` trả `nextActivatedStage.pendingCareTaskIds`. Hai GET chi tiết mùa vụ và kế hoạch trả `pendingCareTaskId` ở từng mốc đang còn phiếu bố trí được. Khi Verify cuốn nghĩa vụ lặp của luồng mới, lần đọc tiếp theo trả ID của kỳ vừa sinh.
+- 🔧 **CHANGED** — Lịch vườn và lịch mùa vụ trả một dòng `ExpectedCare` ở ngày dự kiến của kỳ còn chờ, với `status=Planned` và `pendingCareTaskId` để mở phiếu thật. Chỉ tiêu và bộ lọc lịch đếm dòng dự kiến này một lần. Sau bố trí, lịch đối soát thành dòng thực hiện của cùng kỳ.
+- 💥 **BREAKING** — Xem chi phí nhân công của phiếu chờ nhận `executionDate` và `executionMethod` nullable. DTO xem nhanh phiếu chăm sóc nhận `executionDate` và `targetScope` nullable. Danh sách đã thực hiện vẫn yêu cầu dữ liệu thực hiện đầy đủ.
+- ➕ **ADDED** — POST tạo Routine nhận 409 `CareTask.ExpectedCareTaskAlreadyExists` nếu kỳ đã có phiếu tự sinh chưa hủy. Tải danh sách hoặc mốc hiện hành để mở cùng ID. Khi bố trí, 409 `CareTask.InvalidStatusTransition` cho phiếu hoặc kỳ không còn bố trí được và `Common.ConcurrencyConflict` cho token cũ. Cổng PHI trả 409 `CarePlanAdjustment.PhiShorteningForbidden` hoặc `CarePlanAdjustment.PhiEvidenceInsufficient`. Ngày quá khứ trả 400 `CareTask.PastExecutionDateNotAllowed`. Phiếu thiếu hoặc thuộc vườn khác trả 404 `CareTask.NotFound`.
+
+### FE #99 · PHI tại ngày hái và KPI UC-089
+
+Bản 270 operations đã bàn giao cho FE để đồng bộ và kiểm thử tích hợp. SHA-256 của `src/Api/openapi.json` là `77C08DABAC31F0473BE8F37D8EF71DD4AB6C69763E5321C86A49FA4EA479D506`. Backend đã kiểm đủ sáu ca PHI và chạy đủ năm project không filter trên cùng bộ DLL của build 085. Tổng cộng 7.513 ca đạt, 0 lỗi và 57 ca không thực thi. Lượt 103 xác nhận file OpenAPI bàn giao trùng từng byte với bản sinh cạnh DLL. Bản này phục vụ tích hợp FE. [Đối chiếu TRX](.sdd/evidence/2026-12-05-vietgap-phi-99/102-final-trx-crosscheck.txt) · [Kiểm hợp đồng](.sdd/evidence/2026-12-05-vietgap-phi-99/103-final-openapi-handoff.txt)
+
+| Nghiệp vụ | Hợp đồng cho FE |
+| --- | --- |
+| Ghi và đọc phiếu hái, đọc lô | `RecordHarvestResponseDto`, `HarvestRecordDto` và `DeliveryLotDetailDto` có `phiAssessment`. Hiển thị `status` và `reasonCodes`, ngày hái `harvestDate` cùng `earliestSafeHarvestDate` khi xác định được. Từng phần tử trong `applications` cung cấp ngày dùng thực tế, PHI, đơn vị giờ của REI và phiên bản nhãn áp dụng. |
+| Quyết định giao và nhận | `Compliant` qua điều kiện PHI. `Violation` và `InsufficientEvidence` giữ lô. Dùng `permitsDelivery` và `permitsAcceptance` cùng quyền và điều kiện giao nhận hiện có. Ghi nhận hái vẫn được khi vi phạm. Giao muộn vẫn xét ngày hái gốc. Nhận đạt một phần cũng phải đủ PHI. Lô đang giữ có thể bị từ chối toàn bộ. |
+| Lỗi giao, nhận và điều chỉnh | Khi giao hoặc nhận đạt bị chặn, đọc `errorCode` từ HTTP 409 ProblemDetails. Mã cho lô là `DeliveryLot.PhiViolation` và `DeliveryLot.PhiEvidenceInsufficient`. Mã cho lịch là `CarePlanAdjustment.PhiShorteningForbidden` và `CarePlanAdjustment.PhiEvidenceInsufficient`. Khi có tranh chấp phiên bản, đọc lại theo `Common.ConcurrencyConflict`. |
+| Đề xuất và ngoại lệ chăm sóc | `phiDecision.canSubmit`, `canApprove` và `reasonCodes` có trong DTO điều chỉnh/ngoại lệ. Server đánh giá lại khi ghi. Danh sách lý do có kiểu `PhiDecisionReasonCode`. |
+| Gửi token khi duyệt ngoại lệ | Lấy `seasonRowVersion` từ `ProtocolExceptionItemDto` trong danh sách ngoại lệ và gửi vào `ReviewProtocolExceptionRequest.rowVersion`. Trường này tùy chọn cho client cũ. Khi token đã cũ, API trả HTTP 409 với `Common.ConcurrencyConflict`. FE tải lại hồ sơ để lấy quyết định PHI và token hiện hành. |
+| Báo cáo HTX | Hai GET `/api/reports/protocol-compliance` và `/api/reports/protocol-compliance/orchards/{orchardId}` nhận `periodStart`, `periodEnd` theo lịch Việt Nam, gồm hai ngày biên. Hai trường này độc lập với `lookaheadDays`. Overview trả `dueMandatoryOccurrencesCount`, `verifiedMandatoryOccurrencesCount`, `approvedMandatoryOccurrenceExceptionsCount` và `occurrenceHistoryComplete`. Chi tiết vườn có `dueMandatoryOccurrences`. Khi lịch sử có khoảng trống, hiển thị số lần đã biết và cho phép tỷ lệ `overallMandatoryComplianceRatePercent` / `complianceRatePercent` nhận `null`. |
+
+Năm operation chứng từ dùng đường dẫn gốc `/api/crop-seasons/{cropSeasonId}/phi-evidence`.
+
+| Method và đường dẫn | Operation ID | Vai trò và dữ liệu |
+| --- | --- | --- |
+| GET đường dẫn gốc | `PhiEvidence_GetList` | Chủ vườn trong phạm vi sở hữu hoặc đại diện HTX. Danh sách có phân trang. |
+| GET `/{evidenceId}` | `PhiEvidence_GetById` | Hai vai trò trên được đọc phiên bản và lịch sử theo phạm vi. |
+| POST đường dẫn gốc | `PhiEvidence_Submit` | Chủ vườn nộp hồ sơ. HTTP 201 trả ID, revision, version, status và rowVersion. |
+| PUT `/{evidenceId}` | `PhiEvidence_Correct` | Chủ vườn gửi `rowVersion` và nội dung đính chính. Giữ revision trước để tra cứu. |
+| POST `/{evidenceId}/reviews` | `PhiEvidence_Review` | Đại diện HTX gửi `version`, `verified` và `reason`. Đọc lại phiếu/lô sau quyết định để lấy đánh giá mới. |
+
+Hồ sơ cũ có `hasPhiWarning=false` và `phiWarningDetails=null` có thể thiếu ngày hái hoặc chứng từ. FE dùng đánh giá mới để quyết định trạng thái hiển thị và quyền thao tác. PHI bằng 0 có căn cứ và bản xác nhận không dùng thuốc là hai trường hợp riêng.
+
+So với baseline 265 operations, hợp đồng có thêm 5 operations, 19 schemas và 13 mã lỗi. Toàn bộ operations, schemas và mã lỗi của baseline vẫn có trong bản 270. Bốn mã 409 cho giao/nhận và điều chỉnh đã nêu ở trên. Chín mã còn lại thuộc chứng từ và kỳ báo cáo.
+
+| HTTP | Mã và vị trí trong phản hồi |
+| --- | --- |
+| 400 | `PhiEvidence.InvalidContent` có thể xuất hiện ở `errorCode` hoặc mục lỗi xác thực. Các mã `PhiEvidence.Content.Invalid`, `PhiEvidence.Id.Required`, `PhiEvidence.RowVersion.Invalid`, `PhiEvidence.Review.Invalid` và `ProtocolCompliance.PeriodEnd.BeforeStart` thuộc mục lỗi xác thực. |
+| 403 | `PhiEvidence.SelfReviewForbidden` khi người nộp tự xác minh chứng từ. |
+| 404 | `PhiEvidence.NotFound` khi không tìm được chứng từ trong phạm vi đọc. |
+| 409 | `PhiEvidence.ApplicationAlreadyRecorded` khi lần sử dụng đã được ghi nhận. |
+
+### Quản trị Quy trình VietGAP cấp Hợp tác xã & Kiểm soát Thực thi 3 Cấp
+- **Quy trình Canh tác Giống cấp HTX (`/api/variety-lifecycles`)**:
+  - Chuyển quyền tạo và phát hành phiên bản mới (`POST /api/variety-lifecycles`, `PUT /api/variety-lifecycles/{id}`) sang vai trò `CooperativeRepresentative` (`OrchardOwner` giữ quyền xem các quy trình áp dụng cho vườn của mình).
+  - Bổ sung siêu dữ liệu chuẩn VietGAP (`ProtocolCode`, `ProtocolName`, `Status`, `StandardCode`, `StandardVersion`, `TechnicalReference`, `ScopeType`, `DesignatedOrchardIds`, `PublishImmediately`, `ApproverTechnicalTitle`, `ApproverCredentialRef`, `ChangeSummary`) và tách liên kết vật tư mặc định từ `InventoryItem` vườn sang danh mục chuẩn `DefaultInputProductId` (`InputProduct`).
+  - Thêm các endpoint quản trị tiếp nhận & ngoại lệ:
+    - `POST /api/variety-lifecycles/{id}/acknowledge-adoption` (`OrchardOwner` xác nhận tiếp nhận quy trình).
+    - `GET /api/variety-lifecycles/exceptions` (`CooperativeRepresentative` tra cứu các yêu cầu ngoại lệ lệch chuẩn).
+    - `POST /api/variety-lifecycles/exceptions/{adjustmentId}/review` (`CooperativeRepresentative` phê duyệt/từ chối ngoại lệ `UC-088`).
+- **Danh mục Vật tư Chuẩn VietGAP (`/api/input-products`)**: Bổ sung thông tin `RegistrationCode`, `ActiveIngredient`, `PreHarvestIntervalDays`, `ReEntryIntervalHours`, `VietGapPermittedStatus`, `UsageRestrictionNote`.
+- **Kế hoạch Mùa vụ & Tuân thủ 3 Cấp (`CropSeasons` & `CareTasks`)**: `ExpectedCare` hỗ trợ 3 mức độ (`Mandatory`, `Recommended`, `Advisory`), khung hạn (`DueWindowStart`, `DueWindowEnd`), người phụ trách (`AssignedOwnerUserId`), trạng thái tuân thủ (`ComplianceStatus`) và tự động kiểm tra quy tắc an toàn `GBR-77`/`GBR-79`/`GBR-124`; Worker `JOB-04` chỉ áp dụng điều chỉnh `AutoApproved`/`ApprovedException`, Worker `JOB-05` nhắc hạn việc bắt buộc quá hạn.
+- **Kiểm tra Thời gian Cách ly (PHI) khi Thu hoạch & Lô Giao (`HarvestRecords`, `DeliveryLots`)**: Trả về cảnh báo vi phạm PHI (`PhiStatus`, `HasPhiViolation`, `ViolatingInputProductName`, `LatestUnsafeApplicationDate`, `SafeHarvestDate`, `DaysSinceLastApplication`, `RequiredPreHarvestIntervalDays`, `PhiWarningNote`).
+- **Báo cáo Tuân thủ Quy trình (`GET /api/reports/protocol-compliance`, `GET /api/reports/protocol-compliance/orchards/{orchardId}`) & Dashboard HTX**: Bổ sung số liệu tuân thủ tổng hợp (`UC-089` / `ProtocolGovernanceSummaryDto`) bảo đảm cách ly dữ liệu tài chính/tồn kho riêng của từng vườn thành viên.
+
+### 2026-12-05 — Contract-First Step 1: Orchard Relocation, Zone Auto-Layout Generation, Plant Position Deletion & Interactive Layout Versions
+> **Trạng thái Step 1 (Contract-First):** Toàn bộ 11 endpoint mới hiện trả stub `Error.Failure("Contract.NotImplemented", ...)` cho tới khi Step 2 hoàn thiện domain/persistence/geometric implementation. Tổng hợp đồng OpenAPI: `260` operations (`128` operations có request body), catalog lỗi `1,194` mã toàn catalog (`1,183` ngoài nhóm G6/staging: `470` Domain, `701` Application, `12` Api).
+
+- ➕ **ADDED — Nhóm A (Xoá vị trí cây / dọn vị trí luống):**
+  - `DELETE /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}?rowVersion=...` (`PlantPositions_DeletePosition`) -> `200 OK` `DeletePlantPositionResponseDto { positionId, deletionMode, remainingPositionCount }` (`"HardDeleted"` | `"SoftDeleted"`).
+  - `DELETE /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions?rowVersion=...` (`PlantPositions_ClearRowPositions`) -> `200 OK` `ClearRowPositionsResponseDto { rowId, deletedCount, rowVersion }`.
+- 🔧 **CHANGED — Nhóm A (`PlantPositionHistoryDto`):**
+  - Bổ sung thuộc tính `isPositionDeleted: boolean` (mặc định `false`, tương thích ngược) vào `PlantPositionHistoryDto` (`GET /api/plants/positions/{positionId}/history`).
+- ➕ **ADDED — Nhóm B (Dịch chuyển ranh giới vườn — Orchard Relocation):**
+  - `POST /api/orchards/{orchardId}/relocate` (`Orchards_RelocateOrchard`), body `RelocateOrchardRequest { targetCenter, boundaryRowVersion }` -> `200 OK` `RelocateOrchardResponseDto { orchardId, boundary, boundaryRowVersion, relocatedZoneCount, relocatedRowCount, relocatedPositionCount, capturedPreRelocateVersionId }`.
+- ➕ **ADDED — Nhóm C (Tạo tự động luống và vị trí theo khu — Zone Auto-Layout Generation):**
+  - `POST /api/orchards/{orchardId}/zones/{zoneId}/rows/auto-generate/preview` (`PlantingRows_PreviewAutoGenerateLayout`), body `AutoGenerateZoneLayoutRequest` -> `200 OK` `AutoGenerateZoneLayoutPreviewResponse`.
+  - `POST /api/orchards/{orchardId}/zones/{zoneId}/rows/auto-generate` (`PlantingRows_AutoGenerateLayout`), body `AutoGenerateZoneLayoutRequest` -> `201 Created` `AutoGenerateZoneLayoutResponse` (`Location: /api/orchards/{orchardId}/zones/{zoneId}/rows`).
+  - Request dùng chung `AutoGenerateZoneLayoutRequest`: `directionMode` (`"LongestZoneEdge"` | `"ZoneEdgeIndex"` | `"CustomBearing"`, bắt buộc), `referenceEdgeIndex`, `bearingDegrees`, `rowSizingMode` (`"ByCount"` | `"BySpacing"`, bắt buộc), `rowCount`, `rowSpacingMeters`, `positionSizingMode` (`"None"` | `"ByCountPerRow"` | `"BySpacing"`, bắt buộc), `positionsPerRow`, `plantSpacingMeters`, `boundaryMarginMeters` (mặc định `1.5`), `rowNamePrefix`, `zoneRowVersion`.
+- ➕ **ADDED — Nhóm D (Phiên bản bố cục vườn — Interactive Orchard Layout Versions):**
+  - `POST /api/orchards/{orchardId}/versions` (`Orchards_CreateLayoutVersion`), body `CreateOrchardLayoutVersionRequest { versionName, notes?, cropSeasonId? }` -> `201 Created` `OrchardLayoutVersionSummaryDto`.
+  - `GET /api/orchards/{orchardId}/versions` (`Orchards_GetLayoutVersions`, query: `pageNumber=1, pageSize=10, cropSeasonId?, sourceType?`) -> `200 OK` `PaginatedList<OrchardLayoutVersionSummaryDto>`.
+  - `GET /api/orchards/{orchardId}/versions/{versionId}` (`Orchards_GetLayoutVersionById`) -> `200 OK` `OrchardLayoutVersionDetailDto` (kèm `VersionedZoneDetailDto`, `VersionedSeasonSummaryDto`, `VersionedRowDetailDto`, `VersionedPositionDetailDto`, `VersionedPlantSnapshotDto`).
+  - `PATCH /api/orchards/{orchardId}/versions/{versionId}` (`Orchards_UpdateLayoutVersion`), body `UpdateOrchardLayoutVersionRequest { versionName, notes? }` -> `200 OK` `OrchardLayoutVersionSummaryDto`.
+  - `DELETE /api/orchards/{orchardId}/versions/{versionId}` (`Orchards_DeleteLayoutVersion`) -> `200 OK`.
+  - `POST /api/orchards/{orchardId}/zones/{zoneId}/rows/copy-from-version` (`PlantingRows_CopyLayoutFromVersion`), body `CopyZoneLayoutFromVersionRequest { versionId, sourceZoneId, includePositions, zoneRowVersion }` -> `201 Created` `AutoGenerateZoneLayoutResponse`.
+- ➕ **ADDED — Mã lỗi Domain & Validation mới (Step 1):**
+  - Domain (`+10`): `MemberOrchard.BoundaryRequiredForRelocation` (409), `Zone.AlreadyHasPlantingRows` (409), `Zone.InsufficientAreaForAutoLayout` (400), `Zone.VersionLayoutIncompatibleWithCurrentPolygon` (409), `PlantPosition.CannotDeleteWithActivePlant` (409), `PlantPosition.CannotClearRowWithActivePlants` (409), `OrchardLayoutVersion.NotFound` (404), `OrchardLayoutVersion.CannotDeleteSystemVersion` (409), `OrchardLayoutVersion.MaxManualVersionsExceeded` (409), `OrchardLayoutVersion.SourceZoneNotFoundInVersion` (404).
+  - Application validation (`+39`): `Orchard.*` (`+7`), `PlantingRow.*` (`+23`), `OrchardLayoutVersion.*` (`+9`).
+
 ### 2026-12-06 — FE-02 AMENDMENT-v0.5 §6: Sửa hợp đồng tiêu thụ, phụ lục và lịch sử sửa (UC-088, GBR-122)
 
 > **`openapi.json` SHA-256:** `3687055A04837178179391CAC38C714A4E87376421F25FE0EDF5098B0FB69FAC` (4,077,146 byte, 258 operation) — xếp chồng trên §5 bên dưới. **Thay thế** hash `88A04ECB…CBD1` của §5 cho nhánh này.

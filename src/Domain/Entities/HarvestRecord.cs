@@ -8,6 +8,7 @@ namespace HQSCare.Domain.Entities;
 public sealed class HarvestRecord : BaseEntity
 {
     public const int MaxCorrectionReasonLength = 500;
+    public const int MaxPhiWarningDetailsLength = 500;
 
     private readonly List<HarvestGradeQuantity> _gradeQuantities = [];
 
@@ -52,6 +53,10 @@ public sealed class HarvestRecord : BaseEntity
     public decimal? EstimatedDiscardedQuantity { get; private set; }
 
     public string? CorrectionReason { get; private set; }
+
+    public bool HasPhiWarning { get; private set; }
+
+    public string? PhiWarningDetails { get; private set; }
 
     public byte[] RowVersion { get; private set; } = [];
 
@@ -449,5 +454,20 @@ public sealed class HarvestRecord : BaseEntity
             removedGrades.AsReadOnly());
 
         return Result.Success(snapshot);
+    }
+
+    public void SetPhiAssessment(bool hasPhiWarning, string? phiWarningDetails)
+    {
+        HasPhiWarning = hasPhiWarning;
+        if (!hasPhiWarning || string.IsNullOrWhiteSpace(phiWarningDetails))
+        {
+            PhiWarningDetails = null;
+            return;
+        }
+
+        var trimmed = phiWarningDetails.Trim();
+        PhiWarningDetails = trimmed.Length > MaxPhiWarningDetailsLength
+            ? string.Concat(trimmed.AsSpan(0, MaxPhiWarningDetailsLength - 3), "...")
+            : trimmed;
     }
 }

@@ -47,6 +47,13 @@ internal sealed class HarvestRecordConfiguration : IEntityTypeConfiguration<Harv
         builder.Property(x => x.CorrectionReason)
             .HasMaxLength(HarvestRecord.MaxCorrectionReasonLength);
 
+        builder.Property(x => x.HasPhiWarning)
+            .HasDefaultValue(false)
+            .IsRequired();
+
+        builder.Property(x => x.PhiWarningDetails)
+            .HasMaxLength(HarvestRecord.MaxPhiWarningDetailsLength);
+
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
 

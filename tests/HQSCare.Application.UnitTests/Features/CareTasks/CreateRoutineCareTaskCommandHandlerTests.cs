@@ -253,12 +253,12 @@ public class CreateRoutineCareTaskCommandHandlerTests
     }
 
     [Test]
-    public async Task WhenDefaultResourceMissingOrForeign_ShouldReturnNotFound()
+    public async Task WhenDefaultInputProductUnmappedInOrchardInventory_ShouldSucceedWithoutAutoPlannedResource()
     {
         var handler = CreateHandler();
-        var missingItemId = Guid.NewGuid();
-        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInventoryItemId))!
-            .SetValue(_careAction, missingItemId);
+        var unmappedProductId = Guid.NewGuid();
+        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInputProductId))!
+            .SetValue(_careAction, unmappedProductId);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!
             .SetValue(_careAction, 5m);
 
@@ -279,20 +279,21 @@ public class CreateRoutineCareTaskCommandHandlerTests
 
         var result = await handler.Handle(command, CancellationToken.None);
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.NotFoundCode));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value.ShortageWarnings, Is.Empty);
     }
 
     [Test]
     public async Task WhenDefaultResourceToolHasFractionalQuantity_ShouldFailWithInvalidResourceQuantity()
     {
         var handler = CreateHandler();
-        var tool = InventoryItem.CreateReusableTool(_orchard.Id, "Kéo cắt cành", Guid.NewGuid()).Value;
+        var toolProductId = Guid.NewGuid();
+        var tool = InventoryItem.CreateReusableTool(_orchard.Id, "Kéo cắt cành", Guid.NewGuid(), inputProductId: toolProductId).Value;
         tool.RecordToolPurchase(5, 100000m, _now);
         _inventoryRepo.Items.Add(tool);
 
-        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInventoryItemId))!
-            .SetValue(_careAction, tool.Id);
+        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInputProductId))!
+            .SetValue(_careAction, toolProductId);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!
             .SetValue(_careAction, 1.5m);
 
@@ -321,12 +322,13 @@ public class CreateRoutineCareTaskCommandHandlerTests
     public async Task WhenDefaultResourceMaterialShortage_ShouldSucceedWithShortageWarning()
     {
         var handler = CreateHandler();
-        var material = InventoryItem.CreateConsumableMaterial(_orchard.Id, "Phân bón lá", Guid.NewGuid()).Value;
+        var materialProductId = Guid.NewGuid();
+        var material = InventoryItem.CreateConsumableMaterial(_orchard.Id, "Phân bón lá", Guid.NewGuid(), inputProductId: materialProductId).Value;
         material.RecordStockReceipt(5m, 10000m, _now);
         _inventoryRepo.Items.Add(material);
 
-        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInventoryItemId))!
-            .SetValue(_careAction, material.Id);
+        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInputProductId))!
+            .SetValue(_careAction, materialProductId);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!
             .SetValue(_careAction, 20m);
 
@@ -862,7 +864,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
     // UC-052 Stage-Lock Coordination & Post-Lock Fresh-State Recheck
 
     [Test]
-    public async Task WhenCreatingRoutineTask_ShouldAcquireStageLockBeforeRecheckingFreshSeasonState()
+    public async Task WhenCreatingRoutineTask_ShouldLockStageAndSeasonBeforeRecheckingFreshSeasonState()
     {
         var events = new List<string>();
         var hookedRepo = new HookedCropSeasonRepository(_cropSeasonRepo, methodName => events.Add($"Repo:{methodName}"));
@@ -891,12 +893,13 @@ public class CreateRoutineCareTaskCommandHandlerTests
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(lockManager.BeginCalls, Is.EqualTo([_stage.Id]));
 
-            var lockIndex = events.IndexOf($"Lock:{_stage.Id}");
-            Assert.That(lockIndex, Is.GreaterThanOrEqualTo(0), "Stage lock must be acquired before creating a routine care task.");
-            Assert.That(
-                events.Skip(lockIndex + 1).Any(e => e.StartsWith("Repo:", StringComparison.Ordinal)),
-                Is.True,
-                "Handler must re-read fresh season/stage state after acquiring the stage lock.");
+            Assert.That(lockManager.SeasonLockCalls, Is.EqualTo([_season.Id]));
+            Assert.That(events, Is.EqualTo(new[]
+            {
+                $"Repo:{nameof(ICropSeasonRepository.GetWithZoneByIdAsNoTrackingAsync)}",
+                $"Lock:{_stage.Id}",
+                $"Repo:{nameof(ICropSeasonRepository.GetForRoutineCareTaskAsync)}",
+            }));
             Assert.That(_careTaskRepo.Tasks, Has.Count.EqualTo(1));
             Assert.That(_historyRepo.Histories, Has.Count.EqualTo(1));
         });
@@ -1036,10 +1039,23 @@ public class CreateRoutineCareTaskCommandHandlerTests
             return inner.GetByIdAsync(id, ct);
         }
 
+        public Task<CropSeason?> GetWithZoneByIdAsNoTrackingAsync(Guid id, CancellationToken ct = default)
+        {
+            onRead(nameof(GetWithZoneByIdAsNoTrackingAsync));
+            return inner.GetWithZoneByIdAsNoTrackingAsync(id, ct);
+        }
+
         public Task<CropSeason?> GetWithPlanAndStagesByIdAsync(Guid id, CancellationToken ct = default)
         {
             onRead(nameof(GetWithPlanAndStagesByIdAsync));
             return inner.GetWithPlanAndStagesByIdAsync(id, ct);
+        }
+
+        public Task<CropSeason?> GetForRoutineCareTaskAsync(
+            Guid id, Guid stageId, Guid? expectedCareId, CancellationToken ct = default)
+        {
+            onRead(nameof(GetForRoutineCareTaskAsync));
+            return inner.GetForRoutineCareTaskAsync(id, stageId, expectedCareId, ct);
         }
 
         public Task<CropSeason?> GetWithPlanAndStagesForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
@@ -1074,7 +1090,16 @@ public class CreateRoutineCareTaskCommandHandlerTests
         bool honorCancellation = false) : IStageLockTransactionManager
     {
         public List<Guid> BeginCalls { get; } = [];
+        public List<Guid> SeasonLockCalls { get; } = [];
         public FakeStageLockTransactionScope? LastScope { get; private set; }
+
+        public Task<IStageLockTransactionScope> BeginStageAndSeasonLockAsync(
+            Guid cropSeasonStageId, Guid cropSeasonId, CancellationToken ct)
+        {
+            var scope = BeginStageLockAsync(cropSeasonStageId, ct);
+            SeasonLockCalls.Add(cropSeasonId);
+            return scope;
+        }
 
         public Task<IStageLockTransactionScope> BeginStageLockAsync(Guid cropSeasonStageId, CancellationToken ct = default)
         {

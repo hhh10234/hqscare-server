@@ -64,7 +64,7 @@ public class DeliveryLotsIntegrationTests
         using var commitment = JsonDocument.Parse(await commitmentResponse.Content.ReadAsStringAsync());
         var commitmentId = commitment.RootElement.GetProperty("items")[0].GetProperty("id").GetGuid();
         var commitmentToken = commitment.RootElement.GetProperty("items")[0].GetProperty("rowVersion").GetString();
-        var (allocationActorToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (allocationActorToken, _, _, _, allocationActorId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", allocationActorToken);
         var pairs = new[] { new HQSCare.Application.Features.Allocations.AllocationPair(supplyId, orchardId, 5m) };
         var previewResponse = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/allocations/preview", new { pairs });
@@ -75,6 +75,8 @@ public class DeliveryLotsIntegrationTests
             new { pairs, preview!.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
         Assert.That(allocationResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-1);
+        var harvestId = await PhiHarvestTestData.SeedDeliverableHarvestAsync(_factory, seasonId, actor, allocationActorId, harvestDate);
         var lotCode = $"LOT-{Guid.NewGuid():N}";
         var response = await _client.PostAsJsonAsync($"/api/orchards/{orchardId}/delivery-lots", new
         {
@@ -82,7 +84,8 @@ public class DeliveryLotsIntegrationTests
             supplyRequestItemId = supplyId,
             cropSeasonId = seasonId,
             zoneId,
-            deliveryDate = new DateOnly(2026, 11, 22),
+            harvestRecordId = harvestId,
+            deliveryDate = harvestDate.AddDays(1),
             deliveredQuantity = 10m,
             deliveryInformation = "Orchard collection point",
             confirmAboveAllocation = true
@@ -100,6 +103,7 @@ public class DeliveryLotsIntegrationTests
             Assert.That(detail.RootElement.GetProperty("lotCode").GetString(), Is.EqualTo(lotCode));
             Assert.That(detail.RootElement.GetProperty("deliveryInformation").GetString(), Is.EqualTo("Orchard collection point"));
             Assert.That(detail.RootElement.GetProperty("deliveredQuantity").GetDecimal(), Is.EqualTo(10m));
+            Assert.That(detail.RootElement.GetProperty("phiAssessment").GetProperty("status").GetString(), Is.EqualTo("Compliant"));
             Assert.That(detailText, Does.Not.Contain("buyerName").And.Not.Contain("agreedUnitPrice").And.Not.Contain("Private Buyer"));
         });
         using var verification = _factory.Services.CreateScope();

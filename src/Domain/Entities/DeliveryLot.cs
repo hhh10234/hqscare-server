@@ -363,7 +363,7 @@ public sealed class DeliveryLot : BaseAuditableEntity
             return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NotInspected);
         }
 
-        var valid = ValidateInspection(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+        var valid = ValidateInspectionPayload(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
         if (valid.IsFailure)
         {
             return Result.Failure<IReadOnlyList<string>>(valid.Error);
@@ -408,7 +408,7 @@ public sealed class DeliveryLot : BaseAuditableEntity
         return Result.Success<IReadOnlyList<string>>(changed);
     }
 
-    private Result ValidateInspection(decimal acceptedQuantity, decimal rejectedQuantity, string qualityResult, string? rejectionReason)
+    private Result ValidateInspectionPayload(decimal acceptedQuantity, decimal rejectedQuantity, string qualityResult, string? rejectionReason)
     {
         if (string.IsNullOrWhiteSpace(qualityResult))
         {
@@ -442,6 +442,17 @@ public sealed class DeliveryLot : BaseAuditableEntity
         return Result.Success();
     }
 
+    public Result ValidateInspection(decimal acceptedQuantity, decimal rejectedQuantity, string qualityResult,
+        string? rejectionReason)
+    {
+        if (Status != DeliveryLotStatus.Delivered)
+        {
+            return Result.Failure(DeliveryLotErrors.InvalidStatusForInspection);
+        }
+
+        return ValidateInspectionPayload(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+    }
+
     private static string? NormalizeTripReference(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public Result Inspect(
@@ -453,11 +464,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
         string? grade = null,
         string? rejectionReason = null)
     {
-        if (Status != DeliveryLotStatus.Delivered)
-        {
-            return Result.Failure(DeliveryLotErrors.InvalidStatusForInspection);
-        }
-
         var valid = ValidateInspection(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
         if (valid.IsFailure)
         {

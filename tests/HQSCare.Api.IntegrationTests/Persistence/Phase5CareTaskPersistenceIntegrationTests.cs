@@ -359,7 +359,8 @@ public class Phase5CareTaskPersistenceIntegrationTests
             Assert.That(loadedLifecycle, Is.Not.Null);
             Assert.Multiple(() =>
             {
-                Assert.That(loadedLifecycle!.MemberOrchardId, Is.EqualTo(orchardId));
+                Assert.That(loadedLifecycle!.Status, Is.EqualTo(ProtocolLifecycleStatus.Published));
+                Assert.That(loadedLifecycle.ScopeType, Is.EqualTo(ProtocolScopeType.AllVarietyOrchards));
                 Assert.That(loadedLifecycle.VarietyId, Is.EqualTo(varietyId));
                 Assert.That(loadedLifecycle.Version, Is.EqualTo(1));
                 Assert.That(loadedLifecycle.IsCurrent, Is.True);

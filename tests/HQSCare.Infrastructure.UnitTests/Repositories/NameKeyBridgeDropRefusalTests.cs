@@ -25,6 +25,12 @@ public sealed class NameKeyBridgeDropRefusalTests
         ("dbo.FruitTypes", "Code"),
         ("dbo.Varieties", "Code"),
     ];
+    private static readonly string[] PhiStorageTables =
+    [
+        "dbo.PhiEvidenceDocuments",
+        "dbo.PhiEvidenceRevisions",
+        "dbo.VerifiedCareOccurrences",
+    ];
 
     [Test]
     public void InitialiseAsync_WhenCatalogCodeDropReceiptExists_ThrowsInvalidOperationExceptionWithoutWrapping()
@@ -114,6 +120,27 @@ public sealed class NameKeyBridgeDropRefusalTests
             Assert.That(ex!.Message, Is.Not.EqualTo("An error occurred while applying database migrations."));
             Assert.That(catalog.MigrateCalls, Is.EqualTo(1));
             Assert.That(catalog.SeedQueriedUsers, Is.False, "SeedAsync must be blocked when post-migrate verification fails.");
+        });
+    }
+
+    [TestCase("dbo.PhiEvidenceDocuments")]
+    [TestCase("dbo.PhiEvidenceRevisions")]
+    [TestCase("dbo.VerifiedCareOccurrences")]
+    public void InitialiseAsync_WhenPostMigratePhiStorageTableIsMissing_ThrowsInvalidOperationExceptionBeforeSeed(string table)
+    {
+        var catalog = BridgeSchemaCatalog.CreateFullExpand();
+        catalog.OnAfterMigrate = () => catalog.RemoveTable(table);
+
+        var initialiser = CreateInitialiser(catalog, out _);
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await initialiser.InitialiseAsync(TestContext.CurrentContext.CancellationToken));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ex!.Message, Does.Contain("requires the PHI evidence storage tables"));
+            Assert.That(catalog.MigrateCalls, Is.EqualTo(1));
+            Assert.That(catalog.SeedQueriedUsers, Is.False);
         });
     }
 
@@ -306,6 +333,17 @@ public sealed class NameKeyBridgeDropRefusalTests
             return OfflineSqlDataReader.SingleInt("Value", catalog.IsCompatible(requireAllTables) ? 1 : 0);
         }
 
+        if (cmd.CommandText.Contains("dbo.PhiEvidenceDocuments", StringComparison.Ordinal))
+        {
+            Assert.That(cmd.Parameters, Is.Empty);
+            foreach (var table in PhiStorageTables)
+            {
+                Assert.That(cmd.CommandText, Does.Contain($"OBJECT_ID(N'{table}', N'U') IS NOT NULL"));
+            }
+
+            return OfflineSqlDataReader.SingleInt("Value", catalog.HasPhiStorage() ? 1 : 0);
+        }
+
         throw new InvalidOperationException($"Unexpected SQL query in Bridge guard test: {cmd.CommandText}");
     }
 
@@ -405,6 +443,16 @@ public sealed class NameKeyBridgeDropRefusalTests
 
         public void RemoveTable(string table) => _tables.Remove(table);
 
+        public void PopulatePhiStorage()
+        {
+            foreach (var table in PhiStorageTables)
+            {
+                _tables.TryAdd(table, new HashSet<string>(StringComparer.Ordinal));
+            }
+        }
+
+        public bool HasPhiStorage() => PhiStorageTables.All(_tables.ContainsKey);
+
         public void RemoveColumn(string table, string column)
         {
             if (_tables.TryGetValue(table, out var columns))
@@ -477,6 +525,7 @@ public sealed class NameKeyBridgeDropRefusalTests
                 throw Catalog.MigrateException;
             }
 
+            Catalog.PopulatePhiStorage();
             if (Catalog.OnAfterMigrate is not null)
             {
                 Catalog.OnAfterMigrate();

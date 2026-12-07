@@ -23,6 +23,7 @@ using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Persistence.Repositories;
 using HQSCare.Infrastructure.Persistence.Services;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +57,7 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
     private static readonly string[] _plantDetailExpectedProps =
         ["id", "rowVersion", "location", "varietyId", "varietyName", "plantingDate", "lifecycleStatus", "isEnded", "statusEffectiveDate", "statusReason", "notes", "replacesPlantId", "statusHistory", "positionHistoryCount", "positionHistory", "linkedHistory"];
     private static readonly string[] _plantPositionHistoryExpectedProps =
-        ["location", "plants", "plantCount"];
+        ["location", "plants", "plantCount", "isPositionDeleted"];
     private static readonly CareTaskStatus[] _allTaskStatuses =
     [
         CareTaskStatus.Scheduled,
@@ -82,15 +83,15 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
     private static readonly string[] _forbiddenTokenVariants = ["", "   ", new string('A', 43)];
     private static readonly HttpStatusCode[] _createdAndConflict = [HttpStatusCode.Created, HttpStatusCode.Conflict];
 
-    private CustomWebApplicationFactory _factory = null!;
+    private const string ExternalLockDiagnosticHeader = "X-Integration-RegisterPlants-External-Lock";
+
+    private RegistrationParityFactory _factory = null!;
     private HttpClient _client = null!;
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
-        _factory = new CustomWebApplicationFactory(
-            redisKeyPrefix: "w2b-i2-" + Guid.NewGuid().ToString("N")[..8],
-            permitLimit: 10000);
+        _factory = new RegistrationParityFactory();
     }
 
     [SetUp]
@@ -109,6 +110,17 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
     public async Task OneTimeTearDown()
     {
         await _factory.DisposeAsync();
+    }
+
+    private sealed class RegistrationParityFactory()
+        : CustomWebApplicationFactory(redisKeyPrefix: "w2b-i2-" + Guid.NewGuid().ToString("N")[..8], permitLimit: 10000)
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services => RequestFailureDiagnostics.Register(services, context =>
+                context.Request.Headers.ContainsKey(ExternalLockDiagnosticHeader)));
+        }
     }
 
     private static Polygon CreatePolygon(double minX, double minY, double maxX, double maxY) =>
@@ -211,10 +223,12 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
     private static async Task<JsonDocument> AssertProblemDetailsAsync(
         HttpResponseMessage response,
         HttpStatusCode expectedStatus,
-        string expectedErrorCode)
+        string expectedErrorCode,
+        string? failureDiagnostics = null)
     {
         var body = await response.Content.ReadAsStringAsync();
-        Assert.That(response.StatusCode, Is.EqualTo(expectedStatus), body);
+        Assert.That(response.StatusCode, Is.EqualTo(expectedStatus),
+            failureDiagnostics is null ? body : $"{body}{Environment.NewLine}{failureDiagnostics}");
         Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"), body);
 
         var doc = JsonDocument.Parse(body);
@@ -234,9 +248,10 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
     private static async Task AssertProblemDetailsCodeAsync(
         HttpResponseMessage response,
         HttpStatusCode expectedStatus,
-        string expectedErrorCode)
+        string expectedErrorCode,
+        string? failureDiagnostics = null)
     {
-        using var _ = await AssertProblemDetailsAsync(response, expectedStatus, expectedErrorCode);
+        using var _ = await AssertProblemDetailsAsync(response, expectedStatus, expectedErrorCode, failureDiagnostics);
     }
 
     private static async Task AssertValidationProblemAsync(
@@ -3332,6 +3347,7 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
             Assert.That(heldLock.IsAcquired, Is.True);
 
             using var clientC = CreateBearerClient(ownerC.Token);
+            clientC.DefaultRequestHeaders.Add(ExternalLockDiagnosticHeader, "true");
             using var timeoutResp = await clientC.PostAsJsonAsync($"/api/orchards/{seedC.OrchardId}/plants/registrations", new
             {
                 mode = "SelectedPositions",
@@ -3339,7 +3355,10 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
                 varietyId = seedC.VarietyId,
                 plantingDate = todayStr
             });
-            await AssertProblemDetailsCodeAsync(timeoutResp, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
+            var failureDiagnostics = (int)timeoutResp.StatusCode >= 500
+                ? await _factory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(timeoutResp)
+                : null;
+            await AssertProblemDetailsCodeAsync(timeoutResp, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code, failureDiagnostics);
             await heldLock.CommitAsync();
         }
 
@@ -4157,8 +4176,11 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
 
         public Task<int> GetCountByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.GetCountByRowIdAsync(rowId, ct);
         public Task<int> GetMaxPositionCodeByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.GetMaxPositionCodeByRowIdAsync(rowId, ct);
+        public Task<bool> HasSoftDeletedByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.HasSoftDeletedByRowIdAsync(rowId, ct);
         public Task AddAsync(PlantPosition plantPosition, CancellationToken ct = default) => inner.AddAsync(plantPosition, ct);
         public Task AddRangeAsync(IEnumerable<PlantPosition> plantPositions, CancellationToken ct = default) => inner.AddRangeAsync(plantPositions, ct);
+        public void Remove(PlantPosition plantPosition) => inner.Remove(plantPosition);
+        public void RemoveRange(IEnumerable<PlantPosition> plantPositions) => inner.RemoveRange(plantPositions);
         public void SetOriginalRowVersion(PlantPosition plantPosition, byte[] rowVersion) => inner.SetOriginalRowVersion(plantPosition, rowVersion);
     }
 
@@ -4269,6 +4291,7 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
         public Task<IReadOnlyList<Plant>> GetHistoryByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.GetHistoryByPositionIdAsync(plantPositionId, ct);
         public Task<Plant?> GetLatestByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.GetLatestByPositionIdAsync(plantPositionId, ct);
         public Task<bool> HasPlantsOnRowAsync(Guid rowId, CancellationToken ct = default) => inner.HasPlantsOnRowAsync(rowId, ct);
+        public Task<bool> HasActivePlantsOnRowAsync(Guid rowId, CancellationToken ct = default) => inner.HasActivePlantsOnRowAsync(rowId, ct);
         public Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.HasAnyPlantByPositionIdAsync(plantPositionId, ct);
         public Task<HashSet<Guid>> GetPositionIdsWithPlantsByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.GetPositionIdsWithPlantsByRowIdAsync(rowId, ct);
         public void SetOriginalRowVersion(Plant plant, byte[] rowVersion) => inner.SetOriginalRowVersion(plant, rowVersion);

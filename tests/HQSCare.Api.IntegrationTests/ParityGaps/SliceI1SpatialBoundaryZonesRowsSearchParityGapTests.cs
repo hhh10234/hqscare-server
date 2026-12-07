@@ -3150,7 +3150,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     }
 
     [Test]
-    public async Task IT_PLR_026_DeleteRow_LinkedToInspectionTaskOrFinding_Returns409CannotDeleteWithHistory()
+    public async Task IT_PLR_026_DeleteRow_LinkedToInspectionTaskOrFinding_SoftDeletesAndPreservesHistory()
     {
         var (token, orchardId, zoneId, _) = await SetupOwnerOrchardAndZoneAsync();
         Guid rowInspectionId;
@@ -3223,20 +3223,23 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         {
             using var delRes = await ownerClient.DeleteAsync(
                 $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{targetId}?rowVersion={Uri.EscapeDataString(targetRv)}");
-            await AssertProblemDetailsAsync(delRes, HttpStatusCode.Conflict, PlantingRowErrors.CannotDeleteWithHistory.Code);
+            Assert.That(delRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         }
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var survivingCount = await verifyDb.PlantingRows.AsNoTracking()
+        var activeCount = await verifyDb.PlantingRows.AsNoTracking()
             .CountAsync(r => r.Id == rowInspectionId || r.Id == rowCareTaskId || r.Id == rowFindingId);
+        var softDeletedCount = await verifyDb.PlantingRows.IgnoreQueryFilters().AsNoTracking()
+            .CountAsync(r => r.IsDeleted && (r.Id == rowInspectionId || r.Id == rowCareTaskId || r.Id == rowFindingId));
         var deleteAudits = await verifyDb.ChangeHistories.AsNoTracking()
             .CountAsync(h => h.Action == "Delete" && (h.EntityId == rowInspectionId || h.EntityId == rowCareTaskId || h.EntityId == rowFindingId));
 
         Assert.Multiple(() =>
         {
-            Assert.That(survivingCount, Is.EqualTo(3));
-            Assert.That(deleteAudits, Is.EqualTo(0));
+            Assert.That(activeCount, Is.EqualTo(0));
+            Assert.That(softDeletedCount, Is.EqualTo(3));
+            Assert.That(deleteAudits, Is.EqualTo(3));
         });
     }
 

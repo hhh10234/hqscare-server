@@ -714,12 +714,61 @@ public class Phase1PersistenceIntegrationTests
         ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", "NO_ACTION")
     ];
 
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedOrchardLayoutVersionForeignKeys =
+    [
+        ("FK_OrchardLayoutVersions_CropSeasons_CropSeasonId", "OrchardLayoutVersions", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
+        ("FK_OrchardLayoutVersions_MemberOrchards_MemberOrchardId", "OrchardLayoutVersions", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
+        ("FK_OrchardLayoutVersions_Users_CapturedByUserId", "OrchardLayoutVersions", "CapturedByUserId", "Users", "Id", "NO_ACTION")
+    ];
+
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedCooperativeProtocolForeignKeys =
+    [
+        ("FK_CareActions_InputProducts_DefaultInputProductId", "CareActions", "DefaultInputProductId", "InputProducts", "Id", "SET_NULL"),
+        ("FK_CarePlanAdjustments_Users_ReviewedByUserId", "CarePlanAdjustments", "ReviewedByUserId", "Users", "Id", "NO_ACTION"),
+        ("FK_ExpectedCares_Users_AssignedOwnerUserId", "ExpectedCares", "AssignedOwnerUserId", "Users", "Id", "NO_ACTION"),
+        ("FK_ProtocolAdoptions_CropSeasons_FirstAppliedCropSeasonId", "ProtocolAdoptions", "FirstAppliedCropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
+        ("FK_ProtocolAdoptions_MemberOrchards_MemberOrchardId", "ProtocolAdoptions", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
+        ("FK_ProtocolAdoptions_Users_AcknowledgedByUserId", "ProtocolAdoptions", "AcknowledgedByUserId", "Users", "Id", "NO_ACTION"),
+        ("FK_ProtocolAdoptions_VarietyLifecycles_VarietyLifecycleId", "ProtocolAdoptions", "VarietyLifecycleId", "VarietyLifecycles", "Id", "NO_ACTION"),
+        ("FK_SeasonalCarePlans_ProtocolAdoptions_ProtocolAdoptionId", "SeasonalCarePlans", "ProtocolAdoptionId", "ProtocolAdoptions", "Id", "NO_ACTION"),
+        ("FK_SeasonalCarePlans_VarietyLifecycles_VarietyLifecycleId", "SeasonalCarePlans", "VarietyLifecycleId", "VarietyLifecycles", "Id", "NO_ACTION"),
+        ("FK_VarietyLifecycles_Users_ApprovedByUserId", "VarietyLifecycles", "ApprovedByUserId", "Users", "Id", "NO_ACTION")
+    ];
+
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedPhiEvidenceReleaseForeignKeys =
+    [
+        ("FK_PhiEvidenceDocuments_CropSeasons_CropSeasonId", "PhiEvidenceDocuments", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceDocuments_DeliveryLots_DeliveryLotId", "PhiEvidenceDocuments", "DeliveryLotId", "DeliveryLots", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceDocuments_InputProducts_InputProductId", "PhiEvidenceDocuments", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceDocuments_TaskResources_TaskResourceId", "PhiEvidenceDocuments", "TaskResourceId", "TaskResources", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceDocuments_Varieties_VarietyId", "PhiEvidenceDocuments", "VarietyId", "Varieties", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceDocuments_Zones_ZoneId", "PhiEvidenceDocuments", "ZoneId", "Zones", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceRevisions_PhiEvidenceDocuments_DocumentId", "PhiEvidenceRevisions", "DocumentId", "PhiEvidenceDocuments", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceRevisions_PhiEvidenceRevisions_LabelEvidenceRevisionId", "PhiEvidenceRevisions", "LabelEvidenceRevisionId", "PhiEvidenceRevisions", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceRevisions_Users_ReviewedBy", "PhiEvidenceRevisions", "ReviewedBy", "Users", "Id", "NO_ACTION"),
+        ("FK_PhiEvidenceRevisions_Users_SubmittedBy", "PhiEvidenceRevisions", "SubmittedBy", "Users", "Id", "NO_ACTION"),
+        ("FK_VerifiedCareOccurrences_CareTasks_VerifiedCareTaskId", "VerifiedCareOccurrences", "VerifiedCareTaskId", "CareTasks", "Id", "NO_ACTION"),
+        ("FK_VerifiedCareOccurrences_ExpectedCares_ExpectedCareId", "VerifiedCareOccurrences", "ExpectedCareId", "ExpectedCares", "Id", "NO_ACTION")
+    ];
+
     // FE-05 structured purchase package (SPEC inventory-costing §22.5): optional package-unit FKs, Restrict.
     private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedFe05PurchasePackageForeignKeys =
     [
         ("FK_InventoryItems_Units_PurchasePackageUnitId", "InventoryItems", "PurchasePackageUnitId", "Units", "Id", "NO_ACTION"),
         ("FK_InventoryMovements_Units_PackageUnitId", "InventoryMovements", "PackageUnitId", "Units", "Id", "NO_ACTION")
     ];
+
+    private static bool IsPhiEvidenceReleaseForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedPhiEvidenceReleaseForeignKeys.Contains(definition);
+
+    private static bool IsOrchardLayoutVersionForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedOrchardLayoutVersionForeignKeys.Contains(definition);
+
+    private static bool IsCooperativeProtocolForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedCooperativeProtocolForeignKeys.Contains(definition);
 
     private static bool IsFe05PurchasePackageForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
@@ -879,9 +928,8 @@ public class Phase1PersistenceIntegrationTests
             ("FK_SupplyRequestItems_OrchardSupplyRequests_OrchardSupplyRequestId", "SupplyRequestItems", "OrchardSupplyRequestId", "OrchardSupplyRequests", "Id", "CASCADE"),
             ("FK_TaskResources_CareTasks_CareTaskId", "TaskResources", "CareTaskId", "CareTasks", "Id", "CASCADE"),
 
-            // SET_NULL actions (11)
+            // SET_NULL actions (10)
             ("FK_Attachments_Users_UploadedBy", "Attachments", "UploadedBy", "Users", "Id", "SET_NULL"),
-            ("FK_CareActions_InventoryItems_DefaultInventoryItemId", "CareActions", "DefaultInventoryItemId", "InventoryItems", "Id", "SET_NULL"),
             ("FK_CareTasks_CropSeasons_CropSeasonId", "CareTasks", "CropSeasonId", "CropSeasons", "Id", "SET_NULL"),
             ("FK_CareTasks_Findings_FindingId", "CareTasks", "FindingId", "Findings", "Id", "SET_NULL"),
             ("FK_ChangeHistories_Users_ChangedBy", "ChangeHistories", "ChangedBy", "Users", "Id", "SET_NULL"),
@@ -967,7 +1015,6 @@ public class Phase1PersistenceIntegrationTests
             ("FK_SupplyRequestItems_ContractItems_ContractItemId", "SupplyRequestItems", "ContractItemId", "ContractItems", "Id", "NO_ACTION"),
             ("FK_TaskResources_InventoryItems_InventoryItemId", "TaskResources", "InventoryItemId", "InventoryItems", "Id", "NO_ACTION"),
             ("FK_Varieties_FruitTypes_FruitTypeId", "Varieties", "FruitTypeId", "FruitTypes", "Id", "NO_ACTION"),
-            ("FK_VarietyLifecycles_MemberOrchards_MemberOrchardId", "VarietyLifecycles", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
             ("FK_VarietyLifecycles_Varieties_VarietyId", "VarietyLifecycles", "VarietyId", "Varieties", "Id", "NO_ACTION"),
             ("FK_Workers_MemberOrchards_MemberOrchardId", "Workers", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
             ("FK_Zones_MemberOrchards_MemberOrchardId", "Zones", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION")
@@ -978,19 +1025,43 @@ public class Phase1PersistenceIntegrationTests
         var modelForeignKeys = allModelForeignKeys.Where(fk =>
         {
             var def = GetForeignKeyDefinition(fk);
-            return !IsSecurityOperationForeignKey(def) && !IsFe02ForeignKey(def) && !IsWorkerPortalModelForeignKey(def)
+            return !IsSecurityOperationForeignKey(def)
+                && !IsFe02ForeignKey(def)
+                && !IsWorkerPortalModelForeignKey(def)
+                && !IsOrchardLayoutVersionForeignKey(def)
+                && !IsCooperativeProtocolForeignKey(def)
+                && !IsPhiEvidenceReleaseForeignKey(def)
                 && !IsFe05PurchasePackageForeignKey(def);
         }).ToList();
         var securityOperationModelForeignKeys = allModelForeignKeys.Where(fk => IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk))).ToList();
         var workerPortalModelForeignKeys = allModelForeignKeys.Where(fk => IsWorkerPortalModelForeignKey(GetForeignKeyDefinition(fk))).ToList();
         var historicalForeignKeys = foreignKeys.Where(fk =>
-            !IsSecurityOperationForeignKey(fk) && !IsFe02ForeignKey(fk) && !IsWorkerPortalSqlForeignKey(fk)
+            !IsSecurityOperationForeignKey(fk)
+            && !IsFe02ForeignKey(fk)
+            && !IsWorkerPortalSqlForeignKey(fk)
+            && !IsOrchardLayoutVersionForeignKey(fk)
+            && !IsCooperativeProtocolForeignKey(fk)
+            && !IsPhiEvidenceReleaseForeignKey(fk)
             && !IsFe05PurchasePackageForeignKey(fk)).ToList();
 
         Assert.Multiple(() =>
         {
             // The historical contract stays fixed; independently approved deltas are checked in full, not ignored.
-            Assert.That(expectedForeignKeys, Has.Count.EqualTo(115));
+            Assert.That(expectedForeignKeys, Has.Count.EqualTo(113));
+            Assert.That(foreignKeys.Where(IsOrchardLayoutVersionForeignKey), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));
+            var orchardLayoutModelForeignKeys = allModelForeignKeys.Where(fk => IsOrchardLayoutVersionForeignKey(GetForeignKeyDefinition(fk))).ToList();
+            Assert.That(orchardLayoutModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));
+
+            Assert.That(foreignKeys.Where(IsCooperativeProtocolForeignKey), Is.EquivalentTo(_expectedCooperativeProtocolForeignKeys));
+            var cooperativeProtocolModelForeignKeys = allModelForeignKeys.Where(fk => IsCooperativeProtocolForeignKey(GetForeignKeyDefinition(fk))).ToList();
+            Assert.That(cooperativeProtocolModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedCooperativeProtocolForeignKeys));
+
+            Assert.That(foreignKeys.Where(IsPhiEvidenceReleaseForeignKey), Is.EquivalentTo(_expectedPhiEvidenceReleaseForeignKeys));
+            var phiEvidenceReleaseModelForeignKeys = allModelForeignKeys
+                .Where(fk => IsPhiEvidenceReleaseForeignKey(GetForeignKeyDefinition(fk))).ToList();
+            Assert.That(phiEvidenceReleaseModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedPhiEvidenceReleaseForeignKeys));
+            Assert.That(phiEvidenceReleaseModelForeignKeys.Select(fk => fk.DeleteBehavior), Is.All.EqualTo(DeleteBehavior.Restrict));
+
             Assert.That(foreignKeys.Where(IsFe02ForeignKey), Is.EquivalentTo(_expectedFe02ForeignKeys));
             var fe02ModelForeignKeys = allModelForeignKeys.Where(fk => IsFe02ForeignKey(GetForeignKeyDefinition(fk))).ToList();
             Assert.That(fe02ModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedFe02ForeignKeys));
@@ -1124,8 +1195,8 @@ public class Phase1PersistenceIntegrationTests
             var initialUnit = Unit.Create($"U_UPG_{uniqueDbSuffix}", "Upgrade Unit");
             var initialProduct = InputProduct.Create($"Prod_UPG_{uniqueDbSuffix}", "Phân bón", "Bao 25kg", manufacturer: null);
             await context.Units.AddAsync(initialUnit);
-            await context.InputProducts.AddAsync(initialProduct);
             await context.SaveChangesAsync();
+            await HistoricalMigrationDatabase.InsertInputProductAsync(context, initialProduct, ct);
 
             // 5. Upgrade to latest migration (Phase 1 delta migration for unfiltered unique index)
             await lease.VerifyAsync(ct);

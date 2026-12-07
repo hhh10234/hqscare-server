@@ -58,10 +58,29 @@ public sealed class FakePlantRepository : IPlantRepository
     }
 
     public bool HasPlantsOnRowResponse { get; set; }
+    public bool? HasActivePlantsOnRowResponse { get; set; }
 
     public Task<bool> HasPlantsOnRowAsync(Guid rowId, CancellationToken ct = default)
     {
         return Task.FromResult(HasPlantsOnRowResponse);
+    }
+
+    public Task<bool> HasActivePlantsOnRowAsync(Guid rowId, CancellationToken ct = default)
+    {
+        if (HasActivePlantsOnRowResponse.HasValue)
+        {
+            return Task.FromResult(HasActivePlantsOnRowResponse.Value);
+        }
+
+        if (HasPlantsOnRowResponse)
+        {
+            return Task.FromResult(true);
+        }
+
+        var hasActive = Plants.Any(p => p.LifecycleStatus == PlantLifecycleStatus.Active
+            && p.PlantPosition != null
+            && p.PlantPosition.PlantingRowId == rowId);
+        return Task.FromResult(hasActive);
     }
 
     public Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)

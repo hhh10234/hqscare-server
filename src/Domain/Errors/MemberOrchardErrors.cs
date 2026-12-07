@@ -152,4 +152,13 @@ public static class MemberOrchardErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error NotFoundForOwner =
         Error.NotFound("MemberOrchard.NotFoundForOwner", "No member orchard is assigned to the current owner.");
+
+    [ErrorMetadata(
+        Description = "An orchard boundary must be configured before relocating the orchard.",
+        Conditions = "Attempting to relocate a member orchard that does not yet have a configured boundary polygon.",
+        Distinctions = "Enforces boundary existence prerequisite for orchard relocation; distinct from Zone.OrchardBoundaryRequired which applies to zone configuration.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error BoundaryRequiredForRelocation =
+        Error.Conflict("MemberOrchard.BoundaryRequiredForRelocation", "The member orchard must have a configured boundary before it can be relocated.");
 }

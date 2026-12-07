@@ -366,4 +366,66 @@ public static class CropSeasonErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error NoCarePlan =
         Error.NotFound(NoCarePlanCode, "Care plan has not been applied to this crop season.");
+
+    public const string ProtocolNotPublishedCode = "CropSeason.ProtocolNotPublished";
+
+    [ErrorMetadata(ProtocolNotPublishedCode,
+        Description = "Selected cooperative VietGAP protocol is not published.",
+        Conditions = "Attempting to start a crop season or apply a care plan against a Draft, Superseded, or Retired protocol version.",
+        Distinctions = "Enforces cooperative protocol governance release gate per GBR-44 and GBR-119.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ProtocolNotPublished =
+        Error.Conflict(ProtocolNotPublishedCode, "The selected cooperative VietGAP protocol must be published before use in a crop season.");
+
+    public const string ProtocolScopeExcludedCode = "CropSeason.ProtocolScopeExcluded";
+
+    [ErrorMetadata(ProtocolScopeExcludedCode,
+        Description = "Member orchard is outside the designated scope of the selected cooperative protocol.",
+        Conditions = "Attempting to create a crop season with a DesignatedOrchards protocol that was not assigned to the orchard.",
+        Distinctions = "Enforces cooperative designation scope boundary per GBR-44 and GBR-119.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ProtocolScopeExcluded =
+        Error.Conflict(ProtocolScopeExcludedCode, "This orchard is not included in the designated scope of the selected cooperative protocol.");
+
+    public const string UnresolvedMandatoryObligationsCode = "CropSeason.UnresolvedMandatoryObligations";
+
+    [ErrorMetadata(UnresolvedMandatoryObligationsCode,
+        Description = "Cannot transition stage or close season while due mandatory VietGAP obligations remain unresolved.",
+        Conditions = "One or more due Mandatory expected care items have not reached Verified or ExceptionApproved compliance status.",
+        Distinctions = "Distinct from CropSeason.UnfinishedTasksRemain; enforces VietGAP protocol compliance gate per GBR-77, GBR-79, and GBR-124.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error UnresolvedMandatoryObligations =
+        Error.Conflict(UnresolvedMandatoryObligationsCode, "Cannot proceed while due mandatory VietGAP protocol obligations remain unresolved.");
+
+    public const string PendingExceptionAlreadyExistsCode = "CropSeason.PendingExceptionAlreadyExists";
+
+    [ErrorMetadata(PendingExceptionAlreadyExistsCode,
+        Description = "A cooperative exception review request is already pending for this care action.",
+        Conditions = "Submitting a care plan adjustment while a prior MajorExceptionRequired request on the same action is still PendingExceptionReview.",
+        Distinctions = "Prevents conflicting pending exception requests per UC-049 and UC-088.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error PendingExceptionAlreadyExists =
+        Error.Conflict(PendingExceptionAlreadyExistsCode, "An exception review request is already pending cooperative approval for this care action.");
+
+    [ErrorMetadata(
+        Description = "The change would put an application inside its pre-harvest cutoff.",
+        Conditions = "An application window overlaps the cutoff for the verified planned harvest, or a protocol proposes a cutoff below the prior rule or the product label.",
+        Distinctions = "Schedule changes remain forbidden at any enforcement level and within schedule tolerance.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error PhiShorteningForbidden = Error.Conflict(
+        "CarePlanAdjustment.PhiShorteningForbidden", "The adjustment would shorten the verified pre-harvest interval.");
+
+    [ErrorMetadata(
+        Description = "Verified planned harvest or applicable label evidence is incomplete.",
+        Conditions = "A schedule change cannot be proved safe, or an update to a published protocol replaces a pinned product or adds or increases its default quantity.",
+        Distinctions = "A change is blocked before a shorter pre-harvest interval can be established.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error PhiEvidenceInsufficient = Error.Conflict(
+        "CarePlanAdjustment.PhiEvidenceInsufficient", "Verified planned harvest and applicable label evidence are required.");
 }

@@ -21,4 +21,13 @@ public interface IMemberOrchardRepository
     Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
 
     Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<MemberOrchard>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<MemberOrchard>>([]);
+
+    Task<IReadOnlyList<MemberOrchard>> GetActiveOrchardsAsync(CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<MemberOrchard>>([]);
+
+    Task<IReadOnlyList<MemberOrchard>> GetActiveOrchardsByVarietyAsync(Guid varietyId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<MemberOrchard>>([]);
 }

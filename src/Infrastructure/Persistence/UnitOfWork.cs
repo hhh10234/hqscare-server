@@ -8,9 +8,7 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
-#if !NAME_KEY_DROP
 using HQSCare.Infrastructure.Persistence.Configurations;
-#endif
 using HQSCare.Infrastructure.Persistence.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -73,7 +71,18 @@ internal sealed class UnitOfWork(
 
         try
         {
-            await context.SaveChangesAsync(ct);
+            var correctionSeasonIds = GetPendingHarvestCorrectionSeasonIds();
+            await using (var correctionScope = correctionSeasonIds.Length == 0
+                ? null
+                : await PublicationTransactionManager.BeginHarvestCorrectionScopeAsync(context, correctionSeasonIds, ct))
+            {
+                await context.SaveChangesAsync(ct);
+
+                if (correctionScope is not null)
+                {
+                    await correctionScope.CommitAsync(ct);
+                }
+            }
 
             if (activeStageLockTx is not null)
             {
@@ -82,6 +91,7 @@ internal sealed class UnitOfWork(
                 await activeStageLockTx.DisposeAsync();
             }
 
+            context.PendingHarvestCorrections.Clear();
             return Result.Success();
         }
         catch (DbUpdateConcurrencyException)
@@ -116,6 +126,15 @@ internal sealed class UnitOfWork(
             throw;
         }
     }
+
+    private Guid[] GetPendingHarvestCorrectionSeasonIds() => context.PendingHarvestCorrections.Count == 0
+        ? []
+        : context.ChangeTracker.Entries<HarvestRecord>()
+            .Where(e => e.State == EntityState.Modified && context.PendingHarvestCorrections.Contains(e.Entity))
+            .Select(e => e.Entity.CropSeasonId)
+            .Distinct()
+            .Order()
+            .ToArray();
 
     // The delete handler checks IsInUseAsync first; this covers a campaign item or inventory item that references the
     // product between that check and the save. Only a DELETE of an InputProduct blocked by one of its two referencing
@@ -386,6 +405,12 @@ internal sealed class UnitOfWork(
     private async Task<Error> ResolveUniqueConflictAsync(DbUpdateException exception, CancellationToken ct)
     {
         var sqlException = (SqlException)exception.InnerException!;
+        if (sqlException.Message.Contains(VerifiedCareOccurrenceConfiguration.ExpectedCareOccurrenceIndex, StringComparison.Ordinal)
+            || sqlException.Message.Contains(CareTaskConfiguration.PlanGeneratedOccurrenceIndex, StringComparison.Ordinal))
+        {
+            return CommonErrors.ConcurrencyConflict;
+        }
+
         if (sqlException.Message.Contains("'UX_OutputCommitments_ActivePair'", StringComparison.Ordinal))
         {
             return OutputCommitmentErrors.AlreadyCommitted;
@@ -568,7 +593,7 @@ internal sealed class UnitOfWork(
             return PlantErrors.ActivePlantAlreadyExistsAtPosition;
         }
 
-        if (sqlException.Message.Contains("'UQ_Current_VarietyLifecycle_Orchard_Variety'", StringComparison.Ordinal))
+        if (sqlException.Message.Contains("'UQ_Current_VarietyLifecycle_Variety'", StringComparison.Ordinal))
         {
             var addedCandidate = exception.Entries
                 .Where(e => e.State == EntityState.Added)
@@ -584,8 +609,13 @@ internal sealed class UnitOfWork(
             return CommonErrors.ConcurrencyConflict;
         }
 
-        if (sqlException.Message.Contains("'UQ_VarietyLifecycle_Orchard_Variety_Version'", StringComparison.Ordinal)
+        if (sqlException.Message.Contains("'UQ_VarietyLifecycle_Variety_Version'", StringComparison.Ordinal)
             && exception.Entries.Any(e => e.Entity is VarietyLifecycle))
+        {
+            return CommonErrors.ConcurrencyConflict;
+        }
+
+        if (sqlException.Message.Contains("'UQ_ProtocolAdoptions_Lifecycle_Orchard'", StringComparison.Ordinal))
         {
             return CommonErrors.ConcurrencyConflict;
         }
@@ -595,6 +625,11 @@ internal sealed class UnitOfWork(
             && exception.Entries.Any(e => e.Entity is HarvestGrade))
         {
             return HarvestGradeErrors.DuplicateName;
+        }
+
+        if (sqlException.Message.Contains("'UX_OrchardLayoutVersions_MemberOrchardId_VersionNumber'", StringComparison.Ordinal))
+        {
+            return CommonErrors.ConcurrencyConflict;
         }
 
         return CommonErrors.UniqueConstraintViolation;

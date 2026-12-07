@@ -81,16 +81,19 @@ public class PlantPositionLayoutCalculatorTests
     }
 
     [Test]
-    public void Calculate_GenerateMode_WhenCountLessThanExisting_ReturnsReductionNotSupported()
+    public void Calculate_GenerateMode_WhenCountLessThanExisting_ReturnsSurplusPositionIds()
     {
         var row = Factory.CreateLineString([new Coordinate(0, 0), new Coordinate(10, 0)]);
         var zone = CreateSquarePolygon(-1, -1, 11, 11);
 
+        var p1 = Guid.NewGuid();
+        var p2 = Guid.NewGuid();
+        var p3 = Guid.NewGuid();
         var existing = new List<DetachedPlantPosition>
         {
-            new(Guid.NewGuid(), 1, Factory.CreatePoint(new Coordinate(0, 0)), new byte[8], false),
-            new(Guid.NewGuid(), 2, Factory.CreatePoint(new Coordinate(5, 0)), new byte[8], false),
-            new(Guid.NewGuid(), 3, Factory.CreatePoint(new Coordinate(10, 0)), new byte[8], false)
+            new(p1, 1, Factory.CreatePoint(new Coordinate(0, 0)), new byte[8], false),
+            new(p2, 2, Factory.CreatePoint(new Coordinate(5, 0)), new byte[8], false),
+            new(p3, 3, Factory.CreatePoint(new Coordinate(10, 0)), new byte[8], false)
         };
 
         // N = 2 < M = 3
@@ -98,8 +101,11 @@ public class PlantPositionLayoutCalculatorTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(PlantPositionErrors.ReductionNotSupported.Code));
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.Positions, Has.Count.EqualTo(2));
+            Assert.That(result.Value.Positions[0].ExistingPositionId, Is.EqualTo(p1));
+            Assert.That(result.Value.Positions[1].ExistingPositionId, Is.EqualTo(p2));
+            Assert.That(result.Value.SurplusPositionIds, Is.EqualTo((Guid[])[p3]));
         });
     }
 

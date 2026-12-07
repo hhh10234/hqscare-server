@@ -32,6 +32,10 @@ public sealed class PlantPosition : BaseEntity
 
     public Point Coordinates { get; private set; } = null!;
 
+    public bool IsDeleted { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
     public byte[] RowVersion { get; private set; } = [];
 
     public PlantingRow? PlantingRow { get; private set; }
@@ -103,5 +107,16 @@ public sealed class PlantPosition : BaseEntity
         }
 
         return Result.Success();
+    }
+
+    public void SoftDelete(DateTimeOffset deletedAt)
+    {
+        if (IsDeleted)
+        {
+            return;
+        }
+
+        IsDeleted = true;
+        DeletedAt = deletedAt;
     }
 }

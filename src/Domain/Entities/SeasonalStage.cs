@@ -16,21 +16,40 @@ public sealed class SeasonalStage : BaseEntity
         Guid id,
         Guid lifecycleStageId,
         int stageOrder,
-        string stageName)
+        string stageName,
+        int? expectedDurationDays,
+        string? description,
+        string? transitionCriteria,
+        string? vietGapClauseRef)
         : base(id)
     {
         LifecycleStageId = lifecycleStageId;
         StageOrder = stageOrder;
         StageName = stageName.Trim();
+        ExpectedDurationDays = expectedDurationDays;
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        TransitionCriteria = string.IsNullOrWhiteSpace(transitionCriteria) ? null : transitionCriteria.Trim();
+        VietGapClauseRef = string.IsNullOrWhiteSpace(vietGapClauseRef) ? null : vietGapClauseRef.Trim();
     }
 
     public const int MaxStageNameLength = 100;
+    public const int MaxDescriptionLength = 500;
+    public const int MaxTransitionCriteriaLength = 500;
+    public const int MaxVietGapClauseRefLength = 100;
 
     public Guid LifecycleStageId { get; private set; }
 
     public int StageOrder { get; private set; }
 
     public string StageName { get; private set; } = string.Empty;
+
+    public int? ExpectedDurationDays { get; private set; }
+
+    public string? Description { get; private set; }
+
+    public string? TransitionCriteria { get; private set; }
+
+    public string? VietGapClauseRef { get; private set; }
 
     public LifecycleStage? LifecycleStage { get; internal set; }
 
@@ -39,13 +58,21 @@ public sealed class SeasonalStage : BaseEntity
     internal static SeasonalStage Create(
         Guid lifecycleStageId,
         int stageOrder,
-        string stageName)
+        string stageName,
+        int? expectedDurationDays = null,
+        string? description = null,
+        string? transitionCriteria = null,
+        string? vietGapClauseRef = null)
     {
         return new SeasonalStage(
             Guid.NewGuid(),
             lifecycleStageId,
             stageOrder,
-            stageName);
+            stageName,
+            expectedDurationDays,
+            description,
+            transitionCriteria,
+            vietGapClauseRef);
     }
 
     public Result<CareAction> AddCareAction(
@@ -54,9 +81,14 @@ public sealed class SeasonalStage : BaseEntity
         int? cycleIntervalDays,
         string? milestone,
         string? instructions = null,
-        Guid? defaultInventoryItemId = null,
+        Guid? defaultInputProductId = null,
         decimal? defaultQuantity = null,
-        InventoryItem? defaultInventoryItem = null)
+        InputProduct? defaultInputProduct = null,
+        CareEnforcementLevel enforcementLevel = CareEnforcementLevel.Recommended,
+        string? vietGapCriterionCode = null,
+        int allowedToleranceDays = CareAction.DefaultAllowedToleranceDays,
+        string? recommendedDosage = null,
+        int? preHarvestCutoffDays = null)
     {
         if (string.IsNullOrWhiteSpace(careType))
         {
@@ -83,27 +115,31 @@ public sealed class SeasonalStage : BaseEntity
             return Result.Failure<CareAction>(VarietyLifecycleErrors.InvalidDefaultQuantity);
         }
 
-        if (defaultInventoryItemId.HasValue)
+        if (allowedToleranceDays < 0)
         {
-            if (defaultInventoryItem == null)
+            return Result.Failure<CareAction>(VarietyLifecycleErrors.InvalidToleranceDays);
+        }
+
+        if (preHarvestCutoffDays.HasValue && preHarvestCutoffDays.Value < 0)
+        {
+            return Result.Failure<CareAction>(VarietyLifecycleErrors.InvalidPreHarvestCutoffDays);
+        }
+
+        if (defaultInputProductId.HasValue)
+        {
+            if (defaultInputProduct is null)
             {
-                return Result.Failure<CareAction>(Error.Validation("CareAction.InventoryItemRequired", "Default inventory item entity is required to validate orchard ownership."));
+                return Result.Failure<CareAction>(Error.Validation("CareAction.InputProductRequired", "Default input product entity is required to validate VietGAP compliance."));
             }
 
-            if (defaultInventoryItem.Id != defaultInventoryItemId.Value)
+            if (defaultInputProduct.Id != defaultInputProductId.Value)
             {
-                return Result.Failure<CareAction>(Error.Validation("CareAction.InventoryItemMismatch", "Default inventory item does not match identifier."));
+                return Result.Failure<CareAction>(Error.Validation("CareAction.InputProductMismatch", "Default input product does not match identifier."));
             }
 
-            var targetOrchardId = LifecycleStage?.VarietyLifecycle?.MemberOrchardId;
-            if (!targetOrchardId.HasValue)
+            if (defaultInputProduct.VietGapPermittedStatus == VietGapPermittedStatus.Prohibited)
             {
-                return Result.Failure<CareAction>(Error.Validation("CareAction.LifecycleOrchardUnverifiable", "Variety lifecycle parent must be attached to verify orchard ownership."));
-            }
-
-            if (defaultInventoryItem.MemberOrchardId != targetOrchardId.Value)
-            {
-                return Result.Failure<CareAction>(VarietyLifecycleErrors.CrossOrchardInventoryItem);
+                return Result.Failure<CareAction>(VarietyLifecycleErrors.ProhibitedInputProduct);
             }
         }
 
@@ -114,10 +150,16 @@ public sealed class SeasonalStage : BaseEntity
             cycleIntervalDays,
             milestone,
             instructions,
-            defaultInventoryItemId,
-            defaultQuantity);
+            defaultInputProductId,
+            defaultQuantity,
+            enforcementLevel,
+            vietGapCriterionCode,
+            allowedToleranceDays,
+            recommendedDosage,
+            preHarvestCutoffDays);
 
-        careAction.DefaultInventoryItem = defaultInventoryItem;
+        careAction.DefaultInputProduct = defaultInputProduct;
+        careAction.SeasonalStage = this;
         _careActions.Add(careAction);
         return Result.Success(careAction);
     }

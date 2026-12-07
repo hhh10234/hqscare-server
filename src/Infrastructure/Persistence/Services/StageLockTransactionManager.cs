@@ -35,17 +35,33 @@ internal sealed class StageLockTransactionManager(ApplicationDbContext context)
 {
     private readonly List<StageLockTransactionScope> _scopes = [];
 
-    public async Task<IStageLockTransactionScope> BeginStageLockAsync(Guid cropSeasonStageId, CancellationToken ct = default)
+    public Task<IStageLockTransactionScope> BeginStageLockAsync(Guid cropSeasonStageId, CancellationToken ct = default)
+        => BeginAsync(cropSeasonStageId, null, ct);
+
+    public Task<IStageLockTransactionScope> BeginStageAndSeasonLockAsync(Guid cropSeasonStageId, Guid cropSeasonId, CancellationToken ct)
+        => BeginAsync(cropSeasonStageId, cropSeasonId, ct);
+
+    public Task<IStageLockTransactionScope> BeginSeasonLockAsync(Guid cropSeasonId, CancellationToken ct)
+        => BeginAsync(null, cropSeasonId, ct);
+
+    private async Task<IStageLockTransactionScope> BeginAsync(Guid? cropSeasonStageId, Guid? cropSeasonId, CancellationToken ct)
     {
         var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         StageLockTransactionTracker.MarkActive(context, transaction.TransactionId);
 
         try
         {
-            // Parameterized UPDLOCK, HOLDLOCK on the target CropSeasonStages row (UC-050 / UC-052).
-            await context.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM CropSeasonStages WITH (UPDLOCK, HOLDLOCK) WHERE Id = {cropSeasonStageId}",
-                ct);
+            if (cropSeasonStageId is { } stageId)
+            {
+                await context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM CropSeasonStages WITH (UPDLOCK, HOLDLOCK) WHERE Id = {stageId}", ct);
+            }
+
+            if (cropSeasonId.HasValue)
+            {
+                await context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM CropSeasons WITH (UPDLOCK, HOLDLOCK) WHERE Id = {cropSeasonId.Value}", ct);
+            }
 
             var scope = new StageLockTransactionScope(context, transaction);
             _scopes.Add(scope);

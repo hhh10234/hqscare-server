@@ -1,4 +1,7 @@
+using HQSCare.Application.Features.HarvestRecords;
+using HQSCare.Application.Features.HarvestRecords.DTOs;
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
 
 namespace HQSCare.Application.UnitTests.Features.HarvestRecords;
@@ -49,4 +52,26 @@ public sealed class FakeHarvestRecordRepository : IHarvestRecordRepository
 
     public static void SetRowVersion(HarvestRecord record, byte[] rowVersion) =>
         typeof(HarvestRecord).GetProperty(nameof(HarvestRecord.RowVersion))!.SetValue(record, rowVersion);
+}
+
+internal sealed class FakePhiComplianceQueries : IPhiComplianceQueries
+{
+    public Task<PhiAssessmentDto> AssessAsync(
+        Guid cropSeasonId, Guid zoneId, Guid? harvestRecordId, Guid? deliveryLotId, DateOnly? harvestDate, CancellationToken ct) =>
+        Task.FromResult(new PhiAssessmentDto(PhiAssessmentStatus.InsufficientEvidence, [PhiReasonCode.IncompleteApplicationHistory],
+            harvestDate, null, [], false, false));
+
+    public Task<IReadOnlyDictionary<PhiAssessmentTarget, PhiAssessmentDto>> AssessBatchAsync(
+        IReadOnlyCollection<PhiAssessmentTarget> targets, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task<DateOnly?> GetVerifiedEarliestHarvestDateAsync(Guid cropSeasonId, Guid zoneId, CancellationToken ct) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<PhiVerifiedLabelBasisDto>> GetVerifiedLabelBasisAsync(
+        Guid cropSeasonId, Guid zoneId, Guid inputProductId, DateOnly useDate, CancellationToken ct) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<PhiScheduleApplicationContext>> GetVerifiedScheduleApplicationContextsAsync(
+        Guid cropSeasonId, Guid zoneId, Guid varietyId, Guid careActionId, Guid inputProductId, decimal plannedQuantity,
+        CancellationToken ct) => throw new NotSupportedException();
 }

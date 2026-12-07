@@ -103,8 +103,8 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], "Lít", "L");
             await db.Units.AddAsync(unit);
 
-            var item = InventoryItem.CreateReusableTool(orchardId, "Bình xịt điện", unit.Id).Value;
-            await db.InventoryItems.AddAsync(item);
+            var product = InputProduct.Create("Phân bón test", "Fertilizer", "Bao");
+            await db.InputProducts.AddAsync(product);
 
             await db.SaveChangesAsync();
 
@@ -117,9 +117,9 @@ public class Phase4CropSeasonPersistenceIntegrationTests
                 cycleIntervalDays: 7,
                 milestone: null,
                 instructions: "Tưới đều 30L/gốc",
-                defaultInventoryItemId: item.Id,
+                defaultInputProductId: product.Id,
                 defaultQuantity: 30m,
-                defaultInventoryItem: item).Value;
+                defaultInputProduct: product).Value;
 
             await db.VarietyLifecycles.AddAsync(lifecycle);
             await db.SaveChangesAsync();
@@ -142,7 +142,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
                 .FirstOrDefaultAsync(l => l.Id == lifecycleId);
 
             Assert.That(loadedLifecycle, Is.Not.Null);
-            Assert.That(loadedLifecycle!.MemberOrchardId, Is.EqualTo(orchardId));
+            Assert.That(loadedLifecycle!.Status, Is.EqualTo(ProtocolLifecycleStatus.Published));
             Assert.That(loadedLifecycle.VarietyId, Is.EqualTo(varietyId));
             Assert.That(loadedLifecycle.Version, Is.EqualTo(1));
             Assert.That(loadedLifecycle.IsCurrent, Is.True);
@@ -588,7 +588,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             unitId = unit.Id;
 
             var product = InputProduct.Create($"Phân NPK {Guid.NewGuid():N}"[..10], "Phân bón", "Bao 50kg");
-            await context.InputProducts.AddAsync(product);
+            await HistoricalMigrationDatabase.InsertInputProductAsync(context, product, ct);
             productId = product.Id;
 
             // Batch 2 Spatial: Zone (Polygon), PlantingRow (LineString), PlantPosition (Point), Plant
@@ -606,7 +606,11 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
             var expectedPoint = CreatePoint(106.15, 10.15);
             var pos = PlantPosition.Create(row.Id, 1, expectedPoint);
-            await context.PlantPositions.AddAsync(pos);
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO dbo.PlantPositions (Id, PlantingRowId, PositionCode, Coordinates)
+                VALUES ({pos.Id}, {pos.PlantingRowId}, {pos.PositionCode},
+                    geometry::STGeomFromText({pos.Coordinates.AsText()}, {pos.Coordinates.SRID}));
+                """, ct);
             posId = pos.Id;
 
             var plant = Plant.Create(pos.Id, variety.Id, _today.AddDays(-30), _today, "Cây trồng trước nâng cấp").Value;

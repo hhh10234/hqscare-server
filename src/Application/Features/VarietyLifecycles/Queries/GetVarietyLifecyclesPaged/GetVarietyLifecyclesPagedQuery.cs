@@ -5,6 +5,8 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.VarietyLifecycles.DTOs;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Constants;
+using HQSCare.Domain.Enums;
 using MediatR;
 
 namespace HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecyclesPaged;
@@ -12,7 +14,8 @@ namespace HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifec
 public sealed record GetVarietyLifecyclesPagedQuery(
     Guid? VarietyId,
     int PageNumber = 1,
-    int PageSize = 20) : IQuery<Result<PaginatedList<VarietyLifecycleSummaryDto>>>;
+    int PageSize = 20,
+    ProtocolLifecycleStatus? Status = null) : IQuery<Result<PaginatedList<VarietyLifecycleSummaryDto>>>;
 
 public sealed class GetVarietyLifecyclesPagedQueryValidator : AbstractValidator<GetVarietyLifecyclesPagedQuery>
 {
@@ -37,9 +40,12 @@ internal sealed class GetVarietyLifecyclesPagedQueryHandler(
         GetVarietyLifecyclesPagedQuery request,
         CancellationToken cancellationToken)
     {
+        var isCoopRep = currentUser.IsInRole(Roles.CooperativeRepresentative);
         var result = await queries.GetPagedSummaryAsync(
             currentUser.Id,
+            isCoopRep,
             request.VarietyId,
+            request.Status,
             request.PageNumber,
             request.PageSize,
             cancellationToken);

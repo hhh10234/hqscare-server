@@ -108,19 +108,17 @@ internal sealed class PlantPositionQueries(ApplicationDbContext context) : IPlan
                 p.Plants.Any()))
             .ToListAsync(ct);
 
-        // 5. Check if row has any plants
+        // 5. Check if row has any active plants (only Active plants block regeneration/reduction)
         var hasPlants = await context.Plants
             .AsNoTracking()
-            .AnyAsync(p => context.PlantPositions
-                .Where(pos => pos.PlantingRowId == rowId)
-                .Select(pos => pos.Id)
-                .Contains(p.PlantPositionId), ct);
+            .AnyAsync(p => p.LifecycleStatus == PlantLifecycleStatus.Active
+                && context.PlantPositions
+                    .Where(pos => pos.PlantingRowId == rowId)
+                    .Select(pos => pos.Id)
+                    .Contains(p.PlantPositionId), ct);
 
-        // 6. Check ChangeHistory for positions
-        var positionIds = positions.Select(p => p.Id).ToList();
-        var anyHistory = await context.ChangeHistories
-            .AsNoTracking()
-            .AnyAsync(ch => ch.EntityType == "PlantPosition" && positionIds.Contains(ch.EntityId), ct);
+        // 6. Historical audit entries do not block tail reduction
+        const bool anyHistory = false;
 
         // Commit transaction immediately upon detaching DTO snapshot
         await transaction.CommitAsync(ct);

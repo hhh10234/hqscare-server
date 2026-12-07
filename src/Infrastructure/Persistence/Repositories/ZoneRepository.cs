@@ -489,21 +489,12 @@ internal sealed class ZoneRepository(ApplicationDbContext context)
             query = query.Where(pl => EF.Functions.Collate(pl.Variety!.Name, _accentInsensitiveCollation).Contains(term));
         }
 
-        // Plants of one position (replacement history) list the current plant first, then the newest.
-        var rawPlants = await query
-            .OrderBy(pl => pl.PlantPosition!.PlantingRow!.Zone!.ZoneName)
-            .ThenBy(pl => pl.PlantPosition!.PlantingRow!.Zone!.Id)
-            .ThenBy(pl => pl.PlantPosition!.PlantingRow!.RowName)
-            .ThenBy(pl => pl.PlantPosition!.PlantingRowId)
-            .ThenBy(pl => pl.PlantPosition!.PositionCode)
-            .ThenBy(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active ? 0 : 1)
-            .ThenByDescending(pl => pl.PlantingDate)
-            .ThenBy(pl => pl.Id)
-            .Take(_maxSearchResultsPerType + 1)
+        // Keep geometry outside the ordered TOP so only shortlisted plants need coordinates.
+        var plantCandidates = query
             .Select(pl => new
             {
                 pl.Id,
-                pl.PlantPosition!.PlantingRow!.ZoneId,
+                ZoneId = pl.PlantPosition!.PlantingRow!.Zone!.Id,
                 ZoneName = pl.PlantPosition.PlantingRow.Zone!.ZoneName,
                 pl.PlantPosition.PlantingRowId,
                 pl.PlantPosition.PlantingRow.RowName,
@@ -514,26 +505,43 @@ internal sealed class ZoneRepository(ApplicationDbContext context)
                 pl.LifecycleStatus,
                 pl.PlantingDate,
                 pl.StatusEffectiveDate,
-                pl.PlantPosition.Coordinates
+                // Replacement history lists the active plant first, then the newest.
+                ActiveSortKey = pl.LifecycleStatus == PlantLifecycleStatus.Active ? 0 : 1
             })
+            .OrderBy(pl => pl.ZoneName)
+            .ThenBy(pl => pl.ZoneId)
+            .ThenBy(pl => pl.RowName)
+            .ThenBy(pl => pl.PlantingRowId)
+            .ThenBy(pl => pl.PositionCode)
+            .ThenBy(pl => pl.ActiveSortKey)
+            .ThenByDescending(pl => pl.PlantingDate)
+            .ThenBy(pl => pl.Id)
+            .Take(_maxSearchResultsPerType + 1);
+
+        var rawPlants = await (
+            from plant in plantCandidates
+            join position in context.PlantPositions.AsNoTracking() on plant.PlantPositionId equals position.Id
+            orderby plant.ZoneName, plant.ZoneId, plant.RowName, plant.PlantingRowId,
+                plant.PositionCode, plant.ActiveSortKey, plant.PlantingDate descending, plant.Id
+            select new { Plant = plant, position.Coordinates })
             .ToListAsync(ct);
 
         var items = rawPlants
             .Take(_maxSearchResultsPerType)
-            .Select(pl => new MapSearchPlantDto(
-                pl.Id,
-                pl.ZoneId,
-                pl.ZoneName,
-                pl.PlantingRowId,
-                pl.RowName,
-                pl.PlantPositionId,
-                pl.PositionCode,
-                pl.VarietyId,
-                pl.VarietyName,
-                pl.LifecycleStatus,
-                pl.PlantingDate,
-                pl.StatusEffectiveDate,
-                GeoJsonGeometryMapper.ToGeoJson(pl.Coordinates)))
+            .Select(result => new MapSearchPlantDto(
+                result.Plant.Id,
+                result.Plant.ZoneId,
+                result.Plant.ZoneName,
+                result.Plant.PlantingRowId,
+                result.Plant.RowName,
+                result.Plant.PlantPositionId,
+                result.Plant.PositionCode,
+                result.Plant.VarietyId,
+                result.Plant.VarietyName,
+                result.Plant.LifecycleStatus,
+                result.Plant.PlantingDate,
+                result.Plant.StatusEffectiveDate,
+                GeoJsonGeometryMapper.ToGeoJson(result.Coordinates)))
             .ToList();
 
         return (items, rawPlants.Count > _maxSearchResultsPerType);
@@ -690,31 +698,48 @@ internal sealed class ZoneRepository(ApplicationDbContext context)
             query = query.Where(p => p.Coordinates.Intersects(areaPolygon));
         }
 
-        var rawPositions = await query
-            .OrderBy(p => p.PlantingRow!.Zone!.ZoneName)
-            .ThenBy(p => p.PlantingRow!.Zone!.Id)
-            .ThenBy(p => p.PlantingRow!.RowName)
-            .ThenBy(p => p.PlantingRowId)
-            .ThenBy(p => p.PositionCode)
-            .ThenBy(p => p.Id)
-            .Take(_maxPositions + 1)
+        // Keep geometry out of the top-N sort. Only the selected keys need full position details.
+        var positionKeys = query
             .Select(p => new
             {
                 p.Id,
                 p.PlantingRowId,
                 p.PositionCode,
-                p.Coordinates,
-                CurrentPlant = p.Plants
-                    .Where(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active)
-                    .Select(pl => new
-                    {
-                        pl.Id,
-                        pl.VarietyId,
-                        VarietyName = pl.Variety!.Name,
-                        pl.LifecycleStatus,
-                        pl.PlantingDate
-                    })
-                    .FirstOrDefault()
+                ZoneName = p.PlantingRow!.Zone!.ZoneName,
+                ZoneId = p.PlantingRow!.Zone!.Id,
+                p.PlantingRow!.RowName
+            })
+            .OrderBy(p => p.ZoneName)
+            .ThenBy(p => p.ZoneId)
+            .ThenBy(p => p.RowName)
+            .ThenBy(p => p.PlantingRowId)
+            .ThenBy(p => p.PositionCode)
+            .ThenBy(p => p.Id)
+            .Take(_maxPositions + 1);
+
+        // The filtered unique index allows at most one active plant per position.
+        var activePlants = context.Plants
+            .AsNoTracking()
+            .Where(p => p.LifecycleStatus == PlantLifecycleStatus.Active);
+
+        var rawPositions = await (
+            from position in positionKeys
+            join details in context.PlantPositions.AsNoTracking() on position.Id equals details.Id
+            join activePlant in activePlants on position.Id equals activePlant.PlantPositionId into plants
+            from plant in plants.DefaultIfEmpty()
+            orderby position.ZoneName, position.ZoneId, position.RowName, position.PlantingRowId,
+                position.PositionCode, position.Id
+            select new
+            {
+                position.Id,
+                position.PlantingRowId,
+                position.PositionCode,
+                details.Coordinates,
+                PlantId = plant == null ? (Guid?)null : plant.Id,
+                PlantVarietyId = plant == null ? (Guid?)null : plant.VarietyId,
+                PlantVarietyName = plant == null || plant.Variety == null ? null : plant.Variety.Name,
+                PlantStatus = plant == null ? (PlantLifecycleStatus?)null : plant.LifecycleStatus,
+                PlantingDate = plant == null ? (DateOnly?)null : plant.PlantingDate
             })
             .ToListAsync(ct);
 
@@ -726,8 +751,8 @@ internal sealed class ZoneRepository(ApplicationDbContext context)
         var isTruncated = rawPositions.Count > _maxPositions;
         var visiblePositions = isTruncated ? rawPositions.Take(_maxPositions).ToList() : rawPositions;
         var activePlantIds = visiblePositions
-            .Where(p => p.CurrentPlant is not null)
-            .Select(p => p.CurrentPlant!.Id)
+            .Where(p => p.PlantId.HasValue)
+            .Select(p => p.PlantId.GetValueOrDefault())
             .ToHashSet();
 
         var careCounts = new Dictionary<Guid, int>();
@@ -773,16 +798,18 @@ internal sealed class ZoneRepository(ApplicationDbContext context)
                 var careAttentionCount = 0;
                 var unresolvedFindingCount = 0;
 
-                if (p.CurrentPlant is { } plant)
+                if (p is
+                    {
+                        PlantId: { } plantId,
+                        PlantVarietyId: { } varietyId,
+                        PlantVarietyName: { } varietyName,
+                        PlantStatus: { } status,
+                        PlantingDate: { } plantingDate
+                    })
                 {
-                    currentPlant = new MapPlantDto(
-                        plant.Id,
-                        plant.VarietyId,
-                        plant.VarietyName,
-                        plant.LifecycleStatus,
-                        plant.PlantingDate);
-                    careAttentionCount = careCounts.GetValueOrDefault(plant.Id);
-                    unresolvedFindingCount = findingCounts.GetValueOrDefault(plant.Id);
+                    currentPlant = new MapPlantDto(plantId, varietyId, varietyName, status, plantingDate);
+                    careAttentionCount = careCounts.GetValueOrDefault(plantId);
+                    unresolvedFindingCount = findingCounts.GetValueOrDefault(plantId);
                 }
 
                 return new MapPositionDto(

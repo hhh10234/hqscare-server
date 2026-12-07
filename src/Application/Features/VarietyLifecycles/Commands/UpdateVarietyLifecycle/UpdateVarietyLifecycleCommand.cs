@@ -1,6 +1,8 @@
 using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 using HQSCare.Application.Features.VarietyLifecycles.DTOs;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.VarietyLifecycles.Commands.UpdateVarietyLifecycle;
 
@@ -9,4 +11,14 @@ public sealed record UpdateVarietyLifecycleCommand(
     DateOnly? EffectiveDate,
     string? RowVersion,
     string? Reason,
-    List<CreateLifecycleStageInput>? Stages) : ICommand<Result<VarietyLifecycleDetailDto>>;
+    List<CreateLifecycleStageInput>? Stages,
+    string? ProtocolName = null,
+    string? StandardCode = null,
+    string? StandardVersion = null,
+    string? TechnicalReference = null,
+    ProtocolScopeType ScopeType = ProtocolScopeType.AllVarietyOrchards,
+    List<Guid>? DesignatedOrchardIds = null,
+    bool PublishImmediately = true,
+    string? ApproverTechnicalTitle = null,
+    string? ApproverCredentialRef = null,
+    string? ChangeSummary = null) : ICommand<Result<VarietyLifecycleDetailDto>>, IProtocolProductMutationCommand;

@@ -36,13 +36,9 @@ public class MergedContractRegressionTests
     [Test]
     public void OpenApiArtifact_ParsesAndRetainsMainAndFe01Endpoints()
     {
-        DirectoryInfo? root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "HQSCare.sln")))
-        {
-            root = root.Parent;
-        }
-        Assert.That(root, Is.Not.Null);
-        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!.FullName, "src", "Api", "openapi.json")));
+        var artifact = OpenApiErrorMappingIntegrityTests.ResolveOpenApiJsonPath();
+        Assert.That(artifact, Is.Not.Null, "The OpenAPI artifact must be available from the test output or source tree.");
+        using var document = JsonDocument.Parse(File.ReadAllText(artifact!));
         var paths = document.RootElement.GetProperty("paths");
         string[] expectedPaths =
         [

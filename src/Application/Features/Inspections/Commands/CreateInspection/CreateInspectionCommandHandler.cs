@@ -108,8 +108,12 @@ internal sealed class CreateInspectionCommandHandler(
                 request.PlannedCareActionId.Value,
                 cancellationToken);
 
-            var actionOrchardId = plannedCareAction?.SeasonalStage?.LifecycleStage?.VarietyLifecycle?.MemberOrchardId;
-            if (plannedCareAction is null || actionOrchardId != orchard.Id)
+            var lifecycle = plannedCareAction?.SeasonalStage?.LifecycleStage?.VarietyLifecycle;
+            var isAccessibleForOrchard = lifecycle is not null
+                && lifecycle.Status == ProtocolLifecycleStatus.Published
+                && (lifecycle.ScopeType == ProtocolScopeType.AllVarietyOrchards
+                    || lifecycle.Adoptions.Any(a => a.MemberOrchardId == orchard.Id));
+            if (plannedCareAction is null || !isAccessibleForOrchard)
             {
                 return Result.Failure<InspectionDetailDto>(
                     CareActionErrors.NotFound(request.PlannedCareActionId.Value));

@@ -87,7 +87,7 @@ public sealed class PlantingRowCodeDropTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public async Task Delete_WhenRowHasPositionsOrAssociatedHistory_DoesNotStageRemovalOrAudit(bool hasPositions)
+    public async Task Delete_WhenRowHasPositionsOrAssociatedHistory_BehavesAsHybridDelete(bool hasPositions)
     {
         var data = CreateOrchard();
         var row = SeedRow(data);
@@ -101,19 +101,36 @@ public sealed class PlantingRowCodeDropTests
             data.Rows.HasHistoryResponse = true;
         }
 
-        var expectedError = hasPositions ? PlantingRowErrors.CannotDeleteWithPositions : PlantingRowErrors.CannotDeleteWithHistory;
         var handler = TestHandlerFactory.Create<DeletePlantingRowCommandHandler>(data.CreateServices());
         var command = new DeletePlantingRowCommand(data.Orchard.Id, data.Zone.Id, row.Id, Convert.ToBase64String(RowVersion));
 
         var result = await handler.Handle(command, CancellationToken.None);
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.Multiple(() =>
+        if (hasPositions)
         {
-            Assert.That(result.Error, Is.EqualTo(expectedError));
-            Assert.That(data.Rows.PlantingRows.Single(), Is.SameAs(row));
-            Assert.That(data.History.Histories, Is.Empty);
-        });
+            Assert.That(result.IsFailure, Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Error, Is.EqualTo(PlantingRowErrors.CannotDeleteWithPositions));
+                Assert.That(row.IsDeleted, Is.False);
+                Assert.That(data.Rows.PlantingRows.Single(), Is.SameAs(row));
+                Assert.That(data.History.Histories, Is.Empty);
+            });
+        }
+        else
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            var audit = data.History.Histories.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(row.IsDeleted, Is.True);
+                Assert.That(row.DeletedAt, Is.Not.Null);
+                Assert.That(row.RowName, Is.EqualTo(PlantingRow.BuildArchivedRowName(RowName, row.Id)));
+                Assert.That(data.Rows.PlantingRows.Single(), Is.SameAs(row));
+                Assert.That(audit.NewValues, Is.Null);
+            });
+            AssertAudit(audit, row, data.ActorId, "Delete", audit.OldValues);
+        }
     }
 
     private static void AssertAudit(ChangeHistory audit, PlantingRow row, Guid actorId, string action, string? values)
@@ -166,6 +183,7 @@ public sealed class PlantingRowCodeDropTests
     private sealed record OrchardData(Guid ActorId, MemberOrchard Orchard, Zone Zone)
     {
         public FakePlantingRowRepository Rows { get; } = new();
+        public FakePlantPositionRepository Positions { get; } = new();
         public FakeChangeHistoryRepository History { get; } = new();
 
         public TestServiceProvider CreateServices()
@@ -180,6 +198,7 @@ public sealed class PlantingRowCodeDropTests
                 .Register<IMemberOrchardRepository>(orchards)
                 .Register<IZoneRepository>(zones)
                 .Register<IPlantingRowRepository>(Rows)
+                .Register<IPlantPositionRepository>(Positions)
                 .Register<IChangeHistoryRepository>(History)
                 .Register<ICurrentUser>(new FakeCurrentUser(ActorId))
                 .Register(TimeProvider.System);

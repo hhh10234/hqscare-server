@@ -142,7 +142,8 @@ public class CorrectHarvestRecordCommandHandlerTests
             _historyRepository,
             currentUser ?? _currentUser,
             _clientIpProvider,
-            _clock);
+            _clock,
+            new FakePhiComplianceQueries());
 
     private CorrectHarvestRecordCommand ValidCommand() =>
         new(

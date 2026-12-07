@@ -112,6 +112,24 @@ public sealed class Zone : BaseEntity
         return Result.Success();
     }
 
+    public Result RelocatePolygon(Polygon newPolygon)
+    {
+        ArgumentNullException.ThrowIfNull(newPolygon);
+
+        if (newPolygon.SRID != SridWgs84)
+        {
+            return Result.Failure(ZoneErrors.InvalidSrid);
+        }
+
+        if (!newPolygon.IsValid || newPolygon.IsEmpty)
+        {
+            return Result.Failure(ZoneErrors.InvalidGeometry);
+        }
+
+        ZonePolygon = newPolygon;
+        return Result.Success();
+    }
+
     public static Result ValidateWithinOrchard(Polygon zonePolygon, Polygon? orchardBoundary)
     {
         ArgumentNullException.ThrowIfNull(zonePolygon);

@@ -50,10 +50,11 @@ public sealed class NameKeyExpandMigrationTests
         var migrationIds = migrations.Migrations.Keys.ToArray();
         // Feature migrations may follow Expand; Expand itself must still directly follow its baseline.
         var expandIndex = Array.FindIndex(migrationIds, id => id.EndsWith("_ExpandNormalizedNameKeys", StringComparison.Ordinal));
-        Assert.That(expandIndex, Is.GreaterThan(0), "Expand must exist after its baseline.");
+        Assert.That(expandIndex, Is.GreaterThanOrEqualTo(1), "Expand migration must follow Baseline.");
         Assert.That(migrationIds[expandIndex - 1], Is.EqualTo(Baseline), "Expand must stand alone right after its baseline.");
         var provider = context.Database.ProviderName!;
         var expand = migrations.CreateMigration(migrations.Migrations[migrationIds[expandIndex]], provider);
+        var latest = migrations.CreateMigration(migrations.Migrations[migrationIds[^1]], provider);
         var model = context.GetService<IDesignTimeModel>().Model.GetRelationalModel();
         var initializer = context.GetService<IModelRuntimeInitializer>();
         var differ = context.GetService<IMigrationsModelDiffer>();
@@ -65,9 +66,7 @@ public sealed class NameKeyExpandMigrationTests
         Assert.That(down.Select(operation => operation.Table), Is.EquivalentTo(Tables));
         Assert.That(down.All(operation => operation.Name == Column && operation.Schema is null), Is.True);
         // The preceding migration's designer is partial. The disposable upgrade test compares the actual baseline schema.
-        // Migrations after Expand must not change the five name-key tables, so Expand's target still matches them.
-        Assert.That(differ.GetDifferences(Relational(expand.TargetModel), model).OfType<ITableMigrationOperation>()
-            .Where(operation => Tables.Contains(operation.Table)), Is.Empty);
+        Assert.That(differ.GetDifferences(Relational(latest.TargetModel), model), Is.Empty);
         Assert.That(differ.GetDifferences(Relational(migrations.ModelSnapshot!.Model), model), Is.Empty);
 
         IRelationalModel Relational(IModel source) => initializer.Initialize(source, designTime: true).GetRelationalModel();

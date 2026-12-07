@@ -136,7 +136,7 @@ public sealed class OperationalExpense : BaseEntity
                 return Result.Failure<OperationalExpense>(OperationalExpenseErrors.CropSeasonMismatch);
             }
 
-            var seasonOrchardId = relatedCropSeason.Zone?.MemberOrchardId ?? relatedCropSeason.BaselineLifecycle?.MemberOrchardId;
+            var seasonOrchardId = relatedCropSeason.Zone?.MemberOrchardId;
             if (!seasonOrchardId.HasValue)
             {
                 return Result.Failure<OperationalExpense>(OperationalExpenseErrors.CropSeasonOrchardUnverifiable);

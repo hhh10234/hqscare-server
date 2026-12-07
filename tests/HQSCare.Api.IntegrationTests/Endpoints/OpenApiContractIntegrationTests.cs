@@ -219,6 +219,7 @@ public class OpenApiContractIntegrationTests
         ["get /api/care-tasks"] = "CareTasks_GetPaged",
         ["get /api/care-tasks/{id}"] = "CareTasks_GetById",
         ["post /api/care-tasks"] = "CareTasks_CreateRoutine",
+        ["put /api/care-tasks/{id}/schedule"] = "CareTasks_Schedule",
         ["put /api/care-tasks/{id}/details"] = "CareTasks_UpdateDetails",
         ["patch /api/care-tasks/{id}/notes"] = "CareTasks_UpdateNotes",
         ["patch /api/care-tasks/{id}/reschedule"] = "CareTasks_Reschedule",
@@ -274,7 +275,28 @@ public class OpenApiContractIntegrationTests
         ["post /api/units/by-name"] = "Units_CreateByName",
         ["get /api/units/name-options"] = "Units_GetNameOptions",
         ["post /api/varieties/by-name"] = "Varieties_CreateByName",
-        ["get /api/varieties/name-options"] = "Varieties_GetNameOptions"
+        ["get /api/varieties/name-options"] = "Varieties_GetNameOptions",
+        ["post /api/orchards/{orchardId}/relocate"] = "Orchards_RelocateOrchard",
+        ["post /api/orchards/{orchardId}/versions"] = "Orchards_CreateLayoutVersion",
+        ["get /api/orchards/{orchardId}/versions"] = "Orchards_GetLayoutVersions",
+        ["get /api/orchards/{orchardId}/versions/{versionId}"] = "Orchards_GetLayoutVersionById",
+        ["patch /api/orchards/{orchardId}/versions/{versionId}"] = "Orchards_UpdateLayoutVersion",
+        ["delete /api/orchards/{orchardId}/versions/{versionId}"] = "Orchards_DeleteLayoutVersion",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/auto-generate/preview"] = "PlantingRows_PreviewAutoGenerateLayout",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/auto-generate"] = "PlantingRows_AutoGenerateLayout",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/copy-from-version"] = "PlantingRows_CopyLayoutFromVersion",
+        ["delete /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_ClearRowPositions",
+        ["delete /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}"] = "PlantPositions_DeletePosition",
+        ["post /api/variety-lifecycles/{id}/acknowledge-adoption"] = "VarietyLifecycles_AcknowledgeAdoption",
+        ["get /api/variety-lifecycles/exceptions"] = "VarietyLifecycles_GetExceptions",
+        ["post /api/variety-lifecycles/exceptions/{adjustmentId}/review"] = "VarietyLifecycles_ReviewException",
+        ["get /api/reports/protocol-compliance"] = "Reports_GetProtocolCompliance",
+        ["get /api/reports/protocol-compliance/orchards/{orchardId}"] = "Reports_GetOrchardProtocolComplianceDetail",
+        ["get /api/crop-seasons/{cropSeasonId}/phi-evidence"] = "PhiEvidence_GetList",
+        ["post /api/crop-seasons/{cropSeasonId}/phi-evidence"] = "PhiEvidence_Submit",
+        ["get /api/crop-seasons/{cropSeasonId}/phi-evidence/{evidenceId}"] = "PhiEvidence_GetById",
+        ["put /api/crop-seasons/{cropSeasonId}/phi-evidence/{evidenceId}"] = "PhiEvidence_Correct",
+        ["post /api/crop-seasons/{cropSeasonId}/phi-evidence/{evidenceId}/reviews"] = "PhiEvidence_Review"
     };
 
     private CustomWebApplicationFactory _factory = null!;

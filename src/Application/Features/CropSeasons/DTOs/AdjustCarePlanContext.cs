@@ -13,6 +13,7 @@ public sealed record AdjustCarePlanContext
     public bool HasDuplicateForEffectiveDate { get; init; }
     public bool HasBlockingFailedPredecessor { get; init; }
     public bool HasAppliedAtOrAfterEffectiveDate { get; init; }
+    public bool HasPendingExceptionReview { get; init; }
     public int OlderPendingCount { get; init; }
     public DateTimeOffset? LatestVerifiedAtUtc { get; init; }
     public string? ObservedOriginalRule { get; init; }

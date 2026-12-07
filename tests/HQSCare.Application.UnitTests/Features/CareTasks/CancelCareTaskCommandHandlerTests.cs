@@ -68,6 +68,7 @@ public class CancelCareTaskCommandHandlerTests
         var baseline = VarietyLifecycle.Create(_orchard.Id, varietyId, _today, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
+        Assert.That(sStage.AddCareAction("Irrigation", CareActionRecurrence.Recurring, 7, null).IsSuccess, Is.True);
 
         var seasonResult = CropSeason.Create(
             _zone.Id,
@@ -80,8 +81,15 @@ public class CancelCareTaskCommandHandlerTests
             baselineLifecycle: baseline,
             zone: _zone);
         _season = seasonResult.Value;
-        _stage = _season.AddStage(sStage.Id, 10, "Giai đoạn 1", _today.AddDays(30)).Value;
+        Assert.That(_season.ApplyCarePlan(baseline, _today).IsSuccess, Is.True);
+        _season.ActivateInitialStage();
+        _stage = _season.Stages.Single();
 
+        _task = AddTask();
+    }
+
+    private CareTask AddTask(ExpectedCare? expectedCare = null)
+    {
         var taskResult = CareTask.CreateRoutine(
             _orchard.Id,
             _season.Id,
@@ -91,13 +99,19 @@ public class CancelCareTaskCommandHandlerTests
             executionMethod: CareTaskExecutionMethod.Personal,
             cropSeason: _season,
             cropSeasonStage: _stage,
+            expectedCareId: expectedCare?.Id,
+            expectedCare: expectedCare,
             targetZoneId: _zone.Id,
             targetZone: _zone,
             workInstructions: "Initial instructions",
             notes: "Initial notes");
-        _task = taskResult.Value;
-        FakeCareTaskRepository.SetRowVersion(_task, InitialRowVersion);
-        _careTaskRepo.Tasks.Add(_task);
+        Assert.That(taskResult.IsSuccess, Is.True);
+        var task = taskResult.Value;
+        // The in-memory repository stores the tracked aggregate that the SQL cancellation query loads.
+        typeof(CareTask).GetProperty(nameof(CareTask.ExpectedCare))!.SetValue(task, expectedCare);
+        FakeCareTaskRepository.SetRowVersion(task, InitialRowVersion);
+        _careTaskRepo.Tasks.Add(task);
+        return task;
     }
 
     private CancelCareTaskCommandHandler CreateHandler() =>
@@ -150,6 +164,36 @@ public class CancelCareTaskCommandHandlerTests
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo(CareTaskErrors.InvalidStatusTransition.Code));
+    }
+
+    [TestCase(null, ExpectedCareComplianceStatus.Planned)]
+    [TestCase(CareTaskStatus.Cancelled, ExpectedCareComplianceStatus.Planned)]
+    [TestCase(CareTaskStatus.Scheduled, ExpectedCareComplianceStatus.TaskScheduled)]
+    public async Task WhenCancellingLinkedTask_ShouldUpdateExpectedCareBasedOnOtherTasks(
+        CareTaskStatus? otherTaskStatus,
+        ExpectedCareComplianceStatus expectedStatus)
+    {
+        var expectedCare = _stage.ExpectedCares.Single();
+        expectedCare.MarkTaskScheduled();
+        var task = AddTask(expectedCare);
+        if (otherTaskStatus.HasValue)
+        {
+            var otherTask = AddTask(expectedCare);
+            if (otherTaskStatus == CareTaskStatus.Cancelled)
+            {
+                Assert.That(otherTask.Cancel("Obsolete task", _now).IsSuccess, Is.True);
+            }
+        }
+
+        var command = new CancelCareTaskCommand(task.Id, "Cancel routine care", InitialRowVersionBase64);
+        var result = await CreateHandler().Handle(command, TestContext.CurrentContext.CancellationToken);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Cancelled));
+            Assert.That(expectedCare.ComplianceStatus, Is.EqualTo(expectedStatus));
+        });
     }
 
     [Test]

@@ -1,5 +1,7 @@
+using HQSCare.Application.Features.Orchards.Commands.ClearRowPlantPositions;
 using HQSCare.Application.Features.Orchards.Commands.ConfigurePlantPositions;
 using HQSCare.Application.Features.Orchards.Commands.CorrectPlantPositionCoordinates;
+using HQSCare.Application.Features.Orchards.Commands.DeletePlantPosition;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantPositions;
 using HQSCare.Application.Features.Orchards.Queries.PreviewPlantPositions;
@@ -114,6 +116,45 @@ public sealed class PlantPositionsController : ApiControllerBase
     {
         var query = new GetPlantPositionsQuery(orchardId, zoneId, rowId);
         var result = await Sender.Send(query, ct);
+        return HandleResult(result);
+    }
+
+    [HttpDelete("{positionId:guid}", Name = "PlantPositions_DeletePosition")]
+    [ProducesResponseType(typeof(DeletePlantPositionResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeletePositionAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid zoneId,
+        [FromRoute] Guid rowId,
+        [FromRoute] Guid positionId,
+        [FromQuery] string rowVersion,
+        CancellationToken ct)
+    {
+        var command = new DeletePlantPositionCommand(orchardId, zoneId, rowId, positionId, rowVersion);
+        var result = await Sender.Send(command, ct);
+        return HandleResult(result);
+    }
+
+    [HttpDelete(Name = "PlantPositions_ClearRowPositions")]
+    [ProducesResponseType(typeof(ClearRowPositionsResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ClearRowPositionsAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid zoneId,
+        [FromRoute] Guid rowId,
+        [FromQuery] string rowVersion,
+        CancellationToken ct)
+    {
+        var command = new ClearRowPlantPositionsCommand(orchardId, zoneId, rowId, rowVersion);
+        var result = await Sender.Send(command, ct);
         return HandleResult(result);
     }
 }

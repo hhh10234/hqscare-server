@@ -23,7 +23,8 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         pp.PlantingRow!.RowName,
         pp.PlantingRow.ZoneId,
         pp.PlantingRow.Zone!.ZoneName,
-        pp.Coordinates);
+        pp.Coordinates,
+        pp.IsDeleted);
 
     // Write-side (IPlantRepository)
     public async Task<Plant?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -73,6 +74,16 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
                 .Where(pos => pos.PlantingRowId == rowId)
                 .Select(pos => pos.Id)
                 .Contains(p.PlantPositionId), ct);
+    }
+
+    public async Task<bool> HasActivePlantsOnRowAsync(Guid rowId, CancellationToken ct = default)
+    {
+        return await context.Plants
+            .AnyAsync(p => p.LifecycleStatus == PlantLifecycleStatus.Active
+                && context.PlantPositions
+                    .Where(pos => pos.PlantingRowId == rowId)
+                    .Select(pos => pos.Id)
+                    .Contains(p.PlantPositionId), ct);
     }
 
     public async Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
@@ -148,7 +159,7 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .OrderBy(t => t.ExecutionDate)
             .ThenBy(t => t.Id)
             .Take(_maxOpenTasks)
-            .Select(t => new PlantOpenTaskDto(t.Id, t.TaskType, t.TargetScope, t.Status, t.ExecutionDate))
+            .Select(t => new PlantOpenTaskDto(t.Id, t.TaskType, t.TargetScope!.Value, t.Status, t.ExecutionDate!.Value))
             .ToListAsync(ct);
 
         return new PlantOpenTasksSnapshotDto(row.OpenTaskCount, row.Version, tasks);
@@ -220,6 +231,7 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
     public async Task<PlantPositionHistoryDto?> GetPositionHistoryAsync(Guid ownerId, Guid positionId, CancellationToken ct = default)
     {
         var location = await context.PlantPositions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(pp => pp.Id == positionId && pp.PlantingRow!.Zone!.MemberOrchard!.OwnerId == ownerId)
             .Select(_toLocationRow)
@@ -231,7 +243,7 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         }
 
         var (plants, plantCount) = await GetPositionPlantsAsync(location.PositionId, ct);
-        return new PlantPositionHistoryDto(ToLocationDto(location), plants, plantCount);
+        return new PlantPositionHistoryDto(ToLocationDto(location), plants, plantCount, location.IsDeleted);
     }
 
     private static PlantLocationDto ToLocationDto(PositionLocationRow row) => new(
@@ -316,9 +328,9 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .Select(t => new PlantTaskHistoryItemDto(
                 t.Id,
                 t.TaskType,
-                t.TargetScope,
+                t.TargetScope!.Value,
                 t.Status,
-                t.ExecutionDate,
+                t.ExecutionDate!.Value,
                 t.CompletedAt,
                 t.VerifiedAt,
                 t.ExpectedCare != null ? t.ExpectedCare.CareAction!.CareType : null,
@@ -331,7 +343,8 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         string RowName,
         Guid ZoneId,
         string ZoneName,
-        Point Coordinates);
+        Point Coordinates,
+        bool IsDeleted);
 
     public async Task<long> GetCandidatePositionCountByRowIdAsync(
         Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default)

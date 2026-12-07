@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Messaging;
+using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.InputProducts.Commands.UpdateInputProduct;
 
@@ -10,4 +11,9 @@ public sealed record UpdateInputProductCommand(
     string? Brand,
     string? Manufacturer,
     string? ActiveIngredient,
-    byte[] RowVersion) : ICommand;
+    byte[] RowVersion,
+    string? RegistrationCode = null,
+    VietGapPermittedStatus VietGapPermittedStatus = VietGapPermittedStatus.Permitted,
+    int PreHarvestIntervalDays = 0,
+    int ReEntryIntervalHours = 0,
+    string? UsageRestrictionNote = null) : ICommand;

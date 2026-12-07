@@ -7,7 +7,16 @@ public sealed record CooperativeCoordinationDashboardDto(
     BoundedIndicatorSectionDto<CooperativeContractSummaryDto> OutputContracts,
     BoundedIndicatorSectionDto<CooperativeSupplementaryRequestSummaryDto> OpenSupplementaryRequests,
     BoundedIndicatorSectionDto<PublishedSeasonSummaryDto> PublishedSummaries,
-    BoundedIndicatorSectionDto<UnpublishedOrchardSummaryDto> UnpublishedOrchards);
+    BoundedIndicatorSectionDto<UnpublishedOrchardSummaryDto> UnpublishedOrchards,
+    ProtocolGovernanceSummaryDto? ProtocolGovernance = null);
+
+public sealed record ProtocolGovernanceSummaryDto(
+    int PublishedProtocolsCount,
+    int PendingAdoptionAcknowledgmentsCount,
+    int UpcomingMandatoryCareCount,
+    int OverdueMandatoryCareCount,
+    int PendingProtocolExceptionsCount,
+    int ActivePhiWarningsCount);
 
 public sealed record CooperativeCampaignItemDemandSummaryDto(
     Guid CampaignItemId,

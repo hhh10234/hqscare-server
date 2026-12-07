@@ -2,12 +2,14 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
+using HQSCare.Domain.Services;
 using MediatR;
 
 namespace HQSCare.Application.Features.CropSeasons.Commands.AdjustCarePlan;
@@ -17,7 +19,11 @@ internal sealed class AdjustCarePlanCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IClientIpProvider clientIpProvider)
+    IClientIpProvider clientIpProvider,
+    IUserRepository? userRepository = null,
+    INotificationRepository? notificationRepository = null,
+    PhiScheduleEvidence? phiEvidence = null,
+    IPhiDecisionAudit? phiAudit = null)
     : IRequestHandler<AdjustCarePlanCommand, Result<AdjustCarePlanResponseDto>>
 {
     private static readonly TimeZoneInfo _vietnamTimeZone = TimeZoneInfo.FindSystemTimeZoneById(VietnamTime.TimeZoneId);
@@ -159,10 +165,20 @@ internal sealed class AdjustCarePlanCommandHandler(
             }
         }
 
+        if (context.HasPendingExceptionReview ||
+            season.CarePlan.Adjustments.Any(a =>
+                a.CareActionId == request.CareActionId &&
+                a.TargetCropSeasonStageId == activeStage.Id &&
+                a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview))
+        {
+            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.PendingExceptionAlreadyExists);
+        }
+
         if (context.HasDuplicateForEffectiveDate ||
             season.CarePlan.Adjustments.Any(a =>
                 a.CareActionId == request.CareActionId &&
                 a.TargetCropSeasonStageId == activeStage.Id &&
+                a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
                 a.EffectiveDate == effectiveDate))
         {
             return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.AdjustmentAlreadyExistsForDate);
@@ -172,6 +188,7 @@ internal sealed class AdjustCarePlanCommandHandler(
             season.CarePlan.Adjustments.Any(a =>
                 a.CareActionId == request.CareActionId &&
                 a.TargetCropSeasonStageId == activeStage.Id &&
+                a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
                 a.Status == CarePlanAdjustmentStatus.Applied &&
                 a.EffectiveDate >= effectiveDate))
         {
@@ -182,6 +199,7 @@ internal sealed class AdjustCarePlanCommandHandler(
             season.CarePlan.Adjustments.Any(a =>
                 a.CareActionId == request.CareActionId &&
                 a.TargetCropSeasonStageId == activeStage.Id &&
+                a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
                 a.Status == CarePlanAdjustmentStatus.Failed &&
                 a.EffectiveDate <= effectiveDate))
         {
@@ -210,6 +228,16 @@ internal sealed class AdjustCarePlanCommandHandler(
             .Select(a => a.Id)
             .ToHashSet();
 
+        PhiScheduleBasis? phiBasis = null;
+        if (phiEvidence is not null && PhiScheduleRules.RequiresReview(careAction))
+        {
+            var proposedDates = season.CarePlan.Adjustments
+                .Where(a => effectiveDate <= todayVn && pendingIdsBefore.Contains(a.Id))
+                .Select(a => PhiScheduleRules.ProposedDate(activeStage, expectedCare, a.NewCycleIntervalDays, a.NewOneTimeDate, latestVerifiedDateVn))
+                .Append(PhiScheduleRules.ProposedDate(activeStage, expectedCare, request.NewCycleIntervalDays, request.NewOneTimeDate, latestVerifiedDateVn));
+            phiBasis = await phiEvidence.ReadAsync(season, careAction, proposedDates, cancellationToken);
+        }
+
         var adjustResult = season.AdjustCarePlan(
             request.CareActionId,
             originalRule,
@@ -222,10 +250,20 @@ internal sealed class AdjustCarePlanCommandHandler(
             request.NewOneTimeDate,
             latestVerifiedDateVn,
             activeStage.Id,
-            season.BaselineLifecycle);
+            season.BaselineLifecycle,
+            phiBasis);
 
         if (adjustResult.IsFailure)
         {
+            if (phiAudit is not null && PhiScheduleRules.IsDenial(adjustResult.Error))
+            {
+                await phiAudit.RecordDenialAsync(ChangeHistory.Create(
+                    entityType: nameof(CropSeason), entityId: season.Id, action: "Update", changedFields: "PhiDecision",
+                    oldValues: null,
+                    newValues: JsonSerializer.Serialize(new { request.CareActionId, effectiveDate, request.NewCycleIntervalDays, request.NewOneTimeDate, errorCode = adjustResult.Error.Code }),
+                    reason: adjustResult.Error.Code, changedBy: currentUser.Id, actorType: ActorType.User, changedAt: nowUtc,
+                    clientIp: clientIpProvider.ClientIp), cancellationToken);
+            }
             return Result.Failure<AdjustCarePlanResponseDto>(adjustResult.Error);
         }
 
@@ -279,12 +317,37 @@ internal sealed class AdjustCarePlanCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
+        if (adjustment.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview
+            && userRepository is not null
+            && notificationRepository is not null)
+        {
+            var repUserIds = await userRepository.GetActiveCooperativeRepresentativeIdsAsync(cancellationToken);
+            if (repUserIds.Count > 0)
+            {
+                var content = $"Orchard '{season.Zone.MemberOrchard.OrchardName}' requested a VietGAP protocol exception for mandatory care '{careAction.CareType}' in season '{season.SeasonName}'.";
+                var notifications = repUserIds
+                    .Distinct()
+                    .Select(repId => Notification.Create(
+                        repId,
+                        "ProtocolExceptionRequested",
+                        content,
+                        nowUtc,
+                        referenceRecordType: RecordTypeWhitelist.CropSeason,
+                        referenceRecordId: season.Id,
+                        deduplicationKey: $"protocol-exception-req:{adjustment.Id}:{repId}"))
+                    .ToList();
+
+                await notificationRepository.AddRangeAsync(notifications, cancellationToken);
+            }
+        }
+
         return Result.Success(new AdjustCarePlanResponseDto(() => RowVersionHelper.ToBase64(season.RowVersion))
         {
             AdjustmentId = adjustment.Id,
             CropSeasonId = season.Id,
             CareActionId = adjustment.CareActionId,
             TargetStageId = adjustment.TargetCropSeasonStageId,
+            BaselineRuleSnapshot = adjustment.BaselineRuleSnapshot,
             OriginalRule = adjustment.OriginalRule,
             AdjustedRule = adjustment.AdjustedRule,
             Reason = adjustment.Reason,
@@ -292,6 +355,9 @@ internal sealed class AdjustCarePlanCommandHandler(
             NewCycleIntervalDays = adjustment.NewCycleIntervalDays,
             NewOneTimeDate = adjustment.NewOneTimeDate,
             Status = adjustment.Status.ToString(),
+            DeviationClassification = adjustment.DeviationClassification,
+            ApprovalStatus = adjustment.ApprovalStatus,
+            PhiDecision = PhiDecisionDto.From(Error.None, adjustment.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview),
             AppliedAt = adjustment.AppliedAt,
             AppliedExpectedDate = adjustment.AppliedExpectedDate,
             AnchorVerifiedDate = adjustment.AnchorVerifiedDate

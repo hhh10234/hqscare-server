@@ -20,6 +20,7 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -372,15 +373,30 @@ public sealed class CropSeasonsControllerTests
     }
 
     [Test]
-    public async Task Create_OwnedCrossOrchardMismatch_Returns400CrossOrchardExpense()
+    public async Task Create_DraftCooperativeProtocol_Returns409AndWritesNothing()
     {
-        // SQL Server schema constraint IX_MemberOrchards_OwnerId strictly enforces a single orchard per owner (filtered unique index).
-        // Therefore, multiple orchards owned by the same user cannot coexist in SQL Server integration tests.
-        // This handler branch (zone/baseline belonging to another orchard of the same owner) is verified with repository doubles
-        // in CreateCropSeasonCommandHandlerTests.Handle_ZoneBelongsToDifferentOrchardOfSameOwner_Returns400CrossOrchardExpense
-        // and CreateCropSeasonCommandHandlerTests.Handle_BaselineLifecycleBelongsToDifferentOrchardOfSameOwner_Returns400CrossOrchardExpense.
-        Assert.Ignore("Database schema enforces unique IX_MemberOrchards_OwnerId per owner; multiple owned orchards cannot coexist in SQL Server integration tests. Branch verified in CreateCropSeasonCommandHandlerTests.");
-        await Task.CompletedTask;
+        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var env = await SeedEnvironmentAsync(userId, draftProtocol: true);
+        var command = new CreateCropSeasonCommand(
+            MemberOrchardId: env.OrchardId,
+            ZoneId: env.ZoneId,
+            VarietyId: env.VarietyId,
+            CurrentLifecycleStageId: env.StageId,
+            BaselineLifecycleId: env.LifecycleId,
+            InitialSeasonalStageId: env.SeasonalStageId,
+            StartDate: new DateOnly(2026, 11, 15),
+            SeasonName: "Season with draft protocol",
+            EndDate: null);
+
+        using var response = await _client.PostAsJsonAsync("/api/crop-seasons", command);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo(CropSeasonErrors.ProtocolNotPublishedCode));
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.CropSeasons.AnyAsync(season => season.ZoneId == env.ZoneId), Is.False);
     }
 
     [Test]
@@ -463,7 +479,7 @@ public sealed class CropSeasonsControllerTests
     }
 
     [Test]
-    public async Task Create_PinnedBaselineVersionStability_WhenNewerLifecycleVersionExists()
+    public async Task ApplyCarePlan_NewerProtocolVersionScheduled_UsesPinnedPublishedVersion()
     {
         var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -486,12 +502,24 @@ public sealed class CropSeasonsControllerTests
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
 
-        // 2. Later, a newer Lifecycle Version 2 is created for the same variety via version transition
+        // Keep V1 published and current until the scheduled version takes effect.
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var v1 = await db.VarietyLifecycles.FindAsync(env.LifecycleId);
-            var lifecycleV2 = v1!.CreateNextVersion(new DateOnly(2026, 6, 1)).Value;
+            var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+            var today = timeProvider.GetVietnamToday();
+            var lifecycleV2 = v1!.CreateNextPublishedVersion(
+                v1.ProtocolName,
+                today.AddDays(1),
+                today,
+                userId,
+                "Cooperative Representative",
+                "Agronomist",
+                "CERT-V2",
+                timeProvider.GetUtcNow(),
+                "V2 update").Value;
+            Assert.That(lifecycleV2.IsCurrent, Is.False);
             var stageV2 = lifecycleV2.AddLifecycleStage(1, "Kiến thiết V2", "Giai đoạn mới").Value;
             stageV2.AddSeasonalStage(1, "Mùa V2");
             db.VarietyLifecycles.Add(lifecycleV2);
@@ -805,12 +833,7 @@ public sealed class CropSeasonsControllerTests
         db.Entry(season).Property(x => x.SeasonName).IsModified = true;
         db.Entry(season).Property(x => x.RowVersion).OriginalValue = season.RowVersion;
 
-        var dummyPlan = (SeasonalCarePlan)Activator.CreateInstance(
-            typeof(SeasonalCarePlan),
-            BindingFlags.NonPublic | BindingFlags.Instance,
-            null,
-            [Guid.NewGuid(), season.Id, 1, new DateOnly(2026, 11, 15)],
-            null)!;
+        var dummyPlan = CreateSeasonalCarePlanFixture(season.Id, env.LifecycleId);
         db.Set<SeasonalCarePlan>().Add(dummyPlan);
 
         var stage1 = (CropSeasonStage)Activator.CreateInstance(
@@ -923,16 +946,11 @@ public sealed class CropSeasonsControllerTests
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
 
-        var seededPlanId = Guid.NewGuid();
+        var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
+        var seededPlanId = seededPlan.Id;
         using (var seedScope = _factory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var seededPlan = (SeasonalCarePlan)Activator.CreateInstance(
-                typeof(SeasonalCarePlan),
-                BindingFlags.NonPublic | BindingFlags.Instance,
-                null,
-                [seededPlanId, created.Id, 1, new DateOnly(2026, 11, 15)],
-                null)!;
             seedDb.Set<SeasonalCarePlan>().Add(seededPlan);
             await seedDb.SaveChangesAsync();
         }
@@ -981,12 +999,7 @@ public sealed class CropSeasonsControllerTests
             db2.Entry(seasonEntry).Property(x => x.SeasonName).IsModified = true;
             db2.Entry(seasonEntry).Property(x => x.RowVersion).OriginalValue = originalToken;
 
-            var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-                typeof(SeasonalCarePlan),
-                BindingFlags.NonPublic | BindingFlags.Instance,
-                null,
-                [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-                null)!;
+            var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
             db2.Set<SeasonalCarePlan>().Add(candidatePlan);
 
             var stage = (CropSeasonStage)Activator.CreateInstance(
@@ -1051,16 +1064,11 @@ public sealed class CropSeasonsControllerTests
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
 
-        var seededPlanId = Guid.NewGuid();
+        var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
+        var seededPlanId = seededPlan.Id;
         using (var seedScope = _factory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var seededPlan = (SeasonalCarePlan)Activator.CreateInstance(
-                typeof(SeasonalCarePlan),
-                BindingFlags.NonPublic | BindingFlags.Instance,
-                null,
-                [seededPlanId, created.Id, 1, new DateOnly(2026, 11, 15)],
-                null)!;
             seedDb.Set<SeasonalCarePlan>().Add(seededPlan);
             await seedDb.SaveChangesAsync();
         }
@@ -1089,12 +1097,7 @@ public sealed class CropSeasonsControllerTests
             db.Entry(season).Property(x => x.SeasonName).IsModified = true;
             db.Entry(season).Property(x => x.RowVersion).OriginalValue = originalToken;
 
-            var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-                typeof(SeasonalCarePlan),
-                BindingFlags.NonPublic | BindingFlags.Instance,
-                null,
-                [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-                null)!;
+            var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
             db.Set<SeasonalCarePlan>().Add(candidatePlan);
 
             var stage = (CropSeasonStage)Activator.CreateInstance(
@@ -1158,16 +1161,11 @@ public sealed class CropSeasonsControllerTests
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
 
-        var seededPlanId = Guid.NewGuid();
+        var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
+        var seededPlanId = seededPlan.Id;
         using (var seedScope = _factory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var seededPlan = (SeasonalCarePlan)Activator.CreateInstance(
-                typeof(SeasonalCarePlan),
-                BindingFlags.NonPublic | BindingFlags.Instance,
-                null,
-                [seededPlanId, created.Id, 1, new DateOnly(2026, 11, 15)],
-                null)!;
             seedDb.Set<SeasonalCarePlan>().Add(seededPlan);
             await seedDb.SaveChangesAsync();
         }
@@ -1187,12 +1185,7 @@ public sealed class CropSeasonsControllerTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-            var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-                typeof(SeasonalCarePlan),
-                BindingFlags.NonPublic | BindingFlags.Instance,
-                null,
-                [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-                null)!;
+            var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
             db.Set<SeasonalCarePlan>().Add(candidatePlan);
 
             var saveResult = await uow.SaveChangesAsync();
@@ -1243,8 +1236,9 @@ public sealed class CropSeasonsControllerTests
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
 
+        // The read transaction tracks the season before Apply adds its new care plan.
         var faultInterceptor = new PrecommitFaultInterceptor(ctx =>
-            ctx?.ChangeTracker.Entries<CropSeason>().Any(s => s.Entity.Id == created.Id) == true);
+            ctx?.ChangeTracker.Entries<SeasonalCarePlan>().Any(plan => plan.Entity.CropSeasonId == created.Id) == true);
 
         using var faultFactory = _factory.WithWebHostBuilder(builder =>
         {
@@ -1272,6 +1266,7 @@ public sealed class CropSeasonsControllerTests
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.That(problem.GetProperty("status").GetInt32(), Is.EqualTo(500));
         Assert.That(problem.TryGetProperty("traceId", out _), Is.True);
+        Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo("Common.UnexpectedError"));
 
         Assert.Multiple(() =>
         {
@@ -1972,12 +1967,7 @@ public sealed class CropSeasonsControllerTests
         var originalToken = (byte[])db.Entry(season).Property(x => x.RowVersion).OriginalValue!;
         db.Entry(season).Property(x => x.SeasonName).IsModified = true;
 
-        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-            typeof(SeasonalCarePlan),
-            BindingFlags.NonPublic | BindingFlags.Instance,
-            null,
-            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-            null)!;
+        var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         db.Set<SeasonalCarePlan>().Add(candidatePlan);
 
         var stage = (CropSeasonStage)Activator.CreateInstance(
@@ -2045,12 +2035,7 @@ public sealed class CropSeasonsControllerTests
         var originalToken = (byte[])db.Entry(season).Property(x => x.RowVersion).OriginalValue!;
         db.Entry(season).Property(x => x.SeasonName).IsModified = true;
 
-        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-            typeof(SeasonalCarePlan),
-            BindingFlags.NonPublic | BindingFlags.Instance,
-            null,
-            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-            null)!;
+        var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         db.Set<SeasonalCarePlan>().Add(candidatePlan);
 
         var stage = (CropSeasonStage)Activator.CreateInstance(
@@ -2119,12 +2104,7 @@ public sealed class CropSeasonsControllerTests
         db.Entry(season).Property(x => x.EndDate).CurrentValue = new DateOnly(2027, 6, 30);
         db.Entry(season).Property(x => x.EndDate).IsModified = true;
 
-        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-            typeof(SeasonalCarePlan),
-            BindingFlags.NonPublic | BindingFlags.Instance,
-            null,
-            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-            null)!;
+        var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         db.Set<SeasonalCarePlan>().Add(candidatePlan);
 
         var stage = (CropSeasonStage)Activator.CreateInstance(
@@ -2205,12 +2185,7 @@ public sealed class CropSeasonsControllerTests
         seasonEntry.Property(x => x.SeasonName).CurrentValue = "Tên Vụ Canceled After Root Touch";
         seasonEntry.Property(x => x.SeasonName).IsModified = true;
 
-        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-            typeof(SeasonalCarePlan),
-            BindingFlags.NonPublic | BindingFlags.Instance,
-            null,
-            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-            null)!;
+        var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         db.Set<SeasonalCarePlan>().Add(candidatePlan);
 
         var stage = (CropSeasonStage)Activator.CreateInstance(
@@ -2316,12 +2291,7 @@ public sealed class CropSeasonsControllerTests
         seasonEntry.Property(x => x.SeasonName).CurrentValue = "Mutated Season Name Candidate";
         seasonEntry.Property(x => x.SeasonName).IsModified = true;
 
-        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-            typeof(SeasonalCarePlan),
-            BindingFlags.NonPublic | BindingFlags.Instance,
-            null,
-            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-            null)!;
+        var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         db.Set<SeasonalCarePlan>().Add(candidatePlan);
 
         // Add two stages with duplicate StageOrder = 1 for the same season to cause unique constraint violation
@@ -2437,12 +2407,7 @@ public sealed class CropSeasonsControllerTests
         seasonEntry.Property(x => x.SeasonName).CurrentValue = "Mutated Season Name Before Commit Fault";
         seasonEntry.Property(x => x.SeasonName).IsModified = true;
 
-        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
-            typeof(SeasonalCarePlan),
-            BindingFlags.NonPublic | BindingFlags.Instance,
-            null,
-            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
-            null)!;
+        var candidatePlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         db.Set<SeasonalCarePlan>().Add(candidatePlan);
 
         var stage = (CropSeasonStage)Activator.CreateInstance(
@@ -2552,6 +2517,16 @@ public sealed class CropSeasonsControllerTests
         });
     }
 
+    private static SeasonalCarePlan CreateSeasonalCarePlanFixture(Guid cropSeasonId, Guid varietyLifecycleId)
+    {
+        // These tests stage plan inserts independently of the other changes made by ApplyCarePlan.
+        var factory = typeof(SeasonalCarePlan)
+            .GetMethod("Create", BindingFlags.Static | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<Guid, Guid, Guid?, int, DateOnly, SeasonalCarePlan>>();
+
+        return factory(cropSeasonId, varietyLifecycleId, null, 1, new DateOnly(2026, 11, 15));
+    }
+
     private sealed record TestCropSeasonEnvironment(
         Guid OrchardId,
         Guid ZoneId,
@@ -2563,14 +2538,18 @@ public sealed class CropSeasonsControllerTests
         Guid OneTimeActionId,
         Guid SecondSeasonalStageId = default);
 
-    private async Task<TestCropSeasonEnvironment> SeedEnvironmentAsync(Guid ownerId, bool plantEnded = false)
+    private async Task<TestCropSeasonEnvironment> SeedEnvironmentAsync(Guid ownerId, bool plantEnded = false, bool draftProtocol = false)
     {
         var seededPlant = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, ownerId, plantAlreadyEnded: plantEnded);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var lifecycle = VarietyLifecycle.Create(seededPlant.OrchardId, seededPlant.VarietyId, new DateOnly(2026, 1, 1), 1).Value;
+        var effectiveDate = new DateOnly(2026, 1, 1);
+        var lifecycle = draftProtocol
+            ? VarietyLifecycle.CreateDraft(
+                seededPlant.VarietyId, $"VG-{seededPlant.VarietyId:N}", "Draft cooperative protocol", effectiveDate).Value
+            : VarietyLifecycle.Create(seededPlant.OrchardId, seededPlant.VarietyId, effectiveDate, 1).Value;
         var stage = lifecycle.AddLifecycleStage(1, "Kiến thiết cơ bản", "Hướng dẫn kỹ thuật").Value;
         var seasonalStage = stage.AddSeasonalStage(1, "Mùa thuận").Value;
         var seasonalStage2 = stage.AddSeasonalStage(2, "Mùa nghịch").Value;

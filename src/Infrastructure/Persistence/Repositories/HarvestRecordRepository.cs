@@ -51,6 +51,8 @@ internal sealed class HarvestRecordRepository(ApplicationDbContext context)
                 context.Entry(line).State = EntityState.Added;
             }
         }
+
+        context.PendingHarvestCorrections.Add(record);
     }
 
     public async Task<bool> HasRecordsForSeasonAsync(Guid cropSeasonId, CancellationToken ct = default)

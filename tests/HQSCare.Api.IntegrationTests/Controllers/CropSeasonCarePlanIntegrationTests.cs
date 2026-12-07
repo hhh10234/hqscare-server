@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.DTOs;
@@ -26,6 +28,12 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [TestFixture]
 public sealed class CropSeasonCarePlanIntegrationTests
 {
+    private static readonly JsonSerializerOptions _carePlanJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
+    };
+
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
     private readonly ConcurrentBag<Guid> _seededCareTaskIds = [];
@@ -105,7 +113,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         var expectedNextDate = verifiedLocalDate.AddDays(5);
@@ -168,7 +176,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -223,7 +231,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         var overdueDate = verifiedDate.AddDays(3);
@@ -263,7 +271,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -367,7 +375,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -536,7 +544,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var firstDto = await first.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var firstDto = await first.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(firstDto!.Status, Is.EqualTo("Pending"));
 
         var duplicate = await _client.PostAsJsonAsync(
@@ -576,7 +584,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var firstDto = await first.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var firstDto = await first.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(firstDto!.Status, Is.EqualTo("Applied"));
 
         var duplicate = await _client.PostAsJsonAsync(
@@ -616,7 +624,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(appliedResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var appliedDto = await appliedResp.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var appliedDto = await appliedResp.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
 
         var backdatedResp = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
@@ -647,6 +655,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var season = await db.CropSeasons
+                .AsSplitQuery()
                 .Include(s => s.BaselineLifecycle).ThenInclude(l => l!.Stages).ThenInclude(ls => ls.SeasonalStages).ThenInclude(ss => ss.CareActions)
                 .Include(s => s.CarePlan).ThenInclude(p => p!.Adjustments)
                 .Include(s => s.Stages).ThenInclude(s => s.ExpectedCares)
@@ -709,6 +718,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var season = await db.CropSeasons
+                .AsSplitQuery()
                 .Include(s => s.BaselineLifecycle).ThenInclude(l => l!.Stages).ThenInclude(ls => ls.SeasonalStages).ThenInclude(ss => ss.CareActions)
                 .Include(s => s.CarePlan).ThenInclude(p => p!.Adjustments)
                 .Include(s => s.Stages).ThenInclude(s => s.ExpectedCares)
@@ -752,7 +762,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(dto!.Status, Is.EqualTo("Applied"));
 
         using (var verifyScope = _factory.Services.CreateScope())
@@ -781,8 +791,9 @@ public sealed class CropSeasonCarePlanIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var season = await db.CropSeasons
+                .AsSplitQuery()
                 .Include(s => s.BaselineLifecycle).ThenInclude(l => l!.Stages).ThenInclude(ls => ls.SeasonalStages).ThenInclude(ss => ss.CareActions)
-                .Include(s => s.CarePlan).ThenInclude(p => p!.Adjustments)
+                .Include(s => s.CarePlan)
                 .Include(s => s.Stages).ThenInclude(s => s.ExpectedCares)
                 .SingleAsync(s => s.Id == seeded.SeasonId);
 
@@ -829,12 +840,12 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_017_IT_TwoConcurrentHttpRequestsWithSameRowVersion_OneOkOne409AndNoOrphanAudit()
     {
-        var barrierInterceptor = new ConcurrencyBarrierSaveChangesInterceptor(TimeSpan.FromSeconds(10));
+        var race = new AdjustmentSeasonLockObserver();
         await using var localFactory = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
-                services.AddSingleton<IInterceptor>(barrierInterceptor);
+                services.AddSingleton<IInterceptor>(race);
             });
         });
 
@@ -842,62 +853,113 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var (token, ownerId) = await CreateAndLoginViaFactoryAsync(setupClient, localFactory, Roles.OrchardOwner);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(localFactory.Services, ownerId, todayVn.AddDays(-5), todayVn.AddDays(30), 7);
+        race.SeasonId = seeded.SeasonId;
 
         using var client1 = localFactory.CreateClient();
         using var client2 = localFactory.CreateClient();
         client1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         client2.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var req1Task = client1.PostAsJsonAsync(
-            $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
-            {
-                CareActionId = seeded.RecurringActionId,
-                AdjustedRule = "Every 5 days",
-                Reason = "Concurrent request 1",
-                EffectiveDate = todayVn.AddDays(1),
-                NewCycleIntervalDays = 5,
-                RowVersion = seeded.RowVersionBase64
-            });
+        var url = $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments";
+        var firstRequest = new AdjustCarePlanRequestDto
+        {
+            CareActionId = seeded.RecurringActionId,
+            AdjustedRule = "Every 5 days",
+            Reason = "Concurrent request 1",
+            EffectiveDate = todayVn.AddDays(1),
+            NewCycleIntervalDays = 5,
+            RowVersion = seeded.RowVersionBase64
+        };
+        var secondRequest = new AdjustCarePlanRequestDto
+        {
+            CareActionId = seeded.RecurringActionId,
+            AdjustedRule = "Every 4 days",
+            Reason = "Concurrent request 2",
+            EffectiveDate = todayVn.AddDays(2),
+            NewCycleIntervalDays = 4,
+            RowVersion = seeded.RowVersionBase64
+        };
 
-        var req2Task = client2.PostAsJsonAsync(
-            $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
-            {
-                CareActionId = seeded.RecurringActionId,
-                AdjustedRule = "Every 4 days",
-                Reason = "Concurrent request 2",
-                EffectiveDate = todayVn.AddDays(2),
-                NewCycleIntervalDays = 4,
-                RowVersion = seeded.RowVersionBase64
-            });
+        var ct = TestContext.CurrentContext.CancellationToken;
+        using var observationDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        observationDeadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var firstTask = client1.PostAsJsonAsync(url, firstRequest, ct);
+        Task<HttpResponseMessage>? secondTask = null;
+        try
+        {
+            var reached = await Task.WhenAny(race.FirstSession.Task, firstTask).WaitAsync(observationDeadline.Token);
+            Assert.That(reached, Is.SameAs(race.FirstSession.Task), "The first request must acquire the season lock before writing.");
+            var firstSession = await race.FirstSession.Task.WaitAsync(observationDeadline.Token);
 
-        var responses = await Task.WhenAll(req1Task, req2Task);
-        var okResponses = responses.Where(r => r.StatusCode == HttpStatusCode.OK).ToList();
-        var conflictResponses = responses.Where(r => r.StatusCode == HttpStatusCode.Conflict).ToList();
+            secondTask = client2.PostAsJsonAsync(url, secondRequest, ct);
+            reached = await Task.WhenAny(race.SecondSession.Task, secondTask).WaitAsync(observationDeadline.Token);
+            Assert.That(reached, Is.SameAs(race.SecondSession.Task), "The second request must try to acquire the same season lock.");
+            var secondSession = await race.SecondSession.Task.WaitAsync(observationDeadline.Token);
+            Assert.That(secondSession, Is.Not.EqualTo(firstSession));
+
+            using var monitorScope = localFactory.Services.CreateScope();
+            var monitor = monitorScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var waitType = await ObserveAdjustmentLockWaitAsync(monitor, firstSession, secondSession, secondTask, observationDeadline.Token);
+            Assert.That(waitType, Is.Not.Null, "SQL Server must observe the second request waiting on the first request's season lock.");
+            await TestContext.Out.WriteLineAsync($"Adjustment SQL session {secondSession} waited on {firstSession}: {waitType}.");
+        }
+        finally
+        {
+            race.ReleaseFirst.TrySetResult();
+            // Drain the requests even if contention could not be observed.
+            await Task.WhenAll(firstTask, secondTask ?? Task.CompletedTask).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        using var success = await firstTask;
+        using var conflict = await secondTask!;
 
         Assert.Multiple(() =>
         {
-            Assert.That(okResponses, Has.Count.EqualTo(1));
-            Assert.That(conflictResponses, Has.Count.EqualTo(1));
+            Assert.That(success.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(conflict.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         });
 
-        var problem = await conflictResponses[0].Content.ReadFromJsonAsync<JsonElement>();
+        var problem = await conflict.Content.ReadFromJsonAsync<JsonElement>(ct);
         Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ConcurrencyConflict"));
+        var winner = await success.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions, ct);
+        Assert.That(winner, Is.Not.Null);
 
         using var verifyScope = localFactory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var adjustments = await db.CarePlanAdjustments.AsNoTracking()
             .Where(a => a.SeasonalCarePlanId == seeded.CarePlanId)
-            .ToListAsync();
+            .ToListAsync(ct);
         var audits = await db.ChangeHistories.AsNoTracking()
-            .Where(h => h.EntityType == "CropSeason" && h.EntityId == seeded.SeasonId)
-            .ToListAsync();
+            .Where(h => h.EntityType == nameof(CropSeason) && h.EntityId == seeded.SeasonId)
+            .ToListAsync(ct);
+        var rowVersion = await db.CropSeasons.AsNoTracking().Where(s => s.Id == seeded.SeasonId)
+            .Select(s => s.RowVersion).SingleAsync(ct);
+        var scheduledDate = await db.ExpectedCares.AsNoTracking().Where(care => care.Id == seeded.RecurringExpectedCareId)
+            .Select(care => care.ExpectedDate).SingleAsync(ct);
 
         Assert.Multiple(() =>
         {
             Assert.That(adjustments, Has.Count.EqualTo(1));
             Assert.That(audits, Has.Count.EqualTo(1));
+        });
+
+        var adjustment = adjustments.Single();
+        var audit = audits.Single();
+        using var auditValues = JsonDocument.Parse(audit.NewValues!);
+        Assert.Multiple(() =>
+        {
+            Assert.That(adjustment.Id, Is.EqualTo(winner!.AdjustmentId));
+            Assert.That(adjustment.CareActionId, Is.EqualTo(firstRequest.CareActionId));
+            Assert.That(adjustment.AdjustedRule, Is.EqualTo(firstRequest.AdjustedRule));
+            Assert.That(adjustment.Reason, Is.EqualTo(firstRequest.Reason));
+            Assert.That(adjustment.EffectiveDate, Is.EqualTo(firstRequest.EffectiveDate));
+            Assert.That(adjustment.NewCycleIntervalDays, Is.EqualTo(firstRequest.NewCycleIntervalDays));
+            Assert.That(adjustment.Status, Is.EqualTo(CarePlanAdjustmentStatus.Pending));
+            Assert.That(scheduledDate, Is.EqualTo(seeded.InitialRecurringExpectedDate));
+            Assert.That(auditValues.RootElement.GetProperty("adjustmentId").GetGuid(), Is.EqualTo(adjustment.Id));
+            Assert.That(audit.ChangedBy, Is.EqualTo(ownerId));
+            Assert.That(audit.Reason, Is.EqualTo(firstRequest.Reason));
+            Assert.That(winner!.NewRowVersion, Is.EqualTo(Convert.ToBase64String(rowVersion)).And.Not.EqualTo(seeded.RowVersionBase64));
         });
     }
 
@@ -924,7 +986,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
         var overviewResp = await _client.GetAsync($"/api/crop-seasons/{seeded.SeasonId}/care-plan");
         Assert.That(overviewResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var overview = await overviewResp.Content.ReadFromJsonAsync<SeasonalCarePlanDetailDto>(TestJsonOptions.CaseInsensitive);
+        var overview = await overviewResp.Content.ReadFromJsonAsync<SeasonalCarePlanDetailDto>(_carePlanJsonOptions);
         Assert.That(overview, Is.Not.Null);
 
         var recurringItem = overview!.ExpectedCares.Single(e => e.CareActionId == seeded.RecurringActionId);
@@ -954,7 +1016,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ok150Token);
         var ok150Resp = await _client.GetAsync($"/api/crop-seasons/{ok150SeasonId}/care-plan");
         Assert.That(ok150Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var ok150Overview = await ok150Resp.Content.ReadFromJsonAsync<SeasonalCarePlanDetailDto>(TestJsonOptions.CaseInsensitive);
+        var ok150Overview = await ok150Resp.Content.ReadFromJsonAsync<SeasonalCarePlanDetailDto>(_carePlanJsonOptions);
         Assert.That(ok150Overview, Is.Not.Null);
         Assert.That(ok150Overview!.ExpectedCares, Has.Count.EqualTo(150));
 
@@ -995,6 +1057,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var season = await db.CropSeasons
+                .AsSplitQuery()
                 .Include(s => s.BaselineLifecycle).ThenInclude(l => l!.Stages).ThenInclude(ls => ls.SeasonalStages).ThenInclude(ss => ss.CareActions)
                 .Include(s => s.CarePlan).ThenInclude(p => p!.Adjustments)
                 .Include(s => s.Stages).ThenInclude(s => s.ExpectedCares)
@@ -1024,7 +1087,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var page1Resp = await _client.GetAsync($"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments?limit=20");
         Assert.That(page1Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page1 = await page1Resp.Content.ReadFromJsonAsync<PagedAdjustmentsDto>(TestJsonOptions.CaseInsensitive);
+        var page1 = await page1Resp.Content.ReadFromJsonAsync<PagedAdjustmentsDto>(_carePlanJsonOptions);
         Assert.That(page1, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -1036,7 +1099,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var encodedCursor = Uri.EscapeDataString(page1!.NextCursor!);
         var page2Resp = await _client.GetAsync($"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments?limit=20&cursor={encodedCursor}");
         Assert.That(page2Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2 = await page2Resp.Content.ReadFromJsonAsync<PagedAdjustmentsDto>(TestJsonOptions.CaseInsensitive);
+        var page2 = await page2Resp.Content.ReadFromJsonAsync<PagedAdjustmentsDto>(_carePlanJsonOptions);
         Assert.That(page2, Is.Not.Null);
 
         var combinedIds = page1.Items.Select(x => x.AdjustmentId).Concat(page2!.Items.Select(x => x.AdjustmentId)).ToList();
@@ -1179,13 +1242,14 @@ public sealed class CropSeasonCarePlanIntegrationTests
         using (var prepScope = _factory.Services.CreateScope())
         {
             var prepDb = prepScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await prepDb.Database.ExecuteSqlRawAsync(
-                @"INSERT INTO [ExpectedCares] ([Id], [CropSeasonStageId], [CareActionId], [ExpectedDate])
-                  VALUES ({0}, {1}, {2}, {3});",
-                stage1ForeignExpectedCareId,
-                seeded.ActiveStageId,
-                seeded.SecondStageActionId,
-                stage1Start);
+            await prepDb.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO [ExpectedCares] (
+                    [Id], [CropSeasonStageId], [CareActionId], [ExpectedDate],
+                    [DueWindowStart], [DueWindowEnd], [ComplianceStatus])
+                VALUES (
+                    {stage1ForeignExpectedCareId}, {seeded.ActiveStageId}, {seeded.SecondStageActionId}, {stage1Start},
+                    {stage1Start}, {stage1Start}, {ExpectedCareComplianceStatus.Verified.ToString()});
+                """, TestContext.CurrentContext.CancellationToken);
         }
 
         var oldStageVerifiedDate = todayVn.AddDays(-8);
@@ -1245,7 +1309,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -1371,58 +1435,54 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 ]);
             var zoneLegacyCode = ($"MZ_{suffix}").Trim().ToUpperInvariant();
             var zone = Zone.Create(orchard.Id, "Migration Test Zone", polygon);
-            var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 1, 1), 1).Value;
-            var stage = lifecycle.AddLifecycleStage(1, "Vegetative", "Standard care guidance").Value;
-            var seasonalStage1 = stage.AddSeasonalStage(1, "Dry season").Value;
-            var seasonalStage2 = stage.AddSeasonalStage(2, "Rainy season").Value;
-            var recurringAction = seasonalStage1.AddCareAction("Watering", CareActionRecurrence.Recurring, 7, null, "Routine irrigation").Value;
-            var oneTimeAction = seasonalStage1.AddCareAction("Fertilizing", CareActionRecurrence.OneTime, null, "Stage start", "Basal fertilizer").Value;
-
             await HistoricalMigrationDatabase.InsertFruitAsync(db, fruitType, $"MF_{suffix}".ToUpperInvariant(), ct);
             await HistoricalMigrationDatabase.InsertVarietyAsync(db, variety, $"MV_{suffix}".ToUpperInvariant(), ct);
             await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, orchardLegacyCode, ct);
             await HistoricalMigrationDatabase.InsertZoneAsync(db, zone, zoneLegacyCode, ct);
-            db.Attach(zone);
-            await db.VarietyLifecycles.AddAsync(lifecycle, ct);
-            await db.SaveChangesAsync();
 
-            var season = CropSeason.Create(
-                zone.Id,
-                variety.Id,
-                stage.Id,
-                lifecycle.Id,
-                seasonalStage1.Id,
-                $"Season_{suffix}",
-                startDate,
-                endDate,
-                lifecycle,
-                zone).Value;
+            // The database is at the pre-receipt schema, before the current EF model's VietGAP columns.
+            var lifecycleId = Guid.NewGuid();
+            var stageId = Guid.NewGuid();
+            var seasonalStageId = Guid.NewGuid();
+            var actionId = Guid.NewGuid();
+            var seasonId = Guid.NewGuid();
+            var seasonStageId = Guid.NewGuid();
+            var planId = Guid.NewGuid();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO [VarietyLifecycles] ([Id], [MemberOrchardId], [VarietyId], [EffectiveDate])
+                VALUES ({lifecycleId}, {orchard.Id}, {variety.Id}, {new DateOnly(2026, 1, 1)});
 
-            var applyResult = season.ApplyCarePlan(
-                lifecycle,
-                startDate,
-                new Dictionary<Guid, DateOnly> { [oneTimeAction.Id] = startDate.AddDays(3) },
-                new Dictionary<Guid, DateOnly>
-                {
-                    [seasonalStage1.Id] = startDate.AddDays(15),
-                    [seasonalStage2.Id] = startDate.AddDays(30)
-                });
-            Assert.That(applyResult.IsSuccess, Is.True);
+                INSERT INTO [LifecycleStages] ([Id], [VarietyLifecycleId], [StageOrder], [StageName])
+                VALUES ({stageId}, {lifecycleId}, 1, N'Vegetative');
 
-            await db.CropSeasons.AddAsync(season);
-            await db.SaveChangesAsync();
+                INSERT INTO [SeasonalStages] ([Id], [LifecycleStageId], [StageOrder], [StageName])
+                VALUES ({seasonalStageId}, {stageId}, 1, N'Dry season');
 
-            var legacyAdjustmentId = Guid.NewGuid();
-            await db.Database.ExecuteSqlRawAsync(
-                @"INSERT INTO [CarePlanAdjustments] ([Id], [AdjustedRule], [CareActionId], [EffectiveDate], [OriginalRule], [Reason], [SeasonalCarePlanId])
-                  VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6});",
-                legacyAdjustmentId,
-                "Every 5 days",
-                recurringAction.Id,
-                today,
-                "Every 7 days",
-                "Legacy non-receipt row",
-                season.CarePlan!.Id);
+                INSERT INTO [CareActions] ([Id], [SeasonalStageId], [CareType], [Recurrence], [CycleIntervalDays])
+                VALUES ({actionId}, {seasonalStageId}, N'Watering', 'Recurring', 7);
+
+                INSERT INTO [CropSeasons] (
+                    [Id], [ZoneId], [VarietyId], [CurrentLifecycleStageId], [BaselineLifecycleId],
+                    [InitialSeasonalStageId], [SeasonName], [StartDate], [EndDate])
+                VALUES (
+                    {seasonId}, {zone.Id}, {variety.Id}, {stageId}, {lifecycleId},
+                    {seasonalStageId}, {$"Season_{suffix}"}, {startDate}, {endDate});
+
+                INSERT INTO [CropSeasonStages] (
+                    [Id], [CropSeasonId], [SeasonalStageId], [StageOrder], [StageName], [Status],
+                    [ExpectedReviewDate], [StartDate])
+                VALUES ({seasonStageId}, {seasonId}, {seasonalStageId}, 1, N'Dry season', 'Active', {startDate.AddDays(15)}, {startDate});
+
+                INSERT INTO [SeasonalCarePlans] ([Id], [CropSeasonId], [AppliedLifecycleVersion], [CreatedDate])
+                VALUES ({planId}, {seasonId}, 1, {startDate});
+
+                INSERT INTO [ExpectedCares] ([Id], [CropSeasonStageId], [CareActionId], [ExpectedDate])
+                VALUES ({Guid.NewGuid()}, {seasonStageId}, {actionId}, {startDate});
+
+                INSERT INTO [CarePlanAdjustments] (
+                    [Id], [AdjustedRule], [CareActionId], [EffectiveDate], [OriginalRule], [Reason], [SeasonalCarePlanId])
+                VALUES ({Guid.NewGuid()}, N'Every 5 days', {actionId}, {today}, N'Every 7 days', N'Legacy non-receipt row', {planId});
+                """, ct);
 
             SqlException? caught = null;
             try
@@ -1720,29 +1780,63 @@ public sealed class CropSeasonCarePlanIntegrationTests
         return (authData!.AccessToken, userId);
     }
 
-    private sealed class ConcurrencyBarrierSaveChangesInterceptor(TimeSpan timeout) : SaveChangesInterceptor
+    private static async Task<string?> ObserveAdjustmentLockWaitAsync(
+        ApplicationDbContext db, int firstSession, int secondSession, Task<HttpResponseMessage> secondRequest, CancellationToken ct)
     {
-        private int _arrived;
-        private readonly TaskCompletionSource _bothLoaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData,
-            InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+        using var ticks = new PeriodicTimer(TimeSpan.FromMilliseconds(25));
+        while (!secondRequest.IsCompleted)
         {
-            if (eventData.Context is not null &&
-                eventData.Context.ChangeTracker.Entries<CarePlanAdjustment>().Any(e => e.State == EntityState.Added))
+            var waitType = await db.Database.SqlQuery<string>($"""
+                SELECT wait_type AS [Value]
+                FROM sys.dm_exec_requests
+                WHERE session_id = {secondSession} AND blocking_session_id = {firstSession}
+                    AND wait_type LIKE N'LCK[_]M[_]%'
+                """).FirstOrDefaultAsync(ct);
+            if (waitType is not null)
             {
-                if (Interlocked.Increment(ref _arrived) == 2)
-                {
-                    _bothLoaded.TrySetResult();
-                }
-
-                await _bothLoaded.Task.WaitAsync(timeout, cancellationToken);
+                return waitType;
             }
 
-            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+            await ticks.WaitForNextTickAsync(ct);
         }
+
+        return null;
+    }
+
+    private sealed class AdjustmentSeasonLockObserver : DbCommandInterceptor
+    {
+        public Guid SeasonId { get; set; }
+        public TaskCompletionSource<int> FirstSession { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<int> SecondSession { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseFirst { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (FirstSession.Task.IsCompleted && IsSeasonLock(command) && command.Connection is SqlConnection connection)
+            {
+                SecondSession.TrySetResult(connection.ServerProcessId);
+            }
+
+            return ValueTask.FromResult(result);
+        }
+
+        public override async ValueTask<int> NonQueryExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            // Keep the first transaction open after it acquires the lock so SQL Server can report the real waiter.
+            if (IsSeasonLock(command) && command.Connection is SqlConnection connection && FirstSession.TrySetResult(connection.ServerProcessId))
+            {
+                await ReleaseFirst.Task.WaitAsync(cancellationToken);
+            }
+
+            return result;
+        }
+
+        private bool IsSeasonLock(DbCommand command)
+            => SeasonId != Guid.Empty && command.Transaction is not null
+                && command.CommandText.Contains("FROM CropSeasons WITH (UPDLOCK, HOLDLOCK)", StringComparison.OrdinalIgnoreCase)
+                && command.Parameters.Cast<DbParameter>().Any(parameter => parameter.Value is Guid id && id == SeasonId);
     }
 
 }

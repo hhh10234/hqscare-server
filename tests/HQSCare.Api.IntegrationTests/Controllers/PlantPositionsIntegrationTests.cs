@@ -483,7 +483,7 @@ public class PlantPositionsIntegrationTests
     }
 
     [Test]
-    public async Task ConfigurePositions_GenerateLessThanExisting_Returns409ReductionNotSupported()
+    public async Task ConfigurePositions_GenerateLessThanExisting_ReducesTailPositions()
     {
         var (client, orchard, zone, row, _) = await SetupOwnerHierarchyAsync();
 
@@ -497,25 +497,25 @@ public class PlantPositionsIntegrationTests
             new ConfigurePlantPositionsRequest("Generate", 3, p1!.LayoutSnapshotToken));
         Assert.That(r1.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        // 2. Preview Generate 2 (N=2 < M=3) -> 409 ReductionNotSupported
-        var pReduce = await client.PostAsJsonAsync(
+        // 2. Preview Generate 2 (N=2 < M=3) -> 200 OK with 1 surplus position
+        var pReduceResp = await client.PostAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/preview",
             new PreviewPlantPositionsRequest("Generate", 2));
-        Assert.That(pReduce.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var pErrorCode = await ReadErrorCodeAsync(pReduce);
-        Assert.That(pErrorCode, Is.EqualTo(PlantPositionErrors.ReductionNotSupported.Code));
+        Assert.That(pReduceResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var pReduce = await pReduceResp.Content.ReadFromJsonAsync<PlantPositionPreviewResponse>(JsonOptions);
+        Assert.That(pReduce!.SurplusCount, Is.EqualTo(1));
 
-        // 3. Configure Generate 2 with any token -> 409 ReductionNotSupported
-        var rReduce = await client.PostAsJsonAsync(
+        // 3. Configure Generate 2 with valid token -> 201 Created and remaining count is 2
+        var rReduceResp = await client.PostAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions",
-            new ConfigurePlantPositionsRequest("Generate", 2, new string('A', 43)));
-        Assert.That(rReduce.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var rErrorCode = await ReadErrorCodeAsync(rReduce);
-        Assert.That(rErrorCode, Is.EqualTo(PlantPositionErrors.ReductionNotSupported.Code));
+            new ConfigurePlantPositionsRequest("Generate", 2, pReduce.LayoutSnapshotToken));
+        Assert.That(rReduceResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var rReduce = await rReduceResp.Content.ReadFromJsonAsync<ConfigurePlantPositionsResponse>(JsonOptions);
+        Assert.That(rReduce!.TotalPositions, Is.EqualTo(2));
     }
 
     [Test]
-    public async Task EndedPlant_ConsistencyAcrossAllEndpoints_HasPlantIsTrueAndPreventsRegenerate()
+    public async Task EndedPlant_ConsistencyAcrossAllEndpoints_HasPlantIsTrueAndDoesNotBlockGenerate()
     {
         var (client, orchard, zone, row, _) = await SetupOwnerHierarchyAsync();
 
@@ -586,21 +586,11 @@ public class PlantPositionsIntegrationTests
         var patchResult = await patchResp.Content.ReadFromJsonAsync<PlantPositionResponse>(JsonOptions);
         Assert.That(patchResult!.HasPlant, Is.True);
 
-        // 7. Preview Generate -> 409 CannotRegenerateWithPlants (even with ended plant)
+        // 7. Preview Generate (with only historical Ended plant) -> 200 OK (only Active plants block regeneration)
         var prevGenResp = await client.PostAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/preview",
             new PreviewPlantPositionsRequest("Generate", 2));
-        Assert.That(prevGenResp.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var genErrorCode = await ReadErrorCodeAsync(prevGenResp);
-        Assert.That(genErrorCode, Is.EqualTo(PlantPositionErrors.CannotRegenerateWithPlants.Code));
-
-        // 8. Configure Generate -> 409 CannotRegenerateWithPlants
-        var configGenResp = await client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions",
-            new ConfigurePlantPositionsRequest("Generate", 2, new string('A', 43)));
-        Assert.That(configGenResp.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var configGenErrorCode = await ReadErrorCodeAsync(configGenResp);
-        Assert.That(configGenErrorCode, Is.EqualTo(PlantPositionErrors.CannotRegenerateWithPlants.Code));
+        Assert.That(prevGenResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]
@@ -1150,6 +1140,7 @@ public class PlantPositionsIntegrationTests
         public Task<IReadOnlyList<PlantPosition>> GetByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.GetByRowIdAsync(rowId, ct);
         public Task<int> GetCountByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.GetCountByRowIdAsync(rowId, ct);
         public Task<int> GetMaxPositionCodeByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.GetMaxPositionCodeByRowIdAsync(rowId, ct);
+        public Task<bool> HasSoftDeletedByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.HasSoftDeletedByRowIdAsync(rowId, ct);
         public Task AddAsync(PlantPosition plantPosition, CancellationToken ct = default) => inner.AddAsync(plantPosition, ct);
 
         public async Task AddRangeAsync(IEnumerable<PlantPosition> plantPositions, CancellationToken ct = default)
@@ -1158,6 +1149,8 @@ public class PlantPositionsIntegrationTests
             await inner.AddRangeAsync(plantPositions, ct);
         }
 
+        public void Remove(PlantPosition plantPosition) => inner.Remove(plantPosition);
+        public void RemoveRange(IEnumerable<PlantPosition> plantPositions) => inner.RemoveRange(plantPositions);
         public void SetOriginalRowVersion(PlantPosition plantPosition, byte[] rowVersion) => inner.SetOriginalRowVersion(plantPosition, rowVersion);
     }
 
@@ -1223,11 +1216,20 @@ public class PlantPositionsIntegrationTests
         public Task<int> GetMaxPositionCodeByRowIdAsync(Guid rowId, CancellationToken ct = default) =>
             inner.GetMaxPositionCodeByRowIdAsync(rowId, ct);
 
+        public Task<bool> HasSoftDeletedByRowIdAsync(Guid rowId, CancellationToken ct = default) =>
+            inner.HasSoftDeletedByRowIdAsync(rowId, ct);
+
         public Task AddAsync(PlantPosition plantPosition, CancellationToken ct = default) =>
             inner.AddAsync(plantPosition, ct);
 
         public Task AddRangeAsync(IEnumerable<PlantPosition> plantPositions, CancellationToken ct = default) =>
             inner.AddRangeAsync(plantPositions, ct);
+
+        public void Remove(PlantPosition plantPosition) =>
+            inner.Remove(plantPosition);
+
+        public void RemoveRange(IEnumerable<PlantPosition> plantPositions) =>
+            inner.RemoveRange(plantPositions);
 
         public void SetOriginalRowVersion(PlantPosition plantPosition, byte[] rowVersion) =>
             inner.SetOriginalRowVersion(plantPosition, rowVersion);
@@ -1512,10 +1514,13 @@ public class PlantPositionsIntegrationTests
         await using var monitorConn = new SqlConnection(connStr);
         await monitorConn.OpenAsync();
 
+        // Pause at the final preview lookup after row geometry and positions have been read.
+        const string previewReadTrigger = "[LifecycleStatus]";
+
         // --- Scenario 1: Child Position Coordinate Correction Interleaving (Preview) ---
         // Verifies that a concurrent writer modifying an existing position's coordinates is physically blocked by SQL Server
         // during an active serializable read, and snapshot coherence is preserved before writer commit.
-        using (var interceptor1 = new TestReadCoordinationInterceptor("ChangeHistories"))
+        using (var interceptor1 = new TestReadCoordinationInterceptor(previewReadTrigger))
         {
             var optionsBuilder1 = new DbContextOptionsBuilder<ApplicationDbContext>();
             optionsBuilder1.UseSqlServer(connStr, sql =>
@@ -1626,7 +1631,7 @@ public class PlantPositionsIntegrationTests
         // --- Scenario 2: Row Geometry Update Interleaving (Preview) ---
         // Verifies that a concurrent writer modifying the row geometry is physically blocked by SQL Server
         // during an active serializable read, and row geometry snapshot coherence is preserved before writer commit.
-        using (var interceptor2 = new TestReadCoordinationInterceptor("ChangeHistories"))
+        using (var interceptor2 = new TestReadCoordinationInterceptor(previewReadTrigger))
         {
             var optionsBuilder2 = new DbContextOptionsBuilder<ApplicationDbContext>();
             optionsBuilder2.UseSqlServer(connStr, sql =>

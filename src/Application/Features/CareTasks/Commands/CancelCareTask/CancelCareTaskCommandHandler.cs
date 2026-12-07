@@ -57,7 +57,7 @@ internal sealed class CancelCareTaskCommandHandler(
         CancellationToken cancellationToken)
     {
 
-        var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
+        var task = await careTaskRepository.GetForCancellationAsync(request.Id, cancellationToken);
         if (task is null)
         {
             return Result.Failure<CancelCareTaskResponseDto>(CareTaskErrors.NotFound(request.Id));
@@ -100,6 +100,18 @@ internal sealed class CancelCareTaskCommandHandler(
         if (cancelResult.IsFailure)
         {
             return Result.Failure<CancelCareTaskResponseDto>(cancelResult.Error);
+        }
+
+        // Cancelling a care task never discharges its obligation.
+        if (task.ExpectedCare is { } expectedCare
+            && (task.ExpectedCareOccurrenceNumber is null || task.ExpectedCareOccurrenceNumber == expectedCare.OccurrenceNumber))
+        {
+            var hasOtherTasks = await careTaskRepository.HasOtherNonCancelledTasksForExpectedCareOccurrenceAsync(
+                expectedCare.Id, expectedCare.OccurrenceNumber, task.Id, cancellationToken);
+            if (!hasOtherTasks)
+            {
+                expectedCare.RevertToPlanned();
+            }
         }
 
         var history = ChangeHistory.Create(

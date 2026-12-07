@@ -168,6 +168,54 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) 
                 o.OrchardName))
             .ToListAsync(ct);
 
+        var lookaheadEnd = asOfDate.AddDays(7);
+
+        var publishedProtocolsCount = await context.VarietyLifecycles.AsNoTracking()
+            .CountAsync(v => v.Status == ProtocolLifecycleStatus.Published && v.IsCurrent, ct);
+
+        var pendingAdoptionAcknowledgmentsCount = await context.ProtocolAdoptions.AsNoTracking()
+            .CountAsync(a => a.AdoptionStatus == ProtocolAdoptionStatus.PendingAcknowledgment, ct);
+
+        var upcomingMandatoryCareCount = await context.ExpectedCares.AsNoTracking()
+            .CountAsync(e => e.EnforcementLevel == CareEnforcementLevel.Mandatory
+                          && e.CropSeasonStage != null
+                          && e.CropSeasonStage.CropSeason != null
+                          && e.CropSeasonStage.CropSeason.Status == CropSeasonStatus.Active
+                          && e.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+                          && e.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                          && e.DueWindowStart <= lookaheadEnd
+                          && e.DueWindowEnd >= asOfDate,
+                ct);
+
+        var overdueMandatoryCareCount = await context.ExpectedCares.AsNoTracking()
+            .CountAsync(e => e.EnforcementLevel == CareEnforcementLevel.Mandatory
+                          && e.CropSeasonStage != null
+                          && e.CropSeasonStage.CropSeason != null
+                          && e.CropSeasonStage.CropSeason.Status == CropSeasonStatus.Active
+                          && e.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+                          && e.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                          && e.DueWindowEnd < asOfDate,
+                ct);
+
+        var pendingProtocolExceptionsCount = await context.CarePlanAdjustments.AsNoTracking()
+            .CountAsync(a => a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview
+                          && a.Status == CarePlanAdjustmentStatus.Pending,
+                ct);
+
+        var activePhiWarningsCount = await context.HarvestRecords.AsNoTracking()
+            .CountAsync(h => h.HasPhiWarning
+                          && h.CropSeason != null
+                          && h.CropSeason.Status == CropSeasonStatus.Active,
+                ct);
+
+        var protocolGovernance = new ProtocolGovernanceSummaryDto(
+            PublishedProtocolsCount: publishedProtocolsCount,
+            PendingAdoptionAcknowledgmentsCount: pendingAdoptionAcknowledgmentsCount,
+            UpcomingMandatoryCareCount: upcomingMandatoryCareCount,
+            OverdueMandatoryCareCount: overdueMandatoryCareCount,
+            PendingProtocolExceptionsCount: pendingProtocolExceptionsCount,
+            ActivePhiWarningsCount: activePhiWarningsCount);
+
         return new CooperativeCoordinationDashboardDto(
             asOfDate,
             inputDemandKpi,
@@ -175,7 +223,8 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) 
             new BoundedIndicatorSectionDto<CooperativeContractSummaryDto>(contractsCount, contractItems),
             new BoundedIndicatorSectionDto<CooperativeSupplementaryRequestSummaryDto>(suppCount, suppItems),
             new BoundedIndicatorSectionDto<PublishedSeasonSummaryDto>(publishedCount, publishedItems),
-            new BoundedIndicatorSectionDto<UnpublishedOrchardSummaryDto>(unpublishedCount, unpublishedItems));
+            new BoundedIndicatorSectionDto<UnpublishedOrchardSummaryDto>(unpublishedCount, unpublishedItems),
+            protocolGovernance);
     }
 
     public async Task<PaginatedList<CooperativeIndicatorItemDto>> GetIndicatorItemsAsync(

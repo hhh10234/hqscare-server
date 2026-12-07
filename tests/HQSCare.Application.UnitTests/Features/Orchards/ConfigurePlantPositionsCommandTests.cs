@@ -261,7 +261,7 @@ public class ConfigurePlantPositionsCommandTests
     }
 
     [Test]
-    public async Task Handler_WhenGenerateCountLessThanExisting_ReturnsReductionNotSupported()
+    public async Task Handler_WhenGenerateCountLessThanExisting_ShouldHardDeleteCleanSurplusTailPositions()
     {
         var ownerId = Guid.NewGuid();
         var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
@@ -295,13 +295,81 @@ public class ConfigurePlantPositionsCommandTests
         var handler = new ConfigurePlantPositionsCommandHandler(
             orchardRepo, zoneRepo, rowRepo, posRepo, plantRepo, historyRepo, currentUser, TimeProvider.System);
 
-        // N = 2 < M = 3
-        var command = new ConfigurePlantPositionsCommand(orchard.Id, zone.Id, row.Id, "Generate", 2, new string('A', 43));
+        var calc = PlantPositionLayoutCalculator.Calculate("Generate", 2, row.RowLineGeometry, zone.ZonePolygon, posRepo.Positions).Value;
+        var token = PlantPositionSnapshotTokenGenerator.GenerateToken(
+            orchard.Id, zone.Id, row.Id, "Generate", 2, row.RowLineGeometry, zone.RowVersion, row.RowVersion,
+            posRepo.Positions, calc.Positions, calc.SurplusPositionIds);
+
+        var command = new ConfigurePlantPositionsCommand(orchard.Id, zone.Id, row.Id, "Generate", 2, token);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(PlantPositionErrors.ReductionNotSupported.Code));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.TotalPositions, Is.EqualTo(2));
+            Assert.That(posRepo.Positions, Has.Count.EqualTo(2));
+            Assert.That(posRepo.Positions.Any(p => p.Id == p3.Id), Is.False, "Clean surplus position must be hard-deleted.");
+            Assert.That(p3.IsDeleted, Is.False);
+            Assert.That(historyRepo.Histories.Any(h => h.EntityId == p3.Id && h.Action == "Delete"), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task Handler_WhenGenerateCountLessThanExistingAndSurplusHasHistoricalPlant_ShouldSoftDeleteSurplusPosition()
+    {
+        var ownerId = Guid.NewGuid();
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
+        orchard.AssignOwner(ownerId);
+        typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
+            .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
+            .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
+        typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
+            .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+
+        var p1 = PlantPosition.Create(row.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
+        var p2 = PlantPosition.Create(row.Id, 2, Factory.CreatePoint(new Coordinate(105.5, 10.5)));
+        var p3 = PlantPosition.Create(row.Id, 3, Factory.CreatePoint(new Coordinate(105.8, 10.8)));
+
+        var orchardRepo = new FakeMemberOrchardRepository();
+        orchardRepo.Orchards.Add(orchard);
+        var zoneRepo = new FakeZoneRepository();
+        zoneRepo.Zones.Add(zone);
+        var rowRepo = new FakePlantingRowRepository();
+        rowRepo.PlantingRows.Add(row);
+        var posRepo = new FakePlantPositionRepository();
+        posRepo.Positions.AddRange([p1, p2, p3]);
+        var plantRepo = new FakePlantRepository();
+        plantRepo.PositionIdsWithPlants.Add(p3.Id);
+        plantRepo.HasActivePlantsOnRowResponse = false;
+        var historyRepo = new FakeChangeHistoryRepository();
+        var currentUser = new FakeCurrentUser(ownerId);
+        var handler = new ConfigurePlantPositionsCommandHandler(
+            orchardRepo, zoneRepo, rowRepo, posRepo, plantRepo, historyRepo, currentUser, TimeProvider.System);
+
+        var calc = PlantPositionLayoutCalculator.Calculate("Generate", 2, row.RowLineGeometry, zone.ZonePolygon, posRepo.Positions).Value;
+        var token = PlantPositionSnapshotTokenGenerator.GenerateToken(
+            orchard.Id, zone.Id, row.Id, "Generate", 2, row.RowLineGeometry, zone.RowVersion, row.RowVersion,
+            posRepo.Positions, calc.Positions, calc.SurplusPositionIds);
+
+        var command = new ConfigurePlantPositionsCommand(orchard.Id, zone.Id, row.Id, "Generate", 2, token);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.TotalPositions, Is.EqualTo(2));
+            Assert.That(p3.IsDeleted, Is.True, "Surplus position with historical plants must be soft-deleted.");
+            Assert.That(p3.DeletedAt, Is.Not.Null);
+            Assert.That(posRepo.Positions.Count(p => !p.IsDeleted), Is.EqualTo(2));
+            Assert.That(historyRepo.Histories.Any(h => h.EntityId == p3.Id && h.Action == "Delete"), Is.True);
+        });
     }
 
     [Test]

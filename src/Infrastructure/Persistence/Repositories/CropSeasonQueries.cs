@@ -11,8 +11,10 @@ internal sealed class CropSeasonQueries(ApplicationDbContext context) : ICropSea
 {
     public async Task<CropSeasonDetailDto?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default)
     {
+        var pendingTasks = context.CareTasks.PlanGeneratedPendingTasks();
         return await context.CropSeasons
             .AsNoTracking()
+            .AsSingleQuery()
             .Where(x => x.Id == id && x.Zone!.MemberOrchard!.OwnerId == ownerId)
             .Select(x => new CropSeasonDetailDto
             {
@@ -46,7 +48,27 @@ internal sealed class CropSeasonQueries(ApplicationDbContext context) : ICropSea
                         CareActionId = ec.CareActionId,
                         CareType = ec.CareAction != null ? ec.CareAction.CareType : string.Empty,
                         Recurrence = ec.CareAction != null ? ec.CareAction.Recurrence.ToString() : string.Empty,
-                        ExpectedDate = ec.ExpectedDate
+                        ExpectedDate = ec.ExpectedDate,
+                        // Reuse the season, stage and occurrence already in this projection.
+                        PendingCareTaskId = x.Status == CropSeasonStatus.Active
+                            && s.Status == CropSeasonStageStatus.Active
+                            && ec.EnforcementLevel == CareEnforcementLevel.Mandatory
+                            && ec.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+                            && ec.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                                ? pendingTasks
+                                    .Where(t => t.ExpectedCareId == ec.Id
+                                        && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber
+                                        && t.CropSeasonId == x.Id
+                                        && t.CropSeasonStageId == s.Id
+                                        && t.MemberOrchardId == x.Zone!.MemberOrchardId)
+                                    .Select(t => (Guid?)t.Id)
+                                    .FirstOrDefault()
+                                : null,
+                        EnforcementLevel = ec.EnforcementLevel,
+                        AssignedOwnerUserId = ec.AssignedOwnerUserId,
+                        DueWindowStart = ec.DueWindowStart,
+                        DueWindowEnd = ec.DueWindowEnd,
+                        ComplianceStatus = ec.ComplianceStatus
                     }).ToList()
                 }).ToList(),
                 RowVersion = Convert.ToBase64String(x.RowVersion)
@@ -125,6 +147,7 @@ internal sealed class CropSeasonQueries(ApplicationDbContext context) : ICropSea
             .AsNoTracking()
             .AnyAsync(t => t.CropSeasonStageId == cropSeasonStageId
                 && t.Status != CareTaskStatus.Verified
+                && t.Status != CareTaskStatus.PendingScheduling
                 && !(t.Status == CareTaskStatus.Cancelled
                     && t.CancellationReason != null
                     && t.CancellationReason.Trim() != string.Empty),

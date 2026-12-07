@@ -1459,7 +1459,7 @@ public sealed class ReminderJobsIntegrationTests
         var timeProvider = new FakeTimeProvider(ToVietnamUtc(todayVn, 5, 0, 0));
 
         const string piiOwnerName = "Nguyen Van SensitivePII";
-        const string piiEmail = "sensitive_pii_owner@example.com";
+        var piiEmail = $"sensitive_pii_owner_{Guid.NewGuid():N}@example.com";
         var piiPhone = $"09{Random.Shared.Next(10000000, 99999999):D8}";
         const string rawFaultSecret = "Server=secret.sql.internal;Password=UltraSecretSqlPwd!";
 
@@ -1572,17 +1572,6 @@ public sealed class ReminderJobsIntegrationTests
         finally
         {
             await CleanupSeededDataAsync(factory, seededOwnerIds, seededSeasonIds, seededOrchardIds);
-            if (seededOwnerIds.Count > 0)
-            {
-                await using var userCleanupScope = factory.Services.CreateAsyncScope();
-                var cleanupDb = userCleanupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                await cleanupDb.MemberOrchards
-                    .Where(o => o.OwnerId.HasValue && seededOwnerIds.Contains(o.OwnerId.Value))
-                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.OwnerId, (Guid?)null));
-                await cleanupDb.Users
-                    .Where(u => seededOwnerIds.Contains(u.Id))
-                    .ExecuteDeleteAsync();
-            }
         }
     }
 
@@ -2219,7 +2208,14 @@ public sealed class ReminderJobsIntegrationTests
                     Assert.That(createMethod, Is.Not.Null);
                     var notStartedExpectedCare = (ExpectedCare)createMethod!.Invoke(
                         null,
-                        [secondStage.Id, secondCareAction.Id, secondStageCareDate.Value])!;
+                        [
+                            secondStage.Id,
+                            secondCareAction.Id,
+                            secondStageCareDate.Value,
+                            secondCareAction.EnforcementLevel,
+                            ownerId,
+                            secondCareAction.AllowedToleranceDays
+                        ])!;
                     db.ExpectedCares.Add(notStartedExpectedCare);
                 }
             }

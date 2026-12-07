@@ -99,6 +99,15 @@ internal sealed class UserRepository(
         await context.Users.AddAsync(user, ct);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetActiveCooperativeRepresentativeIdsAsync(CancellationToken ct = default)
+    {
+        return await context.Users
+            .AsNoTracking()
+            .Where(u => !u.IsDeleted && u.IsActive && u.Role == Roles.CooperativeRepresentative)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+    }
+
     public async Task<bool?> GetRequirementAsync(Guid userId, CancellationToken ct = default)
     {
         return await context.Users.AsNoTracking()

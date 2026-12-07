@@ -35,8 +35,16 @@ internal sealed class PlantingRowConfiguration : IEntityTypeConfiguration<Planti
             .HasColumnType("geometry")
             .IsRequired();
 
+        builder.Property(x => x.IsDeleted)
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(x => x.DeletedAt);
+
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
+
+        builder.HasQueryFilter(x => !x.IsDeleted);
 
         builder.HasOne(x => x.Zone)
             .WithMany(x => x.PlantingRows)

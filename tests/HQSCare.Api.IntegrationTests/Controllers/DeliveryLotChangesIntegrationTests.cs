@@ -35,25 +35,32 @@ public class DeliveryLotChangesIntegrationTests
         if (_factory is not null) { await _factory.DisposeAsync(); }
     }
 
-    private sealed record Seed(string OwnerToken, Guid OrchardId, Guid ZoneId, Guid SeasonId, Guid SupplyId, Guid ContractId, Guid ItemId);
+    private sealed record Seed(string OwnerToken, Guid OrchardId, Guid ZoneId, Guid SeasonId, Guid SupplyId, Guid ContractId, Guid ItemId, Guid HarvestId);
 
     private async Task<Seed> SeedAsync(decimal allocated = 10m)
     {
         var (token, _, _, _, actor) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, actor, "LOTCHG");
-        var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
-        var suffix = Guid.NewGuid().ToString("N");
-        var contract = OutputContract.Create($"LC-{suffix}", "Buyer", day, day.AddMonths(1)).Value;
-        var item = contract.AddItem(variety.FruitTypeId, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
-        var request = OrchardSupplyRequest.Create(contract.Id, $"LR-{suffix}").Value;
-        var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10), 5000m).Value;
-        request.Publish(day);
-        var allocation = ContractAllocation.Create(orchard.Id, supply.Id, allocated, day).Value;
-        await db.AddRangeAsync(contract, request, allocation);
-        await db.SaveChangesAsync();
-        return new Seed(token, orchard.Id, zone.Id, season.Id, supply.Id, contract.Id, item.Id);
+        var (_, _, _, _, repId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        Guid orchardId, zoneId, seasonId, supplyId, contractId, itemId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, actor, "LOTCHG");
+            var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
+            var suffix = Guid.NewGuid().ToString("N");
+            var contract = OutputContract.Create($"LC-{suffix}", "Buyer", day, day.AddMonths(1)).Value;
+            var item = contract.AddItem(variety.FruitTypeId, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
+            var request = OrchardSupplyRequest.Create(contract.Id, $"LR-{suffix}").Value;
+            var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10), 5000m).Value;
+            request.Publish(day);
+            var allocation = ContractAllocation.Create(orchard.Id, supply.Id, allocated, day).Value;
+            await db.AddRangeAsync(contract, request, allocation);
+            await db.SaveChangesAsync();
+            orchardId = orchard.Id; zoneId = zone.Id; seasonId = season.Id; supplyId = supply.Id; contractId = contract.Id; itemId = item.Id;
+        }
+        var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-1);
+        var harvestId = await PhiHarvestTestData.SeedDeliverableHarvestAsync(_factory, seasonId, actor, repId, harvestDate);
+        return new Seed(token, orchardId, zoneId, seasonId, supplyId, contractId, itemId, harvestId);
     }
 
     private void As(string token) => _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -65,6 +72,7 @@ public class DeliveryLotChangesIntegrationTests
             supplyRequestItemId = s.SupplyId,
             cropSeasonId = s.SeasonId,
             zoneId = s.ZoneId,
+            harvestRecordId = s.HarvestId,
             deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
             deliveredQuantity = quantity,
             deliveryInformation = "Collection point",

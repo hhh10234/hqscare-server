@@ -20,7 +20,8 @@ internal sealed class RecordHarvestCommandHandler(
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
-    TimeProvider clock) : IRequestHandler<RecordHarvestCommand, Result<RecordHarvestResponseDto>>
+    TimeProvider clock,
+    IPhiComplianceQueries phiComplianceQueries) : IRequestHandler<RecordHarvestCommand, Result<RecordHarvestResponseDto>>
 {
     public async Task<Result<RecordHarvestResponseDto>> Handle(
         RecordHarvestCommand request,
@@ -108,6 +109,12 @@ internal sealed class RecordHarvestCommandHandler(
         }
 
         var record = createResult.Value;
+        var phiAssessment = await phiComplianceQueries.AssessAsync(
+            record.CropSeasonId, record.ZoneId, null, null, record.HarvestDate, cancellationToken);
+        // Preserve the existing reporting snapshot for confirmed violations. API reads reassess current evidence.
+        record.SetPhiAssessment(phiAssessment.Status == PhiAssessmentStatus.Violation,
+            PhiAssessmentPresentation.WarningDetails(phiAssessment));
+
         await recordRepository.AddAsync(record, cancellationToken);
 
         var history = ChangeHistory.Create(
@@ -125,6 +132,6 @@ internal sealed class RecordHarvestCommandHandler(
 
         await historyRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new RecordHarvestResponseDto(record.Id));
+        return Result.Success(new RecordHarvestResponseDto(record.Id, phiAssessment));
     }
 }

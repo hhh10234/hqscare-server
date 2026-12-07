@@ -377,8 +377,18 @@ public sealed class CropSeasonStageReviewIntegrationTests
             var v1 = await db.VarietyLifecycles
                 .Include(l => l.Stages)
                     .ThenInclude(s => s.SeasonalStages)
-                .SingleAsync(l => l.MemberOrchardId == env.OrchardId && l.VarietyId == env.VarietyId && l.IsCurrent);
-            var v2 = v1.CreateNextVersion(VietnamToday()).Value;
+                .SingleAsync(l => l.VarietyId == env.VarietyId && l.IsCurrent);
+            var today = VietnamToday();
+            var v2 = v1.CreateNextPublishedVersion(
+                v1.ProtocolName,
+                today,
+                today,
+                ownerId,
+                "Cooperative Representative",
+                "Agronomist",
+                "CERT-V2",
+                DateTimeOffset.UtcNow,
+                "V2 update").Value;
             var lsV2 = v2.AddLifecycleStage(1, "Kinh doanh v2").Value;
             var ssV2 = lsV2.AddSeasonalStage(2, "Ra hoa v2").Value;
             ssV2.AddCareAction("Hành động mới ở v2", CareActionRecurrence.OneTime, null, "Milestone v2");
@@ -1224,12 +1234,20 @@ public sealed class CropSeasonStageReviewIntegrationTests
         var endDb = endScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var finalSeason = await endDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == env.SeasonId);
         var finalDbToken = Convert.ToBase64String(finalSeason.RowVersion);
+        var reviews = await endDb.ChangeHistories.AsNoTracking()
+            .Where(h => h.EntityId == env.SeasonId && h.ChangedFields == "StageReviews")
+            .ToDictionaryAsync(h => h.Reason!, h => h.OldValues!);
+        Assert.That(reviews, Has.Count.EqualTo(2));
+        using var auditA = JsonDocument.Parse(reviews["Keep A"]);
+        using var auditB = JsonDocument.Parse(reviews["Keep B"]);
 
         Assert.Multiple(() =>
         {
             Assert.That(dtoA.RowVersion, Is.EqualTo(committedTokenA));
             Assert.That(dtoB.RowVersion, Is.EqualTo(finalDbToken));
             Assert.That(dtoB.RowVersion, Is.Not.EqualTo(dtoA.RowVersion));
+            Assert.That(auditA.RootElement.GetProperty("reviewsCount").GetInt32(), Is.Zero);
+            Assert.That(auditB.RootElement.GetProperty("reviewsCount").GetInt32(), Is.EqualTo(1));
         });
     }
 

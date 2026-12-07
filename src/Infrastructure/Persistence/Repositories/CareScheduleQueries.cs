@@ -195,7 +195,9 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
     {
         var query = context.CareTasks
             .AsNoTracking()
-            .Where(t => t.MemberOrchardId == orchardId);
+            .Where(t => t.MemberOrchardId == orchardId
+                && t.Status != CareTaskStatus.PendingScheduling
+                && t.ExecutionDate != null);
 
         if (cropSeasonId.HasValue)
         {
@@ -306,7 +308,7 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
         ParsedScheduleFilters filters,
         DateOnly asOfDate)
     {
-        // Reconcile each active-stage ExpectedCare against all linked CareTasks prior to display filters or paging.
+        // Reconcile before filters and paging. Generated work and its manual replacements represent only their own occurrence.
         var query = context.ExpectedCares
             .AsNoTracking()
             .Where(e =>
@@ -320,10 +322,15 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
                 !context.CareTasks.Any(t =>
                     t.MemberOrchardId == orchardId &&
                     t.ExpectedCareId == e.Id &&
+                    (t.ExpectedCareOccurrenceNumber == e.OccurrenceNumber ||
+                     (!t.IsPlanGenerated && !context.CareTasks.Any(generated =>
+                         generated.IsPlanGenerated &&
+                         generated.ExpectedCareId == e.Id &&
+                         generated.ExpectedCareOccurrenceNumber == t.ExpectedCareOccurrenceNumber))) &&
                     (t.Status == CareTaskStatus.Scheduled ||
                      t.Status == CareTaskStatus.InProgress ||
                      t.Status == CareTaskStatus.Completed ||
-                     (t.Status == CareTaskStatus.Verified && t.ExecutionDate >= e.ExpectedDate))));
+                     (t.Status == CareTaskStatus.Verified && (t.IsPlanGenerated || t.ExecutionDate >= e.ExpectedDate)))));
 
         if (cropSeasonId.HasValue)
         {
@@ -394,7 +401,7 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
             {
                 Id = t.Id,
                 ItemKindOrder = 1,
-                ScheduledDate = t.ExecutionDate
+                ScheduledDate = t.ExecutionDate!.Value
             });
 
             var expectedKeys = expectedQuery.Select(e => new ScheduleKeyRow
@@ -412,7 +419,7 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
             {
                 Id = t.Id,
                 ItemKindOrder = 1,
-                ScheduledDate = t.ExecutionDate
+                ScheduledDate = t.ExecutionDate!.Value
             });
         }
         else if (filters.IncludeExpectedBranch)
@@ -486,7 +493,7 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
             .Select(t => new ActualProjectedRow
             {
                 Id = t.Id,
-                ScheduledDate = t.ExecutionDate,
+                ScheduledDate = t.ExecutionDate!.Value,
                 Status = t.Status,
                 TaskType = t.TaskType,
                 CareActionId = t.ExpectedCare != null ? t.ExpectedCare.CareActionId : null,
@@ -497,7 +504,7 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
                 CropSeasonName = t.CropSeason != null ? t.CropSeason.SeasonName : null,
                 CropSeasonStageId = t.CropSeasonStageId,
                 CropSeasonStageName = t.CropSeasonStage != null ? t.CropSeasonStage.StageName : null,
-                TargetScope = t.TargetScope,
+                TargetScope = t.TargetScope!.Value,
                 TargetDescription = t.TargetScope == CareTaskTargetScope.Zone
                     ? (t.TargetZone != null ? t.TargetZone.ZoneName : "Zone")
                     : t.TargetScope == CareTaskTargetScope.Row
@@ -505,9 +512,13 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
                         : t.TargetScope == CareTaskTargetScope.Plant
                             ? (t.TargetPlant != null ? "Plant " + t.TargetPlantId : "Plant")
                             : "Specific Plants",
-                ExecutionMethod = t.ExecutionMethod,
+                ExecutionMethod = t.ExecutionMethod!.Value,
                 ExpectedCareId = t.ExpectedCareId,
-                RowVersion = t.RowVersion
+                RowVersion = t.RowVersion,
+                EnforcementLevel = t.ExpectedCare != null ? t.ExpectedCare.EnforcementLevel.ToString() : null,
+                DueWindowStart = t.ExpectedCare != null ? t.ExpectedCare.DueWindowStart : null,
+                DueWindowEnd = t.ExpectedCare != null ? t.ExpectedCare.DueWindowEnd : null,
+                ComplianceStatus = t.ExpectedCare != null ? t.ExpectedCare.ComplianceStatus.ToString() : null
             })
             .ToListAsync(ct);
 
@@ -538,7 +549,11 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
                 TargetDescription = row.TargetDescription,
                 ExecutionMethod = row.ExecutionMethod.ToString(),
                 ExpectedCareId = row.ExpectedCareId,
-                RowVersion = Convert.ToBase64String(row.RowVersion)
+                RowVersion = Convert.ToBase64String(row.RowVersion),
+                EnforcementLevel = row.EnforcementLevel,
+                DueWindowStart = row.DueWindowStart,
+                DueWindowEnd = row.DueWindowEnd,
+                ComplianceStatus = row.ComplianceStatus
             };
         }
 
@@ -550,6 +565,7 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
         DateOnly asOfDate,
         CancellationToken ct)
     {
+        var pendingTasks = context.CareTasks.PlanGeneratedPendingTasks();
         var projected = await context.ExpectedCares
             .AsNoTracking()
             .Where(e => expectedPageIds.Contains(e.Id))
@@ -557,6 +573,23 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
             {
                 Id = e.Id,
                 ScheduledDate = e.ExpectedDate,
+                PendingCareTaskId = e.EnforcementLevel == CareEnforcementLevel.Mandatory
+                    && e.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+                    && e.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                    && e.CropSeasonStage != null
+                    && e.CropSeasonStage.Status == CropSeasonStageStatus.Active
+                    && e.CropSeasonStage.CropSeason != null
+                    && e.CropSeasonStage.CropSeason.Status == CropSeasonStatus.Active
+                    && e.CropSeasonStage.CropSeason.Zone != null
+                        ? pendingTasks
+                            .Where(t => t.ExpectedCareId == e.Id
+                                && t.ExpectedCareOccurrenceNumber == e.OccurrenceNumber
+                                && t.CropSeasonStageId == e.CropSeasonStageId
+                                && t.CropSeasonId == e.CropSeasonStage.CropSeasonId
+                                && t.MemberOrchardId == e.CropSeasonStage.CropSeason.Zone.MemberOrchardId)
+                            .Select(t => (Guid?)t.Id)
+                            .FirstOrDefault()
+                        : null,
                 CareActionId = e.CareActionId,
                 CareActionName = e.CareAction != null ? e.CareAction.CareType : null,
                 CropSeasonId = e.CropSeasonStage!.CropSeasonId,
@@ -565,7 +598,11 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
                 CropSeasonStageName = e.CropSeasonStage.StageName,
                 TargetDescription = e.CropSeasonStage.CropSeason.Zone != null
                     ? e.CropSeasonStage.CropSeason.Zone.ZoneName
-                    : "Zone"
+                    : "Zone",
+                EnforcementLevel = e.EnforcementLevel.ToString(),
+                DueWindowStart = e.DueWindowStart,
+                DueWindowEnd = e.DueWindowEnd,
+                ComplianceStatus = e.ComplianceStatus.ToString()
             })
             .ToListAsync(ct);
 
@@ -596,7 +633,12 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
                 TargetDescription = row.TargetDescription,
                 ExecutionMethod = null,
                 ExpectedCareId = row.Id,
-                RowVersion = null
+                PendingCareTaskId = row.PendingCareTaskId,
+                RowVersion = null,
+                EnforcementLevel = row.EnforcementLevel,
+                DueWindowStart = row.DueWindowStart,
+                DueWindowEnd = row.DueWindowEnd,
+                ComplianceStatus = row.ComplianceStatus
             };
         }
 
@@ -656,12 +698,17 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
         public CareTaskExecutionMethod ExecutionMethod { get; init; }
         public Guid? ExpectedCareId { get; init; }
         public byte[] RowVersion { get; init; } = [];
+        public string? EnforcementLevel { get; init; }
+        public DateOnly? DueWindowStart { get; init; }
+        public DateOnly? DueWindowEnd { get; init; }
+        public string? ComplianceStatus { get; init; }
     }
 
     private sealed class ExpectedProjectedRow
     {
         public Guid Id { get; init; }
         public DateOnly ScheduledDate { get; init; }
+        public Guid? PendingCareTaskId { get; init; }
         public Guid CareActionId { get; init; }
         public string? CareActionName { get; init; }
         public Guid CropSeasonId { get; init; }
@@ -669,6 +716,10 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
         public Guid CropSeasonStageId { get; init; }
         public string CropSeasonStageName { get; init; } = string.Empty;
         public string TargetDescription { get; init; } = string.Empty;
+        public string EnforcementLevel { get; init; } = string.Empty;
+        public DateOnly DueWindowStart { get; init; }
+        public DateOnly DueWindowEnd { get; init; }
+        public string ComplianceStatus { get; init; } = string.Empty;
     }
 
     private sealed class ParsedScheduleFilters

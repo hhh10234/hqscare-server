@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using HQSCare.Api.Errors;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -80,6 +81,24 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
             SetRequiredProperties(document.Components.Schemas, "CreateRoutineCareTaskRequestDto",
                 "targetScope", "executionDate", "executionMethod", "cropSeasonId", "cropSeasonStageId");
 
+            SetRequiredProperties(document.Components.Schemas, "ScheduleCareTaskRequestDto",
+                "rowVersion", "executionDate", "targetScope", "executionMethod");
+
+            if (document.Components.Schemas.TryGetValue("ScheduleCareTaskRequestDto", out var scheduleRequest) &&
+                scheduleRequest is OpenApiSchema scheduleSchema &&
+                scheduleSchema.Properties?.TryGetValue("rowVersion", out var rowVersion) == true &&
+                rowVersion is OpenApiSchema rowVersionSchema)
+            {
+                rowVersionSchema.Type = JsonSchemaType.String;
+                rowVersionSchema.Format = "byte";
+                rowVersionSchema.Description = "Base64-encoded 8-byte care task concurrency token.";
+            }
+
+            // Nullable response properties already have a local null branch. The shared
+            // references must stay non-null for scheduled requests and executed tasks.
+            RemoveNullEnumMember(document.Components.Schemas, "CareTaskTargetScope");
+            RemoveNullEnumMember(document.Components.Schemas, "CareTaskExecutionMethod");
+
             SetRequiredProperties(document.Components.Schemas, "UpdateCareTaskDetailsRequestDto",
                 "executionMethod", "rowVersion");
 
@@ -137,6 +156,30 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
 
             SetRequiredProperties(document.Components.Schemas, "CompleteWorkerTaskRequestDto",
                 "photoAttachmentIds", "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "AutoGenerateZoneLayoutRequest",
+                "directionMode", "rowSizingMode", "positionSizingMode");
+
+            if (document.Components.Schemas.TryGetValue("SubmitPhiEvidenceRequest", out var submitEvidenceSchema) &&
+                submitEvidenceSchema is OpenApiSchema submitEvidence)
+            {
+                submitEvidence.Required = new HashSet<string> { "kind", "content" };
+            }
+
+            if (document.Components.Schemas.TryGetValue("PhiEvidenceInput", out var inputEvidenceSchema) &&
+                inputEvidenceSchema is OpenApiSchema inputEvidence)
+            {
+                inputEvidence.Required = new HashSet<string> { "date", "sourceReference", "sourceContent", "reason" };
+            }
+
+            if (document.Components.Schemas.TryGetValue("AutoGenerateZoneLayoutRequest", out var autoGenSchemaBase) &&
+                autoGenSchemaBase is OpenApiSchema autoGenSchema &&
+                autoGenSchema.Properties != null &&
+                autoGenSchema.Properties.TryGetValue("boundaryMarginMeters", out var marginSchemaBase) &&
+                marginSchemaBase is OpenApiSchema marginSchema)
+            {
+                marginSchema.Default ??= JsonValue.Create(1.5);
+            }
         }
 
         if (document.Paths != null)
@@ -365,6 +408,14 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
                 Format = "byte"
             }
         };
+    }
+
+    private static void RemoveNullEnumMember(IDictionary<string, IOpenApiSchema> schemas, string name)
+    {
+        if (schemas.TryGetValue(name, out var schema) && schema is OpenApiSchema enumSchema)
+        {
+            enumSchema.Enum?.Remove(null!);
+        }
     }
 
     private static void SetRequiredProperties(

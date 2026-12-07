@@ -1,5 +1,6 @@
 #if !NAME_KEY_DROP
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Infrastructure.Persistence.NameKeys;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -38,6 +39,7 @@ public static class NameKeyBridgeStartup
         }
 
         await EnsureCompatibleAsync(db, requireAllTables: true, ct);
+        await PhiEvidenceReleaseSchema.VerifyStorageAsync(db, ct);
     }
 
     private static async Task EnsureCompatibleAsync(

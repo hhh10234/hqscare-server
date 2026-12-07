@@ -17,6 +17,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -49,7 +50,6 @@ public sealed class CareScheduleIntegrationTests
     public void OneTimeSetUp()
     {
         _timeProvider = new SettableTimeProvider(FixedBaseUtc);
-        _interceptor = new CareScheduleTestInterceptor();
         _factory = new CustomWebApplicationFactory(timeProvider: _timeProvider);
     }
 
@@ -58,12 +58,12 @@ public sealed class CareScheduleIntegrationTests
     {
         _timeProvider.SetUtcNow(FixedBaseUtc);
         _timeProvider.ResetUtcNowReadCount();
-        _interceptor.Reset();
-        _client = _factory.WithWebHostBuilder(builder =>
+        var requestFactory = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
-                services.AddSingleton<IInterceptor>(_interceptor);
+                services.AddSingleton<CareScheduleTestInterceptor>();
+                services.AddSingleton<IInterceptor>(sp => sp.GetRequiredService<CareScheduleTestInterceptor>());
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
                 {
                     options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
@@ -95,7 +95,9 @@ public sealed class CareScheduleIntegrationTests
                     };
                 });
             });
-        }).CreateClient();
+        });
+        _client = requestFactory.CreateClient();
+        _interceptor = requestFactory.Services.GetRequiredService<CareScheduleTestInterceptor>();
     }
 
     [TearDown]
@@ -1136,7 +1138,7 @@ public sealed class CareScheduleIntegrationTests
 
         var body = await resp.Content.ReadAsStringAsync();
         AssertValidationProblemDetails(body, expectedField: "pageNumber", expectedCode: "Common.PageNumber.OutOfRange");
-        Assert.That(_interceptor.ReadCommands, Is.Empty, "Validation must block offset overflow before any SQL query.");
+        Assert.That(_interceptor.ScheduleReadCommands, Is.Empty, "Validation must block offset overflow before any SQL query.");
     }
 
     [Test]
@@ -1181,7 +1183,7 @@ public sealed class CareScheduleIntegrationTests
 
         var invalidBody = await invalidResp.Content.ReadAsStringAsync();
         AssertValidationProblemDetails(invalidBody, expectedField: "dateRange", expectedCode: "CareSchedule.DateRange.Invalid");
-        Assert.That(_interceptor.ReadCommands, Is.Empty, "fromDate > toDate must be rejected before SQL execution.");
+        Assert.That(_interceptor.ScheduleReadCommands, Is.Empty, "fromDate > toDate must be rejected before SQL execution.");
 
         using var validResp = await _client.GetAsync(
             $"/api/orchards/{ctx.OrchardId}/care-schedule?fromDate=2026-11-10&toDate=2026-11-10");
@@ -1217,7 +1219,7 @@ public sealed class CareScheduleIntegrationTests
             AssertValidationProblemDetails(body, field, code);
         }
 
-        Assert.That(_interceptor.ReadCommands, Is.Empty, "Invalid pagination bounds must block before database query.");
+        Assert.That(_interceptor.ScheduleReadCommands, Is.Empty, "Invalid pagination bounds must block before database query.");
 
         using var minResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?pageNumber=1&pageSize=1");
         Assert.That(minResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -1669,7 +1671,7 @@ public sealed class CareScheduleIntegrationTests
             AssertValidationProblemDetails(body, field, code);
         }
 
-        Assert.That(_interceptor.ReadCommands, Is.Empty, "Invalid types/empty GUIDs/invalid careType must block before SQL execution.");
+        Assert.That(_interceptor.ScheduleReadCommands, Is.Empty, "Invalid types/empty GUIDs/invalid careType must block before SQL execution.");
     }
 
     private static async Task SetDatabaseSnapshotIsolationAsync(string connectionString, bool enabled)
@@ -1741,7 +1743,7 @@ public sealed class CareScheduleIntegrationTests
     {
         return (ExpectedCare)typeof(CropSeasonStage)
             .GetMethod("AddExpectedCare", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(stage, [careActionId, expectedDate])!;
+            .Invoke(stage, [careActionId, expectedDate, CareEnforcementLevel.Mandatory, null, CareAction.DefaultAllowedToleranceDays])!;
     }
 
     private static void SetEntityId(object entity, Guid id)
@@ -2027,12 +2029,17 @@ public sealed class CareScheduleIntegrationTests
         }
     }
 
-    private sealed class CareScheduleTestInterceptor : DbCommandInterceptor, ISaveChangesInterceptor, IDbTransactionInterceptor
+    private sealed class CareScheduleTestInterceptor(IHttpContextAccessor httpContextAccessor)
+        : DbCommandInterceptor, ISaveChangesInterceptor, IDbTransactionInterceptor
     {
         private readonly object _sync = new();
         private int _snapshotFirstReaderFired;
 
         public List<string> ReadCommands { get; } = [];
+        // Authenticated validation checks cover schedule queries after the password-change gate.
+        public IEnumerable<string> ScheduleReadCommands => ReadCommands.Where(sql =>
+            !sql.Contains("[MustChangePassword]", StringComparison.OrdinalIgnoreCase));
+
         public List<string> WriteCommands { get; } = [];
         public ConcurrentBag<IsolationLevel> ObservedIsolationLevels { get; } = [];
         public int SaveChangesCalls { get; private set; }
@@ -2040,6 +2047,8 @@ public sealed class CareScheduleIntegrationTests
         public bool MeasurePagedReaderRows { get; set; }
         public int PagedQueryRowsRead { get; private set; }
         public Action? OnFirstSnapshotReaderExecuted { get; set; }
+
+        private bool IsHttpRequest => httpContextAccessor.HttpContext is not null;
 
         public void Reset()
         {
@@ -2057,25 +2066,42 @@ public sealed class CareScheduleIntegrationTests
             }
         }
 
+        public override InterceptionResult<DbDataReader> ReaderExecuting(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result)
+        {
+            ObserveCommand(command);
+            return result;
+        }
+
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
-            lock (_sync)
-            {
-                if (IsWriteCommand(command.CommandText))
-                {
-                    WriteCommands.Add(command.CommandText);
-                }
-                else if (!command.CommandText.Contains("[MustChangePassword]", StringComparison.OrdinalIgnoreCase))
-                {
-                    ReadCommands.Add(command.CommandText);
-                }
-            }
+            ObserveCommand(command);
+            return ValueTask.FromResult(result);
+        }
 
-            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        public override InterceptionResult<object> ScalarExecuting(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<object> result)
+        {
+            ObserveCommand(command);
+            return result;
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<object> result,
+            CancellationToken cancellationToken = default)
+        {
+            ObserveCommand(command);
+            return ValueTask.FromResult(result);
         }
 
         public override async ValueTask<DbDataReader> ReaderExecutedAsync(
@@ -2084,6 +2110,11 @@ public sealed class CareScheduleIntegrationTests
             DbDataReader result,
             CancellationToken cancellationToken = default)
         {
+            if (!IsHttpRequest)
+            {
+                return result;
+            }
+
             ObserveTracker(eventData.Context);
 
             Action? callback = null;
@@ -2117,8 +2148,21 @@ public sealed class CareScheduleIntegrationTests
             CommandExecutedEventData eventData,
             DbDataReader result)
         {
-            ObserveTracker(eventData.Context);
+            if (IsHttpRequest)
+            {
+                ObserveTracker(eventData.Context);
+            }
+
             return base.ReaderExecuted(command, eventData, result);
+        }
+
+        public override InterceptionResult<int> NonQueryExecuting(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result)
+        {
+            ObserveCommand(command, isNonQuery: true);
+            return result;
         }
 
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
@@ -2127,12 +2171,8 @@ public sealed class CareScheduleIntegrationTests
             InterceptionResult<int> result,
             CancellationToken cancellationToken = default)
         {
-            lock (_sync)
-            {
-                WriteCommands.Add(command.CommandText);
-            }
-
-            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+            ObserveCommand(command, isNonQuery: true);
+            return ValueTask.FromResult(result);
         }
 
         public ValueTask<InterceptionResult<int>> SavingChangesAsync(
@@ -2140,19 +2180,17 @@ public sealed class CareScheduleIntegrationTests
             InterceptionResult<int> result,
             CancellationToken cancellationToken = default)
         {
-            lock (_sync)
-            {
-                SaveChangesCalls++;
-            }
-
-            return ValueTask.FromResult(result);
+            return ValueTask.FromResult(SavingChanges(eventData, result));
         }
 
         public InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
         {
-            lock (_sync)
+            if (IsHttpRequest)
             {
-                SaveChangesCalls++;
+                lock (_sync)
+                {
+                    SaveChangesCalls++;
+                }
             }
 
             return result;
@@ -2163,7 +2201,11 @@ public sealed class CareScheduleIntegrationTests
             TransactionEndEventData eventData,
             DbTransaction result)
         {
-            ObservedIsolationLevels.Add(result.IsolationLevel);
+            if (IsHttpRequest)
+            {
+                ObservedIsolationLevels.Add(result.IsolationLevel);
+            }
+
             return result;
         }
 
@@ -2173,8 +2215,22 @@ public sealed class CareScheduleIntegrationTests
             DbTransaction result,
             CancellationToken cancellationToken = default)
         {
-            ObservedIsolationLevels.Add(result.IsolationLevel);
-            return ValueTask.FromResult(result);
+            return ValueTask.FromResult(TransactionStarted(connection, eventData, result));
+        }
+
+        private void ObserveCommand(DbCommand command, bool isNonQuery = false)
+        {
+            if (!IsHttpRequest)
+            {
+                return;
+            }
+
+            var sql = command.CommandText;
+            var commands = isNonQuery || IsWriteCommand(sql) ? WriteCommands : ReadCommands;
+            lock (_sync)
+            {
+                commands.Add(sql);
+            }
         }
 
         private void ObserveTracker(DbContext? context)

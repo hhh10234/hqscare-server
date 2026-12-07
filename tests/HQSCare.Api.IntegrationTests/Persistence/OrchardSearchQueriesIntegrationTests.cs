@@ -292,6 +292,7 @@ public class OrchardSearchQueriesIntegrationTests
         {
             Assert.That(result.Zones.Select(z => z.Id), Is.EqualTo(new[] { layout.ZoneId }));
             Assert.That(result.Positions, Is.Empty);
+            Assert.That(result.Plants, Is.Empty);
         });
     }
 
@@ -762,9 +763,9 @@ public class OrchardSearchQueriesIntegrationTests
         {
             var queries = scope.ServiceProvider.GetRequiredService<IOrchardMapQueries>();
 
-            // Query 2: Search with plant-only criteria (VarietyId) -> skips zones, rows, positions -> exactly 1 query
+            // VarietyId limits the text search to plants and their variety names.
             var criteriaPlantOnly = new OrchardSearchCriteria(
-                SearchTerm: null,
+                SearchTerm: "pomelo",
                 ZoneId: null,
                 RowId: null,
                 VarietyId: varietyId,
@@ -781,6 +782,18 @@ public class OrchardSearchQueriesIntegrationTests
                 Assert.That(observer.Commands[0], Does.Contain("MemberOrchardId"));
                 Assert.That(observer.TopBounds, Has.Count.EqualTo(1));
                 Assert.That(observer.TopBounds[0], Is.EqualTo(201), "Plant-only search query must push TOP(201) limit.");
+                // Balance parentheses so nested joins and expressions stay within the candidate subquery.
+                var candidateQuery = System.Text.RegularExpressions.Regex.Match(
+                    observer.Commands[0],
+                    @"\A\s*SELECT\b(?<projection>(?:(?!\bFROM\b).)*)\bFROM\s*\(\s*" +
+                    @"(?<candidates>SELECT\s+TOP\s*\([^()]+\)" +
+                    @"(?>(?:[^()']+|'(?:[^']|'')*'|(?<depth>\()|(?<-depth>\)))*)(?(depth)(?!)))\)",
+                    System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                Assert.That(candidateQuery.Success, Is.True, "Plant search must use a TOP subquery in the outer FROM clause.");
+                Assert.That(candidateQuery.Groups["projection"].Value, Does.Contain("[Coordinates]"),
+                    "Plant coordinates must be selected outside the TOP subquery.");
+                Assert.That(candidateQuery.Groups["candidates"].Value, Does.Not.Contain("[Coordinates]"));
+                Assert.That(candidateQuery.Groups["candidates"].Value, Does.Match(@"\bCOLLATE\s+Latin1_General_100_CI_AI\b"));
             });
         }
     }

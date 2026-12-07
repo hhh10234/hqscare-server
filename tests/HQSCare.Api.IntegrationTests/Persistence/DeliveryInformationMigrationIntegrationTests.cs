@@ -46,9 +46,8 @@ public class DeliveryInformationMigrationIntegrationTests
             await HistoricalMigrationDatabase.InsertVarietyAsync(db, variety, "DI-VARIETY", ct);
             await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, orchardLegacyCode, ct);
             await HistoricalMigrationDatabase.InsertZoneAsync(db, zone, zoneLegacyCode, ct);
-            db.Attach(zone);
             await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
-            await db.AddRangeAsync([unit, lifecycle, season], ct);
+            await db.AddRangeAsync([unit], ct);
             await db.SaveChangesAsync();
             // Raw SQL: the current model maps columns (ClosedAt, ClosureReason, MemberPurchasePrice) added after this historical migration.
             await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -58,10 +57,20 @@ public class DeliveryInformationMigrationIntegrationTests
                 VALUES ({supply.Id},{request.Id},{item.Id},{supply.QuantityNeeded},{supply.QualityCriteria},{supply.ResponseDeadline},{supply.DeliveryDeadline},{now});
                 """);
             await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO VarietyLifecycles (Id,MemberOrchardId,VarietyId,Version,EffectiveDate,IsCurrent)
+                VALUES ({lifecycle.Id},{orchard.Id},{variety.Id},{lifecycle.Version},{day},{lifecycle.IsCurrent});
+                INSERT INTO LifecycleStages (Id,VarietyLifecycleId,StageOrder,StageName)
+                VALUES ({stage.Id},{lifecycle.Id},{stage.StageOrder},{stage.StageName});
+                INSERT INTO SeasonalStages (Id,LifecycleStageId,StageOrder,StageName)
+                VALUES ({seasonal.Id},{stage.Id},{seasonal.StageOrder},{seasonal.StageName});
+                INSERT INTO CropSeasons (Id,ZoneId,VarietyId,CurrentLifecycleStageId,BaselineLifecycleId,
+                    InitialSeasonalStageId,SeasonName,StartDate,Status)
+                VALUES ({season.Id},{zone.Id},{variety.Id},{stage.Id},{lifecycle.Id},
+                    {seasonal.Id},{season.SeasonName},{day},{season.Status.ToString()});
                 INSERT INTO DeliveryLots (Id,LotCode,MemberOrchardId,SupplyRequestItemId,CropSeasonId,ZoneId,
                     DeliveryDate,DeliveredQuantity,DeliveredAt,Status,CreatedAt)
                 VALUES ({lotId},{"DI-LEGACY"},{orchard.Id},{supply.Id},{season.Id},{zone.Id},{day},{10m},{now},{1},{now});
-                """);
+                """, ct);
             await lease.MigrateAsync(ct);
             await using var readDb = new ApplicationDbContext(options);
             var lot = await readDb.DeliveryLots.AsNoTracking().SingleAsync(x => x.Id == lotId);

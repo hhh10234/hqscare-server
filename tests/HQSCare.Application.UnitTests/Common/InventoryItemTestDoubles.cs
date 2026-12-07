@@ -94,6 +94,14 @@ public sealed class FakeInventoryItemRepository : IInventoryItemRepository
             (!excludedItemId.HasValue || i.Id != excludedItemId.Value)));
     }
 
+    public Task<InventoryItem?> GetByOrchardAndProductAsync(
+        Guid memberOrchardId, Guid inputProductId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Items.FirstOrDefault(i =>
+            i.MemberOrchardId == memberOrchardId &&
+            i.InputProductId == inputProductId));
+    }
+
     public Task AddAsync(InventoryItem item, CancellationToken ct = default)
     {
         Items.Add(item);

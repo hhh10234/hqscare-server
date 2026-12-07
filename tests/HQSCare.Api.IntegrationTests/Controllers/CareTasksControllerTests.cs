@@ -19,11 +19,14 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using Serilog.Core;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -51,6 +54,8 @@ public sealed class CareTasksControllerTests
     private SettableTimeProvider _timeProvider = null!;
     private CareTaskTestInterceptor _interceptor = null!;
     private CustomWebApplicationFactory _factory = null!;
+    private WebApplicationFactory<Program> _testFactory = null!;
+    private InMemoryLogSink _requestLogs = null!;
     private HttpClient _client = null!;
 
     [OneTimeSetUp]
@@ -66,11 +71,22 @@ public sealed class CareTasksControllerTests
     {
         _timeProvider.SetUtcNow(FixedBaseUtc);
         _interceptor.Reset();
-        _client = _factory.WithWebHostBuilder(builder =>
+        _requestLogs = new InMemoryLogSink();
+        var observeRoutineFailure = TestContext.CurrentContext.Test.MethodName
+            == nameof(CreateRoutine_CycleAdjustments_AllText_FallsBackToBaseline);
+        _testFactory = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
                 services.AddSingleton<IInterceptor>(_interceptor);
+                services.AddSingleton<ILogEventSink>(_requestLogs);
+                if (observeRoutineFailure)
+                {
+                    RequestFailureDiagnostics.Register(services, static context =>
+                        HttpMethods.IsPost(context.Request.Method)
+                        && string.Equals(context.Request.Path.Value, "/api/care-tasks", StringComparison.Ordinal));
+                }
+
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
                 {
                     options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
@@ -102,13 +118,15 @@ public sealed class CareTasksControllerTests
                     };
                 });
             });
-        }).CreateClient();
+        });
+        _client = _testFactory.CreateClient();
     }
 
     [TearDown]
-    public void TearDown()
+    public async Task TearDownAsync()
     {
         _client.Dispose();
+        await _testFactory.DisposeAsync();
     }
 
     [OneTimeTearDown]
@@ -1202,8 +1220,10 @@ public sealed class CareTasksControllerTests
         var expectedCare = season.Stages.SelectMany(st => st.ExpectedCares)
             .First(ec => ec.CareAction?.Recurrence == CareActionRecurrence.Recurring);
 
-        // Case A: Missing/foreign default inventory item returns 404 NotFound
-        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInventoryItemId))!.SetValue(expectedCare.CareAction, env.ForeignToolItemId);
+        // Case A: Unmapped default InputProduct in orchard inventory succeeds with 0 auto-planned resources
+        var unmappedInputProduct = InputProduct.Create($"Unmapped input {env.OrchardId:N}", "Fertilizer", "Bag");
+        db.InputProducts.Add(unmappedInputProduct);
+        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInputProductId))!.SetValue(expectedCare.CareAction, unmappedInputProduct.Id);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!.SetValue(expectedCare.CareAction, 2m);
         await db.SaveChangesAsync();
 
@@ -1220,10 +1240,18 @@ public sealed class CareTasksControllerTests
         };
 
         var respMissing = await _client.PostAsJsonAsync("/api/care-tasks", reqMissingDefault);
-        Assert.That(respMissing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(respMissing.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var unmappedBody = await respMissing.Content.ReadFromJsonAsync<CreateCareTaskResponseDto>(JsonOptions);
+        Assert.That(unmappedBody, Is.Not.Null);
+        using (var unmappedScope = _factory.Services.CreateScope())
+        {
+            var unmappedDb = unmappedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var taskUnmapped = await unmappedDb.CareTasks.Include(t => t.Resources).SingleAsync(t => t.Id == unmappedBody!.Id);
+            Assert.That(taskUnmapped.Resources, Is.Empty);
+        }
 
         // Case B: Fractional tool default quantity returns 400 BadRequest
-        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInventoryItemId))!.SetValue(expectedCare.CareAction, env.ToolItemId);
+        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInputProductId))!.SetValue(expectedCare.CareAction, env.ToolProductId);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!.SetValue(expectedCare.CareAction, 1.5m);
         await db.SaveChangesAsync();
 
@@ -1243,7 +1271,7 @@ public sealed class CareTasksControllerTests
         Assert.That(respFractional.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
         // Case C: Valid default material applies defaults and returns 201 Created
-        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInventoryItemId))!.SetValue(expectedCare.CareAction, env.MaterialItemId);
+        typeof(CareAction).GetProperty(nameof(CareAction.DefaultInputProductId))!.SetValue(expectedCare.CareAction, env.MaterialProductId);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!.SetValue(expectedCare.CareAction, 5m);
         await db.SaveChangesAsync();
 
@@ -1638,7 +1666,10 @@ public sealed class CareTasksControllerTests
         };
 
         var resp = await _client.PostAsJsonAsync("/api/care-tasks", req);
-        Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var diagnostics = resp.StatusCode == HttpStatusCode.InternalServerError
+            ? await _testFactory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(resp)
+            : null;
+        Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.Created), diagnostics);
         var body = await resp.Content.ReadFromJsonAsync<CreateCareTaskResponseDto>(JsonOptions);
         Assert.That(body, Is.Not.Null);
 
@@ -1714,7 +1745,10 @@ public sealed class CareTasksControllerTests
             ExpectedCareId = null
         };
         var respUnlinked = await _client.PostAsJsonAsync("/api/care-tasks", reqUnlinked);
-        Assert.That(respUnlinked.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(respUnlinked.StatusCode, Is.EqualTo(HttpStatusCode.Created), () =>
+            string.Join(Environment.NewLine, _requestLogs.Events
+                .Where(log => log.Exception is not null && log.Properties.ContainsKey("RequestName"))
+                .Select(log => log.Exception)));
         var bodyUnlinked = await respUnlinked.Content.ReadFromJsonAsync<CreateCareTaskResponseDto>(JsonOptions);
         Assert.That(bodyUnlinked, Is.Not.Null);
 
@@ -3669,19 +3703,18 @@ public sealed class CareTasksControllerTests
         {
             var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var season = await db.CropSeasons
-                .Include(s => s.BaselineLifecycle!)
-                    .ThenInclude(l => l.Stages)
-                        .ThenInclude(ls => ls.SeasonalStages)
-                            .ThenInclude(ss => ss.CareActions)
-                .Include(s => s.Stages)
-                    .ThenInclude(st => st.ExpectedCares)
-                        .ThenInclude(ec => ec.CareAction)
-                .SingleAsync(s => s.Id == env.CropSeasonId);
-            var stage = season.Stages.Single(s => s.Id == env.CropSeasonStageId);
-            var zone = await db.Zones.SingleAsync(z => z.Id == env.ZoneId);
+                .Include(s => s.Zone)
+                .SingleAsync(s => s.Id == env.CropSeasonId && s.ZoneId == env.ZoneId);
+            var stage = await db.CropSeasonStages
+                .SingleAsync(s => s.Id == env.CropSeasonStageId && s.CropSeasonId == season.Id);
+            var zone = season.Zone!;
+            var expectedCares = await db.ExpectedCares
+                .Where(ec => ec.CropSeasonStageId == stage.Id)
+                .Include(ec => ec.CareAction)
+                .ToListAsync();
 
-            var recurringEc = stage.ExpectedCares.Single(ec => ec.CareAction!.Recurrence == CareActionRecurrence.Recurring);
-            var oneTimeEc = stage.ExpectedCares.Single(ec => ec.CareAction!.Recurrence == CareActionRecurrence.OneTime);
+            var recurringEc = expectedCares.Single(ec => ec.CareAction!.Recurrence == CareActionRecurrence.Recurring);
+            var oneTimeEc = expectedCares.Single(ec => ec.CareAction!.Recurrence == CareActionRecurrence.OneTime);
 
             recurringEcId = recurringEc.Id;
             oneTimeEcId = oneTimeEc.Id;
@@ -3806,7 +3839,9 @@ public sealed class CareTasksControllerTests
         Guid CropSeasonId,
         Guid CropSeasonStageId,
         Guid ForeignToolItemId = default,
-        Guid ForeignPlantId = default);
+        Guid ForeignPlantId = default,
+        Guid ToolProductId = default,
+        Guid MaterialProductId = default);
 
     private async Task<TestCareTaskEnvironment> SeedEnvironmentAsync(Guid ownerId)
     {
@@ -3852,15 +3887,19 @@ public sealed class CareTasksControllerTests
         var pieceUnit = Unit.Create($"PC_{suffix}", "Piece", "Countable item");
         var kgUnit = Unit.Create($"KG_{suffix}", "Kilogram", "Weight in kg");
 
-        var tool = InventoryItem.CreateReusableTool(seededPlant.OrchardId, $"Kéo tỉa {suffix}", pieceUnit.Id).Value;
+        var toolProduct = InputProduct.Create($"Kéo tỉa {suffix}", "Tool", "Cái");
+        var materialProduct = InputProduct.Create($"Phân bón {suffix}", "Fertilizer", "Bao");
+
+        var tool = InventoryItem.CreateReusableTool(seededPlant.OrchardId, $"Kéo tỉa {suffix}", pieceUnit.Id, inputProductId: toolProduct.Id).Value;
         tool.RecordToolPurchase(3, 150000m, now);
 
-        var material = InventoryItem.CreateConsumableMaterial(seededPlant.OrchardId, $"Phân bón {suffix}", kgUnit.Id).Value;
+        var material = InventoryItem.CreateConsumableMaterial(seededPlant.OrchardId, $"Phân bón {suffix}", kgUnit.Id, inputProductId: materialProduct.Id).Value;
         material.RecordStockReceipt(7m, 50000m, now);
 
         var foreignTool = InventoryItem.CreateReusableTool(seededForeign.OrchardId, $"Kéo vườn khác {suffix}", pieceUnit.Id).Value;
         foreignTool.RecordToolPurchase(3, 150000m, now);
 
+        await db.InputProducts.AddRangeAsync(toolProduct, materialProduct);
         db.VarietyLifecycles.Add(lifecycle);
         db.CropSeasons.Add(season);
         await db.Units.AddRangeAsync(pieceUnit, kgUnit);
@@ -3883,7 +3922,9 @@ public sealed class CareTasksControllerTests
             season.Id,
             stage.Id,
             foreignTool.Id,
-            seededForeign.PlantId);
+            seededForeign.PlantId,
+            toolProduct.Id,
+            materialProduct.Id);
     }
 
     private async Task<Plant> SeedSecondPlantInSameZoneAsync(TestCareTaskEnvironment env)

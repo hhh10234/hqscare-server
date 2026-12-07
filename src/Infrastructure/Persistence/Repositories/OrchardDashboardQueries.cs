@@ -285,7 +285,7 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
             .Select(ct => new OrchardTaskSummaryDto(
                 ct.Id,
                 ct.TaskType.ToString(),
-                ct.ExecutionDate,
+                ct.ExecutionDate!.Value,
                 ct.Status.ToString(),
                 null,
                 ct.TargetZoneId ?? (ct.CropSeason != null ? ct.CropSeason.ZoneId : (Guid?)null),
@@ -304,7 +304,7 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
             .Select(ct => new OrchardTaskSummaryDto(
                 ct.Id,
                 ct.TaskType.ToString(),
-                ct.ExecutionDate,
+                ct.ExecutionDate!.Value,
                 ct.Status.ToString(),
                 null,
                 ct.TargetZoneId ?? (ct.CropSeason != null ? ct.CropSeason.ZoneId : (Guid?)null),
@@ -322,7 +322,7 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
             .Select(ct => new OrchardTaskSummaryDto(
                 ct.Id,
                 ct.TaskType.ToString(),
-                ct.ExecutionDate,
+                ct.ExecutionDate!.Value,
                 ct.Status.ToString(),
                 null,
                 ct.TargetZoneId ?? (ct.CropSeason != null ? ct.CropSeason.ZoneId : (Guid?)null),
@@ -344,7 +344,7 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
             .Select(ct => new OrchardTaskSummaryDto(
                 ct.Id,
                 ct.TaskType.ToString(),
-                ct.ExecutionDate,
+                ct.ExecutionDate!.Value,
                 ct.Status.ToString(),
                 null,
                 ct.TargetZoneId ?? (ct.CropSeason != null ? ct.CropSeason.ZoneId : (Guid?)null),

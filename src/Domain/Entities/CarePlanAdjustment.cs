@@ -42,7 +42,10 @@ public sealed class CarePlanAdjustment : BaseEntity
         DateOnly? lastTaskVerifiedDate = null,
         Guid targetCropSeasonStageId = default,
         DateOnly? newOneTimeDate = null,
-        CarePlanAdjustmentStatus status = CarePlanAdjustmentStatus.Pending)
+        CarePlanAdjustmentStatus status = CarePlanAdjustmentStatus.Pending,
+        string baselineRuleSnapshot = "{}",
+        CarePlanDeviationClassification deviationClassification = CarePlanDeviationClassification.WithinTolerance,
+        CarePlanAdjustmentApprovalStatus approvalStatus = CarePlanAdjustmentApprovalStatus.AutoApproved)
         : base(id)
     {
         SeasonalCarePlanId = seasonalCarePlanId;
@@ -56,12 +59,17 @@ public sealed class CarePlanAdjustment : BaseEntity
         TargetCropSeasonStageId = targetCropSeasonStageId;
         NewOneTimeDate = newOneTimeDate;
         Status = status;
+        BaselineRuleSnapshot = string.IsNullOrWhiteSpace(baselineRuleSnapshot) ? "{}" : baselineRuleSnapshot;
+        DeviationClassification = deviationClassification;
+        ApprovalStatus = approvalStatus;
         FailureCount = 0;
     }
 
     public const int MaxReasonLength = 500;
     public const int MaxRuleLength = 500;
     public const int MaxErrorMessageLength = 100;
+    public const int MaxReviewerCredentialRefLength = 200;
+    public const int MaxReviewDecisionNoteLength = 500;
     public const int MaxFailureAttempts = 3;
 
     public Guid SeasonalCarePlanId { get; private set; }
@@ -98,6 +106,20 @@ public sealed class CarePlanAdjustment : BaseEntity
 
     public string? ErrorMessage { get; private set; }
 
+    public string BaselineRuleSnapshot { get; private set; } = "{}";
+
+    public CarePlanDeviationClassification DeviationClassification { get; private set; } = CarePlanDeviationClassification.WithinTolerance;
+
+    public CarePlanAdjustmentApprovalStatus ApprovalStatus { get; private set; } = CarePlanAdjustmentApprovalStatus.AutoApproved;
+
+    public Guid? ReviewedByUserId { get; private set; }
+
+    public string? ReviewerCredentialRef { get; private set; }
+
+    public DateTimeOffset? ReviewedAt { get; private set; }
+
+    public string? ReviewDecisionNote { get; private set; }
+
     internal bool IsLegacyNonReceipt { get; private set; }
 
     internal bool LegacyScheduleApplied { get; private set; }
@@ -105,6 +127,8 @@ public sealed class CarePlanAdjustment : BaseEntity
     public SeasonalCarePlan? SeasonalCarePlan { get; private set; }
 
     public CareAction? CareAction { get; private set; }
+
+    public User? ReviewedByUser { get; private set; }
 
     internal static CarePlanAdjustment Create(
         Guid seasonalCarePlanId,
@@ -118,7 +142,10 @@ public sealed class CarePlanAdjustment : BaseEntity
         Guid targetCropSeasonStageId = default,
         DateOnly? newOneTimeDate = null,
         CarePlanAdjustmentStatus status = CarePlanAdjustmentStatus.Pending,
-        bool isLegacyNonReceipt = false)
+        bool isLegacyNonReceipt = false,
+        string baselineRuleSnapshot = "{}",
+        CarePlanDeviationClassification deviationClassification = CarePlanDeviationClassification.WithinTolerance,
+        CarePlanAdjustmentApprovalStatus approvalStatus = CarePlanAdjustmentApprovalStatus.AutoApproved)
     {
         return new CarePlanAdjustment(
             Guid.NewGuid(),
@@ -132,7 +159,10 @@ public sealed class CarePlanAdjustment : BaseEntity
             lastTaskVerifiedDate,
             targetCropSeasonStageId,
             newOneTimeDate,
-            status)
+            status,
+            baselineRuleSnapshot,
+            deviationClassification,
+            approvalStatus)
         {
             IsLegacyNonReceipt = isLegacyNonReceipt
         };
@@ -151,9 +181,79 @@ public sealed class CarePlanAdjustment : BaseEntity
         LegacyScheduleApplied = true;
     }
 
+    public Result ApproveException(
+        Guid reviewedByUserId,
+        string reviewerCredentialRef,
+        string reviewDecisionNote,
+        DateTimeOffset reviewedAt)
+    {
+        if (DeviationClassification != CarePlanDeviationClassification.MajorExceptionRequired
+            || ApprovalStatus != CarePlanAdjustmentApprovalStatus.PendingExceptionReview
+            || Status != CarePlanAdjustmentStatus.Pending)
+        {
+            return Result.Failure(VarietyLifecycleErrors.ExceptionAlreadyReviewed);
+        }
+
+        if (reviewedByUserId == Guid.Empty || string.IsNullOrWhiteSpace(reviewerCredentialRef))
+        {
+            return Result.Failure(VarietyLifecycleErrors.ApproverCredentialsRequired);
+        }
+
+        if (string.IsNullOrWhiteSpace(reviewDecisionNote))
+        {
+            return Result.Failure(CropSeasonErrors.AdjustmentReasonRequired);
+        }
+
+        ApprovalStatus = CarePlanAdjustmentApprovalStatus.ApprovedException;
+        ReviewedByUserId = reviewedByUserId;
+        ReviewerCredentialRef = reviewerCredentialRef.Trim();
+        ReviewDecisionNote = reviewDecisionNote.Trim();
+        ReviewedAt = reviewedAt.ToUniversalTime();
+        return Result.Success();
+    }
+
+    public Result RejectException(
+        Guid reviewedByUserId,
+        string reviewerCredentialRef,
+        string reviewDecisionNote,
+        DateTimeOffset reviewedAt)
+    {
+        if (DeviationClassification != CarePlanDeviationClassification.MajorExceptionRequired
+            || ApprovalStatus != CarePlanAdjustmentApprovalStatus.PendingExceptionReview
+            || Status != CarePlanAdjustmentStatus.Pending)
+        {
+            return Result.Failure(VarietyLifecycleErrors.ExceptionAlreadyReviewed);
+        }
+
+        if (reviewedByUserId == Guid.Empty || string.IsNullOrWhiteSpace(reviewerCredentialRef))
+        {
+            return Result.Failure(VarietyLifecycleErrors.ApproverCredentialsRequired);
+        }
+
+        if (string.IsNullOrWhiteSpace(reviewDecisionNote))
+        {
+            return Result.Failure(CropSeasonErrors.AdjustmentReasonRequired);
+        }
+
+        ApprovalStatus = CarePlanAdjustmentApprovalStatus.Rejected;
+        Status = CarePlanAdjustmentStatus.Superseded;
+        ErrorMessage = "Rejected by Cooperative Representative";
+        NextAttemptAt = null;
+        ReviewedByUserId = reviewedByUserId;
+        ReviewerCredentialRef = reviewerCredentialRef.Trim();
+        ReviewDecisionNote = reviewDecisionNote.Trim();
+        ReviewedAt = reviewedAt.ToUniversalTime();
+        return Result.Success();
+    }
+
     internal Result MarkApplied(DateOnly appliedExpectedDate, DateOnly? anchorVerifiedDate, DateTimeOffset appliedAt)
     {
         if (Status != CarePlanAdjustmentStatus.Pending || IsLegacyNonReceipt || LegacyScheduleApplied)
+        {
+            return Result.Failure(CropSeasonErrors.InvalidAdjustmentStatusTransition);
+        }
+
+        if (ApprovalStatus is not (CarePlanAdjustmentApprovalStatus.AutoApproved or CarePlanAdjustmentApprovalStatus.ApprovedException))
         {
             return Result.Failure(CropSeasonErrors.InvalidAdjustmentStatusTransition);
         }

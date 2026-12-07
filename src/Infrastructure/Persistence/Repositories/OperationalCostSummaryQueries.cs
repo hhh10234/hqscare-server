@@ -16,7 +16,7 @@ internal sealed class OperationalCostSummaryQueries(ApplicationDbContext context
         public Guid? ZoneId { get; init; }
         public Guid? SeasonId { get; init; }
         public CareTaskStatus Status { get; init; }
-        public DateOnly ExecutionDate { get; init; }
+        public DateOnly? ExecutionDate { get; init; }
         public decimal? LaborCost { get; init; }
     }
 

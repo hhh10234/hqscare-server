@@ -7,8 +7,8 @@ public static class VarietyLifecycleErrors
     public const string NotFoundCode = "VarietyLifecycle.NotFound";
 
     [ErrorMetadata(NotFoundCode,
-        Description = "The variety lifecycle template was not found.",
-        Conditions = "The requested variety lifecycle template ID does not exist in the database.",
+        Description = "The cooperative variety VietGAP protocol was not found.",
+        Conditions = "The requested variety lifecycle protocol ID does not exist or is not accessible to the caller.",
         Distinctions = "Distinct from validation and authorization errors.",
         DefaultHttpStatus = 404,
         Location = ErrorPayloadLocation.ErrorCode)]
@@ -17,8 +17,8 @@ public static class VarietyLifecycleErrors
 
     [ErrorMetadata(
         Description = "Variety lifecycle must contain at least one lifecycle stage.",
-        Conditions = "Attempting to create or validate a variety lifecycle template without any lifecycle stages.",
-        Distinctions = "Enforces baseline lifecycle template completeness per UC-045.",
+        Conditions = "Attempting to create or validate a cooperative protocol without any lifecycle stages.",
+        Distinctions = "Enforces baseline protocol completeness per UC-045.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error StagesRequired =
@@ -26,7 +26,7 @@ public static class VarietyLifecycleErrors
 
     [ErrorMetadata(
         Description = "At least one lifecycle stage must contain seasonal stages.",
-        Conditions = "Attempting to validate a variety lifecycle template where no stage contains seasonal stages.",
+        Conditions = "Attempting to validate a cooperative protocol where no stage contains seasonal stages.",
         Distinctions = "Enforces biological stage hierarchy per GBR-42 and UC-045.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
@@ -53,7 +53,7 @@ public static class VarietyLifecycleErrors
 
     [ErrorMetadata(
         Description = "Lifecycle version must be greater than or equal to one.",
-        Conditions = "Attempting to initialize a variety lifecycle template with a version less than one.",
+        Conditions = "Attempting to initialize a variety lifecycle protocol with a version less than one.",
         Distinctions = "Enforces version sequencing per GBR-13 and GBR-45.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
@@ -90,51 +90,163 @@ public static class VarietyLifecycleErrors
     [ErrorMetadata(
         Description = "Default quantity must be greater than zero when specified.",
         Conditions = "Attempting to specify a non-positive default material quantity for a care action.",
-        Distinctions = "Enforces positive inventory norm per ADR-019 and GBR-83.",
+        Distinctions = "Enforces positive material dosage norm per ADR-019 and GBR-83.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidDefaultQuantity =
         Error.Validation("VarietyLifecycle.InvalidDefaultQuantity", "Default quantity must be greater than zero when specified.");
 
-    [ErrorMetadata(
-        Description = "Default inventory item must belong to the same member orchard.",
-        Conditions = "Attempting to link a care action to an inventory item of a different orchard.",
-        Distinctions = "Enforces orchard multi-tenancy boundary per GBR-83 and Decision 10.",
+    public const string ProhibitedInputProductCode = "VarietyLifecycle.ProhibitedInputProduct";
+
+    [ErrorMetadata(ProhibitedInputProductCode,
+        Description = "Prohibited agricultural input product cannot be configured in a VietGAP protocol care action.",
+        Conditions = "Attempting to link a default input product whose VietGapPermittedStatus is Prohibited.",
+        Distinctions = "Enforces TCVN 11892-1:2017 §3.2.2.2 pesticide/fertilizer prohibition per GBR-43 and GBR-122.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error CrossOrchardInventoryItem =
-        Error.Validation("VarietyLifecycle.CrossOrchardInventoryItem", "Default inventory item must belong to the same member orchard.");
+    public static readonly Error ProhibitedInputProduct =
+        Error.Validation(ProhibitedInputProductCode, "Prohibited agricultural input products cannot be configured in a VietGAP protocol.");
 
     public const string CannotUpdateHistoricalVersionCode = "VarietyLifecycle.CannotUpdateHistoricalVersion";
 
     [ErrorMetadata(CannotUpdateHistoricalVersionCode,
-        Description = "Only the current active lifecycle template can be updated.",
-        Conditions = "Attempting to update a historical or inactive variety lifecycle template.",
+        Description = "Only the current active protocol or a draft protocol can be updated.",
+        Conditions = "Attempting to update a superseded, retired, or non-current historical variety lifecycle version.",
         Distinctions = "Prevents historical version branching per GBR-13 and GBR-45.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error CannotUpdateHistoricalVersion =
-        Error.Conflict(CannotUpdateHistoricalVersionCode, "Only the current active lifecycle template can be updated.");
+        Error.Conflict(CannotUpdateHistoricalVersionCode, "Only the current active protocol or a draft protocol can be updated.");
 
     public const string ActiveLifecycleAlreadyExistsCode = "VarietyLifecycle.ActiveLifecycleAlreadyExists";
 
     [ErrorMetadata(ActiveLifecycleAlreadyExistsCode,
-        Description = "An active variety lifecycle template already exists for this variety in the member orchard.",
-        Conditions = "Attempting to create a duplicate active variety lifecycle template when one is already active.",
-        Distinctions = "Enforces single active template per orchard and variety per GBR-41 and GBR-45.",
+        Description = "A cooperative VietGAP protocol already exists for this variety.",
+        Conditions = "Attempting to create a duplicate cooperative variety lifecycle protocol when one already exists for the variety.",
+        Distinctions = "Enforces single cooperative protocol lineage per variety per GBR-41 and GBR-45.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ActiveLifecycleAlreadyExists =
-        Error.Conflict(ActiveLifecycleAlreadyExistsCode, "An active variety lifecycle template already exists for this variety in the member orchard.");
+        Error.Conflict(ActiveLifecycleAlreadyExistsCode, "A cooperative variety lifecycle protocol already exists for this variety.");
 
     public const string EffectiveDatePrecedesCurrentCode = "VarietyLifecycle.EffectiveDatePrecedesCurrent";
 
     [ErrorMetadata(EffectiveDatePrecedesCurrentCode,
         Description = "New version effective date must be on or after current version effective date.",
-        Conditions = "Attempting to create a new version with an effective date earlier than the current version.",
+        Conditions = "Attempting to publish a new protocol version with an effective date earlier than the current version.",
         Distinctions = "Enforces chronological version ordering per GBR-45.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error EffectiveDatePrecedesCurrent =
         Error.Validation(EffectiveDatePrecedesCurrentCode, "New version effective date must be on or after current version effective date.");
+
+    public const string ApproverCredentialsRequiredCode = "VarietyLifecycle.ApproverCredentialsRequired";
+
+    [ErrorMetadata(ApproverCredentialsRequiredCode,
+        Description = "Approver technical title and credential reference are required to publish a VietGAP protocol.",
+        Conditions = "Attempting to publish a cooperative protocol without technical approver metadata.",
+        Distinctions = "Enforces VietGAP governance qualification proof per TCVN 11892-1:2017 and GBR-120.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ApproverCredentialsRequired =
+        Error.Validation(ApproverCredentialsRequiredCode, "Approver technical title and credential reference are required to publish a VietGAP protocol.");
+
+    public const string ChangeSummaryRequiredCode = "VarietyLifecycle.ChangeSummaryRequired";
+
+    [ErrorMetadata(ChangeSummaryRequiredCode,
+        Description = "A change summary is required when publishing a new protocol version.",
+        Conditions = "Attempting to revise and publish a new version of an existing protocol without specifying changeSummary.",
+        Distinctions = "Enforces version revision traceability per GBR-120 and UC-046.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ChangeSummaryRequired =
+        Error.Validation(ChangeSummaryRequiredCode, "A change summary is required when publishing a new protocol version.");
+
+    public const string DesignatedOrchardsRequiredCode = "VarietyLifecycle.DesignatedOrchardsRequired";
+
+    [ErrorMetadata(DesignatedOrchardsRequiredCode,
+        Description = "Designated orchard identifiers are required when protocol scope is DesignatedOrchards.",
+        Conditions = "Creating or publishing a protocol with ScopeType equal to DesignatedOrchards and an empty orchard list.",
+        Distinctions = "Distinct from invalid orchard ID format; enforces non-empty targeted assignment.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DesignatedOrchardsRequired =
+        Error.Validation(DesignatedOrchardsRequiredCode, "At least one designated orchard must be specified when scopeType is DesignatedOrchards.");
+
+    public const string InvalidExpectedDurationDaysCode = "VarietyLifecycle.InvalidExpectedDurationDays";
+
+    [ErrorMetadata(InvalidExpectedDurationDaysCode,
+        Description = "Expected seasonal stage duration days must be greater than zero when specified.",
+        Conditions = "Specifying a zero or negative expectedDurationDays on a seasonal stage.",
+        Distinctions = "Matches database check constraint CK_SeasonalStages_ExpectedDurationDays.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidExpectedDurationDays =
+        Error.Validation(InvalidExpectedDurationDaysCode, "Expected duration days must be greater than zero when specified.");
+
+    public const string InvalidToleranceDaysCode = "VarietyLifecycle.InvalidToleranceDays";
+
+    [ErrorMetadata(InvalidToleranceDaysCode,
+        Description = "Allowed tolerance days must be zero or greater.",
+        Conditions = "Specifying a negative allowedToleranceDays on a care action.",
+        Distinctions = "Enforces non-negative tolerance window for 3-tier enforcement per GBR-121.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidToleranceDays =
+        Error.Validation(InvalidToleranceDaysCode, "Allowed tolerance days must be greater than or equal to zero.");
+
+    public const string InvalidPreHarvestCutoffDaysCode = "VarietyLifecycle.InvalidPreHarvestCutoffDays";
+
+    [ErrorMetadata(InvalidPreHarvestCutoffDaysCode,
+        Description = "Pre-harvest cutoff days must be zero or greater when specified.",
+        Conditions = "Specifying a negative preHarvestCutoffDays on a care action.",
+        Distinctions = "Enforces non-negative pre-harvest withholding rule per TCVN 11892-1:2017 §3.2.3.1.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidPreHarvestCutoffDays =
+        Error.Validation(InvalidPreHarvestCutoffDaysCode, "Pre-harvest cutoff days must be greater than or equal to zero when specified.");
+
+    public const string AdoptionNotFoundCode = "VarietyLifecycle.AdoptionNotFound";
+
+    [ErrorMetadata(AdoptionNotFoundCode,
+        Description = "Protocol adoption record was not found for the member orchard.",
+        Conditions = "Attempting to acknowledge a cooperative protocol that has not been published or does not apply to the orchard.",
+        Distinctions = "Enforces scope visibility and adoption existence per GBR-45.",
+        DefaultHttpStatus = 404,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdoptionNotFound =
+        Error.NotFound(AdoptionNotFoundCode, "Protocol adoption record was not found for this orchard.");
+
+    public const string AdoptionSupersededCode = "VarietyLifecycle.AdoptionSuperseded";
+
+    [ErrorMetadata(AdoptionSupersededCode,
+        Description = "Protocol adoption has already been superseded by a newer protocol version.",
+        Conditions = "Attempting to acknowledge a protocol adoption whose protocol version has already been superseded or retired.",
+        Distinctions = "Orchard owners must acknowledge the latest applicable protocol version.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdoptionSuperseded =
+        Error.Conflict(AdoptionSupersededCode, "This protocol adoption has been superseded and cannot be acknowledged.");
+
+    public const string ExceptionAdjustmentNotFoundCode = "VarietyLifecycle.ExceptionAdjustmentNotFound";
+
+    [ErrorMetadata(ExceptionAdjustmentNotFoundCode,
+        Description = "Care plan exception request was not found.",
+        Conditions = "The specified care plan adjustment ID does not exist or does not require cooperative exception review.",
+        Distinctions = "Scoped to UC-088 exception review operations.",
+        DefaultHttpStatus = 404,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error ExceptionAdjustmentNotFound(Guid adjustmentId) =>
+        Error.NotFound(ExceptionAdjustmentNotFoundCode, $"Protocol exception adjustment '{adjustmentId}' was not found.");
+
+    public const string ExceptionAlreadyReviewedCode = "VarietyLifecycle.ExceptionAlreadyReviewed";
+
+    [ErrorMetadata(ExceptionAlreadyReviewedCode,
+        Description = "Protocol exception request has already been reviewed or is no longer pending approval.",
+        Conditions = "Attempting to approve or reject a care plan adjustment whose ApprovalStatus is not PendingExceptionReview.",
+        Distinctions = "Prevents double-review state transitions in UC-088.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ExceptionAlreadyReviewed =
+        Error.Conflict(ExceptionAlreadyReviewedCode, "This protocol exception request has already been reviewed.");
 }

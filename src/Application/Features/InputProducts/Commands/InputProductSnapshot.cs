@@ -10,7 +10,12 @@ internal sealed record InputProductSnapshot(
     string? Brand,
     string? Manufacturer,
     string? ActiveIngredient,
-    string Status)
+    string Status,
+    string? RegistrationCode,
+    string VietGapPermittedStatus,
+    int PreHarvestIntervalDays,
+    int ReEntryIntervalHours,
+    string? UsageRestrictionNote)
 {
     public static InputProductSnapshot Of(InputProduct product) => new(
         product.ProductName,
@@ -19,5 +24,10 @@ internal sealed record InputProductSnapshot(
         product.Brand,
         product.Manufacturer,
         product.ActiveIngredient,
-        product.Status.ToString());
+        product.Status.ToString(),
+        product.RegistrationCode,
+        product.VietGapPermittedStatus.ToString(),
+        product.PreHarvestIntervalDays,
+        product.ReEntryIntervalHours,
+        product.UsageRestrictionNote);
 }

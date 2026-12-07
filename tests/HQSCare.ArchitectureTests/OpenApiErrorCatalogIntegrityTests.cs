@@ -30,26 +30,54 @@ public class OpenApiErrorCatalogIntegrityTests
         var appCount = catalog.Count(c => c.Layer == "Application");
         var apiCount = catalog.Count(c => c.Layer == "Api");
 
+        (string Code, int Status, string Location)[] phiDomainCodes =
+        [
+            ("CarePlanAdjustment.PhiShorteningForbidden", 409, "errorCode"),
+            ("CarePlanAdjustment.PhiEvidenceInsufficient", 409, "errorCode"),
+            ("DeliveryLot.PhiViolation", 409, "errorCode"),
+            ("DeliveryLot.PhiEvidenceInsufficient", 409, "errorCode"),
+            ("PhiEvidence.InvalidContent", 400, "both"),
+            ("PhiEvidence.SelfReviewForbidden", 403, "errorCode"),
+            ("PhiEvidence.NotFound", 404, "errorCode"),
+            ("PhiEvidence.ApplicationAlreadyRecorded", 409, "errorCode")
+        ];
+        string[] phiApplicationCodes =
+        [
+            "PhiEvidence.Content.Invalid",
+            "PhiEvidence.Id.Required",
+            "PhiEvidence.RowVersion.Invalid",
+            "PhiEvidence.Review.Invalid",
+            "ProtocolCompliance.PeriodEnd.BeforeStart"
+        ];
+
         Assert.Multiple(() =>
         {
             // Union of develop (1094 codes, including FE-02, FE-03 and FE-04), FE-06 (+29 codes), FE-01 follow-ups (+13 codes),
-            // and Issue #48 (+9 codes: 3 Domain name conflicts + 5 Application InvalidUnicode + Common.FruitType.Unsupported),
-            // and FE-05 inventory list sort (+2 Application codes: InventoryItem.SortBy.InvalidValue, Common.SortDirection.InvalidValue),
-            // and FE-05 structured purchase package (+4 Domain: InventoryItem.InvalidPackageSize, ConversionFactorLocked, PackageUnitInactive, DuplicateName;
-            // +6 Application: PurchasePackageUnitId.InvalidValue, ConversionFactor.RequiresPackageUnit, PackageUnitId.InvalidValue/Required, QuantityPerPackage.Required/OutOfRange),
-            // and Issue #72 FE-02 closure (+7 codes: 5 Domain + 2 Application),
-            // and FE-02 supply request changes (+10 codes: 8 Domain + 2 Application),
-            // and FE-02 delivery lot changes (+6 codes: 4 Domain + 2 Application),
-            // and FE-02 inspection correction (+1 Domain: DeliveryLot.NotInspected),
-            // and FE-02 allocation floor (+1 Domain: ContractAllocation.BelowDeliveredQuantity),
-            // and FE-02 contract amendment (+3 Domain: ContractItem.RequiredBelowAccepted, ContractItem.InUse, OutputContract.NoChanges).
+            // Issue #48 (+9 codes: 3 Domain name conflicts + 5 Application InvalidUnicode + Common.FruitType.Unsupported),
+            // FE-05 inventory list sort (+2 Application codes: InventoryItem.SortBy.InvalidValue, Common.SortDirection.InvalidValue),
+            // FE-05 structured purchase package (+4 Domain + 6 Application = +10),
+            // FE-02 closure (+7: 5 Domain + 2 Application), supply request changes (+10: 8 Domain + 2 Application),
+            // delivery lot changes (+6: 4 Domain + 2 Application), inspection correction (+1 Domain), allocation floor (+1 Domain), contract amendment (+3 Domain),
+            // Orchard Layout Evolution Step 1 (+49 codes: 10 Domain + 39 Application validation codes),
+            // Cooperative VietGAP Protocol Governance (+55 net codes: +14 Domain net [-1 CrossOrchardInventoryItem, +15 new] + 41 Application net [-1 DefaultInventoryItemIdInvalid, +42 new]),
+            // VietGAP PHI #99 (+8 Domain codes, +4 evidence validation codes, +1 protocol compliance period validation code),
+            // and mandatory care scheduling #99 (+1 Domain duplicate-occurrence conflict).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3), "Merged error catalog must contain 1185 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3), "Non-G6, non-staging error catalog must contain 1174 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3), "Non-G6, non-staging Domain layer must declare 486 error codes.");
-            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2), "Application layer must declare 676 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1), "Merged error catalog must contain 1303 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1), "Non-G6, non-staging error catalog must contain 1292 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1), "Non-G6, non-staging Domain layer must declare 519 error codes.");
+            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2 + 39 + 41 + 5), "Application layer must declare 761 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
+            var duplicateCareTask = fullCatalog[CareTaskErrors.ExpectedCareTaskAlreadyExists.Code];
+            Assert.That((duplicateCareTask.Layer, duplicateCareTask.DefaultHttpStatus, duplicateCareTask.DefaultLocation),
+                Is.EqualTo(("Domain", 409, "errorCode")));
+            Assert.That(catalog.Where(entry => phiDomainCodes.Any(expected => expected.Code == entry.Code))
+                .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
+                Is.EquivalentTo(phiDomainCodes.Select(expected => (expected.Code, "Domain", expected.Status, expected.Location))));
+            Assert.That(catalog.Where(entry => phiApplicationCodes.Contains(entry.Code))
+                .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
+                Is.EquivalentTo(phiApplicationCodes.Select(code => (code, "Application", 400, "validationErrorItem"))));
         });
     }
 
@@ -398,7 +426,8 @@ public class OpenApiErrorCatalogIntegrityTests
                 "MemberOrchard.ZonesOutsideCorrectedBoundary",
                 "MemberOrchard.BoundaryRequiresActiveOrchard",
                 "MemberOrchard.OrchardInactive",
-                "MemberOrchard.NotFoundForOwner"
+                "MemberOrchard.NotFoundForOwner",
+                "MemberOrchard.BoundaryRequiredForRelocation"
             ],
             [("Application", "FruitType")] =
             [
@@ -562,6 +591,8 @@ public class OpenApiErrorCatalogIntegrityTests
         var zoneNotFoundSample = ZoneErrors.NotFound(Guid.NewGuid());
         var plantingRowNotFoundSample = PlantingRowErrors.NotFound(Guid.NewGuid());
         var plantPositionNotFoundSample = PlantPositionErrors.NotFound(Guid.NewGuid());
+        var layoutVersionNotFoundSample = OrchardLayoutVersionErrors.NotFound(Guid.NewGuid());
+        var sourceZoneNotFoundSample = OrchardLayoutVersionErrors.SourceZoneNotFoundInVersion(Guid.NewGuid());
 
         Assert.Multiple(() =>
         {
@@ -601,6 +632,10 @@ public class OpenApiErrorCatalogIntegrityTests
                 "PlantingRowErrors.NotFound factory code must match PlantingRowErrors.NotFoundCode constant.");
             Assert.That(plantPositionNotFoundSample.Code, Is.EqualTo(PlantPositionErrors.NotFoundCode),
                 "PlantPositionErrors.NotFound factory code must match PlantPositionErrors.NotFoundCode constant.");
+            Assert.That(layoutVersionNotFoundSample.Code, Is.EqualTo(OrchardLayoutVersionErrors.NotFoundCode),
+                "OrchardLayoutVersionErrors.NotFound factory code must match OrchardLayoutVersionErrors.NotFoundCode constant.");
+            Assert.That(sourceZoneNotFoundSample.Code, Is.EqualTo(OrchardLayoutVersionErrors.SourceZoneNotFoundInVersionCode),
+                "OrchardLayoutVersionErrors.SourceZoneNotFoundInVersion factory code must match OrchardLayoutVersionErrors.SourceZoneNotFoundInVersionCode constant.");
         });
     }
 
@@ -1073,7 +1108,6 @@ public class OpenApiErrorCatalogIntegrityTests
             "VarietyLifecycle.CareTypeRequired",
             "VarietyLifecycle.InvalidRecurrenceRule",
             "VarietyLifecycle.InvalidDefaultQuantity",
-            "VarietyLifecycle.CrossOrchardInventoryItem",
             CropSeasonErrors.NotFoundCode,
             "CropSeason.SeasonNameRequired",
             "CropSeason.InvalidDates",
@@ -1980,6 +2014,194 @@ public class OpenApiErrorCatalogIntegrityTests
                 Assert.That(entry.Layer, Is.EqualTo(layer));
                 Assert.That(entry.DefaultHttpStatus, Is.EqualTo(status));
                 Assert.That(entry.DefaultLocation, Is.EqualTo(location));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_OrchardLayoutEvolutionStep1Codes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, int ExpectedStatus)[] expectedDomainCodes =
+        [
+            (MemberOrchardErrors.BoundaryRequiredForRelocation.Code, 409),
+            (ZoneErrors.AlreadyHasPlantingRows.Code, 409),
+            (ZoneErrors.InsufficientAreaForAutoLayout.Code, 400),
+            (ZoneErrors.VersionLayoutIncompatibleWithCurrentPolygon.Code, 409),
+            (PlantPositionErrors.CannotDeleteWithActivePlant.Code, 409),
+            (PlantPositionErrors.CannotClearRowWithActivePlants.Code, 409),
+            (OrchardLayoutVersionErrors.NotFoundCode, 404),
+            (OrchardLayoutVersionErrors.CannotDeleteSystemVersion.Code, 409),
+            (OrchardLayoutVersionErrors.MaxManualVersionsExceeded.Code, 409),
+            (OrchardLayoutVersionErrors.SourceZoneNotFoundInVersionCode, 404)
+        ];
+
+        string[] expectedValidationCodes =
+        [
+            OrchardValidationCodes.OrchardIdRequired,
+            OrchardValidationCodes.TargetCenterRequired,
+            OrchardValidationCodes.TargetCenterInvalidFormat,
+            OrchardValidationCodes.TargetCenterLongitudeOutOfRange,
+            OrchardValidationCodes.TargetCenterLatitudeOutOfRange,
+            OrchardValidationCodes.BoundaryRowVersionRequired,
+            OrchardValidationCodes.BoundaryRowVersionInvalidFormat,
+            PlantingRowValidationCodes.DirectionModeRequired,
+            PlantingRowValidationCodes.DirectionModeInvalidValue,
+            PlantingRowValidationCodes.ReferenceEdgeIndexRequired,
+            PlantingRowValidationCodes.ReferenceEdgeIndexOutOfRange,
+            PlantingRowValidationCodes.BearingDegreesRequired,
+            PlantingRowValidationCodes.BearingDegreesOutOfRange,
+            PlantingRowValidationCodes.RowSizingModeRequired,
+            PlantingRowValidationCodes.RowSizingModeInvalidValue,
+            PlantingRowValidationCodes.RowCountRequired,
+            PlantingRowValidationCodes.RowCountOutOfRange,
+            PlantingRowValidationCodes.RowSpacingMetersRequired,
+            PlantingRowValidationCodes.RowSpacingMetersOutOfRange,
+            PlantingRowValidationCodes.PositionSizingModeRequired,
+            PlantingRowValidationCodes.PositionSizingModeInvalidValue,
+            PlantingRowValidationCodes.PositionsPerRowRequired,
+            PlantingRowValidationCodes.PositionsPerRowOutOfRange,
+            PlantingRowValidationCodes.PlantSpacingMetersRequired,
+            PlantingRowValidationCodes.PlantSpacingMetersOutOfRange,
+            PlantingRowValidationCodes.BoundaryMarginMetersOutOfRange,
+            PlantingRowValidationCodes.RowNamePrefixTooLong,
+            PlantingRowValidationCodes.RowNamePrefixInvalidUnicode,
+            PlantingRowValidationCodes.ZoneRowVersionRequired,
+            PlantingRowValidationCodes.ZoneRowVersionInvalidFormat,
+            OrchardLayoutVersionValidationCodes.OrchardIdRequired,
+            OrchardLayoutVersionValidationCodes.VersionIdRequired,
+            OrchardLayoutVersionValidationCodes.SourceZoneIdRequired,
+            OrchardLayoutVersionValidationCodes.VersionNameRequired,
+            OrchardLayoutVersionValidationCodes.VersionNameTooLong,
+            OrchardLayoutVersionValidationCodes.VersionNameInvalidUnicode,
+            OrchardLayoutVersionValidationCodes.NotesTooLong,
+            OrchardLayoutVersionValidationCodes.CropSeasonIdInvalidValue,
+            OrchardLayoutVersionValidationCodes.SourceTypeInvalidValue
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (code, expectedStatus) in expectedDomainCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing Domain code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+
+            foreach (var code in expectedValidationCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing Application validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_CooperativeVietGapProtocolGovernanceCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, int ExpectedStatus)[] expectedDomainCodes =
+        [
+            (VarietyLifecycleErrors.ProhibitedInputProductCode, 400),
+            (VarietyLifecycleErrors.ApproverCredentialsRequiredCode, 400),
+            (VarietyLifecycleErrors.ChangeSummaryRequiredCode, 400),
+            (VarietyLifecycleErrors.DesignatedOrchardsRequiredCode, 400),
+            (VarietyLifecycleErrors.InvalidExpectedDurationDaysCode, 400),
+            (VarietyLifecycleErrors.InvalidToleranceDaysCode, 400),
+            (VarietyLifecycleErrors.InvalidPreHarvestCutoffDaysCode, 400),
+            (VarietyLifecycleErrors.AdoptionNotFoundCode, 404),
+            (VarietyLifecycleErrors.AdoptionSupersededCode, 409),
+            (VarietyLifecycleErrors.ExceptionAdjustmentNotFoundCode, 404),
+            (VarietyLifecycleErrors.ExceptionAlreadyReviewedCode, 409),
+            (CropSeasonErrors.ProtocolNotPublishedCode, 409),
+            (CropSeasonErrors.ProtocolScopeExcludedCode, 409),
+            (CropSeasonErrors.UnresolvedMandatoryObligationsCode, 409),
+            (CropSeasonErrors.PendingExceptionAlreadyExistsCode, 409)
+        ];
+
+        string[] expectedValidationCodes =
+        [
+            VarietyLifecycleValidationCodes.DefaultInputProductIdInvalid,
+            VarietyLifecycleValidationCodes.ProtocolCodeRequired,
+            VarietyLifecycleValidationCodes.ProtocolCodeTooLong,
+            VarietyLifecycleValidationCodes.ProtocolNameRequired,
+            VarietyLifecycleValidationCodes.ProtocolNameTooLong,
+            VarietyLifecycleValidationCodes.StandardCodeRequired,
+            VarietyLifecycleValidationCodes.StandardCodeTooLong,
+            VarietyLifecycleValidationCodes.StandardVersionRequired,
+            VarietyLifecycleValidationCodes.StandardVersionTooLong,
+            VarietyLifecycleValidationCodes.TechnicalReferenceTooLong,
+            VarietyLifecycleValidationCodes.ScopeTypeInvalid,
+            VarietyLifecycleValidationCodes.DesignatedOrchardsRequired,
+            VarietyLifecycleValidationCodes.DesignatedOrchardsInvalidId,
+            VarietyLifecycleValidationCodes.ApproverTechnicalTitleRequired,
+            VarietyLifecycleValidationCodes.ApproverTechnicalTitleTooLong,
+            VarietyLifecycleValidationCodes.ApproverCredentialRefRequired,
+            VarietyLifecycleValidationCodes.ApproverCredentialRefTooLong,
+            VarietyLifecycleValidationCodes.ChangeSummaryRequired,
+            VarietyLifecycleValidationCodes.ChangeSummaryTooLong,
+            VarietyLifecycleValidationCodes.StageDescriptionTooLong,
+            VarietyLifecycleValidationCodes.VietGapClauseRefTooLong,
+            VarietyLifecycleValidationCodes.ExpectedDurationDaysInvalid,
+            VarietyLifecycleValidationCodes.TransitionCriteriaTooLong,
+            VarietyLifecycleValidationCodes.EnforcementLevelInvalid,
+            VarietyLifecycleValidationCodes.AllowedToleranceDaysInvalid,
+            VarietyLifecycleValidationCodes.VietGapCriterionCodeTooLong,
+            VarietyLifecycleValidationCodes.RecommendedDosageTooLong,
+            VarietyLifecycleValidationCodes.PreHarvestCutoffDaysInvalid,
+            VarietyLifecycleValidationCodes.ExceptionDecisionRequired,
+            VarietyLifecycleValidationCodes.ExceptionDecisionInvalid,
+            VarietyLifecycleValidationCodes.ReviewDecisionNoteRequired,
+            VarietyLifecycleValidationCodes.ReviewDecisionNoteTooLong,
+            VarietyLifecycleValidationCodes.ReviewerCredentialRefRequired,
+            VarietyLifecycleValidationCodes.ReviewerCredentialRefTooLong,
+            VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid,
+            InputProductValidationCodes.RegistrationCodeTooLong,
+            InputProductValidationCodes.VietGapPermittedStatusInvalidValue,
+            InputProductValidationCodes.PreHarvestIntervalDaysNegative,
+            InputProductValidationCodes.ReEntryIntervalHoursNegative,
+            InputProductValidationCodes.UsageRestrictionNoteTooLong,
+            ProtocolComplianceValidationCodes.OrchardIdRequired,
+            ProtocolComplianceValidationCodes.SeasonStatusInvalidValue
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (code, expectedStatus) in expectedDomainCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing Cooperative VietGAP Domain code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+
+            foreach (var code in expectedValidationCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing Cooperative VietGAP validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
                 Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
                 Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
                 Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);

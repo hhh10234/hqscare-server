@@ -31,8 +31,17 @@ internal sealed class UpdateInputProductCommandHandler(
         var before = InputProductSnapshot.Of(product);
         // Update first so the duplicate check uses the normalized values; a failure result is never saved (ADR-009).
         product.Update(
-            request.ProductName, request.Category, request.PurchasePackage,
-            request.Brand, request.Manufacturer, request.ActiveIngredient);
+            request.ProductName,
+            request.Category,
+            request.PurchasePackage,
+            request.Brand,
+            request.Manufacturer,
+            request.ActiveIngredient,
+            request.RegistrationCode,
+            request.VietGapPermittedStatus,
+            request.PreHarvestIntervalDays,
+            request.ReEntryIntervalHours,
+            request.UsageRestrictionNote);
 
         var match = await repository.GetByNameAndManufacturerAsync(
             product.ProductName, product.Manufacturer, product.Id, cancellationToken);
@@ -89,6 +98,31 @@ internal sealed class UpdateInputProductCommandHandler(
         if (before.ActiveIngredient != after.ActiveIngredient)
         {
             changed.Add(nameof(InputProduct.ActiveIngredient));
+        }
+
+        if (before.RegistrationCode != after.RegistrationCode)
+        {
+            changed.Add(nameof(InputProduct.RegistrationCode));
+        }
+
+        if (before.VietGapPermittedStatus != after.VietGapPermittedStatus)
+        {
+            changed.Add(nameof(InputProduct.VietGapPermittedStatus));
+        }
+
+        if (before.PreHarvestIntervalDays != after.PreHarvestIntervalDays)
+        {
+            changed.Add(nameof(InputProduct.PreHarvestIntervalDays));
+        }
+
+        if (before.ReEntryIntervalHours != after.ReEntryIntervalHours)
+        {
+            changed.Add(nameof(InputProduct.ReEntryIntervalHours));
+        }
+
+        if (before.UsageRestrictionNote != after.UsageRestrictionNote)
+        {
+            changed.Add(nameof(InputProduct.UsageRestrictionNote));
         }
 
         return changed;

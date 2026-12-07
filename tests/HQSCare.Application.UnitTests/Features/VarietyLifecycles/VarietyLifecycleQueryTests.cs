@@ -44,7 +44,6 @@ public sealed class VarietyLifecycleQueryTests
         _queries.DetailByIdResult = new VarietyLifecycleDetailDto(() => "AQIDBAUGBwg=")
         {
             Id = id,
-            MemberOrchardId = Guid.NewGuid(),
             VarietyId = Guid.NewGuid(),
             VarietyName = "Mango",
             FruitTypeName = "Fruit",
@@ -80,7 +79,6 @@ public sealed class VarietyLifecycleQueryTests
         _queries.CurrentByVarietyResult = new VarietyLifecycleDetailDto(() => "AQIDBAUGBwg=")
         {
             Id = Guid.NewGuid(),
-            MemberOrchardId = Guid.NewGuid(),
             VarietyId = varietyId,
             VarietyName = "Mango",
             FruitTypeName = "Fruit",

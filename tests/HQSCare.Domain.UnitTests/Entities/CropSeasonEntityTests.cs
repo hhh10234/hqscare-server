@@ -63,7 +63,6 @@ public class CropSeasonEntityTests
             sStage1 = seasonalStageId.HasValue
                 ? lStage.SeasonalStages.First(s => s.Id == seasonalStageId.Value)
                 : lStage.SeasonalStages.First();
-            orchardId = baseLc.MemberOrchardId;
             varietyId = baseLc.VarietyId;
         }
 
@@ -301,7 +300,7 @@ public class CropSeasonEntityTests
     }
 
     [Test]
-    public void Create_WithBaselineAndZone_WhenCrossOrchard_ShouldReturnCrossOrchardExpense()
+    public void Create_WithCooperativeBaseline_ShouldAllowSharedUsage_AndRejectDraftProtocol()
     {
         var orchardA = Guid.NewGuid();
         var orchardB = Guid.NewGuid();
@@ -316,13 +315,34 @@ public class CropSeasonEntityTests
             lStage.Id,
             baselineA.Id,
             sStage1.Id,
-            "Mùa vụ Chéo Vườn",
+            "Mùa vụ Hợp tác xã",
             _today,
             baselineLifecycle: baselineA,
             zone: zoneB);
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.CrossOrchardExpense));
+        Assert.That(result.IsSuccess, Is.True);
+
+        var draft = VarietyLifecycle.CreateDraft(
+            varietyId,
+            "VG-DRAFT",
+            "Draft Protocol",
+            _today).Value;
+        var dlStage = draft.AddLifecycleStage(1, "Kinh doanh").Value;
+        var dsStage = dlStage.AddSeasonalStage(1, "Ra hoa").Value;
+
+        var draftResult = CropSeason.Create(
+            zoneB.Id,
+            varietyId,
+            dlStage.Id,
+            draft.Id,
+            dsStage.Id,
+            "Mùa vụ Draft",
+            _today,
+            baselineLifecycle: draft,
+            zone: zoneB);
+
+        Assert.That(draftResult.IsFailure, Is.True);
+        Assert.That(draftResult.Error, Is.EqualTo(CropSeasonErrors.ProtocolNotPublished));
     }
 
     [Test]

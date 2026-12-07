@@ -17,7 +17,12 @@ public sealed record HarvestRecordDto(
     string? CorrectionReason,
     bool IsCorrected,
     byte[] RowVersion,
-    IReadOnlyList<HarvestRecordGradeQuantityDto> GradeQuantities);
+    IReadOnlyList<HarvestRecordGradeQuantityDto> GradeQuantities)
+{
+    public PhiAssessmentDto PhiAssessment { get; init; } = PhiAssessmentPresentation.Unavailable;
+    public bool HasPhiWarning => !PhiAssessment.PermitsDelivery;
+    public string? PhiWarningDetails => PhiAssessmentPresentation.WarningDetails(PhiAssessment);
+}
 
 public sealed record HarvestRecordGradeQuantityDto(
     Guid HarvestGradeId,

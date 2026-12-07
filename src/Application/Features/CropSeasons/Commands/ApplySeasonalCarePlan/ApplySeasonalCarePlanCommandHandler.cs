@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
@@ -17,7 +18,9 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IClientIpProvider clientIpProvider)
+    IClientIpProvider clientIpProvider,
+    IProtocolAdoptionRepository? protocolAdoptionRepository = null,
+    PendingCareTaskMaterializer? pendingCareTaskMaterializer = null)
     : IRequestHandler<ApplySeasonalCarePlanCommand, Result<ApplySeasonalCarePlanResponseDto>>
 {
     public async Task<Result<ApplySeasonalCarePlanResponseDto>> Handle(
@@ -29,7 +32,7 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
             return Result.Failure<ApplySeasonalCarePlanResponseDto>(CommonErrors.ConcurrencyConflict);
         }
 
-        var season = await cropSeasonRepository.GetWithPlanAndStagesForUpdateAsync(
+        var season = await cropSeasonRepository.GetForCarePlanApplicationAsync(
             request.CropSeasonId,
             originalRowVersion,
             cancellationToken);
@@ -58,6 +61,11 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
         {
             return Result.Failure<ApplySeasonalCarePlanResponseDto>(
                 VarietyLifecycleErrors.NotFound(season.BaselineLifecycleId));
+        }
+
+        if (season.BaselineLifecycle.Status != ProtocolLifecycleStatus.Published)
+        {
+            return Result.Failure<ApplySeasonalCarePlanResponseDto>(CropSeasonErrors.ProtocolNotPublished);
         }
 
         var currentLifecycleStage = season.BaselineLifecycle.Stages.FirstOrDefault(s => s.Id == season.CurrentLifecycleStageId);
@@ -119,14 +127,39 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
             }
         }
 
+        var nowUtc = timeProvider.GetUtcNow();
         var createdDate = timeProvider.GetVietnamToday();
         var existingStageIds = season.Stages.Select(s => s.Id).ToHashSet();
+
+        ProtocolAdoption? adoption = null;
+        if (protocolAdoptionRepository is not null)
+        {
+            adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(
+                season.BaselineLifecycleId,
+                season.Zone.MemberOrchardId,
+                cancellationToken);
+
+            if (adoption is null)
+            {
+                if (season.BaselineLifecycle.ScopeType == ProtocolScopeType.DesignatedOrchards)
+                {
+                    return Result.Failure<ApplySeasonalCarePlanResponseDto>(CropSeasonErrors.ProtocolScopeExcluded);
+                }
+
+                adoption = ProtocolAdoption.Create(season.BaselineLifecycleId, season.Zone.MemberOrchardId, nowUtc);
+                await protocolAdoptionRepository.AddAsync(adoption, cancellationToken);
+            }
+
+            adoption.MarkSeasonApplied(currentUser.Id, season.Id, nowUtc);
+        }
 
         var applyResult = season.ApplyCarePlan(
             season.BaselineLifecycle,
             createdDate,
             oneTimeDates,
-            request.ExpectedReviewDates);
+            request.ExpectedReviewDates,
+            adoption?.Id,
+            season.Zone.MemberOrchard.OwnerId ?? currentUser.Id);
 
         if (applyResult.IsFailure)
         {
@@ -138,6 +171,19 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
         cropSeasonRepository.TrackNewCarePlan(season, plan, newStages);
 
         var activeStageEntity = season.Stages.First(s => s.Status == CropSeasonStageStatus.Active);
+
+        IReadOnlyDictionary<Guid, Guid> pendingTaskIds = new Dictionary<Guid, Guid>();
+        if (pendingCareTaskMaterializer is not null)
+        {
+            var pending = await pendingCareTaskMaterializer.MaterializeAsync(season.Zone.MemberOrchardId, season.Id,
+                activeStageEntity, activeStageEntity.ExpectedCares, nowUtc, cancellationToken);
+            if (pending.IsFailure)
+            {
+                return Result.Failure<ApplySeasonalCarePlanResponseDto>(pending.Error);
+            }
+
+            pendingTaskIds = pending.Value;
+        }
 
         var activeStageDto = new CropSeasonStageDto
         {
@@ -153,10 +199,16 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
                 return new ExpectedCareDto
                 {
                     ExpectedCareId = ec.Id,
+                    PendingCareTaskId = pendingTaskIds.TryGetValue(ec.Id, out var taskId) ? taskId : null,
                     CareActionId = ec.CareActionId,
                     CareType = action.CareType,
                     Recurrence = action.Recurrence.ToString(),
-                    ExpectedDate = ec.ExpectedDate
+                    ExpectedDate = ec.ExpectedDate,
+                    EnforcementLevel = ec.EnforcementLevel,
+                    AssignedOwnerUserId = ec.AssignedOwnerUserId,
+                    DueWindowStart = ec.DueWindowStart,
+                    DueWindowEnd = ec.DueWindowEnd,
+                    ComplianceStatus = ec.ComplianceStatus
                 };
             }).ToList()
         };

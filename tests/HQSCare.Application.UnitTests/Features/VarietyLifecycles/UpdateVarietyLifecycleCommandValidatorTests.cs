@@ -216,7 +216,11 @@ public sealed class UpdateVarietyLifecycleCommandValidatorTests
             new DateOnly(2026, 11, 7),
             _validRowVersion,
             "Updated version reason",
-            [CreateValidStage()]);
+            [CreateValidStage()],
+            ProtocolName: "VietGAP Mango Protocol v2",
+            ApproverTechnicalTitle: "Chief Agronomist",
+            ApproverCredentialRef: "VG-CERT-002",
+            ChangeSummary: "Annual adjustment");
 
         var result = _validator.TestValidate(command);
         result.ShouldNotHaveAnyValidationErrors();
@@ -243,7 +247,7 @@ public sealed class UpdateVarietyLifecycleCommandValidatorTests
                             CycleIntervalDays = 7,
                             Milestone = null,
                             Instructions = "Water daily",
-                            DefaultInventoryItemId = Guid.NewGuid(),
+                            DefaultInputProductId = Guid.NewGuid(),
                             DefaultQuantity = 5.0m
                         }
                     ]

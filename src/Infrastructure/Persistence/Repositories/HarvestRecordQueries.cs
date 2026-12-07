@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class HarvestRecordQueries(ApplicationDbContext context) : IHarvestRecordQueries
+internal sealed class HarvestRecordQueries(ApplicationDbContext context, IPhiComplianceQueries phiComplianceQueries) : IHarvestRecordQueries
 {
     private static readonly Expression<Func<HarvestRecord, HarvestRecordDto>> ToDto = r => new HarvestRecordDto(
         r.Id,
@@ -64,7 +64,10 @@ internal sealed class HarvestRecordQueries(ApplicationDbContext context) : IHarv
             .Select(ToDto)
             .ToListAsync(ct);
 
-        return new PaginatedList<HarvestRecordDto>(items, count, pageNumber, pageSize);
+        var targets = items.Select(r => new PhiAssessmentTarget(r.CropSeasonId, r.ZoneId, r.Id, null, r.HarvestDate)).ToArray();
+        var assessments = await phiComplianceQueries.AssessBatchAsync(targets, ct);
+        var assessed = items.Select((record, index) => record with { PhiAssessment = assessments[targets[index]] }).ToList();
+        return new PaginatedList<HarvestRecordDto>(assessed, count, pageNumber, pageSize);
     }
 
     public async Task<HarvestRecordDto?> GetByIdAsync(
@@ -72,10 +75,17 @@ internal sealed class HarvestRecordQueries(ApplicationDbContext context) : IHarv
         Guid harvestRecordId,
         CancellationToken ct = default)
     {
-        return await context.HarvestRecords
+        var record = await context.HarvestRecords
             .AsNoTracking()
             .Where(r => r.Id == harvestRecordId && r.CropSeasonId == cropSeasonId)
             .Select(ToDto)
             .FirstOrDefaultAsync(ct);
+        if (record is null)
+        {
+            return null;
+        }
+
+        var assessment = await phiComplianceQueries.AssessAsync(record.CropSeasonId, record.ZoneId, record.Id, null, record.HarvestDate, ct);
+        return record with { PhiAssessment = assessment };
     }
 }

@@ -1,4 +1,3 @@
-using System.Reflection;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -20,7 +19,6 @@ public class VarietyLifecycleEntityTests
         var result = VarietyLifecycle.Create(orchardId, varietyId, _today, version: 1);
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.Value.MemberOrchardId, Is.EqualTo(orchardId));
         Assert.That(result.Value.VarietyId, Is.EqualTo(varietyId));
         Assert.That(result.Value.Version, Is.EqualTo(1));
         Assert.That(result.Value.EffectiveDate, Is.EqualTo(_today));
@@ -109,7 +107,7 @@ public class VarietyLifecycleEntityTests
             cycleIntervalDays: 7,
             milestone: null,
             instructions: "Tưới 20L mỗi gốc",
-            defaultInventoryItemId: null,
+            defaultInputProductId: null,
             defaultQuantity: null);
 
         Assert.That(actionResult.IsSuccess, Is.True);
@@ -132,7 +130,7 @@ public class VarietyLifecycleEntityTests
             cycleIntervalDays: null,
             milestone: "Sau thu hoạch 15 ngày",
             instructions: "Tỉa cành tăm, cành sâu bệnh",
-            defaultInventoryItemId: null,
+            defaultInputProductId: null,
             defaultQuantity: null);
 
         Assert.That(actionResult.IsSuccess, Is.True);
@@ -154,7 +152,7 @@ public class VarietyLifecycleEntityTests
             cycleIntervalDays: null,
             milestone: null,
             instructions: null,
-            defaultInventoryItemId: null,
+            defaultInputProductId: null,
             defaultQuantity: null);
 
         Assert.That(result.IsFailure, Is.True);
@@ -174,7 +172,7 @@ public class VarietyLifecycleEntityTests
             cycleIntervalDays: null,
             milestone: "   ",
             instructions: null,
-            defaultInventoryItemId: null,
+            defaultInputProductId: null,
             defaultQuantity: null);
 
         Assert.That(result.IsFailure, Is.True);
@@ -194,7 +192,7 @@ public class VarietyLifecycleEntityTests
             cycleIntervalDays: 14,
             milestone: null,
             instructions: null,
-            defaultInventoryItemId: null,
+            defaultInputProductId: null,
             defaultQuantity: -1.5m);
 
         Assert.That(result.IsFailure, Is.True);
@@ -202,147 +200,190 @@ public class VarietyLifecycleEntityTests
     }
 
     [Test]
-    public void CreateNewVersion_ShouldIncrementVersionAndDeactivatePrevious()
+    public void CreateNextPublishedVersion_ShouldIncrementVersionAndSupersedePrevious()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
+        var approverId = Guid.NewGuid();
+        var lifecycle = VarietyLifecycle.CreatePublished(
+            Guid.NewGuid(),
+            "VG-DUR-001",
+            "VietGAP Durian Protocol",
+            _today,
+            _today,
+            approverId,
+            "Dr. Nguyen",
+            "Chief Agronomist",
+            "VG-CERT-001",
+            DateTimeOffset.UtcNow).Value;
 
         var nextVersionDate = _today.AddDays(30);
-        var nextVersionResult = lifecycle.CreateNewVersion(nextVersionDate);
+        var nextVersionResult = lifecycle.CreateNextPublishedVersion(
+            "VietGAP Durian Protocol v2",
+            nextVersionDate,
+            nextVersionDate,
+            approverId,
+            "Dr. Nguyen",
+            "Chief Agronomist",
+            "VG-CERT-001",
+            DateTimeOffset.UtcNow,
+            "Updated irrigation and pest cutoff windows.");
 
         Assert.That(nextVersionResult.IsSuccess, Is.True);
         var nextVersion = nextVersionResult.Value;
         Assert.That(lifecycle.IsCurrent, Is.False);
+        Assert.That(lifecycle.Status, Is.EqualTo(ProtocolLifecycleStatus.Superseded));
         Assert.That(nextVersion.Version, Is.EqualTo(2));
         Assert.That(nextVersion.EffectiveDate, Is.EqualTo(nextVersionDate));
         Assert.That(nextVersion.IsCurrent, Is.True);
+        Assert.That(nextVersion.Status, Is.EqualTo(ProtocolLifecycleStatus.Published));
     }
 
     [Test]
-    public void CreateNewVersion_WithFullHierarchy_ShouldDeepCopyTreeWithNewIdsAndPreserveImmutability()
+    public void CreatePublished_AndAddHierarchy_ShouldPopulateAllMetadata()
     {
-        var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
-        var unitId = Guid.NewGuid();
-        var item = InventoryItem.CreateReusableTool(orchardId, "Dụng cụ tưới", unitId).Value;
+        var approverId = Guid.NewGuid();
+        var item = InputProduct.Create(
+            "Abamectin 1.8EC",
+            "Pesticide",
+            "Chai 500ml",
+            registrationCode: "MARD-001",
+            vietGapPermittedStatus: VietGapPermittedStatus.Restricted,
+            preHarvestIntervalDays: 14,
+            reEntryIntervalHours: 24);
 
-        var v1 = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
-        var stage1 = v1.AddLifecycleStage(1, "Kiến thiết cơ bản", "Guidance 1").Value;
-        var sstage1 = stage1.AddSeasonalStage(1, "Giai đoạn 1").Value;
-        sstage1.AddCareAction("Tưới nước", CareActionRecurrence.Recurring, 7, null, "20L", item.Id, 10m, defaultInventoryItem: item);
-        sstage1.AddCareAction("Tỉa cành", CareActionRecurrence.OneTime, null, "Sau thu hoạch", "Tỉa kỹ", null, null);
-
-        var v2Date = _today.AddDays(60);
-        var v2Result = v1.CreateNewVersion(v2Date);
-
-        Assert.That(v2Result.IsSuccess, Is.True);
-        var v2 = v2Result.Value;
+        var v1 = VarietyLifecycle.CreatePublished(
+            varietyId,
+            "VG-DUR-002",
+            "VietGAP Protocol",
+            _today,
+            _today,
+            approverId,
+            "Dr. Tran",
+            "Senior Agronomist",
+            "VG-CERT-002",
+            DateTimeOffset.UtcNow).Value;
+        var stage1 = v1.AddLifecycleStage(1, "Kiến thiết cơ bản", "Guidance 1", vietGapClauseRef: "TCVN §3.1").Value;
+        var sstage1 = stage1.AddSeasonalStage(1, "Giai đoạn 1", expectedDurationDays: 30, vietGapClauseRef: "TCVN §3.2").Value;
+        var rec = sstage1.AddCareAction(
+            "Phun thuốc BVTV",
+            CareActionRecurrence.Recurring,
+            7,
+            null,
+            "Theo đúng liều lượng",
+            item.Id,
+            10m,
+            defaultInputProduct: item,
+            enforcementLevel: CareEnforcementLevel.Mandatory,
+            vietGapCriterionCode: "VG-3.2.2",
+            allowedToleranceDays: 2,
+            recommendedDosage: "20ml / 16L",
+            preHarvestCutoffDays: 14).Value;
+        var oneTime = sstage1.AddCareAction("Tỉa cành", CareActionRecurrence.OneTime, null, "Sau thu hoạch", "Tỉa kỹ", null, null).Value;
 
         Assert.Multiple(() =>
         {
-            Assert.That(v1.IsCurrent, Is.False);
-            Assert.That(v2.IsCurrent, Is.True);
-            Assert.That(v2.Version, Is.EqualTo(2));
-            Assert.That(v2.Id, Is.Not.EqualTo(v1.Id));
-
-            Assert.That(v2.Stages, Has.Count.EqualTo(1));
-            var v2Stage = v2.Stages.First();
-            Assert.That(v2Stage.Id, Is.Not.EqualTo(stage1.Id));
-            Assert.That(v2Stage.VarietyLifecycleId, Is.EqualTo(v2.Id));
-            Assert.That(v2Stage.StageName, Is.EqualTo("Kiến thiết cơ bản"));
-
-            Assert.That(v2Stage.SeasonalStages, Has.Count.EqualTo(1));
-            var v2SStage = v2Stage.SeasonalStages.First();
-            Assert.That(v2SStage.Id, Is.Not.EqualTo(sstage1.Id));
-            Assert.That(v2SStage.LifecycleStageId, Is.EqualTo(v2Stage.Id));
-            Assert.That(v2SStage.StageName, Is.EqualTo("Giai đoạn 1"));
-
-            Assert.That(v2SStage.CareActions, Has.Count.EqualTo(2));
-            var recurring = v2SStage.CareActions.First(a => a.Recurrence == CareActionRecurrence.Recurring);
-            Assert.That(recurring.SeasonalStageId, Is.EqualTo(v2SStage.Id));
-            Assert.That(recurring.CycleIntervalDays, Is.EqualTo(7));
-            Assert.That(recurring.DefaultInventoryItemId, Is.EqualTo(item.Id));
-            Assert.That(recurring.DefaultInventoryItem, Is.Not.Null);
-            Assert.That(recurring.DefaultQuantity, Is.EqualTo(10m));
-
-            var oneTime = v2SStage.CareActions.First(a => a.Recurrence == CareActionRecurrence.OneTime);
-            Assert.That(oneTime.SeasonalStageId, Is.EqualTo(v2SStage.Id));
+            Assert.That(v1.IsCurrent, Is.True);
+            Assert.That(v1.Version, Is.EqualTo(1));
+            Assert.That(v1.Stages, Has.Count.EqualTo(1));
+            Assert.That(rec.DefaultInputProductId, Is.EqualTo(item.Id));
+            Assert.That(rec.DefaultInputProduct, Is.Not.Null);
+            Assert.That(rec.DefaultQuantity, Is.EqualTo(10m));
+            Assert.That(rec.EnforcementLevel, Is.EqualTo(CareEnforcementLevel.Mandatory));
+            Assert.That(rec.VietGapCriterionCode, Is.EqualTo("VG-3.2.2"));
+            Assert.That(oneTime.SeasonalStageId, Is.EqualTo(sstage1.Id));
             Assert.That(oneTime.Milestone, Is.EqualTo("Sau thu hoạch"));
         });
-
-        // Verify independent mutable tree (adding stage to v2 does not mutate v1)
-        v2.AddLifecycleStage(2, "Kinh doanh");
-        Assert.That(v1.Stages, Has.Count.EqualTo(1));
-        Assert.That(v2.Stages, Has.Count.EqualTo(2));
     }
 
     [Test]
-    public void CreateNewVersion_WithEffectiveDateBeforeCurrent_ShouldReturnInvalidEffectiveDate()
+    public void CreateNextPublishedVersion_WithEffectiveDateBeforeCurrent_ShouldReturnEffectiveDatePrecedesCurrent()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
+        var approverId = Guid.NewGuid();
+        var lifecycle = VarietyLifecycle.CreatePublished(
+            Guid.NewGuid(),
+            "VG-DUR-003",
+            "VietGAP Protocol",
+            _today,
+            _today,
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-003",
+            DateTimeOffset.UtcNow).Value;
 
-        var result = lifecycle.CreateNewVersion(_today.AddDays(-1));
+        var result = lifecycle.CreateNextPublishedVersion(
+            "VietGAP Protocol v2",
+            _today.AddDays(-1),
+            _today,
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-003",
+            DateTimeOffset.UtcNow,
+            "Attempt backdate");
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo("VarietyLifecycle.InvalidEffectiveDate"));
+        Assert.That(result.Error, Is.EqualTo(VarietyLifecycleErrors.EffectiveDatePrecedesCurrent));
     }
 
     [Test]
-    public void SeasonalStage_AddCareAction_WithCrossOrchardInventoryItem_ShouldReturnCrossOrchardError()
+    public void SeasonalStage_AddCareAction_WithProhibitedInputProduct_ShouldReturnProhibitedError()
     {
         var orchardA = Guid.NewGuid();
-        var orchardB = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
-        var unitId = Guid.NewGuid();
 
         var lifecycle = VarietyLifecycle.Create(orchardA, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
-        var foreignItem = InventoryItem.CreateReusableTool(orchardB, "Kéo cắt cành", unitId).Value;
+        var prohibitedProduct = InputProduct.Create(
+            "Banned BHC",
+            "Pesticide",
+            "Chai 1L",
+            vietGapPermittedStatus: VietGapPermittedStatus.Prohibited);
 
         var result = sStage.AddCareAction(
-            "Tỉa cành",
+            "Phun thuốc cấm",
             CareActionRecurrence.OneTime,
             null,
             "Sau thu hoạch",
             null,
-            defaultInventoryItemId: foreignItem.Id,
+            defaultInputProductId: prohibitedProduct.Id,
             defaultQuantity: null,
-            defaultInventoryItem: foreignItem);
+            defaultInputProduct: prohibitedProduct);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(VarietyLifecycleErrors.CrossOrchardInventoryItem));
+        Assert.That(result.Error, Is.EqualTo(VarietyLifecycleErrors.ProhibitedInputProduct));
     }
 
     [Test]
-    public void SeasonalStage_AddCareAction_WithSameOrchardInventoryItem_ShouldSucceed()
+    public void SeasonalStage_AddCareAction_WithPermittedInputProduct_ShouldSucceed()
     {
         var orchardA = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
-        var unitId = Guid.NewGuid();
 
         var lifecycle = VarietyLifecycle.Create(orchardA, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
-        var sameOrchardItem = InventoryItem.CreateReusableTool(orchardA, "Kéo cắt cành", unitId).Value;
+        var permittedProduct = InputProduct.Create("NPK 20-20-15", "Fertilizer", "Bao 25kg");
 
         var result = sStage.AddCareAction(
-            "Tỉa cành",
+            "Bón phân",
             CareActionRecurrence.OneTime,
             null,
             "Sau thu hoạch",
             null,
-            defaultInventoryItemId: sameOrchardItem.Id,
+            defaultInputProductId: permittedProduct.Id,
             defaultQuantity: null,
-            defaultInventoryItem: sameOrchardItem);
+            defaultInputProduct: permittedProduct);
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.Value.DefaultInventoryItemId, Is.EqualTo(sameOrchardItem.Id));
+        Assert.That(result.Value.DefaultInputProductId, Is.EqualTo(permittedProduct.Id));
     }
 
     [Test]
-    public void SeasonalStage_AddCareAction_WithDefaultInventoryItemId_WithoutEntity_ShouldFailClosed()
+    public void SeasonalStage_AddCareAction_WithDefaultInputProductId_WithoutEntity_ShouldFailClosed()
     {
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
@@ -357,26 +398,25 @@ public class VarietyLifecycleEntityTests
             null,
             "Sau thu hoạch",
             null,
-            defaultInventoryItemId: Guid.NewGuid(),
+            defaultInputProductId: Guid.NewGuid(),
             defaultQuantity: null,
-            defaultInventoryItem: null);
+            defaultInputProduct: null);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo("CareAction.InventoryItemRequired"));
+        Assert.That(result.Error.Code, Is.EqualTo("CareAction.InputProductRequired"));
     }
 
     [Test]
-    public void SeasonalStage_AddCareAction_WithDefaultInventoryItemId_WithMismatchedEntity_ShouldFailClosed()
+    public void SeasonalStage_AddCareAction_WithDefaultInputProductId_WithMismatchedEntity_ShouldFailClosed()
     {
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
-        var unitId = Guid.NewGuid();
 
         var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
-        var item = InventoryItem.CreateReusableTool(orchardId, "Kéo cắt cành", unitId).Value;
+        var item = InputProduct.Create("NPK 16-16-8", "Fertilizer", "Bao 25kg");
 
         var result = sStage.AddCareAction(
             "Tỉa cành",
@@ -384,47 +424,41 @@ public class VarietyLifecycleEntityTests
             null,
             "Sau thu hoạch",
             null,
-            defaultInventoryItemId: Guid.NewGuid(),
+            defaultInputProductId: Guid.NewGuid(),
             defaultQuantity: null,
-            defaultInventoryItem: item);
+            defaultInputProduct: item);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo("CareAction.InventoryItemMismatch"));
+        Assert.That(result.Error.Code, Is.EqualTo("CareAction.InputProductMismatch"));
     }
 
     [Test]
-    public void SeasonalStage_AddCareAction_WhenParentLifecycleNotAttached_ShouldReturnLifecycleOrchardUnverifiable()
+    public void CreateNextPublishedVersion_WhenCurrent_ShouldIncrementVersionAndDeactivatePrevious()
     {
-        var detachedStage = (SeasonalStage)Activator.CreateInstance(
-            typeof(SeasonalStage),
-            BindingFlags.Instance | BindingFlags.NonPublic,
-            binder: null,
-            args: [Guid.NewGuid(), Guid.NewGuid(), 1, "Tách rời"],
-            culture: null)!;
-        var unitId = Guid.NewGuid();
-        var item = InventoryItem.CreateReusableTool(Guid.NewGuid(), "Kéo cắt cành", unitId).Value;
-
-        var result = detachedStage.AddCareAction(
-            "Tỉa cành",
-            CareActionRecurrence.OneTime,
-            null,
-            "Sau thu hoạch",
-            null,
-            defaultInventoryItemId: item.Id,
-            defaultQuantity: null,
-            defaultInventoryItem: item);
-
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo("CareAction.LifecycleOrchardUnverifiable"));
-    }
-
-    [Test]
-    public void CreateNextVersion_WhenCurrent_ShouldIncrementVersionAndDeactivatePrevious()
-    {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
+        var approverId = Guid.NewGuid();
+        var lifecycle = VarietyLifecycle.CreatePublished(
+            Guid.NewGuid(),
+            "VG-DUR-004",
+            "VietGAP Protocol",
+            _today,
+            _today,
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-004",
+            DateTimeOffset.UtcNow).Value;
 
         var nextVersionDate = _today.AddDays(30);
-        var nextVersionResult = lifecycle.CreateNextVersion(nextVersionDate);
+        var nextVersionResult = lifecycle.CreateNextPublishedVersion(
+            "VietGAP Protocol v2",
+            nextVersionDate,
+            nextVersionDate,
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-004",
+            DateTimeOffset.UtcNow,
+            "Routine annual update");
 
         Assert.That(nextVersionResult.IsSuccess, Is.True);
         var nextVersion = nextVersionResult.Value;
@@ -436,25 +470,73 @@ public class VarietyLifecycleEntityTests
     }
 
     [Test]
-    public void CreateNextVersion_WhenNotCurrent_ShouldReturnCannotUpdateHistoricalVersion()
+    public void CreateNextPublishedVersion_WhenNotCurrent_ShouldReturnCannotUpdateHistoricalVersion()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
-        var nextResult = lifecycle.CreateNextVersion(_today.AddDays(15));
+        var approverId = Guid.NewGuid();
+        var lifecycle = VarietyLifecycle.CreatePublished(
+            Guid.NewGuid(),
+            "VG-DUR-005",
+            "VietGAP Protocol",
+            _today,
+            _today,
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-005",
+            DateTimeOffset.UtcNow).Value;
+        var nextResult = lifecycle.CreateNextPublishedVersion(
+            "VietGAP Protocol v2",
+            _today.AddDays(15),
+            _today.AddDays(15),
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-005",
+            DateTimeOffset.UtcNow,
+            "Annual update");
         Assert.That(nextResult.IsSuccess, Is.True);
 
-        // lifecycle is now historical (IsCurrent = false)
-        var historicalUpdateResult = lifecycle.CreateNextVersion(_today.AddDays(30));
+        var historicalUpdateResult = lifecycle.CreateNextPublishedVersion(
+            "VietGAP Protocol v3",
+            _today.AddDays(30),
+            _today.AddDays(30),
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-005",
+            DateTimeOffset.UtcNow,
+            "Should fail");
 
         Assert.That(historicalUpdateResult.IsFailure, Is.True);
         Assert.That(historicalUpdateResult.Error, Is.EqualTo(VarietyLifecycleErrors.CannotUpdateHistoricalVersion));
     }
 
     [Test]
-    public void CreateNextVersion_WhenEffectiveDateBeforeCurrent_ShouldReturnEffectiveDatePrecedesCurrent()
+    public void CreateNextPublishedVersion_WhenEffectiveDateBeforeCurrent_ShouldReturnEffectiveDatePrecedesCurrent()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
+        var approverId = Guid.NewGuid();
+        var lifecycle = VarietyLifecycle.CreatePublished(
+            Guid.NewGuid(),
+            "VG-DUR-006",
+            "VietGAP Protocol",
+            _today,
+            _today,
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-006",
+            DateTimeOffset.UtcNow).Value;
 
-        var result = lifecycle.CreateNextVersion(_today.AddDays(-5));
+        var result = lifecycle.CreateNextPublishedVersion(
+            "VietGAP Protocol v2",
+            _today.AddDays(-5),
+            _today,
+            approverId,
+            "Dr. Tran",
+            "Agronomist",
+            "VG-CERT-006",
+            DateTimeOffset.UtcNow,
+            "Invalid date");
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(VarietyLifecycleErrors.EffectiveDatePrecedesCurrent));

@@ -21,7 +21,8 @@ internal sealed class CreateCropSeasonCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IClientIpProvider clientIpProvider)
+    IClientIpProvider clientIpProvider,
+    IProtocolAdoptionRepository? protocolAdoptionRepository = null)
     : IRequestHandler<CreateCropSeasonCommand, Result<CreateCropSeasonResponseDto>>
 {
     public async Task<Result<CreateCropSeasonResponseDto>> Handle(
@@ -67,15 +68,21 @@ internal sealed class CreateCropSeasonCommandHandler(
             return Result.Failure<CreateCropSeasonResponseDto>(VarietyLifecycleErrors.NotFound(baselineLifecycleId));
         }
 
-        if (baselineLifecycle.MemberOrchardId != memberOrchardId)
+        if (baselineLifecycle.Status != ProtocolLifecycleStatus.Published)
         {
-            var baselineOrchard = await memberOrchardRepository.GetByIdAsync(baselineLifecycle.MemberOrchardId, cancellationToken);
-            if (baselineOrchard is null || baselineOrchard.OwnerId != currentUser.Id)
-            {
-                return Result.Failure<CreateCropSeasonResponseDto>(VarietyLifecycleErrors.NotFound(baselineLifecycleId));
-            }
+            return Result.Failure<CreateCropSeasonResponseDto>(CropSeasonErrors.ProtocolNotPublished);
+        }
 
-            return Result.Failure<CreateCropSeasonResponseDto>(CropSeasonErrors.CrossOrchardExpense);
+        if (baselineLifecycle.ScopeType == ProtocolScopeType.DesignatedOrchards && protocolAdoptionRepository is not null)
+        {
+            var adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(
+                baselineLifecycle.Id,
+                orchard.Id,
+                cancellationToken);
+            if (adoption is null)
+            {
+                return Result.Failure<CreateCropSeasonResponseDto>(CropSeasonErrors.ProtocolScopeExcluded);
+            }
         }
 
         var hasActiveSeason = await cropSeasonRepository.HasActiveSeasonAsync(zoneId, varietyId, cancellationToken);

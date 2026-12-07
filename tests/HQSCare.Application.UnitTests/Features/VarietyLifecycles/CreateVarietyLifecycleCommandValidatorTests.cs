@@ -238,14 +238,14 @@ public sealed class CreateVarietyLifecycleCommandValidatorTests
     }
 
     [Test]
-    public void Validate_DefaultInventoryItemIdEmptyGuid_ReturnsDefaultInventoryItemIdInvalid()
+    public void Validate_DefaultInputProductIdEmptyGuid_ReturnsDefaultInputProductIdInvalid()
     {
         var action = new CreateCareActionInput
         {
             CareType = "Fertilizing",
             Recurrence = "OneTime",
             Milestone = "Planting",
-            DefaultInventoryItemId = Guid.Empty
+            DefaultInputProductId = Guid.Empty
         };
         var stage = new CreateLifecycleStageInput
         {
@@ -263,8 +263,8 @@ public sealed class CreateVarietyLifecycleCommandValidatorTests
         };
         var command = new CreateVarietyLifecycleCommand(Guid.NewGuid(), new DateOnly(2026, 11, 7), [stage]);
         var result = _validator.TestValidate(command);
-        result.ShouldHaveValidationErrorFor("Stages[0].SeasonalStages[0].CareActions[0].DefaultInventoryItemId")
-            .WithErrorCode(VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid);
+        result.ShouldHaveValidationErrorFor("Stages[0].SeasonalStages[0].CareActions[0].DefaultInputProductId")
+            .WithErrorCode(VarietyLifecycleValidationCodes.DefaultInputProductIdInvalid);
     }
 
     [Test]
@@ -671,7 +671,11 @@ public sealed class CreateVarietyLifecycleCommandValidatorTests
         var command = new CreateVarietyLifecycleCommand(
             Guid.NewGuid(),
             new DateOnly(2026, 11, 7),
-            [CreateValidStage()]);
+            [CreateValidStage()],
+            ProtocolCode: "VG-MANGO-001",
+            ProtocolName: "VietGAP Mango Protocol",
+            ApproverTechnicalTitle: "Chief Agronomist",
+            ApproverCredentialRef: "VG-CERT-001");
 
         var result = _validator.TestValidate(command);
         result.ShouldNotHaveAnyValidationErrors();
@@ -700,7 +704,7 @@ public sealed class CreateVarietyLifecycleCommandValidatorTests
                     CycleIntervalDays = 7,
                     Milestone = null,
                     Instructions = "Water gently",
-                    DefaultInventoryItemId = Guid.NewGuid(),
+                    DefaultInputProductId = Guid.NewGuid(),
                     DefaultQuantity = 10.5m
                 }
             ]

@@ -21,5 +21,10 @@ public sealed record CareScheduleItemDto
     public string? TargetDescription { get; init; }
     public string? ExecutionMethod { get; init; }
     public Guid? ExpectedCareId { get; init; }
+    public Guid? PendingCareTaskId { get; init; }
     public string? RowVersion { get; init; }
+    public string? EnforcementLevel { get; init; }
+    public DateOnly? DueWindowStart { get; init; }
+    public DateOnly? DueWindowEnd { get; init; }
+    public string? ComplianceStatus { get; init; }
 }

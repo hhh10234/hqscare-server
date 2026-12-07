@@ -61,8 +61,8 @@ internal sealed class RescheduleCareTaskCommandHandler(
             entityId: task.Id,
             action: "Update",
             changedFields: "ExecutionDate",
-            oldValues: JsonSerializer.Serialize(new { ExecutionDate = previousExecutionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }),
-            newValues: JsonSerializer.Serialize(new { ExecutionDate = task.ExecutionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }),
+            oldValues: JsonSerializer.Serialize(new { ExecutionDate = previousExecutionDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }),
+            newValues: JsonSerializer.Serialize(new { ExecutionDate = request.NewExecutionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }),
             reason: request.Reason,
             changedBy: currentUser.Id,
             actorType: ActorType.User,
@@ -74,7 +74,7 @@ internal sealed class RescheduleCareTaskCommandHandler(
         return Result.Success(new RescheduleCareTaskResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
         {
             Id = task.Id,
-            ExecutionDate = task.ExecutionDate
+            ExecutionDate = request.NewExecutionDate
         });
     }
 }

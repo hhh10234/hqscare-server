@@ -21,7 +21,8 @@ internal sealed class VerifyCareTaskCommandHandler(
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
     IWorkerSecurityRepository? workerSecurityRepository = null,
-    IWorkerPortalCoordinator? workerPortalCoordinator = null)
+    IWorkerPortalCoordinator? workerPortalCoordinator = null,
+    PendingCareTaskMaterializer? pendingCareTaskMaterializer = null)
     : IRequestHandler<VerifyCareTaskCommand, Result<CareTaskActionResponseDto>>
 {
     public async Task<Result<CareTaskActionResponseDto>> Handle(
@@ -51,7 +52,7 @@ internal sealed class VerifyCareTaskCommandHandler(
         byte[] originalRowVersion,
         CancellationToken cancellationToken)
     {
-        var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
+        var task = await careTaskRepository.GetForVerificationAsync(request.Id, cancellationToken);
         if (task is null)
         {
             return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
@@ -133,11 +134,25 @@ internal sealed class VerifyCareTaskCommandHandler(
             return Result.Failure<CareTaskActionResponseDto>(verifyResult.Error);
         }
 
-        if (task.ExpectedCareId.HasValue
-            && task.NextExpectedDate.HasValue
-            && task.ExpectedCare?.CareAction?.Recurrence == CareActionRecurrence.Recurring)
+        if (task.ExpectedCare is { } expectedCare
+            && expectedCare.MarkVerified(task.Id, task.ExpectedCareOccurrenceNumber)
+            && task.NextExpectedDate is { } nextDate
+            && expectedCare.CareAction is { Recurrence: CareActionRecurrence.Recurring } careAction)
         {
-            task.ExpectedCare.UpdateDate(task.NextExpectedDate.Value);
+            var completedOccurrenceNumber = expectedCare.OccurrenceNumber;
+            expectedCare.AdvanceRecurringCycle(nextDate, careAction.AllowedToleranceDays);
+            if (pendingCareTaskMaterializer is not null && task.CropSeasonId is { } seasonId
+                && task.CropSeasonStage is { Status: CropSeasonStageStatus.Active } stage
+                && (task.IsPlanGenerated || await careTaskRepository.HasPlanGeneratedTaskForOccurrenceAsync(
+                    expectedCare.Id, completedOccurrenceNumber, includeCancelled: true, cancellationToken)))
+            {
+                var pending = await pendingCareTaskMaterializer.MaterializeAsync(task.MemberOrchardId, seasonId,
+                    stage, [expectedCare], now, cancellationToken);
+                if (pending.IsFailure)
+                {
+                    return Result.Failure<CareTaskActionResponseDto>(pending.Error);
+                }
+            }
         }
 
         var newResources = task.Resources.Select(r => new

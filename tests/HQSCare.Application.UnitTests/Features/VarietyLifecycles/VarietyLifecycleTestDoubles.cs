@@ -30,25 +30,159 @@ public sealed class FakeVarietyLifecycleRepository : IVarietyLifecycleRepository
         return Task.FromResult(Lifecycles.FirstOrDefault(l => l.Id == id));
     }
 
-    public Task<VarietyLifecycle?> GetCurrentByOrchardAndVarietyAsync(Guid memberOrchardId, Guid varietyId, CancellationToken ct = default)
+    public Task<VarietyLifecycle?> GetCurrentByVarietyAsync(Guid varietyId, CancellationToken ct = default)
     {
         return Task.FromResult(Lifecycles.FirstOrDefault(l =>
-            l.MemberOrchardId == memberOrchardId &&
             l.VarietyId == varietyId &&
+            l.Status == ProtocolLifecycleStatus.Published &&
             l.IsCurrent));
     }
 
-    public Task<bool> ExistsVersionAsync(Guid memberOrchardId, Guid varietyId, int version, CancellationToken ct = default)
+    public Task<bool> ExistsByVarietyAsync(Guid varietyId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Lifecycles.Any(l => l.VarietyId == varietyId));
+    }
+
+    public Task<bool> ExistsVersionAsync(Guid varietyId, int version, CancellationToken ct = default)
     {
         return Task.FromResult(Lifecycles.Any(l =>
-            l.MemberOrchardId == memberOrchardId &&
             l.VarietyId == varietyId &&
             l.Version == version));
+    }
+
+    public Task<IReadOnlyList<VarietyLifecycle>> GetDueScheduledVersionsAsync(DateOnly todayInVietnam, CancellationToken ct = default)
+    {
+        IReadOnlyList<VarietyLifecycle> result = Lifecycles
+            .Where(l => l.Status == ProtocolLifecycleStatus.Published && !l.IsCurrent && l.EffectiveDate <= todayInVietnam)
+            .ToList();
+        return Task.FromResult(result);
     }
 
     public void SetOriginalRowVersion(VarietyLifecycle lifecycle, byte[] rowVersion)
     {
         OriginalRowVersions[lifecycle.Id] = rowVersion;
+    }
+
+    public void TrackDraftStageReplacement(VarietyLifecycle lifecycle)
+    {
+        // The fake already stores the updated aggregate by reference.
+    }
+}
+
+public sealed class FakeProtocolAdoptionRepository : IProtocolAdoptionRepository
+{
+    public List<ProtocolAdoption> Adoptions { get; } = [];
+
+    public Task<ProtocolAdoption?> GetByLifecycleAndOrchardAsync(
+        Guid varietyLifecycleId,
+        Guid memberOrchardId,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult(Adoptions.FirstOrDefault(a =>
+            a.VarietyLifecycleId == varietyLifecycleId &&
+            a.MemberOrchardId == memberOrchardId));
+    }
+
+    public Task<IReadOnlyList<ProtocolAdoption>> GetByLifecycleIdAsync(
+        Guid varietyLifecycleId,
+        CancellationToken ct = default)
+    {
+        IReadOnlyList<ProtocolAdoption> result = Adoptions
+            .Where(a => a.VarietyLifecycleId == varietyLifecycleId)
+            .ToList();
+        return Task.FromResult(result);
+    }
+
+    public Task AddAsync(ProtocolAdoption adoption, CancellationToken ct = default)
+    {
+        Adoptions.Add(adoption);
+        return Task.CompletedTask;
+    }
+
+    public Task AddRangeAsync(IReadOnlyList<ProtocolAdoption> adoptions, CancellationToken ct = default)
+    {
+        Adoptions.AddRange(adoptions);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeInputProductRepository : IInputProductRepository
+{
+    public List<InputProduct> Products { get; } = [];
+
+    public Task<InputProduct?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(Products.FirstOrDefault(p => p.Id == id));
+    }
+
+    public Task<InputProduct?> GetByNameAndManufacturerAsync(
+        string productName, string? manufacturer, Guid? excludedId = null, CancellationToken ct = default)
+    {
+        return Task.FromResult<InputProduct?>(null);
+    }
+
+    public Task<InputProduct?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+    {
+        return GetByIdAsync(id, ct);
+    }
+
+    public Task<bool> IsInUseAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(false);
+    }
+
+    public Task AddAsync(InputProduct inputProduct, CancellationToken ct = default)
+    {
+        Products.Add(inputProduct);
+        return Task.CompletedTask;
+    }
+
+    public void Remove(InputProduct inputProduct)
+    {
+        Products.Remove(inputProduct);
+    }
+}
+
+public sealed class FakeLifecycleUserRepository : IUserRepository
+{
+    public List<User> Users { get; } = [];
+
+    public Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(Users.FirstOrDefault(u => u.Id == id));
+    }
+
+    public Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default) => Task.FromResult<User?>(null);
+    public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) => Task.FromResult<User?>(null);
+    public Task<User?> GetByRefreshTokenHashAsync(string tokenHash, CancellationToken ct = default) => Task.FromResult<User?>(null);
+    public Task<bool> ExistsByUsernameAsync(string username, CancellationToken ct = default) => Task.FromResult(false);
+    public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default) => Task.FromResult(false);
+    public Task<bool> ExistsByEmailAsync(string email, Guid? excludeUserId, CancellationToken ct = default) => Task.FromResult(false);
+    public Task<bool> ExistsByPhoneNumberAsync(string phoneNumber, Guid? excludeUserId = null, CancellationToken ct = default) => Task.FromResult(false);
+    public Task AddAsync(User user, CancellationToken ct = default)
+    {
+        Users.Add(user);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeLifecycleNotificationRepository : INotificationRepository
+{
+    public List<Notification> Notifications { get; } = [];
+
+    public Task<Notification?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        => Task.FromResult(Notifications.FirstOrDefault(n => n.Id == id));
+
+    public Task AddAsync(Notification notification, CancellationToken ct = default)
+    {
+        Notifications.Add(notification);
+        return Task.CompletedTask;
+    }
+
+    public Task AddRangeAsync(IReadOnlyList<Notification> notifications, CancellationToken ct)
+    {
+        Notifications.AddRange(notifications);
+        return Task.CompletedTask;
     }
 }
 
@@ -130,6 +264,14 @@ public sealed class FakeInventoryItemRepository : IInventoryItemRepository
             (!excludedItemId.HasValue || i.Id != excludedItemId.Value)));
     }
 
+    public Task<InventoryItem?> GetByOrchardAndProductAsync(
+        Guid memberOrchardId, Guid inputProductId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Items.FirstOrDefault(i =>
+            i.MemberOrchardId == memberOrchardId &&
+            i.InputProductId == inputProductId));
+    }
+
     public Task AddAsync(InventoryItem item, CancellationToken ct = default)
     {
         Items.Add(item);
@@ -143,26 +285,37 @@ public sealed class FakeVarietyLifecycleQueries : IVarietyLifecycleQueries
     public VarietyLifecycleDetailDto? CurrentByVarietyResult { get; set; }
     public PaginatedList<VarietyLifecycleSummaryDto>? PagedSummaryResult { get; set; }
     public IReadOnlyList<VarietyLifecycleVersionDto>? VersionsResult { get; set; }
+    public PaginatedList<ProtocolExceptionItemDto>? ExceptionsResult { get; set; }
 
-    public Task<VarietyLifecycleDetailDto?> GetDetailByIdAsync(Guid ownerId, Guid id, CancellationToken ct = default)
+    public Task<VarietyLifecycleDetailDto?> GetDetailByIdAsync(
+        Guid actorUserId, bool isCooperativeRepresentative, Guid id, Guid? orchardId = null, CancellationToken ct = default)
     {
         return Task.FromResult(DetailByIdResult);
     }
 
-    public Task<VarietyLifecycleDetailDto?> GetCurrentByVarietyAsync(Guid ownerId, Guid varietyId, CancellationToken ct = default)
+    public Task<VarietyLifecycleDetailDto?> GetCurrentByVarietyAsync(
+        Guid actorUserId, bool isCooperativeRepresentative, Guid varietyId, Guid? orchardId = null, CancellationToken ct = default)
     {
         return Task.FromResult(CurrentByVarietyResult);
     }
 
     public Task<PaginatedList<VarietyLifecycleSummaryDto>> GetPagedSummaryAsync(
-        Guid ownerId, Guid? varietyId, int pageNumber, int pageSize, CancellationToken ct = default)
+        Guid actorUserId, bool isCooperativeRepresentative, Guid? varietyId, ProtocolLifecycleStatus? status,
+        int pageNumber, int pageSize, CancellationToken ct = default)
     {
         return Task.FromResult(PagedSummaryResult ?? new PaginatedList<VarietyLifecycleSummaryDto>([], 0, pageNumber, pageSize));
     }
 
     public Task<IReadOnlyList<VarietyLifecycleVersionDto>?> GetVersionsByLifecycleIdAsync(
-        Guid ownerId, Guid id, CancellationToken ct = default)
+        Guid actorUserId, bool isCooperativeRepresentative, Guid id, CancellationToken ct = default)
     {
         return Task.FromResult(VersionsResult);
+    }
+
+    public Task<PaginatedList<ProtocolExceptionItemDto>> GetProtocolExceptionsPagedAsync(
+        CarePlanAdjustmentApprovalStatus? approvalStatus, Guid? varietyId, Guid? memberOrchardId,
+        int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        return Task.FromResult(ExceptionsResult ?? new PaginatedList<ProtocolExceptionItemDto>([], 0, pageNumber, pageSize));
     }
 }

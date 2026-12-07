@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
 using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Application.Features.Plants.DTOs;
@@ -41,6 +42,11 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     private const string _fallbackStaleToken = "CAcGBQQDAgE=";
     private const string _rfc9457Type = "https://datatracker.ietf.org/doc/html/rfc9457";
     private const string _problemJsonMediaType = "application/problem+json";
+    private const string _wateringInstructions = "Water morning and evening";
+
+    private static readonly LifecycleProductCare _wateringCare = new("Watering", 7, "2.5000", _wateringInstructions);
+    private static readonly LifecycleProductCare _fertilizingCare = new("Fertilizing", 14, "3.7500", "Apply carefully");
+    private static readonly LifecycleProductCare _sprayingCare = new("Spraying", 10, "1.5000", "Follow label instructions");
 
     private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
     private static readonly Regex _sha256HexRegex = new("^[0-9A-F]{64}$", RegexOptions.Compiled);
@@ -58,7 +64,10 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         nameof(VarietyLifecyclesController.GetByIdAsync),
         nameof(VarietyLifecyclesController.GetCurrentByVarietyAsync),
         nameof(VarietyLifecyclesController.GetPagedAsync),
-        nameof(VarietyLifecyclesController.GetVersionsAsync)
+        nameof(VarietyLifecyclesController.GetVersionsAsync),
+        nameof(VarietyLifecyclesController.AcknowledgeAdoptionAsync),
+        nameof(VarietyLifecyclesController.GetExceptionsAsync),
+        nameof(VarietyLifecyclesController.ReviewExceptionAsync)
     ];
 
     private CustomWebApplicationFactory _factory = null!;
@@ -1517,7 +1526,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var effectiveDate = new DateOnly(2026, 1, 1);
         var payloadJson = BuildMangoTreePostJson(fx.VarietyId, effectiveDate, fx.InventoryItemId);
 
-        using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
+        using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
         using var response = await SendRawJsonAsync(client, HttpMethod.Post, "/api/variety-lifecycles", payloadJson);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -1557,8 +1566,8 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             .Include(l => l.Stages).ThenInclude(s => s.SeasonalStages).ThenInclude(ss => ss.CareActions)
             .SingleAsync(l => l.Id == created.Id);
 
-        Assert.That(sqlRoot.MemberOrchardId, Is.EqualTo(fx.OrchardId));
-        Assert.That(fx.OrchardId, Is.Not.EqualTo(fx.Owner.UserId));
+        Assert.That(sqlRoot.VarietyId, Is.EqualTo(fx.VarietyId));
+        Assert.That(sqlRoot.Status, Is.EqualTo(ProtocolLifecycleStatus.Published));
         Assert.That(sqlRoot.RowVersion.SequenceEqual(rvBytes), Is.True);
 
         var sortedStages = sqlRoot.Stages.OrderBy(s => s.StageOrder).ToList();
@@ -1577,14 +1586,14 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         Assert.That(watering.Recurrence, Is.EqualTo(CareActionRecurrence.Recurring));
         Assert.That(watering.CycleIntervalDays, Is.EqualTo(7));
         Assert.That(watering.Milestone, Is.Null);
-        Assert.That(watering.DefaultInventoryItemId, Is.EqualTo(fx.InventoryItemId));
+        Assert.That(watering.DefaultInputProductId, Is.EqualTo(fx.InventoryItemId));
         Assert.That(watering.DefaultQuantity, Is.EqualTo(2.5000m));
 
         var pruning = sortedSeasonal[0].CareActions.Single(ca => ca.CareType == "Pruning");
         Assert.That(pruning.Recurrence, Is.EqualTo(CareActionRecurrence.OneTime));
         Assert.That(pruning.CycleIntervalDays, Is.Null);
         Assert.That(pruning.Milestone, Is.EqualTo("Day 14"));
-        Assert.That(pruning.DefaultInventoryItemId, Is.Null);
+        Assert.That(pruning.DefaultInputProductId, Is.Null);
         Assert.That(pruning.DefaultQuantity, Is.Null);
 
         var audits = await db.ChangeHistories.AsNoTracking()
@@ -1592,7 +1601,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             .ToListAsync();
         Assert.That(audits, Has.Count.EqualTo(1));
         Assert.That(audits[0].Action, Is.EqualTo("Create"));
-        Assert.That(audits[0].ChangedBy, Is.EqualTo(fx.Owner.UserId));
+        Assert.That(audits[0].ChangedBy, Is.EqualTo(fx.CoopRep.UserId));
         Assert.That(audits[0].ActorType, Is.EqualTo(ActorType.User));
         Assert.That(audits[0].ChangedAt, Is.GreaterThan(DateTimeOffset.UtcNow.AddMinutes(-5)));
         Assert.That(audits[0].NewValues, Is.Not.Null);
@@ -1605,10 +1614,10 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_002_Create_DuplicateActiveLifecycle_Returns409AndWritesNothing()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("Mango");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         var beforeSnapshot = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
 
-        using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
+        using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
         var payloadJson = BuildMangoTreePostJson(fx.VarietyId, new DateOnly(2026, 2, 1), fx.InventoryItemId);
         using var response = await SendRawJsonAsync(client, HttpMethod.Post, "/api/variety-lifecycles", payloadJson);
 
@@ -1623,28 +1632,29 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         // Chain 1: V1 -> V2 (trimmed reason) -> V3
         var fx1 = await SeedVarietyLifecycleFixtureAsync("Mango");
-        var v1 = await CreateLifecycleViaApiAsync(fx1.Owner.Token, fx1.VarietyId, new DateOnly(2026, 1, 1), fx1.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(
+            fx1.CoopToken, fx1.VarietyId, new DateOnly(2026, 1, 1), fx1.InventoryItemId, productCare: _fertilizingCare);
         await AssertRootTokenMatchesSqlAsync(v1.Id, v1.RowVersion);
 
         var v2 = await UpdateLifecycleViaApiAsync(
-            fx1.Owner.Token,
+            fx1.CoopToken,
             v1.Id,
             v1.RowVersion,
             new DateOnly(2026, 6, 1),
             "  Improve productive care  ",
-            BuildReplacementTreeJson("Improved productive tree", "Improved vegetative", "Fertilizing", 14, fx1.InventoryItemId, "3.7500"));
+            BuildReplacementTreeJson("Improved productive tree", "Improved vegetative", fx1.InventoryItemId, _fertilizingCare));
         Assert.That(v2.Version, Is.EqualTo(2));
         Assert.That(v2.EffectiveDate, Is.EqualTo(new DateOnly(2026, 6, 1)));
         Assert.That(v2.IsCurrent, Is.True);
         await AssertRootTokenMatchesSqlAsync(v2.Id, v2.RowVersion);
 
         var v3 = await UpdateLifecycleViaApiAsync(
-            fx1.Owner.Token,
+            fx1.CoopToken,
             v2.Id,
             v2.RowVersion,
             new DateOnly(2026, 11, 1),
             "Further adjustment",
-            BuildReplacementTreeJson("Improved productive tree", "Improved vegetative", "Fertilizing", 14, fx1.InventoryItemId, "3.7500"));
+            BuildReplacementTreeJson("Improved productive tree", "Improved vegetative", fx1.InventoryItemId, _fertilizingCare));
         Assert.That(v3.Version, Is.EqualTo(3));
         Assert.That(v3.EffectiveDate, Is.EqualTo(new DateOnly(2026, 11, 1)));
         Assert.That(v3.IsCurrent, Is.True);
@@ -1652,14 +1662,15 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
         // Chain 2: isolated V1 -> V2 with explicit null reason
         var fx2 = await SeedVarietyLifecycleFixtureAsync("MangoNullReason");
-        var c2V1 = await CreateLifecycleViaApiAsync(fx2.Owner.Token, fx2.VarietyId, new DateOnly(2026, 1, 1), fx2.InventoryItemId);
+        var c2V1 = await CreateLifecycleViaApiAsync(
+            fx2.CoopToken, fx2.VarietyId, new DateOnly(2026, 1, 1), fx2.InventoryItemId, productCare: _fertilizingCare);
         var c2V2 = await UpdateLifecycleViaApiAsync(
-            fx2.Owner.Token,
+            fx2.CoopToken,
             c2V1.Id,
             c2V1.RowVersion,
             new DateOnly(2026, 5, 1),
             null,
-            BuildReplacementTreeJson("Improved productive tree", "Improved vegetative", "Fertilizing", 14, fx2.InventoryItemId, "3.7500"));
+            BuildReplacementTreeJson("Improved productive tree", "Improved vegetative", fx2.InventoryItemId, _fertilizingCare));
         Assert.That(c2V2.Version, Is.EqualTo(2));
         Assert.That(c2V2.IsCurrent, Is.True);
         await AssertRootTokenMatchesSqlAsync(c2V2.Id, c2V2.RowVersion);
@@ -1668,7 +1679,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var roots1 = await db.VarietyLifecycles.AsNoTracking()
-            .Where(l => l.MemberOrchardId == fx1.OrchardId && l.VarietyId == fx1.VarietyId)
+            .Where(l => l.VarietyId == fx1.VarietyId)
             .OrderBy(l => l.Version)
             .ToListAsync();
         Assert.That(roots1, Has.Count.EqualTo(3));
@@ -1679,7 +1690,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var v2Audit = await db.ChangeHistories.AsNoTracking()
             .SingleAsync(h => h.EntityType == "VarietyLifecycle" && h.EntityId == v2.Id && h.Action == "Update");
         Assert.That(v2Audit.Reason, Is.EqualTo("Improve productive care"));
-        Assert.That(v2Audit.ChangedBy, Is.EqualTo(fx1.Owner.UserId));
+        Assert.That(v2Audit.ChangedBy, Is.EqualTo(fx1.CoopRep.UserId));
         Assert.That(v2Audit.ActorType, Is.EqualTo(ActorType.User));
         using (var oldDoc = JsonDocument.Parse(v2Audit.OldValues!))
         using (var newDoc = JsonDocument.Parse(v2Audit.NewValues!))
@@ -1691,7 +1702,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         }
 
         var c2Roots = await db.VarietyLifecycles.AsNoTracking()
-            .Where(l => l.MemberOrchardId == fx2.OrchardId && l.VarietyId == fx2.VarietyId)
+            .Where(l => l.VarietyId == fx2.VarietyId)
             .OrderBy(l => l.Version)
             .ToListAsync();
         Assert.That(c2Roots, Has.Count.EqualTo(2));
@@ -1699,14 +1710,15 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         Assert.That((c2Roots[1].Version, c2Roots[1].IsCurrent), Is.EqualTo((2, true)));
         var c2V2Audit = await db.ChangeHistories.AsNoTracking()
             .SingleAsync(h => h.EntityType == "VarietyLifecycle" && h.EntityId == c2V2.Id && h.Action == "Update");
-        Assert.That(c2V2Audit.Reason, Is.Null);
+        Assert.That(c2V2Audit.Reason, Is.EqualTo("Protocol update"));
     }
 
     [Test]
     public async Task IT_VLC_004_Update_ReplacingReferencedSeasonalStage_PreservesV1AndCropSeasonPlanReferences()
     {
         var fx = await SeedVarietyLifecycleWithZoneAndPlantAsync();
-        var v1Created = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1Created = await CreateLifecycleViaApiAsync(
+            fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId, productCare: _sprayingCare);
 
         using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
         var v1Detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{v1Created.Id}", _jsonOptions);
@@ -1743,12 +1755,12 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
         // Update lifecycle removing Vegetative seasonal stage
         var v2 = await UpdateLifecycleViaApiAsync(
-            fx.Owner.Token,
+            fx.CoopToken,
             v1Created.Id,
             v1Detail.RowVersion,
             new DateOnly(2026, 6, 1),
             "Replace vegetative stage",
-            BuildReplacementTreeJson("Productive tree v2", "FruitSet", "Spraying", 10, fx.InventoryItemId, "1.5000"));
+            BuildReplacementTreeJson("Productive tree v2", "FruitSet", fx.InventoryItemId, _sprayingCare));
         Assert.That(v2.Version, Is.EqualTo(2));
         Assert.That(v2.IsCurrent, Is.True);
 
@@ -1784,16 +1796,16 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_005_Update_HistoricalVersionEvenWithFreshToken_Returns409AndWritesNothing()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("Mango");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         _ = await UpdateLifecycleViaApiAsync(
-            fx.Owner.Token,
+            fx.CoopToken,
             v1.Id,
             v1.RowVersion,
             new DateOnly(2026, 6, 1),
             "Advance to V2",
-            BuildReplacementTreeJson("Productive V2", "Vegetative V2", "Watering", 7, fx.InventoryItemId, "2.5000"));
+            BuildReplacementTreeJson("Productive V2", "Vegetative V2", fx.InventoryItemId));
 
-        using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
+        using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
         var freshHistoricalV1 = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{v1.Id}", _jsonOptions);
         Assert.That(freshHistoricalV1, Is.Not.Null);
         Assert.That(freshHistoricalV1!.IsCurrent, Is.False);
@@ -1803,7 +1815,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             new DateOnly(2026, 9, 1),
             freshHistoricalV1.RowVersion,
             "Attempt branching from V1",
-            BuildReplacementTreeJson("Rogue V3", "Rogue seasonal", "Watering", 7, fx.InventoryItemId, "2.5000"));
+            BuildReplacementTreeJson("Rogue V3", "Rogue seasonal", fx.InventoryItemId));
         using var resp = await SendRawJsonAsync(client, HttpMethod.Put, $"/api/variety-lifecycles/{v1.Id}", putJson);
 
         await AssertProblemDetailsAsync(resp, HttpStatusCode.Conflict, "VarietyLifecycle.CannotUpdateHistoricalVersion");
@@ -1816,18 +1828,18 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_006_Update_StaleEightByteToken_Returns409ConcurrencyConflictNot400()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("Mango");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         var beforeSnapshot = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
 
         var allNinesToken = Convert.ToBase64String([9, 9, 9, 9, 9, 9, 9, 9]);
         Assert.That(allNinesToken, Is.Not.EqualTo(v1.RowVersion));
 
-        using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
+        using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
         var putJson = BuildLifecyclePutJson(
             new DateOnly(2026, 6, 1),
             allNinesToken,
             "Stale 8-byte token",
-            BuildReplacementTreeJson("Updated stage", "Updated seasonal", "Watering", 7, fx.InventoryItemId, "2.5000"));
+            BuildReplacementTreeJson("Updated stage", "Updated seasonal", fx.InventoryItemId));
         using var resp = await SendRawJsonAsync(client, HttpMethod.Put, $"/api/variety-lifecycles/{v1.Id}", putJson);
 
         await AssertProblemDetailsAsync(resp, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
@@ -1840,16 +1852,16 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_007_Update_EffectiveDateBoundary_RejectsPreceding400AndAcceptsEqual200()
     {
         var fx1 = await SeedVarietyLifecycleFixtureAsync("MangoPreceding");
-        var v1Bad = await CreateLifecycleViaApiAsync(fx1.Owner.Token, fx1.VarietyId, new DateOnly(2026, 1, 1), fx1.InventoryItemId);
+        var v1Bad = await CreateLifecycleViaApiAsync(fx1.CoopToken, fx1.VarietyId, new DateOnly(2026, 1, 1), fx1.InventoryItemId);
         var beforeBad = await CaptureLifecycleSnapshotAsync(fx1.OrchardId, fx1.VarietyId);
 
-        using (var client1 = CreateAuthorizedClient(_factory, fx1.Owner.Token))
+        using (var client1 = CreateAuthorizedClient(_factory, fx1.CoopToken))
         {
             var precedingJson = BuildLifecyclePutJson(
                 new DateOnly(2025, 12, 31),
                 v1Bad.RowVersion,
                 "One day earlier",
-                BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fx1.InventoryItemId, "2.5000"));
+                BuildReplacementTreeJson("Stage", "Seasonal", fx1.InventoryItemId));
             using var resp = await SendRawJsonAsync(client1, HttpMethod.Put, $"/api/variety-lifecycles/{v1Bad.Id}", precedingJson);
             await AssertProblemDetailsAsync(resp, HttpStatusCode.BadRequest, "VarietyLifecycle.EffectiveDatePrecedesCurrent");
         }
@@ -1858,14 +1870,14 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         AssertSnapshotsEqual(beforeBad, afterBad, "Preceding effectiveDate must leave DB unchanged");
 
         var fx2 = await SeedVarietyLifecycleFixtureAsync("MangoEqualDate");
-        var v1Equal = await CreateLifecycleViaApiAsync(fx2.Owner.Token, fx2.VarietyId, new DateOnly(2026, 1, 1), fx2.InventoryItemId);
+        var v1Equal = await CreateLifecycleViaApiAsync(fx2.CoopToken, fx2.VarietyId, new DateOnly(2026, 1, 1), fx2.InventoryItemId);
         var v2Equal = await UpdateLifecycleViaApiAsync(
-            fx2.Owner.Token,
+            fx2.CoopToken,
             v1Equal.Id,
             v1Equal.RowVersion,
             new DateOnly(2026, 1, 1),
             "Same effectiveDate allowed",
-            BuildReplacementTreeJson("Equal date stage", "Equal date seasonal", "Watering", 7, fx2.InventoryItemId, "2.5000"));
+            BuildReplacementTreeJson("Equal date stage", "Equal date seasonal", fx2.InventoryItemId));
 
         Assert.That(v2Equal.Id, Is.Not.EqualTo(v1Equal.Id));
         Assert.That(v2Equal.Version, Is.EqualTo(2));
@@ -1884,20 +1896,21 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_008_Update_RowVersionWireValidationMatrix_Returns400ValidationCodesAndWritesNothing()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("MangoWire");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         var before = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
-        var treeJson = BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fx.InventoryItemId, "2.5000");
+        var treeJson = BuildReplacementTreeJson("Stage", "Seasonal", fx.InventoryItemId);
         var threeByteBase64 = Convert.ToBase64String([1, 2, 3]);
 
-        using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
+        using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
+        const string metaFields = "\"protocolName\":\"Coop Protocol\",\"approverTechnicalTitle\":\"Agronomist\",\"approverCredentialRef\":\"CERT-01\",\"changeSummary\":\"Wire check\",";
         (string Label, string RawPutJson, string ExpectedCode, bool CheckNoInvalidCode)[] cases =
         [
-            ("omitted", $"{{\"effectiveDate\":\"2026-06-01\",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Required", true),
-            ("null", $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":null,\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Required", true),
-            ("empty", $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":\"\",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Required", true),
-            ("whitespace", $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":\"   \",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Required", true),
-            ("malformed-base64", $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":\"not-valid-base64!\",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Invalid", false),
-            ("three-byte-base64", $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":\"{threeByteBase64}\",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Invalid", false)
+            ("omitted", $"{{{metaFields}\"effectiveDate\":\"2026-06-01\",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Required", true),
+            ("null", $"{{{metaFields}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":null,\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Required", true),
+            ("empty", $"{{{metaFields}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":\"\",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Required", true),
+            ("whitespace", $"{{{metaFields}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":\"   \",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Required", true),
+            ("malformed-base64", $"{{{metaFields}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":\"not-valid-base64!\",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Invalid", false),
+            ("three-byte-base64", $"{{{metaFields}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":\"{threeByteBase64}\",\"reason\":\"r\",\"stages\":{treeJson}}}", "VarietyLifecycle.RowVersion.Invalid", false)
         ];
 
         foreach (var (label, json, expectedCode, checkNoInvalid) in cases)
@@ -1916,10 +1929,10 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     }
 
     [Test]
-    public async Task IT_VLC_009_ReadAndUpdate_ForeignOwnerAndMissingId_ReturnIdentical404MaskingAndNoWrites()
+    public async Task IT_VLC_009_ExcludedOwner_MasksReadsAndRejectsUpdatesForExistingAndMissingIds()
     {
         var fxA = await SeedVarietyLifecycleFixtureAsync("MangoA");
-        var v1A = await CreateLifecycleViaApiAsync(fxA.Owner.Token, fxA.VarietyId, new DateOnly(2026, 1, 1), fxA.InventoryItemId);
+        var v1A = await CreateLifecycleViaApiAsync(fxA.CoopToken, fxA.VarietyId, new DateOnly(2026, 1, 1), fxA.InventoryItemId, [fxA.OrchardId]);
         var beforeA = await CaptureLifecycleSnapshotAsync(fxA.OrchardId, fxA.VarietyId);
 
         var fxB = await SeedVarietyLifecycleFixtureAsync("MangoB");
@@ -1928,9 +1941,9 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             new DateOnly(2026, 6, 1),
             v1A.RowVersion,
             "Cross-tenant update",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fxB.InventoryItemId, "2.5000"));
+            BuildReplacementTreeJson("Stage", "Seasonal", fxB.InventoryItemId));
 
-        using var clientB = CreateAuthorizedClient(_factory, fxB.Token);
+        using var clientB = CreateAuthorizedClient(_factory, fxB.Owner.Token);
         Guid[] targetIds = [v1A.Id, missingId];
         foreach (var targetId in targetIds)
         {
@@ -1941,7 +1954,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
             using (var putResp = await SendRawJsonAsync(clientB, HttpMethod.Put, $"/api/variety-lifecycles/{targetId}", putJson))
             {
-                await AssertProblemDetailsAsync(putResp, HttpStatusCode.NotFound, "VarietyLifecycle.NotFound");
+                await AssertProblemDetailsAsync(putResp, HttpStatusCode.Forbidden, "Auth.Forbidden");
             }
 
             using (var versResp = await clientB.GetAsync($"/api/variety-lifecycles/{targetId}/versions"))
@@ -1951,43 +1964,37 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         }
 
         var afterA = await CaptureLifecycleSnapshotAsync(fxA.OrchardId, fxA.VarietyId);
-        AssertSnapshotsEqual(beforeA, afterA, "Foreign read/update probes must leave Owner A untouched");
+        AssertSnapshotsEqual(beforeA, afterA, "Foreign read/update probes must leave Protocol A untouched");
     }
 
     [Test]
-    public async Task IT_VLC_010_CreateAndUpdate_ForeignOrMissingInventoryItem_Return404AndWriteNothing()
+    public async Task IT_VLC_010_CreateAndUpdate_MissingInputProduct_Return404AndWriteNothing()
     {
         var fxA = await SeedVarietyLifecycleFixtureAsync("MangoA");
-        var fxB = await SeedVarietyLifecycleFixtureAsync("MangoB");
-        var missingItemId = Guid.NewGuid();
-        Guid[] invalidItemIds = [fxB.InventoryItemId, missingItemId];
+        var missingProductId = Guid.NewGuid();
 
-        using var clientA = CreateAuthorizedClient(_factory, fxA.Owner.Token);
+        using var clientA = CreateAuthorizedClient(_factory, fxA.CoopToken);
 
-        // POST with foreign & missing inventory item
         var beforePost = await CaptureLifecycleSnapshotAsync(fxA.OrchardId, fxA.VarietyId);
-        foreach (var itemId in invalidItemIds)
         {
-            var postJson = BuildMangoTreePostJson(fxA.VarietyId, new DateOnly(2026, 1, 1), itemId);
+            var postJson = BuildMangoTreePostJson(fxA.VarietyId, new DateOnly(2026, 1, 1), missingProductId);
             using var resp = await SendRawJsonAsync(clientA, HttpMethod.Post, "/api/variety-lifecycles", postJson);
-            await AssertProblemDetailsAsync(resp, HttpStatusCode.NotFound, "InventoryItem.NotFound");
+            await AssertProblemDetailsAsync(resp, HttpStatusCode.NotFound, "InputProduct.NotFound");
         }
 
         var afterPost = await CaptureLifecycleSnapshotAsync(fxA.OrchardId, fxA.VarietyId);
         AssertSnapshotsEqual(beforePost, afterPost, "Failed POST must write nothing");
 
-        // Create V1 legitimately, then PUT with foreign & missing inventory item
-        var v1 = await CreateLifecycleViaApiAsync(fxA.Owner.Token, fxA.VarietyId, new DateOnly(2026, 1, 1), fxA.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxA.CoopToken, fxA.VarietyId, new DateOnly(2026, 1, 1), fxA.InventoryItemId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxA.OrchardId, fxA.VarietyId);
-        foreach (var itemId in invalidItemIds)
         {
             var putJson = BuildLifecyclePutJson(
                 new DateOnly(2026, 6, 1),
                 v1.RowVersion,
                 "Invalid item on update",
-                BuildReplacementTreeJson("Stage", "Seasonal", "Fertilizing", 14, itemId, "3.7500"));
+                BuildReplacementTreeJson("Stage", "Seasonal", missingProductId, _fertilizingCare));
             using var resp = await SendRawJsonAsync(clientA, HttpMethod.Put, $"/api/variety-lifecycles/{v1.Id}", putJson);
-            await AssertProblemDetailsAsync(resp, HttpStatusCode.NotFound, "InventoryItem.NotFound");
+            await AssertProblemDetailsAsync(resp, HttpStatusCode.NotFound, "InputProduct.NotFound");
         }
 
         var afterPut = await CaptureLifecycleSnapshotAsync(fxA.OrchardId, fxA.VarietyId);
@@ -1995,19 +2002,20 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     }
 
     [Test]
-    public async Task IT_VLC_011_Detail_UnitMetadataAndRawJsonPropertyNames_PreserveOptionalNulls()
+    public async Task IT_VLC_011_Detail_InputProductMetadataAndRawJsonPropertyNames_PreserveOptionalNulls()
     {
-        var fx = await SeedVarietyLifecycleFixtureAsync("MangoMeta", preferKgUnit: true);
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var fx = await SeedVarietyLifecycleFixtureAsync("MangoMeta");
+        var v1 = await CreateLifecycleViaApiAsync(
+            fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId, productCare: _fertilizingCare);
         var v2 = await UpdateLifecycleViaApiAsync(
-            fx.Owner.Token,
+            fx.CoopToken,
             v1.Id,
             v1.RowVersion,
             new DateOnly(2026, 6, 1),
             "Check metadata",
-            BuildReplacementTreeJson("Productive tree", "Vegetative", "Fertilizing", 14, fx.InventoryItemId, "3.7500"));
+            BuildReplacementTreeJson("Productive tree", "Vegetative", fx.InventoryItemId, _fertilizingCare));
 
-        using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
+        using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
 
         using var v2RawResp = await client.GetAsync($"/api/variety-lifecycles/{v2.Id}");
         Assert.That(v2RawResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -2015,23 +2023,26 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         using var v2Doc = JsonDocument.Parse(v2RawJson);
         var fertJson = v2Doc.RootElement.GetProperty("stages")[0].GetProperty("seasonalStages")[0].GetProperty("careActions")[0];
         Assert.That(fertJson.GetProperty("careType").GetString(), Is.EqualTo("Fertilizing"));
-        Assert.That(fertJson.GetProperty("defaultInventoryItemId").GetGuid(), Is.EqualTo(fx.InventoryItemId));
-        Assert.That(fertJson.GetProperty("defaultItemName").GetString(), Is.EqualTo("Organic Fertilizer"));
-        Assert.That(fertJson.GetProperty("unitCode").GetString(), Is.EqualTo(fx.UnitCode));
-        Assert.That(fertJson.GetProperty("unitName").GetString(), Is.EqualTo(fx.UnitName));
+        Assert.That(fertJson.GetProperty("defaultInputProductId").GetGuid(), Is.EqualTo(fx.InventoryItemId));
+        Assert.That(fertJson.GetProperty("defaultInputProductName").GetString(), Is.EqualTo(fx.ProductName));
+        Assert.That(fertJson.GetProperty("defaultInputProductRegistrationCode").GetString(), Is.EqualTo(fx.ProductRegistrationCode));
+        Assert.That(fertJson.GetProperty("preHarvestIntervalDays").GetInt32(), Is.EqualTo(7));
         Assert.That(fertJson.GetProperty("defaultQuantity").GetDecimal(), Is.EqualTo(3.7500m));
         Assert.That(fertJson.TryGetProperty("inventoryItemName", out _), Is.False);
 
         var v1Detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{v1.Id}", _jsonOptions);
         Assert.That(v1Detail, Is.Not.Null);
-        var pruningAction = v1Detail!.Stages
-            .SelectMany(s => s.SeasonalStages)
-            .SelectMany(ss => ss.CareActions)
-            .Single(ca => ca.CareType == "Pruning");
-        Assert.That(pruningAction.DefaultInventoryItemId, Is.Null);
-        Assert.That(pruningAction.DefaultItemName, Is.Null);
-        Assert.That(pruningAction.UnitCode, Is.Null);
-        Assert.That(pruningAction.UnitName, Is.Null);
+        var v1Actions = v1Detail!.Stages.SelectMany(s => s.SeasonalStages).SelectMany(ss => ss.CareActions).ToList();
+        var v1ProductCare = v1Actions.Single(ca => ca.CareType == "Fertilizing");
+        Assert.That(v1ProductCare.ProtocolProductBasis, Is.Not.Null.And.Not.Empty);
+        Assert.That(fertJson.GetProperty("protocolProductBasis").GetString(), Is.EqualTo(v1ProductCare.ProtocolProductBasis));
+
+        var pruningAction = v1Actions.Single(ca => ca.CareType == "Pruning");
+        Assert.That(pruningAction.DefaultInputProductId, Is.Null);
+        Assert.That(pruningAction.DefaultInputProductName, Is.Null);
+        Assert.That(pruningAction.DefaultInputProductRegistrationCode, Is.Null);
+        Assert.That(pruningAction.DefaultInputProductVietGapStatus, Is.Null);
+        Assert.That(pruningAction.PreHarvestIntervalDays, Is.Null);
         Assert.That(pruningAction.DefaultQuantity, Is.Null);
     }
 
@@ -2039,16 +2050,16 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_012_GetCurrentByVariety_ResolvesOwnerLatestAndReturns404WhenOnlyForeignOwnerExists()
     {
         var fxA = await SeedVarietyLifecycleFixtureAsync("MangoA");
-        var v1 = await CreateLifecycleViaApiAsync(fxA.Owner.Token, fxA.VarietyId, new DateOnly(2026, 1, 1), fxA.InventoryItemId);
-        var v2 = await UpdateLifecycleViaApiAsync(fxA.Owner.Token, v1.Id, v1.RowVersion, new DateOnly(2026, 6, 1), "v2",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fxA.InventoryItemId, "2.5000"));
-        var v3 = await UpdateLifecycleViaApiAsync(fxA.Owner.Token, v2.Id, v2.RowVersion, new DateOnly(2026, 11, 1), "v3",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fxA.InventoryItemId, "2.5000"));
+        var v1 = await CreateLifecycleViaApiAsync(fxA.CoopToken, fxA.VarietyId, new DateOnly(2026, 1, 1), fxA.InventoryItemId, [fxA.OrchardId]);
+        var v2 = await UpdateLifecycleViaApiAsync(fxA.CoopToken, v1.Id, v1.RowVersion, new DateOnly(2026, 6, 1), "v2",
+            BuildReplacementTreeJson("Stage", "Seasonal", fxA.InventoryItemId), [fxA.OrchardId]);
+        var v3 = await UpdateLifecycleViaApiAsync(fxA.CoopToken, v2.Id, v2.RowVersion, new DateOnly(2026, 11, 1), "v3",
+            BuildReplacementTreeJson("Stage", "Seasonal", fxA.InventoryItemId), [fxA.OrchardId]);
 
         var fxB = await SeedVarietyLifecycleFixtureAsync("SharedNoPlanForA");
-        _ = await CreateLifecycleViaApiAsync(fxB.Owner.Token, fxB.VarietyId, new DateOnly(2026, 1, 1), fxB.InventoryItemId);
+        _ = await CreateLifecycleViaApiAsync(fxB.CoopToken, fxB.VarietyId, new DateOnly(2026, 1, 1), fxB.InventoryItemId, [fxB.OrchardId]);
 
-        using var clientA = CreateAuthorizedClient(_factory, fxA.Token);
+        using var clientA = CreateAuthorizedClient(_factory, fxA.Owner.Token);
         var currentA = await clientA.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/current?varietyId={fxA.VarietyId}", _jsonOptions);
         Assert.That(currentA, Is.Not.Null);
         Assert.That(currentA!.Id, Is.EqualTo(v3.Id));
@@ -2063,23 +2074,33 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     [Test]
     public async Task IT_VLC_013_GetPaged_EnforcesOrderingPaginationFilteringOwnerIsolationAndSqlOffsetFetch()
     {
-        var suffix = Guid.NewGuid().ToString("N")[..6];
-        var fxA = await SeedVarietyLifecycleFixtureAsync($"Alpha_{suffix}");
-        var betaVarietyId = await SeedNamedVarietyAsync($"Beta_{suffix}");
-        var gammaVarietyId = await SeedNamedVarietyAsync($"Gamma_{suffix}");
-        var unownedVarietyId = await SeedNamedVarietyAsync($"Unowned_{suffix}");
-        var fxB = await SeedVarietyLifecycleFixtureAsync($"Foreign_{suffix}");
+        var prefix = $"000_{Guid.NewGuid():N}"[..11];
+        var alphaName = $"{prefix}_Alpha";
+        var betaName = $"{prefix}_Beta";
+        var gammaName = $"{prefix}_Gamma";
+        var fxA = await SeedVarietyLifecycleFixtureAsync(alphaName);
+        var betaVarietyId = await SeedNamedVarietyAsync(betaName);
+        var gammaVarietyId = await SeedNamedVarietyAsync(gammaName);
+        var fxB = await SeedVarietyLifecycleFixtureAsync($"{prefix}_AExcluded");
 
-        // Each of Alpha/Beta/Gamma gets V1 -> V2 so only current V2s should appear
+        using var baselineClient = CreateAuthorizedClient(_factory, fxA.Owner.Token);
+        var baseline = await baselineClient.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>(
+            "/api/variety-lifecycles?pageNumber=1&pageSize=2", _jsonOptions);
+        Assert.That(baseline, Is.Not.Null);
+        var sharedCount = baseline!.Metadata.TotalCount;
+        var expectedTotalCount = sharedCount + 3;
+        var expectedTotalPages = (expectedTotalCount + 1) / 2;
+
+        // Each of Alpha/Beta/Gamma gets V1 -> V2 designated to fxA.OrchardId so only current V2s should appear
         Guid[] varietyIds = [fxA.VarietyId, betaVarietyId, gammaVarietyId];
         foreach (var vid in varietyIds)
         {
-            var v1 = await CreateLifecycleViaApiAsync(fxA.Owner.Token, vid, new DateOnly(2026, 1, 1), fxA.InventoryItemId);
-            _ = await UpdateLifecycleViaApiAsync(fxA.Owner.Token, v1.Id, v1.RowVersion, new DateOnly(2026, 6, 1), "Advance",
-                BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fxA.InventoryItemId, "2.5000"));
+            var v1 = await CreateLifecycleViaApiAsync(fxA.CoopToken, vid, new DateOnly(2026, 1, 1), fxA.InventoryItemId, [fxA.OrchardId]);
+            _ = await UpdateLifecycleViaApiAsync(fxA.CoopToken, v1.Id, v1.RowVersion, new DateOnly(2026, 6, 1), "Advance",
+                BuildReplacementTreeJson("Stage", "Seasonal", fxA.InventoryItemId), [fxA.OrchardId]);
         }
 
-        _ = await CreateLifecycleViaApiAsync(fxB.Owner.Token, fxB.VarietyId, new DateOnly(2026, 1, 1), fxB.InventoryItemId);
+        _ = await CreateLifecycleViaApiAsync(fxB.CoopToken, fxB.VarietyId, new DateOnly(2026, 1, 1), fxB.InventoryItemId, [fxB.OrchardId]);
 
         var sqlCapture = new SqlCaptureInterceptor();
         using var isolatedFactory = _factory.WithWebHostBuilder(builder =>
@@ -2090,18 +2111,18 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             });
         });
 
-        using var clientA = CreateAuthorizedClient(isolatedFactory, fxA.Token);
+        using var clientA = CreateAuthorizedClient(isolatedFactory, fxA.Owner.Token);
 
         var page1 = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>("/api/variety-lifecycles?pageNumber=1&pageSize=2", _jsonOptions);
         Assert.That(page1, Is.Not.Null);
-        Assert.That(page1!.Metadata.TotalCount, Is.EqualTo(3));
-        Assert.That(page1.Metadata.TotalPages, Is.EqualTo(2));
+        Assert.That(page1!.Metadata.TotalCount, Is.EqualTo(expectedTotalCount));
+        Assert.That(page1.Metadata.TotalPages, Is.EqualTo(expectedTotalPages));
         Assert.That(page1.Metadata.PageSize, Is.EqualTo(2));
         Assert.That(page1.Metadata.HasPreviousPage, Is.False);
         Assert.That(page1.Metadata.HasNextPage, Is.True);
         Assert.That(page1.Items, Has.Count.EqualTo(2));
-        Assert.That(page1.Items[0].VarietyName, Is.EqualTo($"Alpha_{suffix}"));
-        Assert.That(page1.Items[1].VarietyName, Is.EqualTo($"Beta_{suffix}"));
+        Assert.That(page1.Items[0].VarietyName, Is.EqualTo(alphaName));
+        Assert.That(page1.Items[1].VarietyName, Is.EqualTo(betaName));
         Assert.That(page1.Items.All(i => i.CurrentVersion == 2 && i.StageCount == 1 && Convert.FromBase64String(i.RowVersion).Length == 8), Is.True);
 
         var lifecycleSqls = sqlCapture.CapturedSelects
@@ -2116,16 +2137,17 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var page2 = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>("/api/variety-lifecycles?pageNumber=2&pageSize=2", _jsonOptions);
         Assert.That(page2, Is.Not.Null);
         Assert.That(page2!.Metadata.HasPreviousPage, Is.True);
-        Assert.That(page2.Metadata.HasNextPage, Is.False);
-        Assert.That(page2.Items, Has.Count.EqualTo(1));
-        Assert.That(page2.Items[0].VarietyName, Is.EqualTo($"Gamma_{suffix}"));
+        Assert.That(page2.Metadata.HasNextPage, Is.EqualTo(expectedTotalPages > 2));
+        Assert.That(page2.Items, Has.Count.EqualTo(Math.Min(2, expectedTotalCount - 2)));
+        Assert.That(page2.Items[0].VarietyName, Is.EqualTo(gammaName));
+        Assert.That(page2.Items[0].CurrentVersion, Is.EqualTo(2));
 
         var betaFiltered = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>($"/api/variety-lifecycles?varietyId={betaVarietyId}", _jsonOptions);
         Assert.That(betaFiltered, Is.Not.Null);
         Assert.That(betaFiltered!.Items, Has.Count.EqualTo(1));
         Assert.That(betaFiltered.Items[0].VarietyId, Is.EqualTo(betaVarietyId));
 
-        var emptyFiltered = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>($"/api/variety-lifecycles?varietyId={unownedVarietyId}", _jsonOptions);
+        var emptyFiltered = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>($"/api/variety-lifecycles?varietyId={fxB.VarietyId}", _jsonOptions);
         Assert.That(emptyFiltered, Is.Not.Null);
         Assert.That(emptyFiltered!.Metadata.TotalCount, Is.EqualTo(0));
         Assert.That(emptyFiltered.Items, Is.Empty);
@@ -2135,17 +2157,17 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_014_GetVersions_CurrentOrHistoricalId_ReturnsDescendingChainWithAuditCreatedAt()
     {
         var fxA = await SeedVarietyLifecycleFixtureAsync("MangoVersions");
-        var v1 = await CreateLifecycleViaApiAsync(fxA.Owner.Token, fxA.VarietyId, new DateOnly(2026, 1, 1), fxA.InventoryItemId);
-        var v2 = await UpdateLifecycleViaApiAsync(fxA.Owner.Token, v1.Id, v1.RowVersion, new DateOnly(2026, 6, 1), "v2",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fxA.InventoryItemId, "2.5000"));
-        var v3 = await UpdateLifecycleViaApiAsync(fxA.Owner.Token, v2.Id, v2.RowVersion, new DateOnly(2026, 11, 1), "v3",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fxA.InventoryItemId, "2.5000"));
+        var v1 = await CreateLifecycleViaApiAsync(fxA.CoopToken, fxA.VarietyId, new DateOnly(2026, 1, 1), fxA.InventoryItemId);
+        var v2 = await UpdateLifecycleViaApiAsync(fxA.CoopToken, v1.Id, v1.RowVersion, new DateOnly(2026, 6, 1), "v2",
+            BuildReplacementTreeJson("Stage", "Seasonal", fxA.InventoryItemId));
+        var v3 = await UpdateLifecycleViaApiAsync(fxA.CoopToken, v2.Id, v2.RowVersion, new DateOnly(2026, 11, 1), "v3",
+            BuildReplacementTreeJson("Stage", "Seasonal", fxA.InventoryItemId));
 
-        // Unrelated chain on different variety & owner to prove chain isolation
+        // Unrelated chain on different variety to prove chain isolation
         var otherVariety = await SeedNamedVarietyAsync($"Other_{Guid.NewGuid():N}");
-        _ = await CreateLifecycleViaApiAsync(fxA.Owner.Token, otherVariety, new DateOnly(2026, 2, 1), fxA.InventoryItemId);
+        _ = await CreateLifecycleViaApiAsync(fxA.CoopToken, otherVariety, new DateOnly(2026, 2, 1), fxA.InventoryItemId);
         var fxB = await SeedVarietyLifecycleFixtureAsync("OtherOwnerVersions");
-        _ = await CreateLifecycleViaApiAsync(fxB.Owner.Token, fxB.VarietyId, new DateOnly(2026, 3, 1), fxB.InventoryItemId);
+        _ = await CreateLifecycleViaApiAsync(fxB.CoopToken, fxB.VarietyId, new DateOnly(2026, 3, 1), fxB.InventoryItemId);
 
         Dictionary<Guid, DateTimeOffset> expectedAuditTimes;
         using (var scope = _factory.Services.CreateScope())
@@ -2181,17 +2203,17 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     }
 
     [Test]
-    public async Task IT_VLC_015_AllSixEndpoints_AnonymousAndInvalidBearer_Return401AuthUnauthorized()
+    public async Task IT_VLC_015_AllLifecycleEndpoints_AnonymousAndInvalidBearer_Return401AuthUnauthorized()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("MangoAuth401");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         var before = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
 
         var postJson = BuildMangoTreePostJson(fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         var putJson = BuildLifecyclePutJson(new DateOnly(2026, 6, 1), v1.RowVersion, "r",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fx.InventoryItemId, "2.5000"));
+            BuildReplacementTreeJson("Stage", "Seasonal", fx.InventoryItemId));
 
-        var endpoints = BuildSixLifecycleRequests(v1.Id, fx.VarietyId, postJson, putJson);
+        var endpoints = BuildLifecycleRequests(v1.Id, fx.VarietyId, fx.OrchardId, postJson, putJson);
         foreach (var authMode in _authModes)
         {
             foreach (var ep in endpoints)
@@ -2213,34 +2235,37 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     }
 
     [Test]
-    public async Task IT_VLC_016_AllSixEndpoints_AdminAndCooperativeRepresentative_Return403AuthForbidden()
+    public async Task IT_VLC_016_RoleRestrictedEndpoints_OppositeRoleReturns403AuthForbiddenAndWritesNothing()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("MangoAuth403");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(
+            fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId, [fx.OrchardId]);
         var before = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
+        var representativeToken = await _client.GetAdminTokenAsync(_factory);
 
-        var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var coopRep = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var postJson = BuildMangoTreePostJson(fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId, designatedOrchardIds: [fx.OrchardId]);
+        var putJson = BuildLifecyclePutJson(new DateOnly(2026, 6, 1), v1.RowVersion, "Role check",
+            BuildReplacementTreeJson("Stage", "Seasonal", fx.InventoryItemId), [fx.OrchardId]);
 
-        var postJson = BuildMangoTreePostJson(fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
-        var putJson = BuildLifecyclePutJson(new DateOnly(2026, 6, 1), v1.RowVersion, "r",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fx.InventoryItemId, "2.5000"));
-
-        var endpoints = BuildSixLifecycleRequests(v1.Id, fx.VarietyId, postJson, putJson);
-        string[] roleTokens = [adminToken, coopRep.Token];
-        foreach (var roleToken in roleTokens)
+        var endpoints = BuildLifecycleRequests(v1.Id, fx.VarietyId, fx.OrchardId, postJson, putJson);
+        using var ownerClient = CreateAuthorizedClient(_factory, fx.Owner.Token);
+        using var representativeClient = CreateAuthorizedClient(_factory, representativeToken);
+        foreach (var endpoint in endpoints.Where(endpoint => endpoint.RequiredRole is not null))
         {
-            using var client = CreateAuthorizedClient(_factory, roleToken);
-            foreach (var ep in endpoints)
-            {
-                using var msg = ep.BuildRequest();
-                using var resp = await client.SendAsync(msg);
-                await AssertProblemDetailsAsync(resp, HttpStatusCode.Forbidden, "Auth.Forbidden");
-            }
+            var forbiddenClient = endpoint.RequiredRole == Roles.CooperativeRepresentative ? ownerClient : representativeClient;
+            using var request = endpoint.BuildRequest();
+            using var response = await forbiddenClient.SendAsync(request);
+            await AssertProblemDetailsAsync(response, HttpStatusCode.Forbidden, "Auth.Forbidden");
         }
 
         var after = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
-        AssertSnapshotsEqual(before, after, "403 probes must not mutate DB");
+        AssertSnapshotsEqual(before, after, "403 probes must not mutate the protocol");
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var adoption = await db.ProtocolAdoptions.AsNoTracking()
+            .SingleAsync(adoption => adoption.VarietyLifecycleId == v1.Id && adoption.MemberOrchardId == fx.OrchardId);
+        Assert.That(adoption.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.PendingAcknowledgment));
     }
 
     [Test]
@@ -2257,14 +2282,14 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
                 services.Replace(ServiceDescriptor.Scoped<IVarietyLifecycleRepository>(provider =>
                 {
                     var inner = (IVarietyLifecycleRepository)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!);
-                    return new GatedVarietyLifecycleRepository(inner, createGate: gate, targetOrchardId: fx.OrchardId, targetVarietyId: fx.VarietyId);
+                    return new GatedVarietyLifecycleRepository(inner, createGate: gate, targetVarietyId: fx.VarietyId);
                 }));
             });
         });
 
         var payloadJson = BuildMangoTreePostJson(fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
-        using var c1 = CreateAuthorizedClient(raceFactory, fx.Owner.Token);
-        using var c2 = CreateAuthorizedClient(raceFactory, fx.Owner.Token);
+        using var c1 = CreateAuthorizedClient(raceFactory, fx.CoopToken);
+        using var c2 = CreateAuthorizedClient(raceFactory, fx.CoopToken);
 
         var t1 = SendRawJsonAsync(c1, HttpMethod.Post, "/api/variety-lifecycles", payloadJson);
         var t2 = SendRawJsonAsync(c2, HttpMethod.Post, "/api/variety-lifecycles", payloadJson);
@@ -2284,7 +2309,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var roots = await db.VarietyLifecycles.AsNoTracking()
-            .Where(l => l.MemberOrchardId == fx.OrchardId && l.VarietyId == fx.VarietyId)
+            .Where(l => l.VarietyId == fx.VarietyId)
             .Include(l => l.Stages).ThenInclude(s => s.SeasonalStages).ThenInclude(ss => ss.CareActions)
             .ToListAsync();
         Assert.That(roots, Has.Count.EqualTo(1));
@@ -2304,7 +2329,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_018_ConcurrentUpdate_GatedBarrier_Winner200Loser409AndExactSnapshots()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("MangoRaceUpdate");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         var gate = new LifecycleConcurrencyGate(expectedCount: 2);
 
         using var raceFactory = _factory.WithWebHostBuilder(builder =>
@@ -2321,12 +2346,12 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         });
 
         var putJson1 = BuildLifecyclePutJson(new DateOnly(2026, 6, 1), v1.RowVersion, "Winner Jun",
-            BuildReplacementTreeJson("Jun stage", "Jun seasonal", "Watering", 7, fx.InventoryItemId, "2.5000"));
+            BuildReplacementTreeJson("Jun stage", "Jun seasonal", fx.InventoryItemId));
         var putJson2 = BuildLifecyclePutJson(new DateOnly(2026, 7, 1), v1.RowVersion, "Loser Jul",
-            BuildReplacementTreeJson("Jul stage", "Jul seasonal", "Fertilizing", 14, fx.InventoryItemId, "3.7500"));
+            BuildReplacementTreeJson("Jul stage", "Jul seasonal", fx.InventoryItemId));
 
-        using var c1 = CreateAuthorizedClient(raceFactory, fx.Owner.Token);
-        using var c2 = CreateAuthorizedClient(raceFactory, fx.Owner.Token);
+        using var c1 = CreateAuthorizedClient(raceFactory, fx.CoopToken);
+        using var c2 = CreateAuthorizedClient(raceFactory, fx.CoopToken);
 
         var t1 = SendRawJsonAsync(c1, HttpMethod.Put, $"/api/variety-lifecycles/{v1.Id}", putJson1);
         var t2 = SendRawJsonAsync(c2, HttpMethod.Put, $"/api/variety-lifecycles/{v1.Id}", putJson2);
@@ -2348,7 +2373,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var roots = await db.VarietyLifecycles.AsNoTracking()
-            .Where(l => l.MemberOrchardId == fx.OrchardId && l.VarietyId == fx.VarietyId)
+            .Where(l => l.VarietyId == fx.VarietyId)
             .OrderBy(l => l.Version)
             .Include(l => l.Stages).ThenInclude(s => s.SeasonalStages).ThenInclude(ss => ss.CareActions)
             .ToListAsync();
@@ -2371,7 +2396,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_019_Update_AuditForeignKeyFault_Returns500AndRollsBackToUnchangedV1()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("MangoFaultFk");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         var beforeSnapshot = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
         var sink = new InMemoryLogSink();
 
@@ -2384,17 +2409,17 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             });
         });
 
-        using var client = CreateAuthorizedClient(faultFactory, fx.Owner.Token);
+        using var client = CreateAuthorizedClient(faultFactory, fx.CoopToken);
         var putJson = BuildLifecyclePutJson(
             new DateOnly(2026, 6, 1),
             v1.RowVersion,
             "Rollback trigger",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fx.InventoryItemId, "2.5000"));
+            BuildReplacementTreeJson("Stage", "Seasonal", fx.InventoryItemId));
         using var resp = await SendRawJsonAsync(client, HttpMethod.Put, $"/api/variety-lifecycles/{v1.Id}", putJson);
 
         await AssertProblemDetailsAsync(resp, HttpStatusCode.InternalServerError, "Common.UnexpectedError");
         Assert.That(sink.Events.Any(e => e.Level >= LogEventLevel.Error && e.Exception is not null), Is.True);
-        Assert.That(sink.Events.All(e => !e.RenderMessage(CultureInfo.InvariantCulture).Contains(fx.Owner.Password, StringComparison.Ordinal)), Is.True);
+        Assert.That(sink.Events.All(e => !e.RenderMessage(CultureInfo.InvariantCulture).Contains(fx.CoopRep.Password, StringComparison.Ordinal)), Is.True);
 
         var afterSnapshot = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
         AssertSnapshotsEqual(beforeSnapshot, afterSnapshot, "FK rollback must restore exact V1 RowVersion, children, and audits");
@@ -2404,7 +2429,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_020_NestedInvalidQuantitiesNullElementAndValidDecimalPersistence_VerifyFieldsAndNoWrites()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("MangoDecimal");
-        using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
+        using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
         var before = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
 
         (string Label, string RawVal, string Field, string Code)[] badQuantities =
@@ -2512,6 +2537,9 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         AssertOpenApiOperation(paths, "/api/variety-lifecycles/{id}", "get", expectRequestBody: false, successStatus: "200", expectSuccessBody: true);
         AssertOpenApiOperation(paths, "/api/variety-lifecycles/current", "get", expectRequestBody: false, successStatus: "200", expectSuccessBody: true);
         AssertOpenApiOperation(paths, "/api/variety-lifecycles/{id}/versions", "get", expectRequestBody: false, successStatus: "200", expectSuccessBody: true);
+        AssertOpenApiOperation(paths, "/api/variety-lifecycles/{id}/acknowledge-adoption", "post", expectRequestBody: false, successStatus: "200", expectSuccessBody: true);
+        AssertOpenApiOperation(paths, "/api/variety-lifecycles/exceptions", "get", expectRequestBody: false, successStatus: "200", expectSuccessBody: true);
+        AssertOpenApiOperation(paths, "/api/variety-lifecycles/exceptions/{adjustmentId}/review", "post", expectRequestBody: true, successStatus: "200", expectSuccessBody: true);
 
         Assert.That(paths.GetProperty("/api/variety-lifecycles").TryGetProperty("delete", out _), Is.False);
         Assert.That(paths.GetProperty("/api/variety-lifecycles/{id}").TryGetProperty("delete", out _), Is.False);
@@ -2537,35 +2565,40 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             Assert.That(method!.GetCustomAttribute<AllowAnonymousAttribute>(), Is.Null, methodName);
             var authAttr = method.GetCustomAttribute<AuthorizeAttribute>() ?? controllerAuthAttr;
             Assert.That(authAttr, Is.Not.Null, methodName);
-            Assert.That(authAttr!.Roles, Is.EqualTo(Roles.OrchardOwner), methodName);
+            var expectedRoles = methodName switch
+            {
+                nameof(VarietyLifecyclesController.CreateAsync) or nameof(VarietyLifecyclesController.UpdateAsync)
+                    or nameof(VarietyLifecyclesController.GetExceptionsAsync) or nameof(VarietyLifecyclesController.ReviewExceptionAsync)
+                    => Roles.CooperativeRepresentative,
+                nameof(VarietyLifecyclesController.AcknowledgeAdoptionAsync) => Roles.OrchardOwner,
+                _ => Roles.CooperativeRepresentative + "," + Roles.OrchardOwner
+            };
+            Assert.That(authAttr!.Roles, Is.EqualTo(expectedRoles), methodName);
         }
 
         // Persist V1 -> V2 and confirm all 4 GET operations match contract & leave DB untouched
         var fx = await SeedVarietyLifecycleFixtureAsync("MangoOpenApiReadOnly");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
-        var v2 = await UpdateLifecycleViaApiAsync(fx.Owner.Token, v1.Id, v1.RowVersion, new DateOnly(2026, 6, 1), "V2",
-            BuildReplacementTreeJson("Stage", "Seasonal", "Watering", 7, fx.InventoryItemId, "2.5000"));
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v2 = await UpdateLifecycleViaApiAsync(fx.CoopToken, v1.Id, v1.RowVersion, new DateOnly(2026, 6, 1), "V2",
+            BuildReplacementTreeJson("Stage", "Seasonal", fx.InventoryItemId));
         var before = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
 
-        using var client = CreateAuthorizedClient(_factory, fx.Token);
-        using (var r1 = await client.GetAsync($"/api/variety-lifecycles/{v2.Id}"))
+        var representativeToken = await _client.GetAdminTokenAsync(_factory);
+        string[] lookupRoutes =
+        [
+            $"/api/variety-lifecycles/{v2.Id}",
+            $"/api/variety-lifecycles/current?varietyId={fx.VarietyId}",
+            $"/api/variety-lifecycles?varietyId={fx.VarietyId}&pageNumber=1&pageSize=20",
+            $"/api/variety-lifecycles/{v2.Id}/versions"
+        ];
+        foreach (var (role, token) in new[] { (Roles.OrchardOwner, fx.Owner.Token), (Roles.CooperativeRepresentative, representativeToken) })
         {
-            Assert.That(r1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        }
-
-        using (var r2 = await client.GetAsync($"/api/variety-lifecycles/current?varietyId={fx.VarietyId}"))
-        {
-            Assert.That(r2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        }
-
-        using (var r3 = await client.GetAsync("/api/variety-lifecycles?pageNumber=1&pageSize=20"))
-        {
-            Assert.That(r3.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        }
-
-        using (var r4 = await client.GetAsync($"/api/variety-lifecycles/{v2.Id}/versions"))
-        {
-            Assert.That(r4.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var client = CreateAuthorizedClient(_factory, token);
+            foreach (var route in lookupRoutes)
+            {
+                using var response = await client.GetAsync(route);
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), $"{role} GET {route}");
+            }
         }
 
         var after = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
@@ -2578,23 +2611,24 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     public async Task IT_VLC_023_RootRequiredFields_All13RawJsonVariantsOnPostAndPut_Return400AndWriteNothing()
     {
         var fx = await SeedVarietyLifecycleFixtureAsync("MangoB01");
-        var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fx.OrchardId, fx.VarietyId);
 
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB01Post");
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var stagesJson = BuildMangoStagesArrayJson(fx.InventoryItemId);
 
+        const string postMeta = "\"protocolCode\":\"VG-B01\",\"protocolName\":\"Coop Protocol\",\"approverTechnicalTitle\":\"Agronomist\",\"approverCredentialRef\":\"CERT-01\",";
         (string Id, string RawJson, string Field, string Code)[] postVariants =
         [
-            ("B-01.1-P", $"{{\"effectiveDate\":\"2026-01-01\",\"stages\":{stagesJson}}}", "varietyId", "VarietyLifecycle.VarietyId.Required"),
-            ("B-01.2-P", $"{{\"varietyId\":null,\"effectiveDate\":\"2026-01-01\",\"stages\":{stagesJson}}}", "varietyId", "VarietyLifecycle.VarietyId.Required"),
-            ("B-01.3-P", $"{{\"varietyId\":\"{Guid.Empty}\",\"effectiveDate\":\"2026-01-01\",\"stages\":{stagesJson}}}", "varietyId", "VarietyLifecycle.VarietyId.Required"),
-            ("B-01.4-P", $"{{\"varietyId\":\"{fxPost.VarietyId}\",\"stages\":{stagesJson}}}", "effectiveDate", "VarietyLifecycle.EffectiveDate.Required"),
-            ("B-01.5-P", $"{{\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":null,\"stages\":{stagesJson}}}", "effectiveDate", "VarietyLifecycle.EffectiveDate.Required"),
-            ("B-01.6-P", $"{{\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":\"2026-01-01\"}}", "stages", "VarietyLifecycle.Stages.Required"),
-            ("B-01.7-P", $"{{\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":\"2026-01-01\",\"stages\":null}}", "stages", "VarietyLifecycle.Stages.Required"),
-            ("B-01.8-P", $"{{\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":\"2026-01-01\",\"stages\":[]}}", "stages", "VarietyLifecycle.Stages.Required")
+            ("B-01.1-P", $"{{{postMeta}\"effectiveDate\":\"2026-01-01\",\"stages\":{stagesJson}}}", "varietyId", "VarietyLifecycle.VarietyId.Required"),
+            ("B-01.2-P", $"{{{postMeta}\"varietyId\":null,\"effectiveDate\":\"2026-01-01\",\"stages\":{stagesJson}}}", "varietyId", "VarietyLifecycle.VarietyId.Required"),
+            ("B-01.3-P", $"{{{postMeta}\"varietyId\":\"{Guid.Empty}\",\"effectiveDate\":\"2026-01-01\",\"stages\":{stagesJson}}}", "varietyId", "VarietyLifecycle.VarietyId.Required"),
+            ("B-01.4-P", $"{{{postMeta}\"varietyId\":\"{fxPost.VarietyId}\",\"stages\":{stagesJson}}}", "effectiveDate", "VarietyLifecycle.EffectiveDate.Required"),
+            ("B-01.5-P", $"{{{postMeta}\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":null,\"stages\":{stagesJson}}}", "effectiveDate", "VarietyLifecycle.EffectiveDate.Required"),
+            ("B-01.6-P", $"{{{postMeta}\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":\"2026-01-01\"}}", "stages", "VarietyLifecycle.Stages.Required"),
+            ("B-01.7-P", $"{{{postMeta}\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":\"2026-01-01\",\"stages\":null}}", "stages", "VarietyLifecycle.Stages.Required"),
+            ("B-01.8-P", $"{{{postMeta}\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":\"2026-01-01\",\"stages\":[]}}", "stages", "VarietyLifecycle.Stages.Required")
         ];
 
         using var postClient = CreateAuthorizedClient(_factory, fxPost.Token);
@@ -2612,13 +2646,14 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         AssertSnapshotsEqual(beforePost, await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId), "IT-VLC-023 POST must write nothing");
 
         var rvJson = JsonSerializer.Serialize(v1.RowVersion);
+        const string putMeta = "\"protocolName\":\"Coop Protocol\",\"approverTechnicalTitle\":\"Agronomist\",\"approverCredentialRef\":\"CERT-01\",\"changeSummary\":\"B01 check\",";
         (string Id, string RawJson, string Field, string Code)[] putVariants =
         [
-            ("B-01.4-U", $"{{\"rowVersion\":{rvJson},\"reason\":\"r\",\"stages\":{stagesJson}}}", "effectiveDate", "VarietyLifecycle.EffectiveDate.Required"),
-            ("B-01.5-U", $"{{\"effectiveDate\":null,\"rowVersion\":{rvJson},\"reason\":\"r\",\"stages\":{stagesJson}}}", "effectiveDate", "VarietyLifecycle.EffectiveDate.Required"),
-            ("B-01.6-U", $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{rvJson},\"reason\":\"r\"}}", "stages", "VarietyLifecycle.Stages.Required"),
-            ("B-01.7-U", $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{rvJson},\"reason\":\"r\",\"stages\":null}}", "stages", "VarietyLifecycle.Stages.Required"),
-            ("B-01.8-U", $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{rvJson},\"reason\":\"r\",\"stages\":[]}}", "stages", "VarietyLifecycle.Stages.Required")
+            ("B-01.4-U", $"{{{putMeta}\"rowVersion\":{rvJson},\"reason\":\"r\",\"stages\":{stagesJson}}}", "effectiveDate", "VarietyLifecycle.EffectiveDate.Required"),
+            ("B-01.5-U", $"{{{putMeta}\"effectiveDate\":null,\"rowVersion\":{rvJson},\"reason\":\"r\",\"stages\":{stagesJson}}}", "effectiveDate", "VarietyLifecycle.EffectiveDate.Required"),
+            ("B-01.6-U", $"{{{putMeta}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{rvJson},\"reason\":\"r\"}}", "stages", "VarietyLifecycle.Stages.Required"),
+            ("B-01.7-U", $"{{{putMeta}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{rvJson},\"reason\":\"r\",\"stages\":null}}", "stages", "VarietyLifecycle.Stages.Required"),
+            ("B-01.8-U", $"{{{putMeta}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{rvJson},\"reason\":\"r\",\"stages\":[]}}", "stages", "VarietyLifecycle.Stages.Required")
         ];
 
         using var putClient = CreateAuthorizedClient(_factory, fx.Token);
@@ -2641,7 +2676,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB02Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB02Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
@@ -2682,7 +2717,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB03Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB03Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
@@ -2746,7 +2781,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB04Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB04Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
@@ -2821,7 +2856,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB05Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB05Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
@@ -2866,7 +2901,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB06Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB06Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
@@ -2931,7 +2966,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB07Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB07Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
@@ -2996,7 +3031,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB08Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB08Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
@@ -3064,7 +3099,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxNegPost = await SeedVarietyLifecycleFixtureAsync("MangoB09NegP");
         var fxNegPut = await SeedVarietyLifecycleFixtureAsync("MangoB09NegU");
-        var v1Neg = await CreateLifecycleViaApiAsync(fxNegPut.Owner.Token, fxNegPut.VarietyId, new DateOnly(2026, 1, 1), fxNegPut.InventoryItemId);
+        var v1Neg = await CreateLifecycleViaApiAsync(fxNegPut.CoopToken, fxNegPut.VarietyId, new DateOnly(2026, 1, 1), fxNegPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxNegPost.OrchardId, fxNegPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxNegPut.OrchardId, fxNegPut.VarietyId);
 
@@ -3075,13 +3110,13 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         using (var respP = await SendRawJsonAsync(negPostClient, HttpMethod.Post, "/api/variety-lifecycles", WrapPostStages(fxNegPost.VarietyId, new DateOnly(2026, 1, 1), BuildMangoStagesArrayJson(fxNegPost.InventoryItemId, wateringInvIdRaw: emptyGuidJson))))
         using (var docP = await AssertValidationProblemAsync(respP, "B-09.1-P"))
         {
-            AssertContainsValidationError(docP.RootElement, "stages[0].seasonalStages[1].careActions[0].defaultInventoryItemId", "VarietyLifecycle.DefaultInventoryItemId.Invalid", "B-09.1-P");
+            AssertContainsValidationError(docP.RootElement, "stages[0].seasonalStages[1].careActions[0].defaultInputProductId", VarietyLifecycleValidationCodes.DefaultInputProductIdInvalid, "B-09.1-P");
         }
 
         using (var respU = await SendRawJsonAsync(negPutClient, HttpMethod.Put, $"/api/variety-lifecycles/{v1Neg.Id}", WrapPutStages(new DateOnly(2026, 6, 1), v1Neg.RowVersion, "r", BuildMangoStagesArrayJson(fxNegPut.InventoryItemId, wateringInvIdRaw: emptyGuidJson))))
         using (var docU = await AssertValidationProblemAsync(respU, "B-09.1-U"))
         {
-            AssertContainsValidationError(docU.RootElement, "stages[0].seasonalStages[1].careActions[0].defaultInventoryItemId", "VarietyLifecycle.DefaultInventoryItemId.Invalid", "B-09.1-U");
+            AssertContainsValidationError(docU.RootElement, "stages[0].seasonalStages[1].careActions[0].defaultInputProductId", VarietyLifecycleValidationCodes.DefaultInputProductIdInvalid, "B-09.1-U");
         }
 
         AssertSnapshotsEqual(beforePost, await CaptureLifecycleSnapshotAsync(fxNegPost.OrchardId, fxNegPost.VarietyId), "B-09.1-P must write nothing");
@@ -3103,10 +3138,11 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         {
             var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{id}", _jsonOptions);
             var w = detail!.Stages.Single(s => s.StageOrder == 30).SeasonalStages.Single(ss => ss.StageOrder == 10).CareActions.Single(ca => ca.CareType == "Watering");
-            Assert.That(w.DefaultInventoryItemId, Is.Null);
-            Assert.That(w.DefaultItemName, Is.Null);
-            Assert.That(w.UnitCode, Is.Null);
-            Assert.That(w.UnitName, Is.Null);
+            Assert.That(w.DefaultInputProductId, Is.Null);
+            Assert.That(w.DefaultInputProductName, Is.Null);
+            Assert.That(w.DefaultInputProductRegistrationCode, Is.Null);
+            Assert.That(w.DefaultInputProductVietGapStatus, Is.Null);
+            Assert.That(w.PreHarvestIntervalDays, Is.Null);
             Assert.That(w.DefaultQuantity, Is.Null);
         }
     }
@@ -3116,7 +3152,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB10Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB10Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
@@ -3238,42 +3274,49 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     }
 
     [Test]
-    public async Task IT_VLC_034_OptionalUpdateReasonWireParity_All4VariantsOnPut_VerifyNormalizationAnd501Rejection()
+    public async Task IT_VLC_034_OptionalUpdateReasonWireParity_NormalizesAuditReasonAndRejectsExcessLength()
     {
         var r500 = new string('R', 500);
         var r501 = new string('R', 501);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        // B-12.1-U (omitted), B-12.2-U ("   " -> null), B-12.3-U (500 'R')
-        (string Label, string ReasonJsonRaw, string? ExpectedAuditReason)[] positiveCases =
+        (string Label, string ReasonJsonRaw, string ChangeSummary, string? ExpectedAuditReason)[] positiveCases =
         [
-            ("B-12.1-U", "__OMIT__", null),
-            ("B-12.2-U", "\"   \"", null),
-            ("B-12.3-U", JsonSerializer.Serialize(r500), r500)
+            ("B-12.1-U", "__OMIT__", "  Updated protocol  ", "Updated protocol"),
+            ("B-12.2-U", "\"   \"", "  Updated protocol  ", "Updated protocol"),
+            ("B-12.3-U", JsonSerializer.Serialize(r500), "Different summary", r500),
+            ("B-12-BlankSummary", "\"   \"", "   ", null)
         ];
 
-        foreach (var (label, reasonJsonRaw, expectedReason) in positiveCases)
+        const string putMeta = "\"protocolName\":\"Coop Protocol\",\"approverTechnicalTitle\":\"Agronomist\",\"approverCredentialRef\":\"CERT-01\",";
+        foreach (var (label, reasonJsonRaw, changeSummary, expectedReason) in positiveCases)
         {
             var fx = await SeedVarietyLifecycleFixtureAsync($"MangoB12_{label}");
-            var v1 = await CreateLifecycleViaApiAsync(fx.Owner.Token, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId);
-            using var client = CreateAuthorizedClient(_factory, fx.Token);
-            var putJson = reasonJsonRaw == "__OMIT__"
-                ? $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"stages\":{BuildMangoStagesArrayJson(fx.InventoryItemId)}}}"
-                : $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"reason\":{reasonJsonRaw},\"stages\":{BuildMangoStagesArrayJson(fx.InventoryItemId)}}}";
+            using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
+            var createJson = BuildMangoTreePostJson(fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId)
+                .Insert(1, "\"changeSummary\":\"Previous summary\",");
+            var v1 = await PostRawLifecycleExpect201Async(client, createJson);
+            var reasonField = reasonJsonRaw == "__OMIT__" ? string.Empty : $"\"reason\":{reasonJsonRaw},";
+            var putJson = $"{{{putMeta}{reasonField}\"changeSummary\":{JsonSerializer.Serialize(changeSummary)},\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"stages\":{BuildMangoStagesArrayJson(fx.InventoryItemId)}}}";
 
             var v2 = await PutRawLifecycleExpect200Async(client, v1.Id, putJson);
             var audit = await db.ChangeHistories.AsNoTracking()
                 .SingleAsync(h => h.EntityType == "VarietyLifecycle" && h.EntityId == v2.Id && h.Action == "Update");
-            Assert.That(audit.Reason, Is.EqualTo(expectedReason), label);
+            Assert.Multiple(() =>
+            {
+                Assert.That(audit.Reason, Is.EqualTo(expectedReason), label);
+                Assert.That(audit.ChangedBy, Is.EqualTo(fx.CoopRep.UserId), label);
+                Assert.That(v2.ChangeSummary, Is.EqualTo(string.IsNullOrWhiteSpace(changeSummary) ? "Previous summary" : changeSummary.Trim()), label);
+            });
         }
 
         // B-12.4-U: 501 'R' rejected with 400 VarietyLifecycle.Reason.TooLong and no writes
         var fxBad = await SeedVarietyLifecycleFixtureAsync("MangoB12_501");
-        var v1Bad = await CreateLifecycleViaApiAsync(fxBad.Owner.Token, fxBad.VarietyId, new DateOnly(2026, 1, 1), fxBad.InventoryItemId);
+        var v1Bad = await CreateLifecycleViaApiAsync(fxBad.CoopToken, fxBad.VarietyId, new DateOnly(2026, 1, 1), fxBad.InventoryItemId);
         var beforeBad = await CaptureLifecycleSnapshotAsync(fxBad.OrchardId, fxBad.VarietyId);
         using var badClient = CreateAuthorizedClient(_factory, fxBad.Token);
-        var badJson = $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1Bad.RowVersion)},\"reason\":{JsonSerializer.Serialize(r501)},\"stages\":{BuildMangoStagesArrayJson(fxBad.InventoryItemId)}}}";
+        var badJson = $"{{{putMeta}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1Bad.RowVersion)},\"reason\":{JsonSerializer.Serialize(r501)},\"stages\":{BuildMangoStagesArrayJson(fxBad.InventoryItemId)}}}";
         using (var resp = await SendRawJsonAsync(badClient, HttpMethod.Put, $"/api/variety-lifecycles/{v1Bad.Id}", badJson))
         using (var doc = await AssertValidationProblemAsync(resp, "B-12.4-U"))
         {
@@ -3288,13 +3331,15 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         var fxPost = await SeedVarietyLifecycleFixtureAsync("MangoB13Post");
         var fxPut = await SeedVarietyLifecycleFixtureAsync("MangoB13Put");
-        var v1 = await CreateLifecycleViaApiAsync(fxPut.Owner.Token, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
+        var v1 = await CreateLifecycleViaApiAsync(fxPut.CoopToken, fxPut.VarietyId, new DateOnly(2026, 1, 1), fxPut.InventoryItemId);
         var beforePost = await CaptureLifecycleSnapshotAsync(fxPost.OrchardId, fxPost.VarietyId);
         var beforePut = await CaptureLifecycleSnapshotAsync(fxPut.OrchardId, fxPut.VarietyId);
 
         using var postClient = CreateAuthorizedClient(_factory, fxPost.Token);
         using var putClient = CreateAuthorizedClient(_factory, fxPut.Token);
 
+        const string postMeta = "\"protocolCode\":\"VG-B13\",\"protocolName\":\"Coop Protocol\",\"approverTechnicalTitle\":\"Agronomist\",\"approverCredentialRef\":\"CERT-01\",";
+        const string putMeta = "\"protocolName\":\"Coop Protocol\",\"approverTechnicalTitle\":\"Agronomist\",\"approverCredentialRef\":\"CERT-01\",\"changeSummary\":\"B13 check\",";
         (string Id, bool IsPost, string RawBody, string ExpectedField, string ExpectedCode, bool ExpectTypeMsg)[] variants =
         [
             ("B-13.1-P", true, "{ invalid_json }", "", "Common.InvalidJsonFormat", false),
@@ -3303,11 +3348,11 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             ("B-13.2-U", false, "", "", "Common.InvalidInput", false),
             ("B-13.3-P", true, "null", "", "Common.InvalidInput", false),
             ("B-13.3-U", false, "null", "", "Common.InvalidInput", false),
-            ("B-13.4-P", true, $"{{\"varietyId\":[],\"effectiveDate\":\"2026-01-01\",\"stages\":{BuildMangoStagesArrayJson(fxPost.InventoryItemId)}}}", "varietyId", "Common.InvalidInputType", true),
-            ("B-13.5-P", true, $"{{\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":[],\"stages\":{BuildMangoStagesArrayJson(fxPost.InventoryItemId)}}}", "effectiveDate", "Common.InvalidInputType", true),
-            ("B-13.5-U", false, $"{{\"effectiveDate\":[],\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"stages\":{BuildMangoStagesArrayJson(fxPut.InventoryItemId)}}}", "effectiveDate", "Common.InvalidInputType", true),
-            ("B-13.6-P", true, $"{{\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":\"2026-01-01\",\"stages\":{{}}}}", "stages", "Common.InvalidInputType", true),
-            ("B-13.6-U", false, $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"stages\":{{}}}}", "stages", "Common.InvalidInputType", true),
+            ("B-13.4-P", true, $"{{{postMeta}\"varietyId\":[],\"effectiveDate\":\"2026-01-01\",\"stages\":{BuildMangoStagesArrayJson(fxPost.InventoryItemId)}}}", "varietyId", "Common.InvalidInputType", true),
+            ("B-13.5-P", true, $"{{{postMeta}\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":[],\"stages\":{BuildMangoStagesArrayJson(fxPost.InventoryItemId)}}}", "effectiveDate", "Common.InvalidInputType", true),
+            ("B-13.5-U", false, $"{{{putMeta}\"effectiveDate\":[],\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"stages\":{BuildMangoStagesArrayJson(fxPut.InventoryItemId)}}}", "effectiveDate", "Common.InvalidInputType", true),
+            ("B-13.6-P", true, $"{{{postMeta}\"varietyId\":\"{fxPost.VarietyId}\",\"effectiveDate\":\"2026-01-01\",\"stages\":{{}}}}", "stages", "Common.InvalidInputType", true),
+            ("B-13.6-U", false, $"{{{putMeta}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"stages\":{{}}}}", "stages", "Common.InvalidInputType", true),
             ("B-13.7-P", true, WrapPostStages(fxPost.VarietyId, new DateOnly(2026, 1, 1), BuildMangoStagesArrayJson(fxPost.InventoryItemId, stage0OrderRaw: "\"10\"")), "stages[0].stageOrder", "Common.InvalidInputType", true),
             ("B-13.7-U", false, WrapPutStages(new DateOnly(2026, 6, 1), v1.RowVersion, "r", BuildMangoStagesArrayJson(fxPut.InventoryItemId, stage0OrderRaw: "\"10\"")), "stages[0].stageOrder", "Common.InvalidInputType", true),
             ("B-13.8-P", true, WrapPostStages(fxPost.VarietyId, new DateOnly(2026, 1, 1), BuildMangoStagesArrayJson(fxPost.InventoryItemId, wateringCycleRaw: "\"7\"")), "stages[0].seasonalStages[1].careActions[0].cycleIntervalDays", "Common.InvalidInputType", true),
@@ -3316,8 +3361,8 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             ("B-13.9-U", false, WrapPutStages(new DateOnly(2026, 6, 1), v1.RowVersion, "r", BuildMangoStagesArrayJson(fxPut.InventoryItemId, wateringQtyRaw: "\"2.5000\"")), "stages[0].seasonalStages[1].careActions[0].defaultQuantity", "Common.InvalidInputType", true),
             ("B-13.10-P", true, WrapPostStages(fxPost.VarietyId, new DateOnly(2026, 1, 1), BuildMangoStagesArrayJson(fxPost.InventoryItemId, stage0NameRaw: "[]")), "stages[0].stageName", "Common.InvalidInputType", true),
             ("B-13.10-U", false, WrapPutStages(new DateOnly(2026, 6, 1), v1.RowVersion, "r", BuildMangoStagesArrayJson(fxPut.InventoryItemId, stage0NameRaw: "[]")), "stages[0].stageName", "Common.InvalidInputType", true),
-            ("B-13.11-U", false, $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":[],\"stages\":{BuildMangoStagesArrayJson(fxPut.InventoryItemId)}}}", "rowVersion", "Common.InvalidInputType", true),
-            ("B-13.12-U", false, $"{{\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"reason\":[],\"stages\":{BuildMangoStagesArrayJson(fxPut.InventoryItemId)}}}", "reason", "Common.InvalidInputType", true)
+            ("B-13.11-U", false, $"{{{putMeta}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":[],\"stages\":{BuildMangoStagesArrayJson(fxPut.InventoryItemId)}}}", "rowVersion", "Common.InvalidInputType", true),
+            ("B-13.12-U", false, $"{{{putMeta}\"effectiveDate\":\"2026-06-01\",\"rowVersion\":{JsonSerializer.Serialize(v1.RowVersion)},\"reason\":[],\"stages\":{BuildMangoStagesArrayJson(fxPut.InventoryItemId)}}}", "reason", "Common.InvalidInputType", true)
         ];
 
         foreach (var (id, isPost, rawBody, field, code, expectTypeMsg) in variants)
@@ -3480,9 +3525,10 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         await verifySql(db, seeded, altVarietyId);
     }
 
-    private async Task<VarietyLifecycleFixture> SeedVarietyLifecycleFixtureAsync(string varietyPrefix, bool preferKgUnit = false)
+    private async Task<VarietyLifecycleFixture> SeedVarietyLifecycleFixtureAsync(string varietyPrefix, string productCategory = "Fertilizer")
     {
         var owner = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var coopRep = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
@@ -3492,29 +3538,17 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var varietyName = varietyPrefix.Contains('_', StringComparison.Ordinal) ? varietyPrefix : $"{varietyPrefix}_{suffix}";
         var variety = Variety.Create(fruitType.Id, varietyName);
 
-        Unit unit;
-        if (preferKgUnit)
-        {
-            var existingKg = await db.Units.FirstOrDefaultAsync(u => u.Code == "KG");
-            if (existingKg is null)
-            {
-                unit = Unit.Create("KG", "Kilogram");
-                db.Units.Add(unit);
-            }
-            else
-            {
-                unit = existingKg;
-            }
-        }
-        else
-        {
-            unit = Unit.Create($"U{suffix}", "Kilogram");
-            db.Units.Add(unit);
-        }
+        var regCode = $"REG-{suffix}".ToUpperInvariant();
+        var productName = $"Organic {productCategory} {suffix}";
+        var product = InputProduct.Create(
+            productName,
+            productCategory,
+            "Bag 25kg",
+            registrationCode: regCode,
+            vietGapPermittedStatus: VietGapPermittedStatus.Permitted,
+            preHarvestIntervalDays: 7);
 
-        var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Organic Fertilizer", unit.Id).Value;
-
-        await db.AddRangeAsync(orchard, fruitType, variety, item);
+        await db.AddRangeAsync(orchard, fruitType, variety, product);
 #if !NAME_KEY_DROP
         db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"ORC_{suffix}".ToUpperInvariant();
         db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
@@ -3522,12 +3556,12 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 #endif
         await db.SaveChangesAsync();
 
-        return new VarietyLifecycleFixture(owner, orchard.Id, variety.Id, item.Id, unit.Code, unit.Name);
+        return new VarietyLifecycleFixture(owner, coopRep, orchard.Id, variety.Id, product.Id, regCode, productName);
     }
 
     private async Task<VarietyLifecycleZoneFixture> SeedVarietyLifecycleWithZoneAndPlantAsync()
     {
-        var fx = await SeedVarietyLifecycleFixtureAsync("MangoSeason");
+        var fx = await SeedVarietyLifecycleFixtureAsync("MangoSeason", productCategory: "Pesticide");
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var today = PlantSpatialSeeder.VietnamToday();
@@ -3556,7 +3590,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 #endif
         await db.SaveChangesAsync();
 
-        return new VarietyLifecycleZoneFixture(fx.Owner, fx.OrchardId, zone.Id, fx.VarietyId, fx.InventoryItemId);
+        return new VarietyLifecycleZoneFixture(fx.Owner, fx.CoopRep, fx.OrchardId, zone.Id, fx.VarietyId, fx.InventoryItemId);
     }
 
     private async Task<Guid> SeedNamedVarietyAsync(string varietyName)
@@ -3579,10 +3613,14 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         string token,
         Guid varietyId,
         DateOnly effectiveDate,
-        Guid inventoryItemId)
+        Guid inputProductId,
+        IReadOnlyList<Guid>? designatedOrchardIds = null,
+        LifecycleProductCare? productCare = null)
     {
         using var client = CreateAuthorizedClient(_factory, token);
-        return await PostRawLifecycleExpect201Async(client, BuildMangoTreePostJson(varietyId, effectiveDate, inventoryItemId));
+        var postJson = BuildMangoTreePostJson(
+            varietyId, effectiveDate, inputProductId, designatedOrchardIds: designatedOrchardIds, productCare: productCare);
+        return await PostRawLifecycleExpect201Async(client, postJson);
     }
 
     private async Task<VarietyLifecycleDetailDto> UpdateLifecycleViaApiAsync(
@@ -3591,10 +3629,11 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         string rowVersion,
         DateOnly effectiveDate,
         string? reason,
-        string stagesArrayJson)
+        string stagesArrayJson,
+        IReadOnlyList<Guid>? designatedOrchardIds = null)
     {
         using var client = CreateAuthorizedClient(_factory, token);
-        var putJson = BuildLifecyclePutJson(effectiveDate, rowVersion, reason, stagesArrayJson);
+        var putJson = BuildLifecyclePutJson(effectiveDate, rowVersion, reason, stagesArrayJson, designatedOrchardIds);
         return await PutRawLifecycleExpect200Async(client, lifecycleId, putJson);
     }
 
@@ -3643,10 +3682,11 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
     private async Task<LifecycleSnapshot> CaptureLifecycleSnapshotAsync(Guid orchardId, Guid varietyId)
     {
+        _ = orchardId;
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var roots = await db.VarietyLifecycles.AsNoTracking()
-            .Where(l => l.MemberOrchardId == orchardId && l.VarietyId == varietyId)
+            .Where(l => l.VarietyId == varietyId)
             .OrderBy(l => l.Version)
             .Include(l => l.Stages).ThenInclude(s => s.SeasonalStages).ThenInclude(ss => ss.CareActions)
             .ToListAsync();
@@ -3685,7 +3725,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
                             ca.CycleIntervalDays,
                             ca.Milestone,
                             ca.Instructions,
-                            ca.DefaultInventoryItemId,
+                            ca.DefaultInputProductId,
                             ca.DefaultQuantity
                         })
                     })
@@ -3703,37 +3743,61 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     private static string BuildMangoTreePostJson(
         Guid varietyId,
         DateOnly effectiveDate,
-        Guid inventoryItemId,
+        Guid inputProductId,
         string? defaultQuantityRaw = null,
-        string? overrideFirstStageSeasonalJson = null)
+        string? overrideFirstStageSeasonalJson = null,
+        IReadOnlyList<Guid>? designatedOrchardIds = null,
+        LifecycleProductCare? productCare = null)
     {
+        var care = productCare ?? _wateringCare;
         var stagesJson = BuildMangoStagesArrayJson(
-            inventoryItemId,
-            wateringQtyRaw: defaultQuantityRaw,
-            stage0SeasonalRaw: overrideFirstStageSeasonalJson);
-        return WrapPostStages(varietyId, effectiveDate, stagesJson);
+            inputProductId,
+            stage0SeasonalRaw: overrideFirstStageSeasonalJson,
+            wateringCareTypeRaw: JsonSerializer.Serialize(care.CareType),
+            wateringCycleRaw: care.CycleIntervalDays.ToString(CultureInfo.InvariantCulture),
+            wateringInstructionsRaw: JsonSerializer.Serialize(care.Instructions),
+            wateringQtyRaw: defaultQuantityRaw ?? care.DefaultQuantityRaw);
+        return WrapPostStages(varietyId, effectiveDate, stagesJson, designatedOrchardIds);
     }
 
-    private static string WrapPostStages(Guid varietyId, DateOnly effectiveDate, string stagesJson) =>
-        $"{{\"varietyId\":\"{varietyId}\",\"effectiveDate\":\"{effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}\",\"stages\":{stagesJson}}}";
+    private static string WrapPostStages(
+        Guid varietyId,
+        DateOnly effectiveDate,
+        string stagesJson,
+        IReadOnlyList<Guid>? designatedOrchardIds = null)
+    {
+        var protocolCode = $"VG-{varietyId:N}"[..16].ToUpperInvariant();
+        var scopeExtra = designatedOrchardIds is { Count: > 0 }
+            ? $",\"scopeType\":\"DesignatedOrchards\",\"designatedOrchardIds\":{JsonSerializer.Serialize(designatedOrchardIds)}"
+            : string.Empty;
+        return $"{{\"varietyId\":\"{varietyId}\",\"protocolCode\":{JsonSerializer.Serialize(protocolCode)},\"protocolName\":\"Cooperative VietGAP Protocol\",\"approverTechnicalTitle\":\"Chief Agronomist\",\"approverCredentialRef\":\"CERT-01\",\"effectiveDate\":\"{effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}\"{scopeExtra},\"stages\":{stagesJson}}}";
+    }
 
     private static string WrapPutStages(DateOnly effectiveDate, string rowVersion, string? reason, string stagesJson) =>
         BuildLifecyclePutJson(effectiveDate, rowVersion, reason, stagesJson);
 
-    private static string BuildLifecyclePutJson(DateOnly effectiveDate, string rowVersion, string? reason, string stagesArrayJson)
+    private static string BuildLifecyclePutJson(
+        DateOnly effectiveDate,
+        string rowVersion,
+        string? reason,
+        string stagesArrayJson,
+        IReadOnlyList<Guid>? designatedOrchardIds = null)
     {
         var reasonJson = reason is null ? "null" : JsonSerializer.Serialize(reason);
-        return $"{{\"effectiveDate\":\"{effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}\",\"rowVersion\":{JsonSerializer.Serialize(rowVersion)},\"reason\":{reasonJson},\"stages\":{stagesArrayJson}}}";
+        var changeSummaryJson = string.IsNullOrWhiteSpace(reason) ? "\"Protocol update\"" : JsonSerializer.Serialize(reason.Trim());
+        var scopeExtra = designatedOrchardIds is { Count: > 0 }
+            ? $",\"scopeType\":\"DesignatedOrchards\",\"designatedOrchardIds\":{JsonSerializer.Serialize(designatedOrchardIds)}"
+            : string.Empty;
+        return $"{{\"effectiveDate\":\"{effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}\",\"rowVersion\":{JsonSerializer.Serialize(rowVersion)},\"reason\":{reasonJson},\"protocolName\":\"Cooperative VietGAP Protocol\",\"approverTechnicalTitle\":\"Chief Agronomist\",\"approverCredentialRef\":\"CERT-02\",\"changeSummary\":{changeSummaryJson}{scopeExtra},\"stages\":{stagesArrayJson}}}";
     }
 
     private static string BuildReplacementTreeJson(
         string stageName,
         string seasonalName,
-        string careType,
-        int cycleIntervalDays,
-        Guid inventoryItemId,
-        string defaultQuantityRaw)
+        Guid inputProductId,
+        LifecycleProductCare? productCare = null)
     {
+        var care = productCare ?? _wateringCare;
         return $$"""
         [
           {
@@ -3746,13 +3810,13 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
                 "stageName": {{JsonSerializer.Serialize(seasonalName)}},
                 "careActions": [
                   {
-                    "careType": {{JsonSerializer.Serialize(careType)}},
+                    "careType": {{JsonSerializer.Serialize(care.CareType)}},
                     "recurrence": "Recurring",
-                    "cycleIntervalDays": {{cycleIntervalDays}},
+                    "cycleIntervalDays": {{care.CycleIntervalDays.ToString(CultureInfo.InvariantCulture)}},
                     "milestone": null,
-                    "instructions": "Apply carefully",
-                    "defaultInventoryItemId": "{{inventoryItemId}}",
-                    "defaultQuantity": {{defaultQuantityRaw}}
+                    "instructions": {{JsonSerializer.Serialize(care.Instructions)}},
+                    "defaultInputProductId": "{{inputProductId}}",
+                    "defaultQuantity": {{care.DefaultQuantityRaw}}
                   }
                 ]
               }
@@ -3762,7 +3826,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         """;
     }
 
-    private static string BuildCrossParentSameOrderStagesJson(Guid inventoryItemId)
+    private static string BuildCrossParentSameOrderStagesJson(Guid inputProductId)
     {
         return $$"""
         [
@@ -3779,7 +3843,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
                     "recurrence": "Recurring",
                     "cycleIntervalDays": 7,
                     "milestone": null,
-                    "defaultInventoryItemId": "{{inventoryItemId}}",
+                    "defaultInputProductId": "{{inputProductId}}",
                     "defaultQuantity": 2.5000
                   }
                 ]
@@ -3823,7 +3887,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         string wateringRecurrenceRaw = "\"Recurring\"",
         string wateringCycleRaw = "7",
         string wateringMilestoneRaw = "null",
-        string wateringInstructionsRaw = "\"Water morning and evening\"",
+        string wateringInstructionsRaw = "\"" + _wateringInstructions + "\"",
         string? wateringInvIdRaw = null,
         string? wateringQtyRaw = null)
     {
@@ -3858,7 +3922,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
         if (resolvedInvRaw != "__OMIT__")
         {
-            wateringFields.Add($"\"defaultInventoryItemId\":{resolvedInvRaw}");
+            wateringFields.Add($"\"defaultInputProductId\":{resolvedInvRaw}");
         }
 
         if (resolvedQtyRaw != "__OMIT__")
@@ -3867,7 +3931,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         }
 
         var wateringObj = "{" + string.Join(",", wateringFields) + "}";
-        const string pruningObj = "{\"careType\":\"Pruning\",\"recurrence\":\"OneTime\",\"cycleIntervalDays\":null,\"milestone\":\"Day 14\",\"instructions\":null,\"defaultInventoryItemId\":null,\"defaultQuantity\":null}";
+        const string pruningObj = "{\"careType\":\"Pruning\",\"recurrence\":\"OneTime\",\"cycleIntervalDays\":null,\"milestone\":\"Day 14\",\"instructions\":null,\"defaultInputProductId\":null,\"defaultQuantity\":null}";
         var resolvedVegCareActions = vegCareActionsRaw ?? $"[{wateringObj},{pruningObj}]";
 
         var vegFields = new List<string>();
@@ -3916,15 +3980,37 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         return $"[{stage0Obj},{stage1Obj}]";
     }
 
-    private static List<LifecycleEndpointSpec> BuildSixLifecycleRequests(Guid lifecycleId, Guid varietyId, string postJson, string putJson) =>
-    [
-        new(() => new HttpRequestMessage(HttpMethod.Post, "/api/variety-lifecycles") { Content = new StringContent(postJson, Encoding.UTF8, "application/json") }),
-        new(() => new HttpRequestMessage(HttpMethod.Put, $"/api/variety-lifecycles/{lifecycleId}") { Content = new StringContent(putJson, Encoding.UTF8, "application/json") }),
-        new(() => new HttpRequestMessage(HttpMethod.Get, $"/api/variety-lifecycles/{lifecycleId}")),
-        new(() => new HttpRequestMessage(HttpMethod.Get, $"/api/variety-lifecycles/current?varietyId={varietyId}")),
-        new(() => new HttpRequestMessage(HttpMethod.Get, "/api/variety-lifecycles?pageNumber=1&pageSize=20")),
-        new(() => new HttpRequestMessage(HttpMethod.Get, $"/api/variety-lifecycles/{lifecycleId}/versions"))
-    ];
+    private static List<LifecycleEndpointSpec> BuildLifecycleRequests(
+        Guid lifecycleId,
+        Guid varietyId,
+        Guid orchardId,
+        string postJson,
+        string putJson)
+    {
+        var adjustmentId = Guid.NewGuid();
+        return
+        [
+            new(() => new HttpRequestMessage(HttpMethod.Post, "/api/variety-lifecycles")
+            {
+                Content = new StringContent(postJson, Encoding.UTF8, "application/json")
+            }, Roles.CooperativeRepresentative),
+            new(() => new HttpRequestMessage(HttpMethod.Put, $"/api/variety-lifecycles/{lifecycleId}")
+            {
+                Content = new StringContent(putJson, Encoding.UTF8, "application/json")
+            }, Roles.CooperativeRepresentative),
+            new(() => new HttpRequestMessage(HttpMethod.Get, $"/api/variety-lifecycles/{lifecycleId}")),
+            new(() => new HttpRequestMessage(HttpMethod.Get, $"/api/variety-lifecycles/current?varietyId={varietyId}")),
+            new(() => new HttpRequestMessage(HttpMethod.Get, "/api/variety-lifecycles?pageNumber=1&pageSize=20")),
+            new(() => new HttpRequestMessage(HttpMethod.Get, $"/api/variety-lifecycles/{lifecycleId}/versions")),
+            new(() => new HttpRequestMessage(HttpMethod.Post, $"/api/variety-lifecycles/{lifecycleId}/acknowledge-adoption?memberOrchardId={orchardId}"),
+                Roles.OrchardOwner),
+            new(() => new HttpRequestMessage(HttpMethod.Get, "/api/variety-lifecycles/exceptions"), Roles.CooperativeRepresentative),
+            new(() => new HttpRequestMessage(HttpMethod.Post, $"/api/variety-lifecycles/exceptions/{adjustmentId}/review")
+            {
+                Content = JsonContent.Create(new ReviewProtocolExceptionRequest("Approve", "Reviewed exception", "CERT-01"))
+            }, Roles.CooperativeRepresentative)
+        ];
+    }
 
     private static void AssertOpenApiOperation(
         JsonElement paths,
@@ -3960,27 +4046,36 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
     private static readonly string[] _expectedOpenApiErrorStatuses = ["400", "401", "403", "404", "409"];
 
-    private sealed record LifecycleEndpointSpec(Func<HttpRequestMessage> BuildRequest);
+    private sealed record LifecycleEndpointSpec(Func<HttpRequestMessage> BuildRequest, string? RequiredRole = null);
 
     private sealed record LifecycleSnapshot(string SerializedState);
 
+    private sealed record LifecycleProductCare(
+        string CareType, int CycleIntervalDays, string DefaultQuantityRaw, string Instructions);
+
     private sealed record VarietyLifecycleFixture(
         (string Token, string Username, string Email, string Password, Guid UserId) Owner,
+        (string Token, string Username, string Email, string Password, Guid UserId) CoopRep,
         Guid OrchardId,
         Guid VarietyId,
         Guid InventoryItemId,
-        string UnitCode,
-        string UnitName)
+        string ProductRegistrationCode,
+        string ProductName)
     {
-        public string Token => Owner.Token;
+        public string CoopToken => CoopRep.Token;
+        public string Token => CoopRep.Token;
     }
 
     private sealed record VarietyLifecycleZoneFixture(
         (string Token, string Username, string Email, string Password, Guid UserId) Owner,
+        (string Token, string Username, string Email, string Password, Guid UserId) CoopRep,
         Guid OrchardId,
         Guid ZoneId,
         Guid VarietyId,
-        Guid InventoryItemId);
+        Guid InventoryItemId)
+    {
+        public string CoopToken => CoopRep.Token;
+    }
 
     private sealed class SqlCaptureInterceptor : DbCommandInterceptor
     {
@@ -4102,7 +4197,6 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     private sealed class GatedVarietyLifecycleRepository(
         IVarietyLifecycleRepository inner,
         LifecycleConcurrencyGate? createGate = null,
-        Guid? targetOrchardId = null,
         Guid? targetVarietyId = null,
         LifecycleConcurrencyGate? updateGate = null,
         Guid? targetLifecycleId = null) : IVarietyLifecycleRepository
@@ -4121,22 +4215,31 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             return res;
         }
 
-        public async Task<VarietyLifecycle?> GetCurrentByOrchardAndVarietyAsync(Guid memberOrchardId, Guid varietyId, CancellationToken ct = default)
+        public Task<VarietyLifecycle?> GetCurrentByVarietyAsync(Guid varietyId, CancellationToken ct = default) =>
+            inner.GetCurrentByVarietyAsync(varietyId, ct);
+
+        public async Task<bool> ExistsByVarietyAsync(Guid varietyId, CancellationToken ct = default)
         {
-            var res = await inner.GetCurrentByOrchardAndVarietyAsync(memberOrchardId, varietyId, ct);
-            if (createGate is not null && targetOrchardId == memberOrchardId && targetVarietyId == varietyId)
+            var exists = await inner.ExistsByVarietyAsync(varietyId, ct);
+            if (createGate is not null && targetVarietyId == varietyId)
             {
                 await createGate.SignalAndWaitAsync(ct);
             }
 
-            return res;
+            return exists;
         }
 
-        public Task<bool> ExistsVersionAsync(Guid memberOrchardId, Guid varietyId, int version, CancellationToken ct = default) =>
-            inner.ExistsVersionAsync(memberOrchardId, varietyId, version, ct);
+        public Task<bool> ExistsVersionAsync(Guid varietyId, int version, CancellationToken ct = default) =>
+            inner.ExistsVersionAsync(varietyId, version, ct);
+
+        public Task<IReadOnlyList<VarietyLifecycle>> GetDueScheduledVersionsAsync(DateOnly todayInVietnam, CancellationToken ct = default) =>
+            inner.GetDueScheduledVersionsAsync(todayInVietnam, ct);
 
         public Task AddAsync(VarietyLifecycle lifecycle, CancellationToken ct = default) =>
             inner.AddAsync(lifecycle, ct);
+
+        public void TrackDraftStageReplacement(VarietyLifecycle lifecycle) =>
+            inner.TrackDraftStageReplacement(lifecycle);
 
         public void SetOriginalRowVersion(VarietyLifecycle lifecycle, byte[] rowVersion) =>
             inner.SetOriginalRowVersion(lifecycle, rowVersion);

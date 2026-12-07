@@ -1,10 +1,13 @@
 using System.Data.Common;
 using System.Text.Json;
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.Services;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Security;
 using Microsoft.Data.SqlClient;
@@ -175,6 +178,8 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
                          && s.CarePlan != null
                          && s.CarePlan.Adjustments.Any(a =>
                              a.Status == CarePlanAdjustmentStatus.Pending
+                             && (a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.AutoApproved
+                                 || a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException)
                              && a.EffectiveDate <= todayVn
                              && (a.NextAttemptAt == null || a.NextAttemptAt <= nowUtc)
                              && (s.Status != CropSeasonStatus.Active
@@ -266,6 +271,8 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
                 .Where(a => a.SeasonalCarePlan != null
                          && a.SeasonalCarePlan.CropSeasonId == seasonId
                          && a.Status == CarePlanAdjustmentStatus.Pending
+                         && (a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.AutoApproved
+                             || a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException)
                          && a.EffectiveDate <= todayVn
                          && (a.NextAttemptAt == null || a.NextAttemptAt <= nowUtc)
                          && (a.SeasonalCarePlan.CropSeason!.Status != CropSeasonStatus.Active
@@ -334,27 +341,39 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
                     a.TargetCropSeasonStageId,
                     a.CareActionId,
                     a.Status,
+                    a.ApprovalStatus,
                     a.EffectiveDate,
-                    a.NextAttemptAt
+                    a.NextAttemptAt,
+                    SeasonRowVersion = a.SeasonalCarePlan!.CropSeason!.RowVersion
                 })
                 .FirstOrDefaultAsync(cycleToken);
 
             if (targetInfo is null
                 || targetInfo.Status != CarePlanAdjustmentStatus.Pending
+                || (targetInfo.ApprovalStatus != CarePlanAdjustmentApprovalStatus.AutoApproved
+                    && targetInfo.ApprovalStatus != CarePlanAdjustmentApprovalStatus.ApprovedException)
                 || targetInfo.EffectiveDate > todayVn
                 || (targetInfo.NextAttemptAt.HasValue && targetInfo.NextAttemptAt.Value > nowUtc))
             {
                 return AdjustmentProcessOutcome.Skipped;
             }
 
+            if (hook is not null)
+            {
+                await hook.BeforeSaveAdjustmentAsync(adjustmentId, seasonId, cycleToken);
+            }
+
+            var transactionManager = itemScope.ServiceProvider.GetRequiredService<IPublicationTransactionManager>();
+            await using var transaction = await transactionManager.BeginPhiScopeAsync(seasonId, cycleToken);
             var targetStageId = targetInfo.TargetCropSeasonStageId;
             var targetCareActionId = targetInfo.CareActionId;
 
-            var season = await itemContext.CropSeasons
+            IQueryable<CropSeason> seasonQuery = itemContext.CropSeasons
+                .Where(x => x.Id == seasonId)
                 .Include(x => x.BaselineLifecycle)
                     .ThenInclude(l => l!.Stages)
                         .ThenInclude(ls => ls.SeasonalStages)
-                            .ThenInclude(ss => ss.CareActions)
+                            .ThenInclude(ss => ss.CareActions.Where(a => a.Id == targetCareActionId))
                 .Include(x => x.CarePlan)
                     .ThenInclude(p => p!.Adjustments.Where(a =>
                         a.TargetCropSeasonStageId == targetStageId
@@ -362,17 +381,30 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
                         && (a.Status == CarePlanAdjustmentStatus.Pending
                             || a.Status == CarePlanAdjustmentStatus.Failed)))
                 .Include(x => x.Stages)
-                    .ThenInclude(s => s.ExpectedCares)
-                .FirstOrDefaultAsync(x => x.Id == seasonId, cycleToken);
+                    .ThenInclude(s => s.ExpectedCares.Where(e => e.CareActionId == targetCareActionId));
+
+            if (itemContext.Database.IsSqlServer())
+            {
+                seasonQuery = seasonQuery.AsSplitQuery();
+            }
+
+            var season = await seasonQuery.FirstOrDefaultAsync(cycleToken);
 
             if (season is null || season.CarePlan is null)
             {
                 return AdjustmentProcessOutcome.Skipped;
             }
 
+            if (!season.RowVersion.AsSpan().SequenceEqual(targetInfo.SeasonRowVersion))
+            {
+                return AdjustmentProcessOutcome.ConcurrencyConflict;
+            }
+
             var adjustment = season.CarePlan.Adjustments.FirstOrDefault(a => a.Id == adjustmentId);
             if (adjustment is null
                 || adjustment.Status != CarePlanAdjustmentStatus.Pending
+                || (adjustment.ApprovalStatus != CarePlanAdjustmentApprovalStatus.AutoApproved
+                    && adjustment.ApprovalStatus != CarePlanAdjustmentApprovalStatus.ApprovedException)
                 || adjustment.EffectiveDate > todayVn
                 || (adjustment.NextAttemptAt.HasValue && adjustment.NextAttemptAt.Value > nowUtc))
             {
@@ -380,20 +412,18 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
             }
 
             var activeStage = season.Stages.FirstOrDefault(s => s.Status == CropSeasonStageStatus.Active);
-            DateOnly? oldExpectedCareDate = null;
-            if (activeStage is not null && adjustment.TargetCropSeasonStageId == activeStage.Id)
-            {
-                oldExpectedCareDate = activeStage.ExpectedCares
-                    .FirstOrDefault(e => e.CareActionId == adjustment.CareActionId)
-                    ?.ExpectedDate;
-            }
+            var targetCare = activeStage?.Id == adjustment.TargetCropSeasonStageId
+                ? activeStage.ExpectedCares.FirstOrDefault(care => care.CareActionId == adjustment.CareActionId)
+                : null;
+            var priorComplianceStatus = targetCare?.ComplianceStatus;
 
             var oldValues = JsonSerializer.Serialize(new
             {
                 adjustmentId = adjustment.Id,
                 status = adjustment.Status.ToString(),
                 originalRule = adjustment.OriginalRule,
-                expectedDate = oldExpectedCareDate,
+                expectedDate = targetCare?.ExpectedDate,
+                complianceStatus = priorComplianceStatus?.ToString(),
                 appliedExpectedDate = adjustment.AppliedExpectedDate,
                 anchorVerifiedDate = adjustment.AnchorVerifiedDate
             });
@@ -470,12 +500,28 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
                         }
                     }
 
+                    PhiScheduleBasis? phiBasis = null;
+                    var action = PhiScheduleEvidence.FindAction(season, adjustment.CareActionId);
+                    if (activeStage?.Id == adjustment.TargetCropSeasonStageId && targetCare is not null
+                        && action is not null && PhiScheduleRules.RequiresReview(action))
+                    {
+                        var proposed = PhiScheduleRules.ProposedDate(
+                            activeStage, targetCare, adjustment.NewCycleIntervalDays, adjustment.NewOneTimeDate, lastTaskVerifiedDate);
+                        var phiEvidence = itemScope.ServiceProvider.GetRequiredService<PhiScheduleEvidence>();
+                        phiBasis = await phiEvidence.ReadAsync(season, action, [proposed], cycleToken);
+                    }
+
                     applyResult = season.ApplyEffectiveAdjustment(
                         adjustment.Id,
                         todayVn,
                         nowUtc,
                         lastTaskVerifiedDate,
-                        season.BaselineLifecycle);
+                        season.BaselineLifecycle,
+                        phiBasis);
+                    if (applyResult.IsFailure && PhiScheduleRules.IsDenial(applyResult.Error))
+                    {
+                        applyResult = season.HoldAdjustmentForPhi(adjustment.Id, applyResult.Error);
+                    }
                 }
             }
 
@@ -488,6 +534,7 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
                 }
 
                 var safeDomainCode = SeasonalCarePlanEffectiveAdjustmentProcessor.MapDomainErrorToSafeFailureCode(applyResult.Error);
+                await transaction.RollbackAsync(CancellationToken.None);
                 await RecordAdjustmentFailureAsync(season.Id, adjustment.Id, safeDomainCode, nowUtc, CancellationToken.None);
                 return AdjustmentProcessOutcome.Quarantined;
             }
@@ -507,11 +554,12 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
                 newCycleIntervalDays = adjustment.NewCycleIntervalDays,
                 newOneTimeDate = adjustment.NewOneTimeDate,
                 status = adjustment.Status.ToString(),
+                complianceStatus = targetCare?.ComplianceStatus.ToString(),
                 appliedExpectedDate = adjustment.AppliedExpectedDate,
                 anchorVerifiedDate = adjustment.AnchorVerifiedDate
             });
 
-            var changedFields = adjustment.Status == CarePlanAdjustmentStatus.Applied
+            var changedFields = adjustment.Status == CarePlanAdjustmentStatus.Applied || targetCare?.ComplianceStatus != priorComplianceStatus
                 ? "ExpectedCares,CarePlanAdjustments"
                 : "CarePlanAdjustments";
 
@@ -536,12 +584,8 @@ internal sealed class SeasonalCarePlanAdjustmentCycleExecutor(
             itemContext.Entry(season).Property(x => x.SeasonName).IsModified = true;
             await itemContext.ChangeHistories.AddAsync(history, cycleToken);
 
-            if (hook is not null)
-            {
-                await hook.BeforeSaveAdjustmentAsync(adjustment.Id, season.Id, cycleToken);
-            }
-
             await itemContext.SaveChangesAsync(cycleToken);
+            await transaction.CommitAsync(cycleToken);
             return AdjustmentProcessOutcome.Processed;
         }
         catch (OperationCanceledException) when (cycleToken.IsCancellationRequested)

@@ -1,10 +1,13 @@
 #if !NAME_KEY_DROP
+using System.Data;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Orchards;
 #endif
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
 #if !NAME_KEY_DROP
 using HQSCare.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore.Storage;
 #endif
 using Microsoft.EntityFrameworkCore;
 
@@ -93,6 +96,66 @@ internal sealed class PlantingRowRepository(ApplicationDbContext context)
 
     public string GetTrackedCode(PlantingRow plantingRow) =>
         context.Entry(plantingRow).Property<string>(LegacyCatalogCodeConfiguration.RowCode).CurrentValue;
+
+    public async Task<bool> ArchiveSoftDeletedCodeAsync(PlantingRow plantingRow, byte[] expectedRowVersion, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(plantingRow);
+        ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        var archivedCode = LegacyCatalogCode.Normalize($"DEL_{plantingRow.Id:N}");
+        var entry = context.Entry(plantingRow);
+        entry.Property<string>(LegacyCatalogCodeConfiguration.RowCode).CurrentValue = archivedCode;
+
+        if (!context.Database.IsRelational())
+        {
+            return true;
+        }
+
+        var connection = context.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync(ct);
+        }
+
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = context.Database.CurrentTransaction?.GetDbTransaction();
+        cmd.CommandText = """
+            DECLARE @UpdatedTokens TABLE (NewToken varbinary(8));
+
+            UPDATE dbo.PlantingRows
+            SET RowCode = @ArchivedCode
+            OUTPUT INSERTED.RowVersion INTO @UpdatedTokens
+            WHERE Id = @RowId AND RowVersion = @OriginalToken;
+
+            SELECT NewToken FROM @UpdatedTokens;
+            """;
+
+        var pRowId = cmd.CreateParameter();
+        pRowId.ParameterName = "@RowId";
+        pRowId.Value = plantingRow.Id;
+        cmd.Parameters.Add(pRowId);
+
+        var pCode = cmd.CreateParameter();
+        pCode.ParameterName = "@ArchivedCode";
+        pCode.Value = archivedCode;
+        cmd.Parameters.Add(pCode);
+
+        var pToken = cmd.CreateParameter();
+        pToken.ParameterName = "@OriginalToken";
+        pToken.Value = expectedRowVersion;
+        cmd.Parameters.Add(pToken);
+
+        var scalar = await cmd.ExecuteScalarAsync(ct);
+        if (scalar is null or DBNull)
+        {
+            return false;
+        }
+
+        var newToken = (byte[])scalar;
+        entry.Property(r => r.RowVersion).OriginalValue = newToken;
+        entry.Property(r => r.RowVersion).CurrentValue = newToken;
+        return true;
+    }
 #endif
 
     public void Remove(PlantingRow plantingRow)

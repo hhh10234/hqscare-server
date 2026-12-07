@@ -5,10 +5,11 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Logging;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Users.Services;
-using HQSCare.Domain.Common;
+using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CareTasks.Commands.CompleteCareTask;
 using HQSCare.Application.Features.InputCoordination;
+using HQSCare.Application.Features.Users.Services;
+using HQSCare.Domain.Common;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -27,6 +28,8 @@ public static class DependencyInjection
             (serviceProvider, cfg) => cfg.LicenseKey =
                 serviceProvider.GetRequiredService<IOptions<AutoMapperLicenseOptions>>().Value.LicenseKey,
             assembly);
+        services.AddScoped<RoutineCareTaskScheduling>();
+        services.AddScoped<PendingCareTaskMaterializer>();
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
 
         services.AddSingleton<IValidateOptions<RequestLoggingOptions>, RequestLoggingOptionsValidator>();
@@ -42,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<CareTaskPhotoCompletionContext>();
         services.AddScoped<ISecurityOperationCoordinator, SecurityOperationCoordinator>();
 
+        services.AddScoped<Features.CropSeasons.PhiScheduleEvidence>();
         services.AddMediatR(cfg =>
         {
             cfg.RegisterServicesFromAssembly(assembly);
@@ -53,6 +57,7 @@ public static class DependencyInjection
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(PublicationTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(InputCoordinationTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ContractTransactionBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(PhiSeasonTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(CoordinationDocumentUploadBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehaviour<,>));
         });

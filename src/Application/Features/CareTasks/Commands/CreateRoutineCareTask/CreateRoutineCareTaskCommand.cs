@@ -19,4 +19,4 @@ public sealed record CreateRoutineCareTaskCommand(
     string? WorkInstructions,
     string? Notes,
     IReadOnlyList<PlannedResourceInputDto>? PlannedResources
-) : ICommand<Result<CreateCareTaskResponseDto>>;
+) : ICommand<Result<CreateCareTaskResponseDto>>, IRoutineCareTaskScheduleInput;

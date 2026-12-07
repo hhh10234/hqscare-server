@@ -27,6 +27,12 @@ internal sealed class LifecycleStageConfiguration : IEntityTypeConfiguration<Lif
 
         builder.Property(x => x.TechnicalGuidance);
 
+        builder.Property(x => x.Description)
+            .HasMaxLength(LifecycleStage.MaxDescriptionLength);
+
+        builder.Property(x => x.VietGapClauseRef)
+            .HasMaxLength(LifecycleStage.MaxVietGapClauseRefLength);
+
         builder.HasIndex(x => new { x.VarietyLifecycleId, x.StageOrder })
             .IsUnique()
             .HasDatabaseName("UQ_LifecycleStage_Order");

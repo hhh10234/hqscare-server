@@ -6,6 +6,8 @@ public interface IInputProductRepository
 {
     Task<InputProduct?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
+    Task<InputProduct?> GetTrackedByIdAsync(Guid id, CancellationToken ct = default) => GetByIdAsync(id, ct);
+
     Task<InputProduct?> GetByNameAndManufacturerAsync(
         string productName, string? manufacturer, Guid? excludedId = null, CancellationToken ct = default);
 

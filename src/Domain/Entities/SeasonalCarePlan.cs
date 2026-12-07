@@ -14,16 +14,24 @@ public sealed class SeasonalCarePlan : BaseEntity
     private SeasonalCarePlan(
         Guid id,
         Guid cropSeasonId,
+        Guid varietyLifecycleId,
+        Guid? protocolAdoptionId,
         int appliedLifecycleVersion,
         DateOnly createdDate)
         : base(id)
     {
         CropSeasonId = cropSeasonId;
+        VarietyLifecycleId = varietyLifecycleId;
+        ProtocolAdoptionId = protocolAdoptionId;
         AppliedLifecycleVersion = appliedLifecycleVersion;
         CreatedDate = createdDate;
     }
 
     public Guid CropSeasonId { get; private set; }
+
+    public Guid VarietyLifecycleId { get; private set; }
+
+    public Guid? ProtocolAdoptionId { get; private set; }
 
     public int AppliedLifecycleVersion { get; private set; }
 
@@ -31,16 +39,28 @@ public sealed class SeasonalCarePlan : BaseEntity
 
     public CropSeason? CropSeason { get; private set; }
 
+    public VarietyLifecycle? VarietyLifecycle { get; private set; }
+
+    public ProtocolAdoption? ProtocolAdoption { get; private set; }
+
     public IReadOnlyCollection<CarePlanAdjustment> Adjustments => _adjustments.AsReadOnly();
 
     internal static SeasonalCarePlan Create(
         Guid cropSeasonId,
+        Guid varietyLifecycleId,
+        Guid? protocolAdoptionId,
         int appliedLifecycleVersion,
         DateOnly createdDate)
     {
+        var normalizedAdoptionId = protocolAdoptionId is null || protocolAdoptionId.Value == Guid.Empty
+            ? null
+            : protocolAdoptionId;
+
         return new SeasonalCarePlan(
             Guid.NewGuid(),
             cropSeasonId,
+            varietyLifecycleId,
+            normalizedAdoptionId,
             appliedLifecycleVersion,
             createdDate);
     }
@@ -79,7 +99,10 @@ public sealed class SeasonalCarePlan : BaseEntity
         Guid targetCropSeasonStageId,
         int? newCycleIntervalDays = null,
         DateOnly? newOneTimeDate = null,
-        DateOnly? lastTaskVerifiedDate = null)
+        DateOnly? lastTaskVerifiedDate = null,
+        string baselineRuleSnapshot = "{}",
+        CarePlanDeviationClassification deviationClassification = CarePlanDeviationClassification.WithinTolerance,
+        CarePlanAdjustmentApprovalStatus approvalStatus = CarePlanAdjustmentApprovalStatus.AutoApproved)
     {
         var adjustment = CarePlanAdjustment.Create(
             Id,
@@ -92,7 +115,11 @@ public sealed class SeasonalCarePlan : BaseEntity
             lastTaskVerifiedDate,
             targetCropSeasonStageId,
             newOneTimeDate,
-            CarePlanAdjustmentStatus.Pending);
+            CarePlanAdjustmentStatus.Pending,
+            isLegacyNonReceipt: false,
+            baselineRuleSnapshot: baselineRuleSnapshot,
+            deviationClassification: deviationClassification,
+            approvalStatus: approvalStatus);
 
         _adjustments.Add(adjustment);
         return adjustment;

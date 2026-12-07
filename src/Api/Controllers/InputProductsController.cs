@@ -68,8 +68,20 @@ public sealed class InputProductsController : ApiControllerBase
         [FromRoute] Guid id, [FromBody] UpdateInputProductRequest request, CancellationToken cancellationToken)
     {
         return HandleResult(await Sender.Send(
-            new UpdateInputProductCommand(id, request.ProductName, request.Category, request.PurchasePackage,
-                request.Brand, request.Manufacturer, request.ActiveIngredient, request.RowVersion),
+            new UpdateInputProductCommand(
+                id,
+                request.ProductName,
+                request.Category,
+                request.PurchasePackage,
+                request.Brand,
+                request.Manufacturer,
+                request.ActiveIngredient,
+                request.RowVersion,
+                request.RegistrationCode,
+                request.VietGapPermittedStatus,
+                request.PreHarvestIntervalDays,
+                request.ReEntryIntervalHours,
+                request.UsageRestrictionNote),
             cancellationToken));
     }
 

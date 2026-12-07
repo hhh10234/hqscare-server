@@ -199,7 +199,8 @@ public class RescheduleCareTaskCommandHandlerTests
     public async Task WhenReschedulingSuccessfully_ShouldRecordOldAndNewExecutionDateInChangeHistory()
     {
         var handler = CreateHandler();
-        var originalExecutionDate = _task.ExecutionDate;
+        Assert.That(_task.ExecutionDate, Is.Not.Null);
+        var originalExecutionDate = _task.ExecutionDate!.Value;
         var newDate = _today.AddDays(10);
 
         var command = new RescheduleCareTaskCommand(_task.Id, newDate, "Weather delay", InitialRowVersionBase64);

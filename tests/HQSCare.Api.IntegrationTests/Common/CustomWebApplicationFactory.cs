@@ -157,6 +157,13 @@ public class CustomWebApplicationFactory(
             var storageWorker = services.FirstOrDefault(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService) &&
                 d.ImplementationType?.Name == "StagedUploadMaintenanceWorker");
             if (storageWorker is not null) { services.Remove(storageWorker); }
+
+            // JOB-05 can run during host startup and shares the request SQL interceptors.
+            // Its integration tests invoke the real scoped executor directly.
+            var protocolDeadlineWorker = services.FirstOrDefault(d => d.ServiceType == typeof(IHostedService) &&
+                d.ImplementationType == typeof(MonitorMandatoryProtocolDeadlinesJob));
+            if (protocolDeadlineWorker is not null) { services.Remove(protocolDeadlineWorker); }
+
             if (_timeProvider is not null)
             {
                 services.RemoveAll<TimeProvider>();

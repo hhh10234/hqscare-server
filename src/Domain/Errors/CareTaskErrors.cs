@@ -25,6 +25,15 @@ public static class CareTaskErrors
         Error.Conflict("CareTask.InvalidStatusTransition", "The requested care task status transition is not valid from the current status.");
 
     [ErrorMetadata(
+        Description = "A plan-generated care task already exists for this expected care occurrence.",
+        Conditions = "Creating routine care when a non-cancelled plan-generated task already covers the current occurrence.",
+        Distinctions = "Use the existing ticket for the same expected care occurrence.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ExpectedCareTaskAlreadyExists =
+        Error.Conflict("CareTask.ExpectedCareTaskAlreadyExists", "Open the existing care task for this expected care occurrence.");
+
+    [ErrorMetadata(
         Description = "Rework reason is required when requesting rework.",
         Conditions = "Attempting to request rework on a completed care task with an empty or whitespace reason.",
         Distinctions = "Enforces GBR-59 mandatory rework reason rule.",

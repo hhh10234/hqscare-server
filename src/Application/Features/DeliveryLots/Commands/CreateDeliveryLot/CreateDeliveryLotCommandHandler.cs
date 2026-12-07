@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -11,7 +12,7 @@ using MediatR;
 namespace HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
 
 internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext context, IDeliveryLotRepository lots,
-    IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
+    IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock, IPhiComplianceQueries phiComplianceQueries)
     : IRequestHandler<CreateDeliveryLotCommand, Result<CreatedDeliveryLotDto>>
 {
     public async Task<Result<CreatedDeliveryLotDto>> Handle(CreateDeliveryLotCommand command, CancellationToken ct)
@@ -51,6 +52,13 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
             return Result.Failure<CreatedDeliveryLotDto>(created.Error);
         }
         var lot = created.Value;
+        var assessment = await phiComplianceQueries.AssessAsync(
+            lot.CropSeasonId, lot.ZoneId, lot.HarvestRecordId, null, source.Harvest?.HarvestDate, ct);
+        if (!assessment.PermitsDelivery)
+        {
+            return Result.Failure<CreatedDeliveryLotDto>(DeliveryPhiPolicy.HoldError(assessment));
+        }
+
         await lots.AddAsync(lot, ct);
         await histories.AddAsync(ChangeHistory.Create("DeliveryLot", lot.Id, "Create",
             "LotCode,MemberOrchardId,SupplyRequestItemId,CropSeasonId,ZoneId,DeliveredQuantity,DeliveryInformation,Status",

@@ -11,4 +11,9 @@ public sealed record InputProductDto(
     string? Manufacturer,
     string? ActiveIngredient,
     MasterDataStatus Status,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    string? RegistrationCode = null,
+    VietGapPermittedStatus VietGapPermittedStatus = VietGapPermittedStatus.Permitted,
+    int PreHarvestIntervalDays = 0,
+    int ReEntryIntervalHours = 0,
+    string? UsageRestrictionNote = null);

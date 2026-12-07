@@ -12,6 +12,7 @@ internal sealed class CareActionRepository(ApplicationDbContext context) : ICare
             .Include(a => a.SeasonalStage)
                 .ThenInclude(ss => ss!.LifecycleStage)
                     .ThenInclude(ls => ls!.VarietyLifecycle)
+                        .ThenInclude(vl => vl!.Adoptions)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 }

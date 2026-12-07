@@ -15,18 +15,35 @@ public sealed class NameKeyBridgeMigratorTests
 {
     private const string Baseline = "20261203040419_AddInputCampaignRegistrationDetails";
     private const string Expand = "20261204185103_ExpandNormalizedNameKeys";
+    private const string HybridDeleteLayoutVersions = "20261205003004_AddHybridDeleteAndOrchardLayoutVersions";
+    private const string CooperativeVietGapProtocolGovernance = "20261205041027_AddCooperativeVietGapProtocolGovernance";
+    private const string PhiEvidenceMigration = "20261205122720_AddVietGapPhiEvidence";
+    private const string RestrictVerifiedCareOccurrenceDeletion = "20261205141700_RestrictVerifiedCareOccurrenceDeletion";
+    private const string AddCareTaskPendingScheduling = "20261206104500_AddCareTaskPendingScheduling";
+
+    private static readonly string[] ExpectedMigrations =
+    [
+        Baseline,
+        Expand,
+        HybridDeleteLayoutVersions,
+        CooperativeVietGapProtocolGovernance,
+        PhiEvidenceMigration,
+        RestrictVerifiedCareOccurrenceDeletion,
+        AddCareTaskPendingScheduling,
+    ];
+
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];
 
     [Test]
-    public void Migrations_InInitializerAssembly_ContainOnlyExpandAfterBaseline()
+    public void Migrations_InInitializerAssembly_MatchExpectedSequenceFromBaseline()
     {
         using var context = CreateContext();
-        Assert.That(context.Database.GetMigrations().SkipWhile(id => id != Baseline), Is.EqualTo(new[] { Baseline, Expand }));
+        AssertExpectedSequence(context.Database.GetMigrations());
     }
 
     [Test]
     [Explicit("Run only via the verified disposable SQL runtime harness.")]
-    public async Task InitialiseAsync_OnCleanAndBaselineDatabases_AppliesOnlyTheExpandArtifact()
+    public async Task InitialiseAsync_OnCleanAndBaselineDatabases_AppliesBuiltMigrationsAndPreservesData()
     {
         var ct = TestContext.CurrentContext.CancellationToken;
         // The harness supplies an ephemeral credential scoped to its own loopback SQL server, not application configuration.
@@ -40,7 +57,7 @@ public sealed class NameKeyBridgeMigratorTests
         await using var clean = CreateContext(ConnectionString("NameKeyRuntimeClean", password!));
         await using var upgrade = CreateContext(ConnectionString("NameKeyRuntimeUpgrade", password!));
         var migrationIds = clean.Database.GetMigrations().ToArray();
-        Assert.That(migrationIds.SkipWhile(id => id != Baseline), Is.EqualTo(new[] { Baseline, Expand }));
+        AssertExpectedSequence(migrationIds);
 
         await Initializer(clean).InitialiseAsync(ct);
         await VerifyExpandedAsync(clean, migrationIds, ct);
@@ -49,7 +66,7 @@ public sealed class NameKeyBridgeMigratorTests
         await TestContext.Progress.WriteLineAsync($"RUNTIME_CLEAN=PASS; APPLIED_COUNT={migrationIds.Length}; LAST={migrationIds[^1]}; SECOND_RUN=PASS");
 
         await upgrade.GetService<IMigrator>().MigrateAsync(Baseline, ct);
-        Assert.That(await upgrade.Database.GetPendingMigrationsAsync(ct), Is.EqualTo(new[] { Expand }));
+        Assert.That(await upgrade.Database.GetPendingMigrationsAsync(ct), Is.EqualTo(ExpectedMigrations.Skip(1)));
         await upgrade.Database.ExecuteSqlRawAsync("""
             INSERT INTO dbo.MemberOrchards (Id, OrchardCode, OrchardName, Address, Boundary)
             VALUES ('CA411E5F-F826-4FEB-A5E6-17D0372FB1CA', 'RUNTIME-BASELINE', N'Runtime orchard', N'Synthetic address',
@@ -67,7 +84,13 @@ public sealed class NameKeyBridgeMigratorTests
                 AND NormalizedNameKey IS NULL AND Boundary.STSrid = 4326
             """).SingleAsync(ct);
         Assert.That(rows, Is.EqualTo(1));
-        await TestContext.Progress.WriteLineAsync("RUNTIME_UPGRADE=PASS; BASELINE_PENDING=EXPAND_ONLY; ROW_PRESERVED=PASS; SECOND_RUN=PASS");
+        await TestContext.Progress.WriteLineAsync("RUNTIME_UPGRADE=PASS; BASELINE_MIGRATIONS=APPLIED; ROW_PRESERVED=PASS; SECOND_RUN=PASS");
+    }
+
+    private static void AssertExpectedSequence(IEnumerable<string> migrationIds)
+    {
+        var sequence = migrationIds.SkipWhile(id => id != Baseline).ToArray();
+        Assert.That(sequence, Is.EqualTo(ExpectedMigrations));
     }
 
     private static ApplicationDbContext CreateContext(string? connection = null) => new(

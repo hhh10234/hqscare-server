@@ -105,4 +105,37 @@ public class SpatialModelMetadataTests
             Assert.That(statusCheck!.Sql, Is.EqualTo("[LifecycleStatus] IN ('Active', 'Dead', 'Removed', 'Ended')"));
         });
     }
+
+    [Test]
+    public void HybridDeleteAndOrchardLayoutVersionModelMetadata_ShouldDeclareFiltersAndConstraints()
+    {
+        var rowType = _model.FindEntityType(typeof(PlantingRow))!;
+        var posType = _model.FindEntityType(typeof(PlantPosition))!;
+        var versionType = _model.FindEntityType(typeof(OrchardLayoutVersion))!;
+
+        var posCodeIndex = posType.GetIndexes()
+            .FirstOrDefault(i => i.GetDatabaseName() == "IX_PlantPositions_PlantingRowId_PositionCode");
+        var sourceTypeCheck = versionType.GetCheckConstraints()
+            .FirstOrDefault(c => c.Name == "CK_OrchardLayoutVersions_SourceType");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rowType.FindProperty(nameof(PlantingRow.IsDeleted)), Is.Not.Null);
+            Assert.That(rowType.FindProperty(nameof(PlantingRow.DeletedAt)), Is.Not.Null);
+            Assert.That(rowType.GetDeclaredQueryFilters(), Is.Not.Empty);
+
+            Assert.That(posType.FindProperty(nameof(PlantPosition.IsDeleted)), Is.Not.Null);
+            Assert.That(posType.FindProperty(nameof(PlantPosition.DeletedAt)), Is.Not.Null);
+            Assert.That(posType.GetDeclaredQueryFilters(), Is.Not.Empty);
+            Assert.That(posCodeIndex, Is.Not.Null);
+            Assert.That(posCodeIndex!.IsUnique, Is.True);
+            Assert.That(posCodeIndex.GetFilter(), Is.EqualTo("[IsDeleted] = 0"));
+
+            Assert.That(versionType.GetTableName(), Is.EqualTo("OrchardLayoutVersions"));
+            Assert.That(versionType.FindProperty("Id")!.ValueGenerated, Is.EqualTo(ValueGenerated.Never));
+            Assert.That(versionType.FindProperty(nameof(OrchardLayoutVersion.CompressedPayload))!.GetColumnType(), Is.EqualTo("varbinary(max)"));
+            Assert.That(sourceTypeCheck, Is.Not.Null);
+            Assert.That(sourceTypeCheck!.Sql, Is.EqualTo("[SourceType] IN ('Manual', 'AutoBeforeRelocate', 'CropSeasonClosed')"));
+        });
+    }
 }

@@ -94,4 +94,43 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
         return await context.MemberOrchards
             .FirstOrDefaultAsync(o => o.OwnerId == ownerId, ct);
     }
+
+    public async Task<IReadOnlyList<MemberOrchard>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+    {
+        var idList = ids.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (idList.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.MemberOrchards
+            .Where(o => idList.Contains(o.Id))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<MemberOrchard>> GetActiveOrchardsAsync(CancellationToken ct = default)
+    {
+        return await context.MemberOrchards
+            .Where(o => o.Status == HQSCare.Domain.Enums.OrchardStatus.Active)
+            .OrderBy(o => o.OrchardName)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<MemberOrchard>> GetActiveOrchardsByVarietyAsync(Guid varietyId, CancellationToken ct = default)
+    {
+        var orchardIdsWithVariety = context.Plants
+            .Where(p => p.VarietyId == varietyId
+                     && p.LifecycleStatus == HQSCare.Domain.Enums.PlantLifecycleStatus.Active
+                     && p.PlantPosition != null
+                     && p.PlantPosition.PlantingRow != null
+                     && p.PlantPosition.PlantingRow.Zone != null)
+            .Select(p => p.PlantPosition!.PlantingRow!.Zone!.MemberOrchardId)
+            .Distinct();
+
+        return await context.MemberOrchards
+            .Where(o => o.Status == HQSCare.Domain.Enums.OrchardStatus.Active
+                     && orchardIdsWithVariety.Contains(o.Id))
+            .OrderBy(o => o.OrchardName)
+            .ToListAsync(ct);
+    }
 }

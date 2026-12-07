@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
@@ -19,7 +20,8 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IClientIpProvider clientIpProvider)
+    IClientIpProvider clientIpProvider,
+    PendingCareTaskMaterializer? pendingCareTaskMaterializer = null)
     : IRequestHandler<ReviewCropSeasonStageCommand, Result<ReviewStageResponseDto>>
 {
     public async Task<Result<ReviewStageResponseDto>> Handle(
@@ -32,7 +34,7 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
         }
 
         // Tier 4: existence & ownership check before stale-token precheck and stage locking.
-        var initialSeason = await cropSeasonRepository.GetWithPlanAndStagesByIdAsync(request.Id, cancellationToken);
+        var initialSeason = await cropSeasonRepository.GetForStageReviewPrecheckAsync(request.Id, cancellationToken);
         if (initialSeason is null || initialSeason.Zone?.MemberOrchard is null || initialSeason.Zone.MemberOrchard.OwnerId != currentUser.Id)
         {
             return Result.Failure<ReviewStageResponseDto>(CropSeasonErrors.NotFound(request.Id));
@@ -44,11 +46,17 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
             return Result.Failure<ReviewStageResponseDto>(CommonErrors.ConcurrencyConflict);
         }
 
+        var decision = request.Decision == "Keep"
+            ? StageReviewDecision.Keep
+            : StageReviewDecision.Transition;
+
         var stageLock = await stageLockTransactionManager.BeginStageLockAsync(request.StageId, cancellationToken);
         try
         {
-            var season = await cropSeasonRepository.GetWithPlanAndStagesForUpdateAsync(
+            var (season, previousReviewsCount) = await cropSeasonRepository.GetForStageReviewAsync(
                 request.Id,
+                request.StageId,
+                decision,
                 originalRowVersion,
                 cancellationToken);
 
@@ -88,10 +96,6 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
             {
                 return await FailWithRollbackAsync(stageLock, CropSeasonErrors.InvalidDates);
             }
-
-            var decision = request.Decision == "Keep"
-                ? StageReviewDecision.Keep
-                : StageReviewDecision.Transition;
 
             var observations = request.FieldObservations!.Trim();
             var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
@@ -192,7 +196,6 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
             }
 
             var previousStageStatus = currentStage.Status.ToString();
-            var previousReviewsCount = currentStage.Reviews.Count;
 
             var reviewResult = season.ReviewStageTransition(
                 currentStage.Id,
@@ -222,6 +225,19 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
                 review,
                 nextActivatedStage,
                 newExpectedCares);
+
+            IReadOnlyList<Guid> pendingTaskIds = [];
+            if (nextActivatedStage is not null && pendingCareTaskMaterializer is not null)
+            {
+                var pending = await pendingCareTaskMaterializer.MaterializeAsync(season.Zone.MemberOrchardId, season.Id,
+                    nextActivatedStage, newExpectedCares, timeProvider.GetUtcNow(), cancellationToken);
+                if (pending.IsFailure)
+                {
+                    return await FailWithRollbackAsync(stageLock, pending.Error);
+                }
+
+                pendingTaskIds = pending.Value.Values.ToList();
+            }
 
             var oldValues = JsonSerializer.Serialize(new
             {
@@ -280,7 +296,8 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
                         Status = nextActivatedStage.Status.ToString(),
                         StartDate = nextActivatedStage.StartDate!.Value,
                         ExpectedReviewDate = nextActivatedStage.ExpectedReviewDate,
-                        ExpectedCaresCount = newExpectedCares.Count
+                        ExpectedCaresCount = newExpectedCares.Count,
+                        PendingCareTaskIds = pendingTaskIds
                     }
             };
 

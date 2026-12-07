@@ -77,7 +77,7 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                 }
 
                 var target = new WorkerTaskTargetDto(
-                    detailData.TargetScope.ToString(),
+                    detailData.TargetScope!.Value.ToString(),
                     detailData.ZoneId,
                     detailData.ZoneName,
                     detailData.TargetScope is CareTaskTargetScope.Row or CareTaskTargetScope.Plant ? detailData.RowId : null,
@@ -91,7 +91,7 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                     detailData.Id,
                     detailData.TaskType.ToString(),
                     detailData.Status.ToString(),
-                    detailData.ExecutionDate,
+                    detailData.ExecutionDate!.Value,
                     detailData.StartedAt,
                     detailData.WorkInstructions,
                     detailData.Notes,

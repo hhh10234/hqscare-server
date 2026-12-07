@@ -35,6 +35,11 @@ internal sealed class PlantPositionRepository(ApplicationDbContext context) : IP
         return max ?? 0;
     }
 
+    public Task<bool> HasSoftDeletedByRowIdAsync(Guid rowId, CancellationToken ct = default) =>
+        context.PlantPositions
+            .IgnoreQueryFilters()
+            .AnyAsync(p => p.PlantingRowId == rowId && p.IsDeleted, ct);
+
     public async Task AddAsync(PlantPosition plantPosition, CancellationToken ct = default)
     {
         await context.PlantPositions.AddAsync(plantPosition, ct);
@@ -43,6 +48,16 @@ internal sealed class PlantPositionRepository(ApplicationDbContext context) : IP
     public async Task AddRangeAsync(IEnumerable<PlantPosition> plantPositions, CancellationToken ct = default)
     {
         await context.PlantPositions.AddRangeAsync(plantPositions, ct);
+    }
+
+    public void Remove(PlantPosition plantPosition)
+    {
+        context.PlantPositions.Remove(plantPosition);
+    }
+
+    public void RemoveRange(IEnumerable<PlantPosition> plantPositions)
+    {
+        context.PlantPositions.RemoveRange(plantPositions);
     }
 
     public void SetOriginalRowVersion(PlantPosition plantPosition, byte[] rowVersion)

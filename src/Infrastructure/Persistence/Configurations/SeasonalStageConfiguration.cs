@@ -11,6 +11,9 @@ internal sealed class SeasonalStageConfiguration : IEntityTypeConfiguration<Seas
         builder.ToTable("SeasonalStages", t =>
         {
             t.HasCheckConstraint("CK_SeasonalStages_StageOrder", "[StageOrder] > 0");
+            t.HasCheckConstraint(
+                "CK_SeasonalStages_ExpectedDurationDays",
+                "[ExpectedDurationDays] IS NULL OR [ExpectedDurationDays] > 0");
         });
 
         builder.HasKey(x => x.Id);
@@ -24,6 +27,17 @@ internal sealed class SeasonalStageConfiguration : IEntityTypeConfiguration<Seas
         builder.Property(x => x.StageName)
             .HasMaxLength(SeasonalStage.MaxStageNameLength)
             .IsRequired();
+
+        builder.Property(x => x.ExpectedDurationDays);
+
+        builder.Property(x => x.Description)
+            .HasMaxLength(SeasonalStage.MaxDescriptionLength);
+
+        builder.Property(x => x.TransitionCriteria)
+            .HasMaxLength(SeasonalStage.MaxTransitionCriteriaLength);
+
+        builder.Property(x => x.VietGapClauseRef)
+            .HasMaxLength(SeasonalStage.MaxVietGapClauseRefLength);
 
         builder.HasIndex(x => new { x.LifecycleStageId, x.StageOrder })
             .IsUnique()

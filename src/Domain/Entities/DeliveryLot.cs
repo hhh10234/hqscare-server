@@ -259,6 +259,27 @@ public sealed class DeliveryLot : BaseAuditableEntity
         string? grade = null,
         string? rejectionReason = null)
     {
+        var validation = ValidateInspection(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+        if (validation.IsFailure)
+        {
+            return validation;
+        }
+
+        Status = DeliveryLotStatus.Inspected;
+        AcceptedQuantity = acceptedQuantity;
+        RejectedQuantity = rejectedQuantity;
+        QualityResult = qualityResult.Trim();
+        Grade = string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
+        RejectionReason = string.IsNullOrWhiteSpace(rejectionReason) ? null : rejectionReason.Trim();
+        InspectedAt = inspectedAt;
+        InspectedBy = inspectedBy;
+
+        return Result.Success();
+    }
+
+    public Result ValidateInspection(decimal acceptedQuantity, decimal rejectedQuantity, string qualityResult,
+        string? rejectionReason)
+    {
         if (Status != DeliveryLotStatus.Delivered)
         {
             return Result.Failure(DeliveryLotErrors.InvalidStatusForInspection);
@@ -292,15 +313,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
         {
             return Result.Failure(DeliveryLotErrors.RejectionReasonRequired);
         }
-
-        Status = DeliveryLotStatus.Inspected;
-        AcceptedQuantity = acceptedQuantity;
-        RejectedQuantity = rejectedQuantity;
-        QualityResult = qualityResult.Trim();
-        Grade = string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
-        RejectionReason = string.IsNullOrWhiteSpace(rejectionReason) ? null : rejectionReason.Trim();
-        InspectedAt = inspectedAt;
-        InspectedBy = inspectedBy;
 
         return Result.Success();
     }

@@ -12,4 +12,4 @@ public sealed record AdjustCarePlanCommand(
     DateOnly? EffectiveDate,
     int? NewCycleIntervalDays,
     DateOnly? NewOneTimeDate,
-    string? RowVersion) : ICommand<Result<AdjustCarePlanResponseDto>>;
+    string? RowVersion) : ICommand<Result<AdjustCarePlanResponseDto>>, IPhiSeasonMutationCommand;

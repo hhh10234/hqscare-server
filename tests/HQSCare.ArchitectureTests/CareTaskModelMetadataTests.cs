@@ -122,6 +122,7 @@ public class CareTaskModelMetadataTests
 
         Assert.That(chkTargetScope, Is.Not.Null, "CHK_CareTasks_TargetScope constraint must exist.");
         Assert.That(chkTargetScope!.Sql, Is.EqualTo(
+            "[Status] = 'PendingScheduling' OR " +
             "([TargetScope] = 'Zone' AND [TargetZoneId] IS NOT NULL AND [TargetRowId] IS NULL AND [TargetPlantId] IS NULL) OR " +
             "([TargetScope] = 'Row' AND [TargetRowId] IS NOT NULL AND [TargetZoneId] IS NULL AND [TargetPlantId] IS NULL) OR " +
             "([TargetScope] = 'Plant' AND [TargetPlantId] IS NOT NULL AND [TargetZoneId] IS NULL AND [TargetRowId] IS NULL) OR " +
@@ -257,7 +258,10 @@ public class CareTaskModelMetadataTests
             .SelectMany(e => e.GetForeignKeys())
             .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk)
                 && !Fe02ForeignKeyScope.IsFe02Relationship(fk)
-                && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk))
+                && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk)
+                && !OrchardLayoutVersionForeignKeyScope.IsOrchardLayoutVersionRelationship(fk)
+                && !CooperativeProtocolForeignKeyScope.IsCooperativeProtocolRelationship(fk)
+                && !PhiEvidenceForeignKeyScope.IsReleaseRelationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();
@@ -266,10 +270,10 @@ public class CareTaskModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(69), "System must declare exactly 69 Foreign Keys for Batch 1-5.");
-            Assert.That(cascadeFks, Has.Count.EqualTo(17), "System must declare exactly 17 CASCADE Foreign Keys for Batch 1-5.");
-            Assert.That(setNullFks, Has.Count.EqualTo(10), "System must declare exactly 10 SET_NULL Foreign Keys for Batch 1-5.");
-            Assert.That(restrictFks, Has.Count.EqualTo(42), "System must declare exactly 42 non-cascading (Restrict) Foreign Keys for Batch 1-5.");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(67), "System must declare exactly 67 Foreign Keys for Batch 1-5 (excluding Cooperative VietGAP governance FKs).");
+            Assert.That(cascadeFks, Has.Count.EqualTo(17), "System must declare exactly 17 CASCADE Foreign Keys for Batch 1-5 (excluding Cooperative VietGAP governance FKs).");
+            Assert.That(setNullFks, Has.Count.EqualTo(9), "System must declare exactly 9 SET_NULL Foreign Keys for Batch 1-5 (excluding Cooperative VietGAP governance FKs).");
+            Assert.That(restrictFks, Has.Count.EqualTo(41), "System must declare exactly 41 non-cascading (Restrict) Foreign Keys for Batch 1-5 (excluding Cooperative VietGAP governance FKs).");
         });
     }
 

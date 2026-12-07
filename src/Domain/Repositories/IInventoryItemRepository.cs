@@ -11,5 +11,8 @@ public interface IInventoryItemRepository
     Task<bool> HasMovementsAsync(Guid id, CancellationToken ct = default);
     Task<bool> ExistsForInputProductAsync(
         Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default);
+    Task<InventoryItem?> GetByOrchardAndProductAsync(
+        Guid memberOrchardId, Guid inputProductId, CancellationToken ct = default)
+        => Task.FromResult<InventoryItem?>(null);
     Task AddAsync(InventoryItem item, CancellationToken ct = default);
 }

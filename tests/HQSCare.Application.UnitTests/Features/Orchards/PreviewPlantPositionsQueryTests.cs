@@ -301,13 +301,14 @@ public class PreviewPlantPositionsQueryTests
     }
 
     [Test]
-    public async Task Handler_WhenGenerateCountLessThanExisting_ReturnsReductionNotSupported()
+    public async Task Handler_WhenGenerateCountLessThanExisting_ReturnsSurplusPositionIds()
     {
+        var surplusId = Guid.NewGuid();
         var existing = new List<DetachedPlantPosition>
         {
             new(Guid.NewGuid(), 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)), [1, 2, 3, 4, 5, 6, 7, 8], false),
             new(Guid.NewGuid(), 2, Factory.CreatePoint(new Coordinate(105.5, 10.5)), [1, 2, 3, 4, 5, 6, 7, 8], false),
-            new(Guid.NewGuid(), 3, Factory.CreatePoint(new Coordinate(105.8, 10.8)), [1, 2, 3, 4, 5, 6, 7, 8], false)
+            new(surplusId, 3, Factory.CreatePoint(new Coordinate(105.8, 10.8)), [1, 2, 3, 4, 5, 6, 7, 8], false)
         };
 
         var snapshot = new RowPreviewSnapshot(
@@ -332,8 +333,14 @@ public class PreviewPlantPositionsQueryTests
 
         var result = await handler.Handle(query, CancellationToken.None);
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(PlantPositionErrors.ReductionNotSupported.Code));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.Positions, Has.Count.EqualTo(2));
+            Assert.That(result.Value.SurplusCount, Is.EqualTo(1));
+            Assert.That(result.Value.SurplusPositionIds, Is.EqualTo((Guid[])[surplusId]));
+            Assert.That(result.Value.CannotReduceDueToHistory, Is.False);
+        });
     }
 
     [Test]

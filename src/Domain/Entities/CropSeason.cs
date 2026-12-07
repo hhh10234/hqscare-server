@@ -1,6 +1,7 @@
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.Services;
 
 namespace HQSCare.Domain.Entities;
 
@@ -143,9 +144,9 @@ public sealed class CropSeason : BaseEntity
             return Result.Failure<CropSeason>(Error.Validation("CropSeason.ZoneMismatch", "Zone identifier does not match."));
         }
 
-        if (zone.MemberOrchardId != baselineLifecycle.MemberOrchardId)
+        if (baselineLifecycle.Status != ProtocolLifecycleStatus.Published)
         {
-            return Result.Failure<CropSeason>(CropSeasonErrors.CrossOrchardExpense);
+            return Result.Failure<CropSeason>(CropSeasonErrors.ProtocolNotPublished);
         }
 
         var lifecycleStage = baselineLifecycle.Stages.FirstOrDefault(s => s.Id == currentLifecycleStageId);
@@ -181,7 +182,9 @@ public sealed class CropSeason : BaseEntity
         VarietyLifecycle baselineLifecycle,
         DateOnly createdDate,
         IReadOnlyDictionary<Guid, DateOnly>? oneTimeDates = null,
-        IReadOnlyDictionary<Guid, DateOnly>? expectedReviewDates = null)
+        IReadOnlyDictionary<Guid, DateOnly>? expectedReviewDates = null,
+        Guid? protocolAdoptionId = null,
+        Guid? assignedOwnerUserId = null)
     {
         if (Status != CropSeasonStatus.Active)
         {
@@ -201,6 +204,11 @@ public sealed class CropSeason : BaseEntity
         if (baselineLifecycle.Id != BaselineLifecycleId)
         {
             return Result.Failure<SeasonalCarePlan>(Error.Validation("CropSeason.BaselineMismatch", "Baseline lifecycle does not match season baseline."));
+        }
+
+        if (baselineLifecycle.Status != ProtocolLifecycleStatus.Published)
+        {
+            return Result.Failure<SeasonalCarePlan>(CropSeasonErrors.ProtocolNotPublished);
         }
 
         var currentLifecycleStage = baselineLifecycle.Stages.FirstOrDefault(s => s.Id == CurrentLifecycleStageId);
@@ -245,7 +253,13 @@ public sealed class CropSeason : BaseEntity
             }
         }
 
-        var plan = SeasonalCarePlan.Create(Id, baselineLifecycle.Version, createdDate);
+        Guid? resolvedAdoptionId = protocolAdoptionId is null || protocolAdoptionId.Value == Guid.Empty
+            ? null
+            : protocolAdoptionId;
+        Guid? resolvedOwnerUserId = assignedOwnerUserId is not null && assignedOwnerUserId.Value != Guid.Empty
+            ? assignedOwnerUserId
+            : Zone?.MemberOrchard?.OwnerId;
+        var plan = SeasonalCarePlan.Create(Id, baselineLifecycle.Id, resolvedAdoptionId, baselineLifecycle.Version, createdDate);
         var createdStages = new List<CropSeasonStage>();
         var orderedSeasonalStages = currentLifecycleStage.SeasonalStages.OrderBy(s => s.StageOrder).ToList();
         var orderedStageIds = Enumerable.Range(0, orderedSeasonalStages.Count)
@@ -276,12 +290,22 @@ public sealed class CropSeason : BaseEntity
                 {
                     if (action.Recurrence == CareActionRecurrence.Recurring)
                     {
-                        stage.AddExpectedCare(action.Id, StartDate);
+                        stage.AddExpectedCare(
+                            action.Id,
+                            StartDate,
+                            action.EnforcementLevel,
+                            resolvedOwnerUserId,
+                            action.AllowedToleranceDays);
                     }
                     else if (action.Recurrence == CareActionRecurrence.OneTime)
                     {
                         var otd = oneTimeDates![action.Id];
-                        stage.AddExpectedCare(action.Id, otd);
+                        stage.AddExpectedCare(
+                            action.Id,
+                            otd,
+                            action.EnforcementLevel,
+                            resolvedOwnerUserId,
+                            action.AllowedToleranceDays);
                     }
                 }
             }
@@ -425,7 +449,8 @@ public sealed class CropSeason : BaseEntity
         DateOnly? newOneTimeDate = null,
         DateOnly? lastTaskVerifiedDate = null,
         Guid? targetStageId = null,
-        VarietyLifecycle? baselineLifecycle = null)
+        VarietyLifecycle? baselineLifecycle = null,
+        PhiScheduleBasis? phiBasis = null)
     {
         return AdjustCarePlanCore(
             careActionId,
@@ -440,7 +465,8 @@ public sealed class CropSeason : BaseEntity
             lastTaskVerifiedDate,
             targetStageId,
             baselineLifecycle,
-            isLegacyNonReceipt: false);
+            isLegacyNonReceipt: false,
+            phiBasis);
     }
 
     private Result<CarePlanAdjustment> AdjustCarePlanCore(
@@ -456,7 +482,8 @@ public sealed class CropSeason : BaseEntity
         DateOnly? lastTaskVerifiedDate,
         Guid? targetStageId,
         VarietyLifecycle? baselineLifecycle,
-        bool isLegacyNonReceipt)
+        bool isLegacyNonReceipt,
+        PhiScheduleBasis? phiBasis = null)
     {
         if (Status != CropSeasonStatus.Active)
         {
@@ -528,11 +555,27 @@ public sealed class CropSeason : BaseEntity
             return Result.Failure<CarePlanAdjustment>(payloadValidation.Error);
         }
 
+        var phiError = PhiScheduleRules.AssessChange(
+            careActionResult.Value, activeStage, expectedCare, newCycleIntervalDays, newOneTimeDate, lastTaskVerifiedDate, phiBasis);
+        if (phiError != Error.None)
+        {
+            return Result.Failure<CarePlanAdjustment>(phiError);
+        }
+
         var resolvedStageId = activeStage.Id;
 
         if (CarePlan.Adjustments.Any(a =>
             a.CareActionId == careActionId &&
             a.TargetCropSeasonStageId == resolvedStageId &&
+            a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview))
+        {
+            return Result.Failure<CarePlanAdjustment>(CropSeasonErrors.PendingExceptionAlreadyExists);
+        }
+
+        if (CarePlan.Adjustments.Any(a =>
+            a.CareActionId == careActionId &&
+            a.TargetCropSeasonStageId == resolvedStageId &&
+            a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
             a.EffectiveDate == effectiveDate))
         {
             return Result.Failure<CarePlanAdjustment>(CropSeasonErrors.AdjustmentAlreadyExistsForDate);
@@ -541,6 +584,7 @@ public sealed class CropSeason : BaseEntity
         if (CarePlan.Adjustments.Any(a =>
             a.CareActionId == careActionId &&
             a.TargetCropSeasonStageId == resolvedStageId &&
+            a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
             a.Status == CarePlanAdjustmentStatus.Failed &&
             a.EffectiveDate <= effectiveDate))
         {
@@ -550,19 +594,28 @@ public sealed class CropSeason : BaseEntity
         if (CarePlan.Adjustments.Any(a =>
             a.CareActionId == careActionId &&
             a.TargetCropSeasonStageId == resolvedStageId &&
+            a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
             (a.Status == CarePlanAdjustmentStatus.Applied || a.LegacyScheduleApplied) &&
             a.EffectiveDate >= effectiveDate))
         {
             return Result.Failure<CarePlanAdjustment>(CropSeasonErrors.BackdatedAdjustmentConflict);
         }
 
+        var evaluation = isLegacyNonReceipt
+            ? new ProtocolDeviationEvaluation(CarePlanDeviationClassification.WithinTolerance, CarePlanAdjustmentApprovalStatus.AutoApproved, "{}")
+            : ProtocolDeviationEvaluator.Evaluate(careActionResult.Value, expectedCare, newCycleIntervalDays, newOneTimeDate);
+
+        var requiresExceptionReview = evaluation.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview;
+
         List<CarePlanAdjustment>? olderDuePending = null;
-        if (willApplyImmediately)
+        if (willApplyImmediately && !requiresExceptionReview)
         {
             olderDuePending = CarePlan.Adjustments
                 .Where(a => a.CareActionId == careActionId
                          && a.TargetCropSeasonStageId == resolvedStageId
                          && a.Status == CarePlanAdjustmentStatus.Pending
+                         && (a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.AutoApproved
+                             || a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException)
                          && a.IsLegacyNonReceipt == isLegacyNonReceipt
                          && !a.LegacyScheduleApplied
                          && a.EffectiveDate < effectiveDate)
@@ -598,7 +651,8 @@ public sealed class CropSeason : BaseEntity
                     lastTaskVerifiedDate,
                     useOverrideEvenIfNull: !isLegacyNonReceipt,
                     nowUtc,
-                    isLegacyNonReceipt);
+                    isLegacyNonReceipt,
+                    phiBasis);
                 if (drainResult.IsFailure)
                 {
                     return Result.Failure<CarePlanAdjustment>(drainResult.Error);
@@ -630,7 +684,16 @@ public sealed class CropSeason : BaseEntity
                 resolvedStageId,
                 newCycleIntervalDays,
                 newOneTimeDate,
-                lastTaskVerifiedDate);
+                lastTaskVerifiedDate,
+                evaluation.BaselineRuleSnapshotJson,
+                evaluation.Classification,
+                evaluation.ApprovalStatus);
+        }
+
+        if (requiresExceptionReview)
+        {
+            expectedCare.MarkExceptionPending();
+            return Result.Success(adjustment);
         }
 
         if (willApplyImmediately)
@@ -642,7 +705,8 @@ public sealed class CropSeason : BaseEntity
                 lastTaskVerifiedDate,
                 useOverrideEvenIfNull: !isLegacyNonReceipt,
                 nowUtc,
-                isLegacyNonReceipt);
+                isLegacyNonReceipt,
+                phiBasis);
             if (applyResult.IsFailure)
             {
                 return Result.Failure<CarePlanAdjustment>(applyResult.Error);
@@ -672,7 +736,8 @@ public sealed class CropSeason : BaseEntity
         DateOnly asOfDate,
         DateTimeOffset? nowUtc,
         DateOnly? lastTaskVerifiedDate = null,
-        VarietyLifecycle? baselineLifecycle = null)
+        VarietyLifecycle? baselineLifecycle = null,
+        PhiScheduleBasis? phiBasis = null)
     {
         return ApplyEffectiveAdjustmentCore(
             adjustmentId,
@@ -680,7 +745,8 @@ public sealed class CropSeason : BaseEntity
             nowUtc,
             lastTaskVerifiedDate,
             baselineLifecycle,
-            isLegacyNonReceipt: false);
+            isLegacyNonReceipt: false,
+            phiBasis);
     }
 
     private Result ApplyEffectiveAdjustmentCore(
@@ -689,7 +755,8 @@ public sealed class CropSeason : BaseEntity
         DateTimeOffset? nowUtc,
         DateOnly? lastTaskVerifiedDate,
         VarietyLifecycle? baselineLifecycle,
-        bool isLegacyNonReceipt)
+        bool isLegacyNonReceipt,
+        PhiScheduleBasis? phiBasis = null)
     {
         if (Status != CropSeasonStatus.Active)
         {
@@ -760,6 +827,11 @@ public sealed class CropSeason : BaseEntity
                 : adjustment.MarkSuperseded("Target stage is no longer active");
         }
 
+        if (adjustment.ApprovalStatus is not (CarePlanAdjustmentApprovalStatus.AutoApproved or CarePlanAdjustmentApprovalStatus.ApprovedException))
+        {
+            return Result.Failure(CropSeasonErrors.InvalidAdjustmentStatusTransition);
+        }
+
         var hasFailedPredecessor = CarePlan.Adjustments.Any(a =>
             a.TargetCropSeasonStageId == adjustment.TargetCropSeasonStageId &&
             a.CareActionId == adjustment.CareActionId &&
@@ -775,6 +847,8 @@ public sealed class CropSeason : BaseEntity
             a.TargetCropSeasonStageId == adjustment.TargetCropSeasonStageId &&
             a.CareActionId == adjustment.CareActionId &&
             a.Status == CarePlanAdjustmentStatus.Pending &&
+            (a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.AutoApproved
+             || a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException) &&
             a.IsLegacyNonReceipt == isLegacyNonReceipt &&
             !a.LegacyScheduleApplied &&
             a.EffectiveDate <= asOfDate &&
@@ -804,7 +878,8 @@ public sealed class CropSeason : BaseEntity
             lastTaskVerifiedDate,
             useOverrideEvenIfNull: !isLegacyNonReceipt,
             nowUtc,
-            isLegacyNonReceipt);
+            isLegacyNonReceipt,
+            phiBasis);
     }
 
     // Legacy non-receipt compatibility overload for pre-UC049 callers (e.g. CropSeasonEntityTests).
@@ -878,7 +953,8 @@ public sealed class CropSeason : BaseEntity
         IReadOnlyDictionary<Guid, DateOnly>? lastTaskVerifiedDatesByAction,
         Guid? careActionId,
         VarietyLifecycle? baselineLifecycle,
-        bool isLegacyNonReceipt)
+        bool isLegacyNonReceipt,
+        PhiScheduleBasis? phiBasis = null)
     {
         if (Status != CropSeasonStatus.Active)
         {
@@ -903,6 +979,8 @@ public sealed class CropSeason : BaseEntity
 
         var duePending = CarePlan.Adjustments
             .Where(a => a.Status == CarePlanAdjustmentStatus.Pending
+                     && (a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.AutoApproved
+                         || a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException)
                      && a.IsLegacyNonReceipt == isLegacyNonReceipt
                      && !a.LegacyScheduleApplied
                      && (!careActionId.HasValue || a.CareActionId == careActionId.Value)
@@ -1027,7 +1105,8 @@ public sealed class CropSeason : BaseEntity
                 verifiedDate,
                 useOverrideEvenIfNull,
                 nowUtc,
-                isLegacyNonReceipt);
+                isLegacyNonReceipt,
+                phiBasis);
             if (applyResult.IsFailure)
             {
                 return applyResult;
@@ -1042,6 +1121,25 @@ public sealed class CropSeason : BaseEntity
         }
 
         return Result.Success();
+    }
+
+    public Result HoldAdjustmentForPhi(Guid adjustmentId, Error phiError)
+    {
+        if (!PhiScheduleRules.IsDenial(phiError))
+        {
+            return Result.Failure(CropSeasonErrors.InvalidAdjustmentPayload);
+        }
+
+        var hold = SupersedePendingAdjustment(adjustmentId, phiError.Code);
+        if (hold.IsSuccess && CarePlan?.Adjustments.SingleOrDefault(a => a.Id == adjustmentId) is
+            { ApprovalStatus: CarePlanAdjustmentApprovalStatus.ApprovedException } adjustment)
+        {
+            var expected = _stages.FirstOrDefault(stage => stage.Id == adjustment.TargetCropSeasonStageId)?.ExpectedCares
+                .FirstOrDefault(care => care.CareActionId == adjustment.CareActionId);
+            expected?.HoldApprovedException();
+        }
+
+        return hold;
     }
 
     public Result SupersedePendingAdjustment(Guid adjustmentId, string reason)
@@ -1158,7 +1256,8 @@ public sealed class CropSeason : BaseEntity
         DateOnly? verifiedDateOverride,
         bool useOverrideEvenIfNull,
         DateTimeOffset? nowUtc,
-        bool isLegacyNonReceipt)
+        bool isLegacyNonReceipt,
+        PhiScheduleBasis? phiBasis = null)
     {
         if (adjustment.TargetCropSeasonStageId == Guid.Empty)
         {
@@ -1189,6 +1288,16 @@ public sealed class CropSeason : BaseEntity
             return payloadValidation;
         }
 
+        var verifiedDate = !isLegacyNonReceipt || useOverrideEvenIfNull
+            ? verifiedDateOverride
+            : verifiedDateOverride ?? adjustment.LastTaskVerifiedDate;
+        var phiError = PhiScheduleRules.AssessChange(
+            careAction, activeStage, expectedCare, adjustment.NewCycleIntervalDays, adjustment.NewOneTimeDate, verifiedDate, phiBasis);
+        if (phiError != Error.None)
+        {
+            return Result.Failure(phiError);
+        }
+
         if (careAction.Recurrence == CareActionRecurrence.OneTime && adjustment.NewOneTimeDate.HasValue)
         {
             var newDate = adjustment.NewOneTimeDate.Value;
@@ -1205,7 +1314,12 @@ public sealed class CropSeason : BaseEntity
                 return Result.Failure(CropSeasonErrors.AppliedTimestampRequired);
             }
 
-            activeStage.UpdateExpectedCareDate(adjustment.CareActionId, newDate);
+            activeStage.UpdateExpectedCareDate(adjustment.CareActionId, newDate, careAction.AllowedToleranceDays);
+            if (adjustment.ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException)
+            {
+                expectedCare.MarkExceptionApproved();
+            }
+
             if (isLegacyNonReceipt)
             {
                 adjustment.MarkLegacyScheduleApplied();
@@ -1222,15 +1336,15 @@ public sealed class CropSeason : BaseEntity
                 return Result.Failure(CropSeasonErrors.AppliedTimestampRequired);
             }
 
-            var verifiedDate = !isLegacyNonReceipt || useOverrideEvenIfNull
-                ? verifiedDateOverride
-                : (verifiedDateOverride ?? adjustment.LastTaskVerifiedDate);
+            var recalculatedDate = PhiScheduleRules.ProposedDate(
+                activeStage, expectedCare, adjustment.NewCycleIntervalDays, adjustment.NewOneTimeDate, verifiedDate);
 
-            var recalculatedDate = verifiedDate.HasValue
-                ? verifiedDate.Value.AddDays(adjustment.NewCycleIntervalDays.Value)
-                : activeStage.StartDate!.Value;
+            activeStage.UpdateExpectedCareDate(adjustment.CareActionId, recalculatedDate, careAction.AllowedToleranceDays);
+            if (adjustment.ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException)
+            {
+                expectedCare.MarkExceptionApproved();
+            }
 
-            activeStage.UpdateExpectedCareDate(adjustment.CareActionId, recalculatedDate);
             if (isLegacyNonReceipt)
             {
                 adjustment.MarkLegacyScheduleApplied();
@@ -1247,6 +1361,10 @@ public sealed class CropSeason : BaseEntity
         }
 
         var retainedDate = expectedCare.ExpectedDate;
+        if (adjustment.ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException)
+        {
+            expectedCare.MarkExceptionApproved();
+        }
         if (isLegacyNonReceipt)
         {
             adjustment.MarkLegacyScheduleApplied();
@@ -1322,6 +1440,15 @@ public sealed class CropSeason : BaseEntity
                 return Result.Failure<StageReview>(CropSeasonErrors.UnfinishedTasksRemain);
             }
 
+            var hasUnresolvedMandatory = currentStage.ExpectedCares.Any(ec =>
+                ec.EnforcementLevel == CareEnforcementLevel.Mandatory
+                && ec.DueWindowStart <= reviewDate
+                && ec.ComplianceStatus is not (ExpectedCareComplianceStatus.Verified or ExpectedCareComplianceStatus.ExceptionApproved));
+            if (hasUnresolvedMandatory)
+            {
+                return Result.Failure<StageReview>(CropSeasonErrors.UnresolvedMandatoryObligations);
+            }
+
             var nextStage = _stages
                 .Where(s => s.StageOrder > currentStage.StageOrder && s.Status == CropSeasonStageStatus.NotStarted)
                 .OrderBy(s => s.StageOrder)
@@ -1372,16 +1499,34 @@ public sealed class CropSeason : BaseEntity
             currentStage.Close(reviewDate);
             nextStage.Activate(reviewDate);
 
+            var assignedOwnerUserId = currentStage.ExpectedCares
+                .Select(e => e.AssignedOwnerUserId)
+                .FirstOrDefault(id => id.HasValue && id.Value != Guid.Empty);
+            if (!assignedOwnerUserId.HasValue || assignedOwnerUserId.Value == Guid.Empty)
+            {
+                assignedOwnerUserId = Zone?.MemberOrchard?.OwnerId;
+            }
+
             foreach (var action in nextSeasonalStage.CareActions)
             {
                 if (action.Recurrence == CareActionRecurrence.Recurring)
                 {
-                    nextStage.AddExpectedCare(action.Id, reviewDate);
+                    nextStage.AddExpectedCare(
+                        action.Id,
+                        reviewDate,
+                        action.EnforcementLevel,
+                        assignedOwnerUserId,
+                        action.AllowedToleranceDays);
                 }
                 else if (action.Recurrence == CareActionRecurrence.OneTime)
                 {
                     var otd = nextStageOneTimeDates![action.Id];
-                    nextStage.AddExpectedCare(action.Id, otd);
+                    nextStage.AddExpectedCare(
+                        action.Id,
+                        otd,
+                        action.EnforcementLevel,
+                        assignedOwnerUserId,
+                        action.AllowedToleranceDays);
                 }
             }
 
@@ -1415,11 +1560,105 @@ public sealed class CropSeason : BaseEntity
             return Result.Failure(CropSeasonErrors.UnfinishedTasksRemain);
         }
 
+        var hasUnresolvedMandatory = _stages
+            .Where(s => s.Status is CropSeasonStageStatus.Active or CropSeasonStageStatus.Closed)
+            .SelectMany(s => s.ExpectedCares)
+            .Any(ec =>
+                ec.EnforcementLevel == CareEnforcementLevel.Mandatory
+                && ec.DueWindowStart <= endDate
+                && ec.ComplianceStatus is not (ExpectedCareComplianceStatus.Verified or ExpectedCareComplianceStatus.ExceptionApproved));
+        if (hasUnresolvedMandatory)
+        {
+            return Result.Failure(CropSeasonErrors.UnresolvedMandatoryObligations);
+        }
+
         var activeStage = _stages.FirstOrDefault(s => s.Status == CropSeasonStageStatus.Active);
         activeStage?.Close(endDate);
 
         Status = CropSeasonStatus.Closed;
         EndDate = endDate;
+        return Result.Success();
+    }
+
+    public Result ReviewExceptionRequest(
+        Guid adjustmentId,
+        bool approve,
+        Guid reviewerUserId,
+        string reviewerCredentialRef,
+        string reviewDecisionNote,
+        DateOnly asOfDateVn,
+        DateTimeOffset nowUtc,
+        DateOnly? lastTaskVerifiedDate = null,
+        VarietyLifecycle? baselineLifecycle = null,
+        PhiScheduleBasis? phiBasis = null)
+    {
+        if (CarePlan is null)
+        {
+            return Result.Failure(CropSeasonErrors.NoCarePlan);
+        }
+
+        var adjustment = CarePlan.Adjustments.FirstOrDefault(a => a.Id == adjustmentId);
+        if (adjustment is null)
+        {
+            return Result.Failure(VarietyLifecycleErrors.ExceptionAdjustmentNotFound(adjustmentId));
+        }
+
+        var stage = _stages.FirstOrDefault(s => s.Id == adjustment.TargetCropSeasonStageId);
+        var expectedCare = stage?.ExpectedCares.FirstOrDefault(e => e.CareActionId == adjustment.CareActionId);
+
+        if (!approve)
+        {
+            var rejectResult = adjustment.RejectException(reviewerUserId, reviewerCredentialRef, reviewDecisionNote, nowUtc);
+            if (rejectResult.IsFailure)
+            {
+                return rejectResult;
+            }
+
+            expectedCare?.RevertToPlanned();
+            return Result.Success();
+        }
+
+        if (stage is not null && expectedCare is not null)
+        {
+            var actionResult = ResolveAuthoritativeCareAction(stage, adjustment.CareActionId, baselineLifecycle);
+            if (actionResult.IsFailure)
+            {
+                return Result.Failure(actionResult.Error);
+            }
+
+            var phiError = PhiScheduleRules.AssessChange(
+                actionResult.Value, stage, expectedCare, adjustment.NewCycleIntervalDays, adjustment.NewOneTimeDate, lastTaskVerifiedDate, phiBasis);
+            if (phiError != Error.None)
+            {
+                return Result.Failure(phiError);
+            }
+        }
+
+        var approveResult = adjustment.ApproveException(reviewerUserId, reviewerCredentialRef, reviewDecisionNote, nowUtc);
+        if (approveResult.IsFailure)
+        {
+            return approveResult;
+        }
+
+        if (Status == CropSeasonStatus.Active && adjustment.EffectiveDate <= asOfDateVn)
+        {
+            var applyResult = ApplyEffectiveAdjustment(
+                adjustment.Id,
+                asOfDateVn,
+                nowUtc,
+                lastTaskVerifiedDate,
+                baselineLifecycle,
+                phiBasis);
+            if (applyResult.IsFailure)
+            {
+                return applyResult;
+            }
+        }
+        else
+        {
+            expectedCare?.MarkExceptionApproved();
+        }
+
         return Result.Success();
     }
 }

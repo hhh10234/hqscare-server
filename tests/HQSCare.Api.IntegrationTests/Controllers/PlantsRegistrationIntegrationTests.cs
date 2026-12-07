@@ -1068,6 +1068,7 @@ public sealed class PlantsRegistrationIntegrationTests
         public Task<IReadOnlyList<Plant>> GetHistoryByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.GetHistoryByPositionIdAsync(plantPositionId, ct);
         public Task<Plant?> GetLatestByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.GetLatestByPositionIdAsync(plantPositionId, ct);
         public Task<bool> HasPlantsOnRowAsync(Guid rowId, CancellationToken ct = default) => inner.HasPlantsOnRowAsync(rowId, ct);
+        public Task<bool> HasActivePlantsOnRowAsync(Guid rowId, CancellationToken ct = default) => inner.HasActivePlantsOnRowAsync(rowId, ct);
         public Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.HasAnyPlantByPositionIdAsync(plantPositionId, ct);
         public Task<HashSet<Guid>> GetPositionIdsWithPlantsByRowIdAsync(Guid rowId, CancellationToken ct = default) => inner.GetPositionIdsWithPlantsByRowIdAsync(rowId, ct);
 

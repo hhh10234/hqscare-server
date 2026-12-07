@@ -78,14 +78,9 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
                 return Result.Failure<ConfigurePlantPositionsResponse>(PlantPositionErrors.ResourceBudgetExceeded);
             }
 
-            if (await plantRepository.HasPlantsOnRowAsync(request.RowId, ct))
+            if (await plantRepository.HasActivePlantsOnRowAsync(request.RowId, ct))
             {
                 return Result.Failure<ConfigurePlantPositionsResponse>(PlantPositionErrors.CannotRegenerateWithPlants);
-            }
-
-            if (request.Count < existingCount)
-            {
-                return Result.Failure<ConfigurePlantPositionsResponse>(PlantPositionErrors.ReductionNotSupported);
             }
         }
         else // Append mode
@@ -148,11 +143,6 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
             return Result.Failure<ConfigurePlantPositionsResponse>(PlantPositionErrors.LayoutStale);
         }
 
-        if (layoutResult.Value.SurplusPositionIds.Count > 0)
-        {
-            return Result.Failure<ConfigurePlantPositionsResponse>(PlantPositionErrors.ReductionNotSupported);
-        }
-
         // Exact equality check on Generate (No-op)
         if (isGenerate && existingPositions.Count == request.Count)
         {
@@ -199,9 +189,10 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
         {
             int m = existingPositions.Count;
             int n = request.Count;
+            int keptCount = Math.Min(m, n);
 
-            // In-place updates for i = 0 .. m-1
-            for (int i = 0; i < m; i++)
+            // In-place updates for retained positions i = 0 .. keptCount-1
+            for (int i = 0; i < keptCount; i++)
             {
                 ct.ThrowIfCancellationRequested();
                 var existing = existingPositions[i];
@@ -254,7 +245,43 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
                 }
             }
 
-            // New positions for i = m .. n-1
+            // Surplus tail positions when n < m: hybrid delete (Hard-delete clean, Soft-delete if historical plants exist)
+            for (int i = n; i < m; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var surplus = existingPositions[i];
+                var hasHistoricalPlants = positionsWithPlants.Contains(surplus.Id);
+
+                var oldValues = JsonSerializer.Serialize(new
+                {
+                    surplus.PositionCode,
+                    Coordinates = new { Longitude = surplus.Coordinates.X, Latitude = surplus.Coordinates.Y },
+                    DeletionMode = hasHistoricalPlants ? "SoftDeleted" : "HardDeleted"
+                });
+
+                if (hasHistoricalPlants)
+                {
+                    surplus.SoftDelete(now);
+                }
+                else
+                {
+                    plantPositionRepository.Remove(surplus);
+                }
+
+                histories.Add(ChangeHistory.Create(
+                    entityType: "PlantPosition",
+                    entityId: surplus.Id,
+                    action: "Delete",
+                    changedFields: "PositionCode,Coordinates,DeletionMode",
+                    oldValues: oldValues,
+                    newValues: null,
+                    reason: null,
+                    changedBy: currentUser.Id,
+                    actorType: ActorType.User,
+                    changedAt: now));
+            }
+
+            // New positions when n > m: i = m .. n-1
             for (int i = m; i < n; i++)
             {
                 ct.ThrowIfCancellationRequested();

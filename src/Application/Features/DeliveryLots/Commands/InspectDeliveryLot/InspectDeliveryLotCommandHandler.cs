@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -11,7 +12,7 @@ namespace HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
 
 internal sealed class InspectDeliveryLotCommandHandler(IDeliveryLotRepository lots, IOutputContractRepository contracts,
     IInspectionMutationContext context, IChangeHistoryRepository histories, INotificationRepository notifications,
-    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
+    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock, IPhiComplianceQueries phiComplianceQueries)
     : IRequestHandler<InspectDeliveryLotCommand, Result<InspectedDeliveryLotDto>>
 {
     public async Task<Result<InspectedDeliveryLotDto>> Handle(InspectDeliveryLotCommand command, CancellationToken ct)
@@ -34,9 +35,28 @@ internal sealed class InspectDeliveryLotCommandHandler(IDeliveryLotRepository lo
         {
             return Result.Failure<InspectedDeliveryLotDto>(CommonErrors.ConcurrencyConflict);
         }
+        var acceptedQuantity = command.AcceptedQuantity!.Value;
+        var rejectedQuantity = command.RejectedQuantity!.Value;
+        var validation = lot.ValidateInspection(acceptedQuantity, rejectedQuantity,
+            command.QualityResult, command.RejectionReason);
+        if (validation.IsFailure)
+        {
+            return Result.Failure<InspectedDeliveryLotDto>(validation.Error);
+        }
+
+        if (acceptedQuantity > 0m)
+        {
+            var assessment = await phiComplianceQueries.AssessAsync(
+                lot.CropSeasonId, lot.ZoneId, lot.HarvestRecordId, lot.Id, null, ct);
+            if (!assessment.PermitsAcceptance)
+            {
+                return Result.Failure<InspectedDeliveryLotDto>(DeliveryPhiPolicy.HoldError(assessment));
+            }
+        }
+
         var ownerId = await context.GetOwnerAsync(lot.MemberOrchardId, ct);
         var now = clock.GetUtcNow();
-        var inspected = lot.Inspect(command.AcceptedQuantity!.Value, command.RejectedQuantity!.Value, command.QualityResult,
+        var inspected = lot.Inspect(acceptedQuantity, rejectedQuantity, command.QualityResult,
             now, actor.Id, command.Grade, command.RejectionReason);
         if (inspected.IsFailure)
         {

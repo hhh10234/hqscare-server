@@ -122,4 +122,31 @@ public static class ZoneErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error MapReadLimitExceeded =
         Error.Conflict("Zone.MapReadLimitExceeded", "The orchard zone dataset exceeds the maximum limit allowed for a complete map read.");
+
+    [ErrorMetadata(
+        Description = "Cannot auto-generate or copy layout because the zone already has planting rows.",
+        Conditions = "Attempting to auto-generate planting rows or copy a layout from a version into a zone that already contains active planting rows.",
+        Distinctions = "Distinct from Zone.CannotDeleteWithRows which applies when deleting a zone.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyHasPlantingRows =
+        Error.Conflict("Zone.AlreadyHasPlantingRows", "Cannot generate or copy planting rows into a zone that already has planting rows.");
+
+    [ErrorMetadata(
+        Description = "The zone polygon area is insufficient for the requested auto-layout parameters.",
+        Conditions = "After applying the boundary margin, row spacing, or plant spacing parameters, the usable zone interior cannot accommodate valid planting rows.",
+        Distinctions = "Geometric feasibility validation error for auto-layout; distinct from Zone.InvalidGeometry which checks polygon topology.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InsufficientAreaForAutoLayout =
+        Error.Validation("Zone.InsufficientAreaForAutoLayout", "The zone polygon area is insufficient for the requested auto-layout parameters.");
+
+    [ErrorMetadata(
+        Description = "The source version layout is incompatible with the current zone polygon.",
+        Conditions = "Attempting to copy planting rows and positions from a layout version whose geometries extend outside or are incompatible with the target zone's current polygon.",
+        Distinctions = "Distinct from Zone.NotWithinOrchardBoundary and Zone.DoesNotContainAllPlantingRows; applies specifically when copying layout from a saved orchard layout version.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error VersionLayoutIncompatibleWithCurrentPolygon =
+        Error.Conflict("Zone.VersionLayoutIncompatibleWithCurrentPolygon", "The layout from the selected version is incompatible with the current zone polygon.");
 }

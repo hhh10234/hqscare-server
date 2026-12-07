@@ -16,7 +16,15 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 public sealed partial class NameKeyEnforceIntegrationTests
 {
     private const string Baseline = "20261203040419_AddInputCampaignRegistrationDetails";
-    private const string Expand = "20261204185103_ExpandNormalizedNameKeys";
+    private static readonly string[] ExpectedMigrations =
+    [
+        Baseline,
+        "20261204185103_ExpandNormalizedNameKeys",
+        "20261205003004_AddHybridDeleteAndOrchardLayoutVersions",
+        "20261205041027_AddCooperativeVietGapProtocolGovernance",
+        "20261205122720_AddVietGapPhiEvidence",
+        "20261205141700_RestrictVerifiedCareOccurrenceDeletion",
+    ];
     private static readonly string[] ExpectedIndexes =
     [
         "UX_MemberOrchards_NormalizedNameKey:NormalizedNameKey",
@@ -47,11 +55,11 @@ public sealed partial class NameKeyEnforceIntegrationTests
     }
 
     [Test]
-    public async Task BridgeInitializer_WhenMigrationsAreDiscovered_StopsAtNullableExpand()
+    public async Task BridgeInitializer_WhenMigrationsAreDiscovered_AppliesThemAndKeepsNameKeysNullable()
     {
         var ct = TestContext.CurrentContext.CancellationToken;
         await using var db = OpenContext();
-        Assert.That(db.Database.GetMigrations().SkipWhile(id => id != Baseline).ToArray(), Is.EqualTo(new[] { Baseline, Expand }));
+        Assert.That(db.Database.GetMigrations().SkipWhile(id => id != Baseline), Is.EqualTo(ExpectedMigrations));
         var initializer = new ApplicationDbContextInitialiser(db, new PasswordHasher(), Options.Create(new SeedAdminOptions()),
             NullLogger<ApplicationDbContextInitialiser>.Instance);
         await initializer.InitialiseAsync(ct);

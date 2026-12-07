@@ -173,7 +173,7 @@ internal static class OperationalCostSummaryTestData
         var lifecycle = await db.VarietyLifecycles
             .Include(vl => vl.Stages)
                 .ThenInclude(ls => ls.SeasonalStages)
-            .FirstOrDefaultAsync(vl => vl.MemberOrchardId == o.OrchardId && vl.VarietyId == o.VarietyId && vl.IsCurrent);
+            .FirstOrDefaultAsync(vl => vl.VarietyId == o.VarietyId && vl.IsCurrent);
 
         LifecycleStage lifecycleStage;
         SeasonalStage seasonalStage;

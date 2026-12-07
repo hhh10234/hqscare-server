@@ -24,12 +24,13 @@ public class CarePlanAdjustmentSchedulingTests
         ]);
     }
 
-    private static (VarietyLifecycle baseline, LifecycleStage lStage, SeasonalStage sStage1, SeasonalStage sStage2, CareAction recAction, CareAction oneTimeAction) CreateTestBaseline(Guid orchardId, Guid varietyId)
+    private static (VarietyLifecycle baseline, LifecycleStage lStage, SeasonalStage sStage1, SeasonalStage sStage2, CareAction recAction, CareAction oneTimeAction) CreateTestBaseline(Guid orchardId, Guid varietyId, int? chemicalCutoff = null)
     {
         var baseline = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage1 = lStage.AddSeasonalStage(10, "Ra hoa").Value;
-        var recAction = sStage1.AddCareAction("Tưới nước", CareActionRecurrence.Recurring, 7, null).Value;
+        var recAction = sStage1.AddCareAction(chemicalCutoff.HasValue ? "Pest control" : "Tưới nước", CareActionRecurrence.Recurring,
+            7, null, preHarvestCutoffDays: chemicalCutoff).Value;
         var oneTimeAction = sStage1.AddCareAction("Tỉa cành", CareActionRecurrence.OneTime, null, "Sau thu hoạch").Value;
 
         var sStage2 = lStage.AddSeasonalStage(20, "Đậu trái").Value;
@@ -71,7 +72,6 @@ public class CarePlanAdjustmentSchedulingTests
                 ? lStage.SeasonalStages.First(s => s.Id == seasonalStageId.Value)
                 : lStage.SeasonalStages.First();
             sStage2 = lStage.SeasonalStages.Last();
-            orchardId = baseLc.MemberOrchardId;
             varietyId = baseLc.VarietyId;
             recAction = sStage1.CareActions.First(a => a.Recurrence == CareActionRecurrence.Recurring);
             oneTimeAction = sStage1.CareActions.First(a => a.Recurrence == CareActionRecurrence.OneTime);
@@ -99,6 +99,25 @@ public class CarePlanAdjustmentSchedulingTests
         var activeStage = season.Stages.First(s => s.Status == CropSeasonStageStatus.Active);
 
         return (season, activeStage, recAction, oneTimeAction, baseLc, sStage2);
+    }
+
+    [Test]
+    public void Phi5_LegacyImmediateSchedulingCannotMoveChemicalApplicationWithoutEvidence()
+    {
+        var baseline = CreateTestBaseline(Guid.NewGuid(), Guid.NewGuid(), chemicalCutoff: 7).baseline;
+        var (season, activeStage, action, _, _, _) = CreateValidTestSeason(baseline: baseline);
+        var care = activeStage.ExpectedCares.Single(expected => expected.CareActionId == action.Id);
+        var original = care.ExpectedDate;
+
+        var result = season.AdjustCarePlan(action.Id, "Every 7 days", "Every 8 days", "Weather change", _today,
+            newCycleIntervalDays: 8, lastTaskVerifiedDate: _today, asOfDate: _today);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.PhiEvidenceInsufficient));
+            Assert.That(care.ExpectedDate, Is.EqualTo(original));
+            Assert.That(season.CarePlan!.Adjustments, Is.Empty);
+        });
     }
 
     [Test]

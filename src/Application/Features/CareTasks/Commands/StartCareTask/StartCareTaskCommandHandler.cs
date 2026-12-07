@@ -74,6 +74,12 @@ internal sealed class StartCareTaskCommandHandler(
             return Result.Failure<CareTaskActionResponseDto>(startResult.Error);
         }
 
+        if (task.ExpectedCare is { } expectedCare
+            && (task.ExpectedCareOccurrenceNumber is null || task.ExpectedCareOccurrenceNumber == expectedCare.OccurrenceNumber))
+        {
+            expectedCare.MarkInProgress();
+        }
+
         var history = ChangeHistory.Create(
             entityType: "CareTask",
             entityId: task.Id,

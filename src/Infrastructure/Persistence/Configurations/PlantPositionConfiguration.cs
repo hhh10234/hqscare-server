@@ -27,11 +27,21 @@ internal sealed class PlantPositionConfiguration : IEntityTypeConfiguration<Plan
             .HasColumnType("geometry")
             .IsRequired();
 
+        builder.Property(x => x.IsDeleted)
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(x => x.DeletedAt);
+
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
 
+        builder.HasQueryFilter(x => !x.IsDeleted);
+
         builder.HasIndex(x => new { x.PlantingRowId, x.PositionCode })
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0")
+            .HasDatabaseName("IX_PlantPositions_PlantingRowId_PositionCode");
 
         builder.HasOne(x => x.PlantingRow)
             .WithMany(x => x.Positions)

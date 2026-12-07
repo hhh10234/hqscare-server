@@ -33,6 +33,10 @@ public sealed class PlantingRow : BaseEntity
 
     public LineString RowLineGeometry { get; private set; } = null!;
 
+    public bool IsDeleted { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
     public byte[] RowVersion { get; private set; } = [];
 
     public Zone? Zone { get; private set; }
@@ -141,5 +145,31 @@ public sealed class PlantingRow : BaseEntity
     {
         ArgumentNullException.ThrowIfNull(position);
         _positions.Add(position);
+    }
+
+    public static string BuildArchivedRowName(string currentRowName, Guid rowId)
+    {
+        var suffix = $"~del~{rowId:N}";
+        var maxPrefixLength = MaxRowNameLength - suffix.Length;
+        var trimmed = (currentRowName ?? string.Empty).Trim();
+        var prefix = trimmed.Length <= maxPrefixLength ? trimmed : trimmed[..maxPrefixLength].TrimEnd();
+        if (prefix.Length > 0 && char.IsHighSurrogate(prefix[^1]))
+        {
+            prefix = prefix[..^1];
+        }
+
+        return string.Concat(prefix, suffix);
+    }
+
+    public void SoftDelete(DateTimeOffset deletedAt)
+    {
+        if (IsDeleted)
+        {
+            return;
+        }
+
+        RowName = BuildArchivedRowName(RowName, Id);
+        IsDeleted = true;
+        DeletedAt = deletedAt;
     }
 }

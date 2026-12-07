@@ -22,6 +22,7 @@ using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -203,10 +204,13 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         await AssertProblemErrorAsync(personalResp, HttpStatusCode.Conflict, CareTaskErrors.InvitationNotAllowed.Code);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner2Token);
-        var cancelResp = await _client.PostAsJsonAsync(
+        using var cancelResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{cancelledTaskId}/cancel",
             new { cancellationReason = "Cancelled prior to invite", rowVersion = cancelledRowVersion });
-        Assert.That(cancelResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var diagnostics = cancelResp.StatusCode == HttpStatusCode.InternalServerError
+            ? await _factory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(cancelResp)
+            : null;
+        Assert.That(cancelResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), diagnostics);
 
         var latestCancelledRv = await GetLatestTaskRowVersionAsync(cancelledTaskId);
         var cancelledResp = await _client.PostAsJsonAsync(
@@ -1740,6 +1744,10 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
 
                 builder.ConfigureServices(services =>
                 {
+                    RequestFailureDiagnostics.Register(services, static context =>
+                        HttpMethods.IsPost(context.Request.Method)
+                        && context.Request.Path.StartsWithSegments("/api/care-tasks", out var remainder)
+                        && remainder.Value?.EndsWith("/cancel", StringComparison.Ordinal) == true);
                     services.AddSingleton<IStartupFilter>(new RemoteIpStartupFilter(IPAddress.Parse("127.0.0.1")));
                     services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
                         .Configure<TimeProvider>((options, tp) =>

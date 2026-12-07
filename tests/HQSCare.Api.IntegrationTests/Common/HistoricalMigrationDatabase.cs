@@ -254,6 +254,13 @@ internal static class HistoricalMigrationDatabase
 #endif
     }
 
+    internal static Task InsertInputProductAsync(ApplicationDbContext db, InputProduct product, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO dbo.InputProducts (Id, ProductName, Category, PurchasePackage, Brand, Manufacturer, ActiveIngredient, Status)
+            VALUES ({product.Id}, {product.ProductName}, {product.Category}, {product.PurchasePackage},
+                {product.Brand}, {product.Manufacturer}, {product.ActiveIngredient}, {product.Status.ToString()});
+            """, ct);
+
     // Pre-Expand tables require their original codes and do not have NormalizedNameKey.
     internal static Task InsertFruitAsync(ApplicationDbContext db, FruitType fruit, string code, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"""

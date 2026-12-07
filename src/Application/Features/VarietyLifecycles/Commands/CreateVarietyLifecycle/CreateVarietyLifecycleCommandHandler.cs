@@ -1,6 +1,7 @@
-using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.Varieties;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 using HQSCare.Application.Features.VarietyLifecycles.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -14,8 +15,11 @@ namespace HQSCare.Application.Features.VarietyLifecycles.Commands.CreateVarietyL
 internal sealed class CreateVarietyLifecycleCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IVarietyLifecycleRepository varietyLifecycleRepository,
+    IProtocolAdoptionRepository protocolAdoptionRepository,
     IVarietyQueries varietyQueries,
-    IInventoryItemRepository inventoryItemRepository,
+    IInputProductRepository inputProductRepository,
+    IUserRepository userRepository,
+    INotificationRepository notificationRepository,
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
@@ -26,20 +30,9 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
         CreateVarietyLifecycleCommand request,
         CancellationToken cancellationToken)
     {
-        var orchard = await memberOrchardRepository.GetByOwnerIdAsync(currentUser.Id, cancellationToken);
-        if (orchard is null)
-        {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(MemberOrchardErrors.NotFound(currentUser.Id));
-        }
-
-        if (orchard.Status == OrchardStatus.Inactive)
-        {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(MemberOrchardErrors.OrchardInactive);
-        }
-
         var varietyId = request.VarietyId!.Value;
-        var existing = await varietyLifecycleRepository.GetCurrentByOrchardAndVarietyAsync(orchard.Id, varietyId, cancellationToken);
-        if (existing is not null)
+        var existing = await varietyLifecycleRepository.ExistsByVarietyAsync(varietyId, cancellationToken);
+        if (existing)
         {
             return Result.Failure<CreateVarietyLifecycleResponseDto>(VarietyLifecycleErrors.ActiveLifecycleAlreadyExists);
         }
@@ -50,31 +43,71 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
             return Result.Failure<CreateVarietyLifecycleResponseDto>(VarietyErrors.NotFound(varietyId));
         }
 
-        var inventoryItemMap = new Dictionary<Guid, InventoryItem>();
-        var itemIds = request.Stages?
-            .SelectMany(s => s.SeasonalStages ?? [])
-            .SelectMany(ss => ss.CareActions ?? [])
-            .Where(ca => ca.DefaultInventoryItemId.HasValue)
-            .Select(ca => ca.DefaultInventoryItemId!.Value)
-            .Distinct()
-            .ToList() ?? [];
-
-        foreach (var itemId in itemIds)
+        var targetOrchardsResult = await ProtocolPublicationHelper.ResolveTargetOrchardsAsync(
+            request.ScopeType,
+            varietyId,
+            request.DesignatedOrchardIds,
+            memberOrchardRepository,
+            cancellationToken);
+        if (targetOrchardsResult.IsFailure)
         {
-            var item = await inventoryItemRepository.GetByIdAsync(itemId, cancellationToken);
-            if (item is null || item.MemberOrchardId != orchard.Id)
-            {
-                return Result.Failure<CreateVarietyLifecycleResponseDto>(InventoryItemErrors.NotFound(itemId));
-            }
-
-            inventoryItemMap[itemId] = item;
+            return Result.Failure<CreateVarietyLifecycleResponseDto>(targetOrchardsResult.Error);
         }
 
-        var lifecycleResult = VarietyLifecycle.Create(
-            orchard.Id,
-            varietyId,
-            request.EffectiveDate!.Value,
-            version: 1);
+        var inputProductResult = await ProtocolPublicationHelper.LoadAndValidateInputProductsAsync(
+            request.Stages,
+            inputProductRepository,
+            cancellationToken);
+        if (inputProductResult.IsFailure)
+        {
+            return Result.Failure<CreateVarietyLifecycleResponseDto>(inputProductResult.Error);
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var todayVn = timeProvider.GetVietnamToday();
+        var standardCode = request.PublishImmediately || string.IsNullOrWhiteSpace(request.StandardCode)
+            ? VarietyLifecycle.CurrentStandardCode
+            : request.StandardCode.Trim();
+        var standardVersion = request.PublishImmediately || string.IsNullOrWhiteSpace(request.StandardVersion)
+            ? VarietyLifecycle.CurrentStandardVersion
+            : request.StandardVersion.Trim();
+
+        Result<VarietyLifecycle> lifecycleResult;
+        if (request.PublishImmediately)
+        {
+            var approver = await userRepository.GetByIdAsync(currentUser.Id, cancellationToken);
+            var approverName = approver?.FullName ?? "Cooperative Representative";
+
+            lifecycleResult = VarietyLifecycle.CreatePublished(
+                varietyId,
+                request.ProtocolCode!,
+                request.ProtocolName!,
+                request.EffectiveDate!.Value,
+                todayVn,
+                currentUser.Id,
+                approverName,
+                request.ApproverTechnicalTitle!,
+                request.ApproverCredentialRef!,
+                nowUtc,
+                standardCode,
+                standardVersion,
+                request.TechnicalReference,
+                request.ScopeType,
+                request.ChangeSummary);
+        }
+        else
+        {
+            lifecycleResult = VarietyLifecycle.CreateDraft(
+                varietyId,
+                request.ProtocolCode!,
+                request.ProtocolName!,
+                request.EffectiveDate!.Value,
+                standardCode,
+                standardVersion,
+                request.TechnicalReference,
+                request.ScopeType,
+                request.ChangeSummary);
+        }
 
         if (lifecycleResult.IsFailure)
         {
@@ -82,86 +115,36 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
         }
 
         var lifecycle = lifecycleResult.Value;
-
-        foreach (var stageInput in request.Stages!.OrderBy(s => s.StageOrder))
+        var populateResult = ProtocolPublicationHelper.PopulateStages(
+            lifecycle,
+            request.Stages!,
+            inputProductResult.Value);
+        if (populateResult.IsFailure)
         {
-            var stageResult = lifecycle.AddLifecycleStage(
-                stageInput.StageOrder!.Value,
-                stageInput.StageName!,
-                stageInput.TechnicalGuidance);
-
-            if (stageResult.IsFailure)
-            {
-                return Result.Failure<CreateVarietyLifecycleResponseDto>(stageResult.Error);
-            }
-
-            var stageEntity = stageResult.Value;
-
-            foreach (var seasonalInput in (stageInput.SeasonalStages ?? []).OrderBy(ss => ss.StageOrder))
-            {
-                var seasonalResult = stageEntity.AddSeasonalStage(
-                    seasonalInput.StageOrder!.Value,
-                    seasonalInput.StageName!);
-
-                if (seasonalResult.IsFailure)
-                {
-                    return Result.Failure<CreateVarietyLifecycleResponseDto>(seasonalResult.Error);
-                }
-
-                var seasonalEntity = seasonalResult.Value;
-
-                foreach (var actionInput in seasonalInput.CareActions ?? [])
-                {
-                    var recurrence = Enum.Parse<CareActionRecurrence>(actionInput.Recurrence!, ignoreCase: true);
-                    InventoryItem? inventoryItem = null;
-                    if (actionInput.DefaultInventoryItemId.HasValue)
-                    {
-                        inventoryItem = inventoryItemMap[actionInput.DefaultInventoryItemId.Value];
-                    }
-
-                    var actionResult = seasonalEntity.AddCareAction(
-                        actionInput.CareType!,
-                        recurrence,
-                        actionInput.CycleIntervalDays,
-                        actionInput.Milestone,
-                        actionInput.Instructions,
-                        actionInput.DefaultInventoryItemId,
-                        actionInput.DefaultQuantity,
-                        inventoryItem);
-
-                    if (actionResult.IsFailure)
-                    {
-                        return Result.Failure<CreateVarietyLifecycleResponseDto>(actionResult.Error);
-                    }
-                }
-            }
-        }
-
-        var validateResult = lifecycle.Validate();
-        if (validateResult.IsFailure)
-        {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(validateResult.Error);
+            return Result.Failure<CreateVarietyLifecycleResponseDto>(populateResult.Error);
         }
 
         await varietyLifecycleRepository.AddAsync(lifecycle, cancellationToken);
 
-        var newValues = JsonSerializer.Serialize(new
-        {
-            version = lifecycle.Version,
-            effectiveDate = lifecycle.EffectiveDate
-        });
+        await ProtocolPublicationHelper.IssueAdoptionsAndNotificationsAsync(
+            lifecycle,
+            targetOrchardsResult.Value,
+            protocolAdoptionRepository,
+            notificationRepository,
+            nowUtc,
+            cancellationToken);
 
         var history = ChangeHistory.Create(
-            entityType: "VarietyLifecycle",
+            entityType: nameof(VarietyLifecycle),
             entityId: lifecycle.Id,
             action: "Create",
             changedFields: null,
             oldValues: null,
-            newValues: newValues,
-            reason: null,
+            newValues: ProtocolPublicationHelper.SerializeMetadataSnapshot(lifecycle),
+            reason: lifecycle.ChangeSummary,
             changedBy: currentUser.Id,
             actorType: ActorType.User,
-            changedAt: timeProvider.GetUtcNow(),
+            changedAt: nowUtc,
             clientIp: clientIpProvider.ClientIp);
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
@@ -170,9 +153,12 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
         {
             Id = lifecycle.Id,
             VarietyId = lifecycle.VarietyId,
+            ProtocolCode = lifecycle.ProtocolCode,
+            ProtocolName = lifecycle.ProtocolName,
             Version = lifecycle.Version,
             EffectiveDate = lifecycle.EffectiveDate,
-            IsCurrent = lifecycle.IsCurrent
+            IsCurrent = lifecycle.IsCurrent,
+            Status = lifecycle.Status
         });
     }
 }

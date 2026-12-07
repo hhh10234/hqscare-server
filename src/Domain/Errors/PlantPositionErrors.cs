@@ -113,4 +113,22 @@ public static class PlantPositionErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ReductionNotSupported =
         Error.Conflict("PlantPosition.ReductionNotSupported", "Reducing the number of plant positions on a row is not supported.");
+
+    [ErrorMetadata(
+        Description = "Cannot delete a plant position that has an active plant.",
+        Conditions = "Attempting to delete an individual plant position that currently holds an active plant.",
+        Distinctions = "Distinct from PlantPosition.CannotClearRowWithActivePlants which applies when clearing all positions in a planting row.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CannotDeleteWithActivePlant =
+        Error.Conflict("PlantPosition.CannotDeleteWithActivePlant", "Cannot delete a plant position that currently has an active plant.");
+
+    [ErrorMetadata(
+        Description = "Cannot clear plant positions from a row that has active plants.",
+        Conditions = "Attempting to clear all plant positions in a planting row while one or more positions still hold an active plant.",
+        Distinctions = "Distinct from PlantPosition.CannotDeleteWithActivePlant which applies to deleting a single plant position.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CannotClearRowWithActivePlants =
+        Error.Conflict("PlantPosition.CannotClearRowWithActivePlants", "Cannot clear plant positions from a planting row that has active plants.");
 }

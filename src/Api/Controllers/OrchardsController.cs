@@ -2,12 +2,18 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareSchedule.DTOs;
 using HQSCare.Application.Features.CareSchedule.Queries.GetCareSchedule;
 using HQSCare.Application.Features.Orchards.Commands.ConfigureOrchardBoundary;
+using HQSCare.Application.Features.Orchards.Commands.CreateOrchardLayoutVersion;
 using HQSCare.Application.Features.Orchards.Commands.CreateZone;
+using HQSCare.Application.Features.Orchards.Commands.DeleteOrchardLayoutVersion;
 using HQSCare.Application.Features.Orchards.Commands.DeleteZone;
+using HQSCare.Application.Features.Orchards.Commands.RelocateOrchard;
+using HQSCare.Application.Features.Orchards.Commands.UpdateOrchardLayoutVersion;
 using HQSCare.Application.Features.Orchards.Commands.UpdateZone;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Application.Features.Orchards.Queries.GetAllZones;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardBoundary;
+using HQSCare.Application.Features.Orchards.Queries.GetOrchardLayoutVersionById;
+using HQSCare.Application.Features.Orchards.Queries.GetOrchardLayoutVersions;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary;
 using HQSCare.Application.Features.Orchards.Queries.GetZoneById;
 using HQSCare.Application.Features.Orchards.Queries.GetZoneNameOptions;
@@ -232,6 +238,120 @@ public sealed class OrchardsController : ApiControllerBase
             PageSize: pageSize);
 
         var result = await Sender.Send(query, ct);
+        return HandleResult(result);
+    }
+
+    [HttpPost("{orchardId:guid}/relocate", Name = "Orchards_RelocateOrchard")]
+    [ProducesResponseType(typeof(RelocateOrchardResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RelocateOrchardAsync(
+        [FromRoute] Guid orchardId,
+        [FromBody] RelocateOrchardRequest request,
+        CancellationToken ct)
+    {
+        var command = new RelocateOrchardCommand(orchardId, request.TargetCenter, request.BoundaryRowVersion);
+        var result = await Sender.Send(command, ct);
+        return HandleResult(result);
+    }
+
+    [HttpPost("{orchardId:guid}/versions", Name = "Orchards_CreateLayoutVersion")]
+    [ProducesResponseType(typeof(OrchardLayoutVersionSummaryDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateLayoutVersionAsync(
+        [FromRoute] Guid orchardId,
+        [FromBody] CreateOrchardLayoutVersionRequest request,
+        CancellationToken ct)
+    {
+        var command = new CreateOrchardLayoutVersionCommand(
+            orchardId,
+            request.VersionName,
+            request.Notes,
+            request.CropSeasonId);
+        var result = await Sender.Send(command, ct);
+        var location = result.IsSuccess ? $"/api/orchards/{orchardId}/versions/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpGet("{orchardId:guid}/versions", Name = "Orchards_GetLayoutVersions")]
+    [ProducesResponseType(typeof(PaginatedList<OrchardLayoutVersionSummaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetLayoutVersionsAsync(
+        [FromRoute] Guid orchardId,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] Guid? cropSeasonId = null,
+        [FromQuery] string? sourceType = null,
+        CancellationToken ct = default)
+    {
+        var query = new GetOrchardLayoutVersionsQuery(orchardId, pageNumber, pageSize, cropSeasonId, sourceType);
+        var result = await Sender.Send(query, ct);
+        return HandleResult(result);
+    }
+
+    [HttpGet("{orchardId:guid}/versions/{versionId:guid}", Name = "Orchards_GetLayoutVersionById")]
+    [ProducesResponseType(typeof(OrchardLayoutVersionDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> GetLayoutVersionByIdAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid versionId,
+        CancellationToken ct)
+    {
+        var query = new GetOrchardLayoutVersionByIdQuery(orchardId, versionId);
+        var result = await Sender.Send(query, ct);
+        return HandleResult(result);
+    }
+
+    [HttpPatch("{orchardId:guid}/versions/{versionId:guid}", Name = "Orchards_UpdateLayoutVersion")]
+    [ProducesResponseType(typeof(OrchardLayoutVersionSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateLayoutVersionAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid versionId,
+        [FromBody] UpdateOrchardLayoutVersionRequest request,
+        CancellationToken ct)
+    {
+        var command = new UpdateOrchardLayoutVersionCommand(
+            orchardId,
+            versionId,
+            request.VersionName,
+            request.Notes);
+        var result = await Sender.Send(command, ct);
+        return HandleResult(result);
+    }
+
+    [HttpDelete("{orchardId:guid}/versions/{versionId:guid}", Name = "Orchards_DeleteLayoutVersion")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteLayoutVersionAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid versionId,
+        CancellationToken ct)
+    {
+        var command = new DeleteOrchardLayoutVersionCommand(orchardId, versionId);
+        var result = await Sender.Send(command, ct);
         return HandleResult(result);
     }
 }

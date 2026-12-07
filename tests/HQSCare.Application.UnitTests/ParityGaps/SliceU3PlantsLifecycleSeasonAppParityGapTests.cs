@@ -26,6 +26,7 @@ using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecycle
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Application.UnitTests.Features.VarietyLifecycles;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -78,15 +79,6 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     private static VarietyDto ActiveVariety(Guid varietyId, string name = "Mango Variety") =>
         new(varietyId, Guid.NewGuid(), "Fruit", name, "Description", MasterDataStatus.Active, _validRowVersionBytes);
 
-    private static InventoryItem CreateInventoryItemWithUnit(Guid orchardId, Guid itemId, string itemName, string unitCode, string unitName)
-    {
-        var unit = Unit.Create(unitCode, unitName);
-        var item = InventoryItem.CreateConsumableMaterial(orchardId, itemName, unit.Id).Value;
-        SetId(item, itemId);
-        typeof(InventoryItem).GetProperty(nameof(InventoryItem.StockUnit))!.SetValue(item, unit);
-        return item;
-    }
-
     private static Zone CreateZoneForOrchard(MemberOrchard orchard, string name)
     {
         var zone = Zone.Create(orchard.Id, name, _geometryFactory.CreatePolygon(_zoneCoordinates));
@@ -122,7 +114,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
                             CycleIntervalDays = 7,
                             Milestone = null,
                             Instructions = "Water deeply",
-                            DefaultInventoryItemId = inventoryItemId ?? Guid.NewGuid(),
+                            DefaultInputProductId = inventoryItemId ?? Guid.NewGuid(),
                             DefaultQuantity = 2.5000m
                         },
                         new CreateCareActionInput
@@ -132,7 +124,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
                             CycleIntervalDays = null,
                             Milestone = "Day 14",
                             Instructions = "Trim lower shoots",
-                            DefaultInventoryItemId = null,
+                            DefaultInputProductId = null,
                             DefaultQuantity = null
                         }
                     ]
@@ -155,7 +147,11 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         new(
             varietyId ?? Guid.NewGuid(),
             effectiveDate ?? new DateOnly(2026, 1, 1),
-            stages ?? BuildTwoStageMangoStages());
+            stages ?? BuildTwoStageMangoStages(),
+            ProtocolCode: "VG-MANGO-001",
+            ProtocolName: "Mango VietGAP Protocol",
+            ApproverTechnicalTitle: "Chief Agronomist",
+            ApproverCredentialRef: "VG-CERT-001");
 
     private static UpdateVarietyLifecycleCommand BuildTwoStageUpdateCommand(
         Guid? id = null,
@@ -168,7 +164,11 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             effectiveDate ?? new DateOnly(2026, 6, 1),
             rowVersion,
             reason,
-            stages ?? BuildTwoStageMangoStages());
+            stages ?? BuildTwoStageMangoStages(),
+            ProtocolName: "Mango VietGAP Protocol v2",
+            ApproverTechnicalTitle: "Chief Agronomist",
+            ApproverCredentialRef: "VG-CERT-002",
+            ChangeSummary: "Annual revision summary");
 
     private static List<CreateLifecycleStageInput> MutateCareActionZero(Func<CreateCareActionInput, CreateCareActionInput> mutate)
     {
@@ -688,32 +688,34 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     [Test]
     public async Task CreateVarietyLifecycleHandler_OutOfOrderTwoStageTree_SortsStagesPreservesValuesAndAudits()
     {
-        var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("Orchard A", "123 Farm Rd", ownerId: ownerA);
+        var repId = Guid.NewGuid();
+        var orchardA = MemberOrchard.Create("Orchard A", "123 Farm Rd", ownerId: Guid.NewGuid());
         var varietyId = Guid.NewGuid();
-        var itemId = Guid.NewGuid();
-        var inventoryItem = CreateInventoryItemWithUnit(orchardA.Id, itemId, "Organic Fertilizer", "KG", "Kilogram");
+        var inputProduct = InputProduct.Create("Organic Fertilizer", "Fertilizer", "Bag 25kg");
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchardA);
         var lifecycleRepo = new FakeVarietyLifecycleRepository();
         var varietyQueries = new FakeVarietyQueries();
         varietyQueries.Varieties[varietyId] = ActiveVariety(varietyId);
-        var inventoryRepo = new FakeInventoryItemRepository();
-        inventoryRepo.Items.Add(inventoryItem);
+        var inputProductRepo = new FakeInputProductRepository();
+        inputProductRepo.Products.Add(inputProduct);
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new CreateVarietyLifecycleCommandHandler(
             orchardRepo,
             lifecycleRepo,
+            new FakeProtocolAdoptionRepository(),
             varietyQueries,
-            inventoryRepo,
+            inputProductRepo,
+            new FakeLifecycleUserRepository(),
+            new FakeLifecycleNotificationRepository(),
             historyRepo,
-            new FakeCurrentUser(ownerA),
+            new FakeCurrentUser(repId, roles: [Roles.CooperativeRepresentative]),
             new FakeClientIpProvider("192.0.2.20"),
             new FakeTimeProvider(_vlcUtcNow));
 
-        var command = BuildTwoStageCreateCommand(varietyId, new DateOnly(2026, 1, 1), BuildTwoStageMangoStages(itemId));
+        var command = BuildTwoStageCreateCommand(varietyId, new DateOnly(2026, 1, 1), BuildTwoStageMangoStages(inputProduct.Id));
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -737,7 +739,6 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(result.Value.IsCurrent, Is.True);
             Assert.That(result.Value.EffectiveDate, Is.EqualTo(new DateOnly(2026, 1, 1)));
 
-            Assert.That(saved.MemberOrchardId, Is.EqualTo(orchardA.Id).And.Not.EqualTo(ownerA));
             Assert.That(stages, Has.Count.EqualTo(2));
             Assert.That(stage10.StageOrder, Is.EqualTo(10));
             Assert.That(stage10.StageName, Is.EqualTo("Young tree"));
@@ -758,19 +759,19 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(actions[0].CareType, Is.EqualTo("Watering"));
             Assert.That(actions[0].Recurrence, Is.EqualTo(CareActionRecurrence.Recurring));
             Assert.That(actions[0].CycleIntervalDays, Is.EqualTo(7));
-            Assert.That(actions[0].DefaultInventoryItemId, Is.EqualTo(itemId));
+            Assert.That(actions[0].DefaultInputProductId, Is.EqualTo(inputProduct.Id));
             Assert.That(actions[0].DefaultQuantity, Is.EqualTo(2.5000m));
 
             Assert.That(actions[1].CareType, Is.EqualTo("Pruning"));
             Assert.That(actions[1].Recurrence, Is.EqualTo(CareActionRecurrence.OneTime));
             Assert.That(actions[1].Milestone, Is.EqualTo("Day 14"));
-            Assert.That(actions[1].DefaultInventoryItemId, Is.Null);
+            Assert.That(actions[1].DefaultInputProductId, Is.Null);
             Assert.That(actions[1].DefaultQuantity, Is.Null);
 
             Assert.That(history.EntityType, Is.EqualTo("VarietyLifecycle"));
             Assert.That(history.EntityId, Is.EqualTo(saved.Id));
             Assert.That(history.Action, Is.EqualTo("Create"));
-            Assert.That(history.ChangedBy, Is.EqualTo(ownerA));
+            Assert.That(history.ChangedBy, Is.EqualTo(repId));
             Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
             Assert.That(history.ChangedAt, Is.EqualTo(_vlcUtcNow));
             Assert.That(newDoc.RootElement.GetProperty("version").GetInt32(), Is.EqualTo(1));
@@ -799,8 +800,9 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new CreateVarietyLifecycleCommandHandler(
-            orchardRepo, lifecycleRepo, varietyQueries, inventoryRepo, historyRepo,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepo, lifecycleRepo, new FakeProtocolAdoptionRepository(), varietyQueries,
+            new FakeInputProductRepository(), new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo,
+            new FakeCurrentUser(ownerA, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
 
         var command = BuildTwoStageCreateCommand(
             varietyId,
@@ -846,11 +848,12 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var lifecycleRepo1 = new FakeVarietyLifecycleRepository();
         var historyRepo1 = new FakeChangeHistoryRepository();
         var handler1 = new CreateVarietyLifecycleCommandHandler(
-            orchardRepo1, lifecycleRepo1, new FakeVarietyQueries(), new FakeInventoryItemRepository(), historyRepo1,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepo1, lifecycleRepo1, new FakeProtocolAdoptionRepository(), new FakeVarietyQueries(),
+            new FakeInputProductRepository(), new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo1,
+            new FakeCurrentUser(ownerA, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
         var result1 = await handler1.Handle(BuildTwoStageCreateCommand(varietyId), CancellationToken.None);
 
-        // (2) Missing inventory item
+        // (2) Missing input product
         var orchardRepo2 = new FakeMemberOrchardRepository();
         orchardRepo2.Orchards.Add(orchardA);
         var lifecycleRepo2 = new FakeVarietyLifecycleRepository();
@@ -858,25 +861,28 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         varietyQueries2.Varieties[varietyId] = ActiveVariety(varietyId);
         var historyRepo2 = new FakeChangeHistoryRepository();
         var handler2 = new CreateVarietyLifecycleCommandHandler(
-            orchardRepo2, lifecycleRepo2, varietyQueries2, new FakeInventoryItemRepository(), historyRepo2,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepo2, lifecycleRepo2, new FakeProtocolAdoptionRepository(), varietyQueries2,
+            new FakeInputProductRepository(), new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo2,
+            new FakeCurrentUser(ownerA, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
         var result2 = await handler2.Handle(
             BuildTwoStageCreateCommand(varietyId, stages: BuildTwoStageMangoStages(missingItemId)), CancellationToken.None);
 
-        // (3) Foreign inventory item
+        // (3) Prohibited input product
         var orchardRepo3 = new FakeMemberOrchardRepository();
         orchardRepo3.Orchards.Add(orchardA);
         var lifecycleRepo3 = new FakeVarietyLifecycleRepository();
         var varietyQueries3 = new FakeVarietyQueries();
         varietyQueries3.Varieties[varietyId] = ActiveVariety(varietyId);
-        var inventoryRepo3 = new FakeInventoryItemRepository();
-        var foreignItem = InventoryItem.CreateConsumableMaterial(orchardBId, "Foreign Fertilizer", Guid.NewGuid()).Value;
-        SetId(foreignItem, foreignItemId);
-        inventoryRepo3.Items.Add(foreignItem);
+        var inputRepo3 = new FakeInputProductRepository();
+        var bannedProduct = InputProduct.Create(
+            "Prohibited Pesticide", "Pesticide", "Bottle 1L", vietGapPermittedStatus: VietGapPermittedStatus.Prohibited);
+        SetId(bannedProduct, foreignItemId);
+        inputRepo3.Products.Add(bannedProduct);
         var historyRepo3 = new FakeChangeHistoryRepository();
         var handler3 = new CreateVarietyLifecycleCommandHandler(
-            orchardRepo3, lifecycleRepo3, varietyQueries3, inventoryRepo3, historyRepo3,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepo3, lifecycleRepo3, new FakeProtocolAdoptionRepository(), varietyQueries3,
+            inputRepo3, new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo3,
+            new FakeCurrentUser(ownerA, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
         var result3 = await handler3.Handle(
             BuildTwoStageCreateCommand(varietyId, stages: BuildTwoStageMangoStages(foreignItemId)), CancellationToken.None);
 
@@ -890,13 +896,12 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
 
             Assert.That(result2.IsFailure, Is.True);
             Assert.That(result2.Error.Type, Is.EqualTo(ErrorType.NotFound));
-            Assert.That(result2.Error.Code, Is.EqualTo(InventoryItemErrors.NotFoundCode));
+            Assert.That(result2.Error.Code, Is.EqualTo(InputProductErrors.NotFoundCode));
             Assert.That(lifecycleRepo2.Lifecycles, Is.Empty);
             Assert.That(historyRepo2.Entries, Is.Empty);
 
             Assert.That(result3.IsFailure, Is.True);
-            Assert.That(result3.Error.Type, Is.EqualTo(ErrorType.NotFound));
-            Assert.That(result3.Error.Code, Is.EqualTo(InventoryItemErrors.NotFoundCode));
+            Assert.That(result3.Error.Code, Is.EqualTo(VarietyLifecycleErrors.ProhibitedInputProductCode));
             Assert.That(lifecycleRepo3.Lifecycles, Is.Empty);
             Assert.That(historyRepo3.Entries, Is.Empty);
         });
@@ -906,13 +911,23 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     [Test]
     public async Task UpdateVarietyLifecycleHandler_ValidUpdate_ReplacesTreeGeneratesNewChildIdsPopulatesMetadataAndAudits()
     {
-        var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var repId = Guid.NewGuid();
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: Guid.NewGuid());
         var varietyId = Guid.NewGuid();
-        var itemId = Guid.NewGuid();
-        var inventoryItem = CreateInventoryItemWithUnit(orchardA.Id, itemId, "Organic Fertilizer", "KG", "Kilogram");
+        var product = InputProduct.Create("Organic Fertilizer", "Fertilizer", "Bag 25kg");
 
-        var v1 = VarietyLifecycle.Create(orchardA.Id, varietyId, new DateOnly(2026, 1, 1), version: 1).Value;
+        var v1 = VarietyLifecycle.CreatePublished(
+            varietyId,
+            "VG-MANGO-004",
+            "Mango Protocol",
+            new DateOnly(2026, 1, 1),
+            new DateOnly(2026, 1, 1),
+            repId,
+            "Coop Rep",
+            "Chief Agronomist",
+            "VG-CERT-004",
+            _vlcUtcNow,
+            version: 1).Value;
         var v1Stage = v1.AddLifecycleStage(10, "Old stage").Value;
         var v1Seasonal = v1Stage.AddSeasonalStage(10, "Old seasonal").Value;
         var v1Action = v1Seasonal.AddCareAction("Old watering", CareActionRecurrence.Recurring, 7, null).Value;
@@ -928,13 +943,14 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         lifecycleRepo.Lifecycles.Add(v1);
         var varietyQueries = new FakeVarietyQueries();
         varietyQueries.Varieties[varietyId] = ActiveVariety(varietyId);
-        var inventoryRepo = new FakeInventoryItemRepository();
-        inventoryRepo.Items.Add(inventoryItem);
+        var inputProductRepo = new FakeInputProductRepository();
+        inputProductRepo.Products.Add(product);
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new UpdateVarietyLifecycleCommandHandler(
-            orchardRepo, lifecycleRepo, varietyQueries, inventoryRepo, historyRepo,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("192.0.2.30"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepo, lifecycleRepo, new FakeProtocolAdoptionRepository(), varietyQueries,
+            inputProductRepo, new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo,
+            new FakeCurrentUser(repId, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("192.0.2.30"), new FakeTimeProvider(_vlcUtcNow));
 
         List<CreateLifecycleStageInput> replacementStages =
         [
@@ -956,7 +972,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
                                 CareType = "Fertilizing",
                                 Recurrence = "Recurring",
                                 CycleIntervalDays = 14,
-                                DefaultInventoryItemId = itemId,
+                                DefaultInputProductId = product.Id,
                                 DefaultQuantity = 3.7500m
                             }
                         ]
@@ -966,7 +982,15 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         ];
 
         var command = new UpdateVarietyLifecycleCommand(
-            v1.Id, new DateOnly(2026, 6, 1), _validRowVersion, "  Improve productive care  ", replacementStages);
+            v1.Id,
+            new DateOnly(2026, 6, 1),
+            _validRowVersion,
+            "  Improve productive care  ",
+            replacementStages,
+            ProtocolName: "Mango Protocol v2",
+            ApproverTechnicalTitle: "Chief Agronomist",
+            ApproverCredentialRef: "VG-CERT-004B",
+            ChangeSummary: "Updated stage care");
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -996,9 +1020,8 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(newSeasonal.StageName, Is.EqualTo("Improved vegetative"));
             Assert.That(newAction.Id, Is.Not.EqualTo(oldActionId).And.Not.EqualTo(Guid.Empty));
             Assert.That(newAction.CareType, Is.EqualTo("Fertilizing"));
-            Assert.That(newAction.DefaultItemName, Is.EqualTo("Organic Fertilizer"));
-            Assert.That(newAction.UnitCode, Is.EqualTo("KG"));
-            Assert.That(newAction.UnitName, Is.EqualTo("Kilogram"));
+            Assert.That(newAction.DefaultInputProductId, Is.EqualTo(product.Id));
+            Assert.That(newAction.DefaultInputProductName, Is.EqualTo("Organic Fertilizer"));
             Assert.That(newAction.DefaultQuantity, Is.EqualTo(3.7500m));
 
             Assert.That(v1.IsCurrent, Is.False);
@@ -1012,7 +1035,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(history.EntityId, Is.EqualTo(v2.Id));
             Assert.That(history.Action, Is.EqualTo("Update"));
             Assert.That(history.Reason, Is.EqualTo("Improve productive care"));
-            Assert.That(history.ChangedBy, Is.EqualTo(ownerA));
+            Assert.That(history.ChangedBy, Is.EqualTo(repId));
             Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
             Assert.That(history.ChangedAt, Is.EqualTo(_vlcUtcNow));
             Assert.That(oldDoc.RootElement.GetProperty("version").GetInt32(), Is.EqualTo(1));
@@ -1024,36 +1047,37 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
 
     // UT-VLC-005
     [Test]
-    public async Task UpdateVarietyLifecycleHandler_MissingOrForeignLifecycle_ReturnsNotFoundWithoutWrites()
+    public async Task UpdateVarietyLifecycleHandler_MissingOrSupersededLifecycle_FailsWithoutWrites()
     {
-        var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
-        var orchardBId = Guid.NewGuid();
+        var repId = Guid.NewGuid();
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: Guid.NewGuid());
         var varietyId = Guid.NewGuid();
 
         var ownLifecycle = VarietyLifecycle.Create(orchardA.Id, varietyId, new DateOnly(2026, 1, 1)).Value;
         SetRowVersion(ownLifecycle, _validRowVersionBytes);
-        var foreignLifecycle = VarietyLifecycle.Create(orchardBId, varietyId, new DateOnly(2026, 1, 1)).Value;
-        SetRowVersion(foreignLifecycle, _validRowVersionBytes);
+        var supersededLifecycle = VarietyLifecycle.Create(Guid.NewGuid(), varietyId, new DateOnly(2026, 1, 1)).Value;
+        supersededLifecycle.Supersede();
+        SetRowVersion(supersededLifecycle, _validRowVersionBytes);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchardA);
         var lifecycleRepo = new FakeVarietyLifecycleRepository();
         lifecycleRepo.Lifecycles.Add(ownLifecycle);
-        lifecycleRepo.Lifecycles.Add(foreignLifecycle);
+        lifecycleRepo.Lifecycles.Add(supersededLifecycle);
         var varietyQueries = new FakeVarietyQueries();
         varietyQueries.Varieties[varietyId] = ActiveVariety(varietyId);
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new UpdateVarietyLifecycleCommandHandler(
-            orchardRepo, lifecycleRepo, varietyQueries, new FakeInventoryItemRepository(), historyRepo,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepo, lifecycleRepo, new FakeProtocolAdoptionRepository(), varietyQueries,
+            new FakeInputProductRepository(), new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo,
+            new FakeCurrentUser(repId, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
 
         var missingId = Guid.NewGuid();
         var missingResult = await handler.Handle(
             BuildTwoStageUpdateCommand(missingId, rowVersion: _staleRowVersion), CancellationToken.None);
-        var foreignResult = await handler.Handle(
-            BuildTwoStageUpdateCommand(foreignLifecycle.Id, rowVersion: _staleRowVersion), CancellationToken.None);
+        var historicalResult = await handler.Handle(
+            BuildTwoStageUpdateCommand(supersededLifecycle.Id, rowVersion: _staleRowVersion), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -1061,9 +1085,9 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(missingResult.Error.Type, Is.EqualTo(ErrorType.NotFound));
             Assert.That(missingResult.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
 
-            Assert.That(foreignResult.IsFailure, Is.True);
-            Assert.That(foreignResult.Error.Type, Is.EqualTo(ErrorType.NotFound));
-            Assert.That(foreignResult.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
+            Assert.That(historicalResult.IsFailure, Is.True);
+            Assert.That(historicalResult.Error.Type, Is.EqualTo(ErrorType.Conflict));
+            Assert.That(historicalResult.Error.Code, Is.EqualTo(VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode));
 
             Assert.That(lifecycleRepo.Lifecycles, Has.Count.EqualTo(2));
             Assert.That(ownLifecycle.IsCurrent, Is.True);
@@ -1076,13 +1100,17 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     [Test]
     public async Task UpdateVarietyLifecycleHandler_TargetIsHistoricalWhileV2IsCurrent_ReturnsConflictWithoutWrites()
     {
-        var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var repId = Guid.NewGuid();
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: Guid.NewGuid());
         var varietyId = Guid.NewGuid();
 
-        var v1 = VarietyLifecycle.Create(orchardA.Id, varietyId, new DateOnly(2026, 1, 1), version: 1).Value;
+        var v1 = VarietyLifecycle.CreatePublished(
+            varietyId, "VG-006", "Protocol", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
+            repId, "Coop Rep", "Agronomist", "CERT-1", _vlcUtcNow).Value;
         SetRowVersion(v1, _validRowVersionBytes);
-        var v2 = v1.CreateNextVersion(new DateOnly(2026, 3, 1)).Value;
+        var v2 = v1.CreateNextPublishedVersion(
+            "Protocol v2", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 1),
+            repId, "Coop Rep", "Agronomist", "CERT-2", _vlcUtcNow, "Update").Value;
         SetRowVersion(v2, _v2RowVersionBytes);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -1095,8 +1123,9 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new UpdateVarietyLifecycleCommandHandler(
-            orchardRepo, lifecycleRepo, varietyQueries, new FakeInventoryItemRepository(), historyRepo,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepo, lifecycleRepo, new FakeProtocolAdoptionRepository(), varietyQueries,
+            new FakeInputProductRepository(), new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo,
+            new FakeCurrentUser(repId, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
 
         var result = await handler.Handle(
             BuildTwoStageUpdateCommand(v1.Id, rowVersion: _validRowVersion), CancellationToken.None);
@@ -1133,8 +1162,9 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new UpdateVarietyLifecycleCommandHandler(
-            orchardRepo, lifecycleRepo, varietyQueries, new FakeInventoryItemRepository(), historyRepo,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepo, lifecycleRepo, new FakeProtocolAdoptionRepository(), varietyQueries,
+            new FakeInputProductRepository(), new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo,
+            new FakeCurrentUser(ownerA, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
 
         var result = await handler.Handle(
             BuildTwoStageUpdateCommand(v1.Id, rowVersion: Convert.ToBase64String(_staleRowVersionBytes)),
@@ -1156,10 +1186,10 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
     [Test]
     public async Task UpdateVarietyLifecycleHandler_EffectiveDateBoundaries_RejectsEarlierAndAcceptsEqual()
     {
-        var ownerA = Guid.NewGuid();
-        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: ownerA);
+        var repId = Guid.NewGuid();
+        var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: Guid.NewGuid());
         var varietyId = Guid.NewGuid();
-        var itemId = Guid.NewGuid();
+        var inputProduct = InputProduct.Create("Organic Fertilizer", "Fertilizer", "Bag 25kg");
         var currentDate = new DateOnly(2026, 1, 1);
 
         // (a) Earlier date 2025-12-31
@@ -1171,16 +1201,17 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         lifecycleRepoA.Lifecycles.Add(v1Early);
         var varietyQueriesA = new FakeVarietyQueries();
         varietyQueriesA.Varieties[varietyId] = ActiveVariety(varietyId);
-        var inventoryRepoA = new FakeInventoryItemRepository();
-        inventoryRepoA.Items.Add(CreateInventoryItemWithUnit(orchardA.Id, itemId, "Organic Fertilizer", "KG", "Kilogram"));
+        var inputRepoA = new FakeInputProductRepository();
+        inputRepoA.Products.Add(inputProduct);
         var historyRepoA = new FakeChangeHistoryRepository();
 
         var handlerA = new UpdateVarietyLifecycleCommandHandler(
-            orchardRepoA, lifecycleRepoA, varietyQueriesA, inventoryRepoA, historyRepoA,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepoA, lifecycleRepoA, new FakeProtocolAdoptionRepository(), varietyQueriesA,
+            inputRepoA, new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepoA,
+            new FakeCurrentUser(repId, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
 
         var earlierResult = await handlerA.Handle(
-            BuildTwoStageUpdateCommand(v1Early.Id, new DateOnly(2025, 12, 31), stages: BuildTwoStageMangoStages(itemId)),
+            BuildTwoStageUpdateCommand(v1Early.Id, new DateOnly(2025, 12, 31), stages: BuildTwoStageMangoStages(inputProduct.Id)),
             CancellationToken.None);
 
         // (b) Equal date 2026-01-01
@@ -1192,16 +1223,17 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         lifecycleRepoB.Lifecycles.Add(v1Equal);
         var varietyQueriesB = new FakeVarietyQueries();
         varietyQueriesB.Varieties[varietyId] = ActiveVariety(varietyId);
-        var inventoryRepoB = new FakeInventoryItemRepository();
-        inventoryRepoB.Items.Add(CreateInventoryItemWithUnit(orchardA.Id, itemId, "Organic Fertilizer", "KG", "Kilogram"));
+        var inputRepoB = new FakeInputProductRepository();
+        inputRepoB.Products.Add(inputProduct);
         var historyRepoB = new FakeChangeHistoryRepository();
 
         var handlerB = new UpdateVarietyLifecycleCommandHandler(
-            orchardRepoB, lifecycleRepoB, varietyQueriesB, inventoryRepoB, historyRepoB,
-            new FakeCurrentUser(ownerA), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+            orchardRepoB, lifecycleRepoB, new FakeProtocolAdoptionRepository(), varietyQueriesB,
+            inputRepoB, new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepoB,
+            new FakeCurrentUser(repId, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
 
         var equalResult = await handlerB.Handle(
-            BuildTwoStageUpdateCommand(v1Equal.Id, currentDate, stages: BuildTwoStageMangoStages(itemId)),
+            BuildTwoStageUpdateCommand(v1Equal.Id, currentDate, stages: BuildTwoStageMangoStages(inputProduct.Id)),
             CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -1465,7 +1497,6 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var detailDto = new VarietyLifecycleDetailDto(() => _validRowVersion)
         {
             Id = lifecycleId,
-            MemberOrchardId = Guid.NewGuid(),
             VarietyId = varietyId,
             VarietyName = "Mango",
             FruitTypeName = "Fruit",
@@ -1584,22 +1615,23 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         // Reason validation + handler normalization on Update
         var updateValidator = new UpdateVarietyLifecycleCommandValidator();
         var exact500 = new string('R', 500);
-        (string? Input, string? ExpectedAudit)[] reasonCases =
+        (string? Reason, string? ChangeSummary, string? ExpectedAudit)[] reasonCases =
         [
-            (null, null),
-            ("   ", null),
-            ("  Improve care  ", "Improve care"),
-            (exact500, exact500)
+            (null, null, null),
+            ("   ", "   ", null),
+            (null, "  Annual revision summary  ", "Annual revision summary"),
+            ("  Improve care  ", "Annual revision summary", "Improve care"),
+            (exact500, null, exact500)
         ];
 
-        var itemId = Guid.NewGuid();
-        foreach (var (inputReason, expectedAuditReason) in reasonCases)
+        var inputProduct = InputProduct.Create("Organic Fertilizer", "Fertilizer", "Bag 25kg");
+        foreach (var (inputReason, changeSummary, expectedAuditReason) in reasonCases)
         {
-            updateValidator.TestValidate(BuildTwoStageUpdateCommand(reason: inputReason, stages: BuildTwoStageMangoStages(itemId)))
-                .ShouldNotHaveAnyValidationErrors();
-
             var orchard = MemberOrchard.Create("Orchard R", "Addr", ownerId: ownerId);
-            var v1 = VarietyLifecycle.Create(orchard.Id, varietyId, new DateOnly(2026, 1, 1)).Value;
+            var v1 = VarietyLifecycle.CreatePublished(
+                varietyId, "VG-MANGO", "Mango VietGAP Protocol", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
+                ownerId, "Cooperative Representative", "Chief Agronomist", "VG-CERT-001", _vlcUtcNow,
+                changeSummary: "Updated protocol revision").Value;
             SetRowVersion(v1, _validRowVersionBytes);
             var orchardRepo = new FakeMemberOrchardRepository();
             orchardRepo.Orchards.Add(orchard);
@@ -1607,23 +1639,25 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             lifecycleRepo.Lifecycles.Add(v1);
             var varietyQueries = new FakeVarietyQueries();
             varietyQueries.Varieties[varietyId] = ActiveVariety(varietyId);
-            var inventoryRepo = new FakeInventoryItemRepository();
-            inventoryRepo.Items.Add(CreateInventoryItemWithUnit(orchard.Id, itemId, "Organic Fertilizer", "KG", "Kilogram"));
+            var inputProductRepo = new FakeInputProductRepository();
+            inputProductRepo.Products.Add(inputProduct);
             var historyRepo = new FakeChangeHistoryRepository();
 
             var updateHandler = new UpdateVarietyLifecycleCommandHandler(
-                orchardRepo, lifecycleRepo, varietyQueries, inventoryRepo, historyRepo,
-                new FakeCurrentUser(ownerId), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
+                orchardRepo, lifecycleRepo, new FakeProtocolAdoptionRepository(), varietyQueries,
+                inputProductRepo, new FakeLifecycleUserRepository(), new FakeLifecycleNotificationRepository(), historyRepo,
+                new FakeCurrentUser(ownerId, roles: [Roles.CooperativeRepresentative]), new FakeClientIpProvider("127.0.0.1"), new FakeTimeProvider(_vlcUtcNow));
 
-            var updateResult = await updateHandler.Handle(
-                BuildTwoStageUpdateCommand(v1.Id, reason: inputReason, stages: BuildTwoStageMangoStages(itemId)),
-                CancellationToken.None);
+            var command = BuildTwoStageUpdateCommand(v1.Id, reason: inputReason, stages: BuildTwoStageMangoStages(inputProduct.Id))
+                with { ChangeSummary = changeSummary };
+            updateValidator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
+            var updateResult = await updateHandler.Handle(command, CancellationToken.None);
 
             Assert.That(updateResult.IsSuccess, Is.True);
             Assert.That(historyRepo.Entries.Single().Reason, Is.EqualTo(expectedAuditReason));
         }
 
-        updateValidator.TestValidate(BuildTwoStageUpdateCommand(reason: new string('R', 501), stages: BuildTwoStageMangoStages(itemId)))
+        updateValidator.TestValidate(BuildTwoStageUpdateCommand(reason: new string('R', 501), stages: BuildTwoStageMangoStages(inputProduct.Id)))
             .ShouldHaveValidationErrorFor(x => x.Reason)
             .WithErrorCode(VarietyLifecycleValidationCodes.ReasonTooLong);
     }
@@ -1985,14 +2019,14 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
 
     // UT-VLC-024
     [Test]
-    public void UpdateVarietyLifecycleValidator_DefaultInventoryItemIdEmptyGuid_ReturnsInvalid()
+    public void UpdateVarietyLifecycleValidator_DefaultInputProductIdEmptyGuid_ReturnsInvalid()
     {
         var validator = new UpdateVarietyLifecycleCommandValidator();
-        var stages = MutateCareActionZero(a => a with { DefaultInventoryItemId = Guid.Empty });
+        var stages = MutateCareActionZero(a => a with { DefaultInputProductId = Guid.Empty });
 
         validator.TestValidate(BuildTwoStageUpdateCommand(stages: stages))
-            .ShouldHaveValidationErrorFor("Stages[0].SeasonalStages[1].CareActions[0].DefaultInventoryItemId")
-            .WithErrorCode(VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid);
+            .ShouldHaveValidationErrorFor("Stages[0].SeasonalStages[1].CareActions[0].DefaultInputProductId")
+            .WithErrorCode(VarietyLifecycleValidationCodes.DefaultInputProductIdInvalid);
     }
 
     // UT-VLC-025
@@ -2130,8 +2164,16 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var zoneB = CreateZoneForOrchard(orchardB, "Zone B");
 
         var (baselineA, lStageA, sStageA, _, _, _) = BuildCropSeasonBaseline(orchardA.Id, varietyId);
-        var (baselineOtherOwned, lStageOther, sStageOther, _, _, _) = BuildCropSeasonBaseline(otherOwnedOrchard.Id, varietyId);
-        var (baselineB, lStageB, sStageB, _, _, _) = BuildCropSeasonBaseline(orchardB.Id, varietyId);
+        var effectiveDate = new DateOnly(2026, 1, 1);
+        var draft = VarietyLifecycle.CreateDraft(varietyId, "VG-MANGO-DRAFT", "Draft Mango Protocol", effectiveDate).Value;
+        var draftStage = draft.AddLifecycleStage(10, "Productive tree").Value;
+        var draftSeasonal = draftStage.AddSeasonalStage(10, "Flowering").Value;
+        var designatedProtocol = VarietyLifecycle.CreatePublished(
+            varietyId, "VG-MANGO-DESIGNATED", "Designated Mango Protocol", effectiveDate, effectiveDate,
+            Guid.NewGuid(), "Cooperative Representative", "Chief Agronomist", "VG-CERT-001", _vlcUtcNow,
+            scopeType: ProtocolScopeType.DesignatedOrchards).Value;
+        var designatedStage = designatedProtocol.AddLifecycleStage(10, "Productive tree").Value;
+        var designatedSeasonal = designatedStage.AddSeasonalStage(10, "Flowering").Value;
 
         async Task<Result<CreateCropSeasonResponseDto>> ExecuteCaseAsync(
             Guid orchardId, Guid zoneId, Guid varId, Guid lStageId, Guid baselineId, Guid sStageId, bool includeVariety = true)
@@ -2149,12 +2191,14 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             }
 
             var lifecycleRepo = new FakeVarietyLifecycleRepository();
-            lifecycleRepo.Lifecycles.AddRange([baselineA, baselineOtherOwned, baselineB]);
+            lifecycleRepo.Lifecycles.AddRange([baselineA, draft, designatedProtocol]);
+            var adoptionRepo = new FakeProtocolAdoptionRepository();
+            adoptionRepo.Adoptions.Add(ProtocolAdoption.Create(designatedProtocol.Id, orchardB.Id, _vlcUtcNow));
             var historyRepo = new FakeChangeHistoryRepository();
 
             var handler = new CreateCropSeasonCommandHandler(
                 cropSeasonRepo, cropSeasonQueries, orchardRepo, zoneRepo, varietyQueries, lifecycleRepo, historyRepo,
-                new FakeCurrentUser(ownerA), new FakeTimeProvider(_vlcUtcNow), new FakeClientIpProvider("127.0.0.1"));
+                new FakeCurrentUser(ownerA), new FakeTimeProvider(_vlcUtcNow), new FakeClientIpProvider("127.0.0.1"), adoptionRepo);
 
             var result = await handler.Handle(
                 BuildValidCreateCropSeasonCommand(orchardId, zoneId, varId, lStageId, baselineId, sStageId),
@@ -2171,14 +2215,14 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var missingBaselineId = Guid.NewGuid();
 
         var r1 = await ExecuteCaseAsync(missingOrchardId, zoneA.Id, varietyId, lStageA.Id, baselineA.Id, sStageA.Id);
-        var r2 = await ExecuteCaseAsync(orchardB.Id, zoneB.Id, varietyId, lStageB.Id, baselineB.Id, sStageB.Id);
+        var r2 = await ExecuteCaseAsync(orchardB.Id, zoneB.Id, varietyId, designatedStage.Id, designatedProtocol.Id, designatedSeasonal.Id);
         var r3 = await ExecuteCaseAsync(orchardA.Id, zoneA.Id, missingVarietyId, lStageA.Id, baselineA.Id, sStageA.Id, includeVariety: false);
         var r4 = await ExecuteCaseAsync(orchardA.Id, missingZoneId, varietyId, lStageA.Id, baselineA.Id, sStageA.Id);
         var r5 = await ExecuteCaseAsync(orchardA.Id, zoneB.Id, varietyId, lStageA.Id, baselineA.Id, sStageA.Id);
         var r6 = await ExecuteCaseAsync(orchardA.Id, zoneOtherOwned.Id, varietyId, lStageA.Id, baselineA.Id, sStageA.Id);
         var r7 = await ExecuteCaseAsync(orchardA.Id, zoneA.Id, varietyId, lStageA.Id, missingBaselineId, sStageA.Id);
-        var r8 = await ExecuteCaseAsync(orchardA.Id, zoneA.Id, varietyId, lStageB.Id, baselineB.Id, sStageB.Id);
-        var r9 = await ExecuteCaseAsync(orchardA.Id, zoneA.Id, varietyId, lStageOther.Id, baselineOtherOwned.Id, sStageOther.Id);
+        var r8 = await ExecuteCaseAsync(orchardA.Id, zoneA.Id, varietyId, designatedStage.Id, designatedProtocol.Id, designatedSeasonal.Id);
+        var r9 = await ExecuteCaseAsync(orchardA.Id, zoneA.Id, varietyId, draftStage.Id, draft.Id, draftSeasonal.Id);
 
         Assert.Multiple(() =>
         {
@@ -2197,9 +2241,9 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(r7.IsFailure, Is.True);
             Assert.That(r7.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
             Assert.That(r8.IsFailure, Is.True);
-            Assert.That(r8.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
+            Assert.That(r8.Error, Is.EqualTo(CropSeasonErrors.ProtocolScopeExcluded));
             Assert.That(r9.IsFailure, Is.True);
-            Assert.That(r9.Error, Is.EqualTo(CropSeasonErrors.CrossOrchardExpense));
+            Assert.That(r9.Error, Is.EqualTo(CropSeasonErrors.ProtocolNotPublished));
         });
     }
 
@@ -3042,24 +3086,27 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         public Guid LastVersionsOwnerId { get; private set; }
         public Guid LastVersionsId { get; private set; }
 
-        public Task<VarietyLifecycleDetailDto?> GetDetailByIdAsync(Guid ownerId, Guid id, CancellationToken ct = default)
+        public Task<VarietyLifecycleDetailDto?> GetDetailByIdAsync(
+            Guid actorUserId, bool isCooperativeRepresentative, Guid id, Guid? orchardId = null, CancellationToken ct = default)
         {
-            LastDetailOwnerId = ownerId;
+            LastDetailOwnerId = actorUserId;
             LastDetailId = id;
             return Task.FromResult(DetailByIdResult);
         }
 
-        public Task<VarietyLifecycleDetailDto?> GetCurrentByVarietyAsync(Guid ownerId, Guid varietyId, CancellationToken ct = default)
+        public Task<VarietyLifecycleDetailDto?> GetCurrentByVarietyAsync(
+            Guid actorUserId, bool isCooperativeRepresentative, Guid varietyId, Guid? orchardId = null, CancellationToken ct = default)
         {
-            LastByVarietyOwnerId = ownerId;
+            LastByVarietyOwnerId = actorUserId;
             LastByVarietyId = varietyId;
             return Task.FromResult(CurrentByVarietyResult);
         }
 
         public Task<PaginatedList<VarietyLifecycleSummaryDto>> GetPagedSummaryAsync(
-            Guid ownerId, Guid? varietyId, int pageNumber, int pageSize, CancellationToken ct = default)
+            Guid actorUserId, bool isCooperativeRepresentative, Guid? varietyId, ProtocolLifecycleStatus? status,
+            int pageNumber, int pageSize, CancellationToken ct = default)
         {
-            LastPagedOwnerId = ownerId;
+            LastPagedOwnerId = actorUserId;
             LastPagedVarietyId = varietyId;
             LastPagedPageNumber = pageNumber;
             LastPagedPageSize = pageSize;
@@ -3067,11 +3114,18 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         }
 
         public Task<IReadOnlyList<VarietyLifecycleVersionDto>?> GetVersionsByLifecycleIdAsync(
-            Guid ownerId, Guid id, CancellationToken ct = default)
+            Guid actorUserId, bool isCooperativeRepresentative, Guid id, CancellationToken ct = default)
         {
-            LastVersionsOwnerId = ownerId;
+            LastVersionsOwnerId = actorUserId;
             LastVersionsId = id;
             return Task.FromResult(VersionsResult);
+        }
+
+        public Task<PaginatedList<ProtocolExceptionItemDto>> GetProtocolExceptionsPagedAsync(
+            CarePlanAdjustmentApprovalStatus? approvalStatus, Guid? varietyId, Guid? memberOrchardId,
+            int pageNumber, int pageSize, CancellationToken ct = default)
+        {
+            return Task.FromResult(new PaginatedList<ProtocolExceptionItemDto>([], 0, pageNumber, pageSize));
         }
     }
 

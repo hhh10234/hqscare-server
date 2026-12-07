@@ -27,6 +27,9 @@ public sealed partial class OpenApiErrorMappingRegistry
     {
         RegisterInputCoordination();
         RegisterWorkerPortal();
+        RegisterOrchardLayoutEvolution();
+        RegisterCooperativeVietGapProtocols();
+        RegisterPhiEvidence();
 
         ForAction<ContractDocumentUploadsController>(nameof(ContractDocumentUploadsController.UploadAsync), "ContractDocumentUploads_Upload", mapping =>
         {
@@ -73,7 +76,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.InvalidStatusForInspectionCode,
                 DeliveryLotErrors.QualityResultRequiredCode, DeliveryLotErrors.MassConservationViolationCode, DeliveryLotErrors.RejectionReasonRequiredCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, CommonErrors.ConcurrencyConflict.Code);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                CommonErrors.ConcurrencyConflict.Code, DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
         });
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetPagedAsync), "DeliveryLots_GetPaged", mapping =>
         {
@@ -92,7 +96,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.OrchardNotEligibleForDeliveryCode,
                 DeliveryLotErrors.SupplementaryRequestMismatchCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, DeliveryLotErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, CommonErrors.ConcurrencyConflict.Code);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                CommonErrors.ConcurrencyConflict.Code, DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
         });
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetByIdAsync), "DeliveryLots_GetById", mapping =>
         {
@@ -905,7 +910,12 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InputProductValidationCodes.PurchasePackageTooLong,
                     InputProductValidationCodes.BrandTooLong,
                     InputProductValidationCodes.ManufacturerTooLong,
-                    InputProductValidationCodes.ActiveIngredientTooLong);
+                    InputProductValidationCodes.ActiveIngredientTooLong,
+                    InputProductValidationCodes.RegistrationCodeTooLong,
+                    InputProductValidationCodes.VietGapPermittedStatusInvalidValue,
+                    InputProductValidationCodes.PreHarvestIntervalDaysNegative,
+                    InputProductValidationCodes.ReEntryIntervalHoursNegative,
+                    InputProductValidationCodes.UsageRestrictionNoteTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict, InputProductErrors.NameAlreadyExistsCode,
                     ErrorPayloadLocation.ErrorCode, "An input product with the same name and manufacturer already exists.");
@@ -936,7 +946,12 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InputProductValidationCodes.PurchasePackageTooLong,
                     InputProductValidationCodes.BrandTooLong,
                     InputProductValidationCodes.ManufacturerTooLong,
-                    InputProductValidationCodes.ActiveIngredientTooLong);
+                    InputProductValidationCodes.ActiveIngredientTooLong,
+                    InputProductValidationCodes.RegistrationCodeTooLong,
+                    InputProductValidationCodes.VietGapPermittedStatusInvalidValue,
+                    InputProductValidationCodes.PreHarvestIntervalDaysNegative,
+                    InputProductValidationCodes.ReEntryIntervalHoursNegative,
+                    InputProductValidationCodes.UsageRestrictionNoteTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The requested input product does not exist.");
@@ -3687,11 +3702,12 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ZoneErrors.NotFoundCode,
                     VarietyErrors.NotFoundCode,
                     VarietyLifecycleErrors.NotFoundCode);
-                mapping.AddOperationError(
+                mapping.AddOperationErrors(
                     StatusCodes.Status409Conflict,
-                    CropSeasonErrors.ActiveSeasonAlreadyExists.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "An active crop season already exists for this zone and variety.");
+                    CropSeasonErrors.ActiveSeasonAlreadyExists.Code,
+                    CropSeasonErrors.ProtocolNotPublished.Code,
+                    CropSeasonErrors.ProtocolScopeExcluded.Code);
             });
 
         // CropSeasons_ApplyCarePlan (UC-048)
@@ -3734,11 +3750,12 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyLifecycleErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The requested baseline variety lifecycle was not found.");
-                mapping.AddOperationError(
+                mapping.AddOperationErrors(
                     StatusCodes.Status409Conflict,
-                    CropSeasonErrors.CarePlanAlreadyApplied.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "Seasonal care plan has already been applied to this crop season.");
+                    CropSeasonErrors.CarePlanAlreadyApplied.Code,
+                    CropSeasonErrors.ProtocolNotPublished.Code,
+                    CropSeasonErrors.ProtocolScopeExcluded.Code);
             });
 
         // CropSeasons_ReviewStage (UC-050)
@@ -3787,6 +3804,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     CropSeasonErrors.NotFoundCode,
                     CropSeasonErrors.StageNotFound.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CropSeasonErrors.UnresolvedMandatoryObligations.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Cannot transition stage while due mandatory VietGAP obligations remain unresolved.");
             });
 
         // CropSeasons_AdjustCarePlan (UC-049)
@@ -3845,7 +3867,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CropSeasonErrors.AdjustmentChainBlocked.Code,
                     CropSeasonErrors.AdjustmentBacklogPending.Code,
                     CropSeasonErrors.AdjustmentOrderViolation.Code,
-                    CropSeasonErrors.InvalidAdjustmentStatusTransition.Code);
+                    CropSeasonErrors.InvalidAdjustmentStatusTransition.Code,
+                    CropSeasonErrors.PhiShorteningForbidden.Code,
+                    CropSeasonErrors.PhiEvidenceInsufficient.Code,
+                    CropSeasonErrors.PendingExceptionAlreadyExists.Code);
             });
 
         // CropSeasons_GetSeasonalCarePlan (UC-049)
@@ -4693,12 +4718,31 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     VarietyLifecycleValidationCodes.VarietyIdRequired,
                     VarietyLifecycleValidationCodes.EffectiveDateRequired,
+                    VarietyLifecycleValidationCodes.ProtocolCodeRequired,
+                    VarietyLifecycleValidationCodes.ProtocolCodeTooLong,
+                    VarietyLifecycleValidationCodes.ProtocolNameRequired,
+                    VarietyLifecycleValidationCodes.ProtocolNameTooLong,
+                    VarietyLifecycleValidationCodes.StandardCodeRequired,
+                    VarietyLifecycleValidationCodes.StandardCodeTooLong,
+                    VarietyLifecycleValidationCodes.StandardVersionRequired,
+                    VarietyLifecycleValidationCodes.StandardVersionTooLong,
+                    VarietyLifecycleValidationCodes.TechnicalReferenceTooLong,
+                    VarietyLifecycleValidationCodes.ScopeTypeInvalid,
+                    VarietyLifecycleValidationCodes.DesignatedOrchardsRequired,
+                    VarietyLifecycleValidationCodes.DesignatedOrchardsInvalidId,
+                    VarietyLifecycleValidationCodes.ApproverTechnicalTitleRequired,
+                    VarietyLifecycleValidationCodes.ApproverTechnicalTitleTooLong,
+                    VarietyLifecycleValidationCodes.ApproverCredentialRefRequired,
+                    VarietyLifecycleValidationCodes.ApproverCredentialRefTooLong,
+                    VarietyLifecycleValidationCodes.ChangeSummaryTooLong,
                     VarietyLifecycleValidationCodes.StagesRequired,
                     VarietyLifecycleValidationCodes.StagesElementRequired,
                     VarietyLifecycleValidationCodes.StageOrderInvalid,
                     VarietyLifecycleValidationCodes.StageOrderDuplicate,
                     VarietyLifecycleValidationCodes.StageNameRequired,
                     VarietyLifecycleValidationCodes.StageNameTooLong,
+                    VarietyLifecycleValidationCodes.StageDescriptionTooLong,
+                    VarietyLifecycleValidationCodes.VietGapClauseRefTooLong,
                     VarietyLifecycleValidationCodes.SeasonalStagesNotNull,
                     VarietyLifecycleValidationCodes.SeasonalStagesRequired,
                     VarietyLifecycleValidationCodes.SeasonalStagesElementRequired,
@@ -4706,6 +4750,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyLifecycleValidationCodes.SeasonalStageOrderDuplicate,
                     VarietyLifecycleValidationCodes.SeasonalStageNameRequired,
                     VarietyLifecycleValidationCodes.SeasonalStageNameTooLong,
+                    VarietyLifecycleValidationCodes.ExpectedDurationDaysInvalid,
+                    VarietyLifecycleValidationCodes.TransitionCriteriaTooLong,
                     VarietyLifecycleValidationCodes.CareActionsNotNull,
                     VarietyLifecycleValidationCodes.CareActionsElementRequired,
                     VarietyLifecycleValidationCodes.CareTypeRequired,
@@ -4715,16 +4761,30 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyLifecycleValidationCodes.OneTimeRuleInvalid,
                     VarietyLifecycleValidationCodes.DefaultQuantityInvalid,
                     VarietyLifecycleValidationCodes.DefaultQuantityScalePrecision,
-                    VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid);
+                    VarietyLifecycleValidationCodes.DefaultInputProductIdInvalid,
+                    VarietyLifecycleValidationCodes.EnforcementLevelInvalid,
+                    VarietyLifecycleValidationCodes.AllowedToleranceDaysInvalid,
+                    VarietyLifecycleValidationCodes.VietGapCriterionCodeTooLong,
+                    VarietyLifecycleValidationCodes.RecommendedDosageTooLong,
+                    VarietyLifecycleValidationCodes.PreHarvestCutoffDaysInvalid);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ErrorCode,
+                    VarietyLifecycleErrors.ProhibitedInputProductCode,
+                    VarietyLifecycleErrors.ApproverCredentialsRequiredCode,
+                    VarietyLifecycleErrors.DesignatedOrchardsRequiredCode,
+                    VarietyLifecycleErrors.InvalidExpectedDurationDaysCode,
+                    VarietyLifecycleErrors.InvalidToleranceDaysCode,
+                    VarietyLifecycleErrors.InvalidPreHarvestCutoffDaysCode);
                 mapping.AddOperationErrors(
                     StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.NotFoundCode,
                     VarietyErrors.NotFoundCode,
-                    InventoryItemErrors.NotFoundCode);
+                    InputProductErrors.NotFoundCode);
                 mapping.AddOperationErrors(
                     StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.OrchardInactive.Code,
                     VarietyLifecycleErrors.ActiveLifecycleAlreadyExistsCode,
+                    CropSeasonErrors.PhiShorteningForbidden.Code,
                     CommonErrors.ConcurrencyConflict.Code);
             });
 
@@ -4742,16 +4802,34 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-content-negotiation");
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.IdRequired,
                     VarietyLifecycleValidationCodes.EffectiveDateRequired,
                     VarietyLifecycleValidationCodes.RowVersionRequired,
                     VarietyLifecycleValidationCodes.RowVersionInvalid,
                     VarietyLifecycleValidationCodes.ReasonTooLong,
+                    VarietyLifecycleValidationCodes.ProtocolNameRequired,
+                    VarietyLifecycleValidationCodes.ProtocolNameTooLong,
+                    VarietyLifecycleValidationCodes.StandardCodeRequired,
+                    VarietyLifecycleValidationCodes.StandardCodeTooLong,
+                    VarietyLifecycleValidationCodes.StandardVersionRequired,
+                    VarietyLifecycleValidationCodes.StandardVersionTooLong,
+                    VarietyLifecycleValidationCodes.TechnicalReferenceTooLong,
+                    VarietyLifecycleValidationCodes.ScopeTypeInvalid,
+                    VarietyLifecycleValidationCodes.DesignatedOrchardsRequired,
+                    VarietyLifecycleValidationCodes.DesignatedOrchardsInvalidId,
+                    VarietyLifecycleValidationCodes.ApproverTechnicalTitleRequired,
+                    VarietyLifecycleValidationCodes.ApproverTechnicalTitleTooLong,
+                    VarietyLifecycleValidationCodes.ApproverCredentialRefRequired,
+                    VarietyLifecycleValidationCodes.ApproverCredentialRefTooLong,
+                    VarietyLifecycleValidationCodes.ChangeSummaryTooLong,
                     VarietyLifecycleValidationCodes.StagesRequired,
                     VarietyLifecycleValidationCodes.StagesElementRequired,
                     VarietyLifecycleValidationCodes.StageOrderInvalid,
                     VarietyLifecycleValidationCodes.StageOrderDuplicate,
                     VarietyLifecycleValidationCodes.StageNameRequired,
                     VarietyLifecycleValidationCodes.StageNameTooLong,
+                    VarietyLifecycleValidationCodes.StageDescriptionTooLong,
+                    VarietyLifecycleValidationCodes.VietGapClauseRefTooLong,
                     VarietyLifecycleValidationCodes.SeasonalStagesNotNull,
                     VarietyLifecycleValidationCodes.SeasonalStagesRequired,
                     VarietyLifecycleValidationCodes.SeasonalStagesElementRequired,
@@ -4759,6 +4837,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyLifecycleValidationCodes.SeasonalStageOrderDuplicate,
                     VarietyLifecycleValidationCodes.SeasonalStageNameRequired,
                     VarietyLifecycleValidationCodes.SeasonalStageNameTooLong,
+                    VarietyLifecycleValidationCodes.ExpectedDurationDaysInvalid,
+                    VarietyLifecycleValidationCodes.TransitionCriteriaTooLong,
                     VarietyLifecycleValidationCodes.CareActionsNotNull,
                     VarietyLifecycleValidationCodes.CareActionsElementRequired,
                     VarietyLifecycleValidationCodes.CareTypeRequired,
@@ -4768,21 +4848,33 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyLifecycleValidationCodes.OneTimeRuleInvalid,
                     VarietyLifecycleValidationCodes.DefaultQuantityInvalid,
                     VarietyLifecycleValidationCodes.DefaultQuantityScalePrecision,
-                    VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid);
-                mapping.AddOperationError(
-                    StatusCodes.Status400BadRequest,
+                    VarietyLifecycleValidationCodes.DefaultInputProductIdInvalid,
+                    VarietyLifecycleValidationCodes.EnforcementLevelInvalid,
+                    VarietyLifecycleValidationCodes.AllowedToleranceDaysInvalid,
+                    VarietyLifecycleValidationCodes.VietGapCriterionCodeTooLong,
+                    VarietyLifecycleValidationCodes.RecommendedDosageTooLong,
+                    VarietyLifecycleValidationCodes.PreHarvestCutoffDaysInvalid);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ErrorCode,
                     VarietyLifecycleErrors.EffectiveDatePrecedesCurrentCode,
-                    ErrorPayloadLocation.ErrorCode,
-                    "New version effective date must be on or after current version effective date.");
+                    VarietyLifecycleErrors.ProhibitedInputProductCode,
+                    VarietyLifecycleErrors.ApproverCredentialsRequiredCode,
+                    VarietyLifecycleErrors.ChangeSummaryRequiredCode,
+                    VarietyLifecycleErrors.DesignatedOrchardsRequiredCode,
+                    VarietyLifecycleErrors.InvalidExpectedDurationDaysCode,
+                    VarietyLifecycleErrors.InvalidToleranceDaysCode,
+                    VarietyLifecycleErrors.InvalidPreHarvestCutoffDaysCode);
                 mapping.AddOperationErrors(
                     StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.NotFoundCode,
                     VarietyLifecycleErrors.NotFoundCode,
-                    InventoryItemErrors.NotFoundCode);
+                    InputProductErrors.NotFoundCode);
                 mapping.AddOperationErrors(
                     StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.OrchardInactive.Code,
                     VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode,
+                    CropSeasonErrors.PhiShorteningForbidden.Code,
+                    CropSeasonErrors.PhiEvidenceInsufficient.Code,
                     CommonErrors.ConcurrencyConflict.Code);
             });
 
@@ -4795,11 +4887,16 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.IdRequired,
+                    VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     VarietyLifecycleErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "The variety lifecycle was not found or does not belong to the orchard.");
+                    "The cooperative variety lifecycle protocol was not found or is not accessible to the caller.");
             });
 
         // VarietyLifecycles_GetCurrentByVariety
@@ -4812,11 +4909,16 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.VarietyIdRequired,
+                    VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     VarietyLifecycleErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "The current variety lifecycle was not found for the specified variety.");
+                    "The current cooperative variety lifecycle protocol was not found for the specified variety.");
             });
 
         // VarietyLifecycles_GetPaged
@@ -4844,11 +4946,15 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.IdRequired);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     VarietyLifecycleErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "The variety lifecycle was not found or does not belong to the orchard.");
+                    "The cooperative variety lifecycle protocol was not found or is not accessible to the caller.");
             });
 
         // InventoryItems_CreateLocalMaterial
@@ -5024,6 +5130,66 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CareTaskErrors.CropSeasonNotActive.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "Routine care task can only be created for an active crop season.");
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.PhiShorteningForbidden.Code, CropSeasonErrors.PhiEvidenceInsufficient.Code,
+                    CareTaskErrors.ExpectedCareTaskAlreadyExists.Code);
+            });
+
+        // CareTasks_Schedule
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.ScheduleAsync),
+            expectedOperationId: "CareTasks_Schedule",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.TargetScopeInvalid,
+                    CareTaskValidationCodes.ExecutionDateRequired,
+                    CareTaskValidationCodes.ExecutionMethodInvalid,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.TargetZoneIdRequired,
+                    CareTaskValidationCodes.TargetRowIdRequired,
+                    CareTaskValidationCodes.TargetPlantIdRequired,
+                    CareTaskValidationCodes.SpecificPlantIdsRequired,
+                    CareTaskValidationCodes.SpecificPlantIdsDuplicate,
+                    CareTaskValidationCodes.WorkInstructionsTooLong,
+                    CareTaskValidationCodes.NotesTooLong,
+                    CareTaskValidationCodes.PlannedResourcesElementRequired,
+                    CareTaskValidationCodes.PlannedResourcesItemIdRequired,
+                    CareTaskValidationCodes.PlannedResourcesInvalidQuantity,
+                    CareTaskValidationCodes.PlannedResourcesDuplicateItem);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.CrossOrchardTarget.Code,
+                    CareTaskErrors.PastExecutionDateNotAllowed.Code,
+                    CareTaskErrors.InvalidResourceQuantity.Code,
+                    CareTaskErrors.InvalidStructuralAdjustmentInterval.Code,
+                    CareTaskErrors.AmbiguousCarePlanAdjustment.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.NotFoundCode,
+                    ZoneErrors.NotFoundCode,
+                    PlantingRowErrors.NotFoundCode,
+                    PlantErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The task cannot be scheduled in its current state, stage, or expected care occurrence.");
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.PhiShorteningForbidden.Code, CropSeasonErrors.PhiEvidenceInsufficient.Code);
             });
 
         // CareTasks_UpdateDetails (UC-053)

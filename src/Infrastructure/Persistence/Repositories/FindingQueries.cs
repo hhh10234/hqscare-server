@@ -182,7 +182,7 @@ internal sealed class FindingQueries(ApplicationDbContext context) : IFindingQue
                 TaskId = t.Id,
                 ChosenTreatment = t.ChosenTreatment ?? string.Empty,
                 Status = t.Status,
-                ExecutionDate = t.ExecutionDate
+                ExecutionDate = t.ExecutionDate!.Value
             })
             .ToListAsync(ct);
 

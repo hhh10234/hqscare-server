@@ -48,5 +48,30 @@ internal sealed class CreateInputProductCommandValidator : AbstractValidator<Cre
             .Must(value => value is null || value.Trim().Length <= InputProduct.MaxActiveIngredientLength)
             .WithErrorCode(InputProductValidationCodes.ActiveIngredientTooLong)
             .WithMessage($"Active ingredient must not exceed {InputProduct.MaxActiveIngredientLength} characters.");
+
+        RuleFor(x => x.RegistrationCode)
+            .Must(value => value is null || value.Trim().Length <= InputProduct.MaxRegistrationCodeLength)
+            .WithErrorCode(InputProductValidationCodes.RegistrationCodeTooLong)
+            .WithMessage($"Registration code must not exceed {InputProduct.MaxRegistrationCodeLength} characters.");
+
+        RuleFor(x => x.VietGapPermittedStatus)
+            .IsInEnum()
+            .WithErrorCode(InputProductValidationCodes.VietGapPermittedStatusInvalidValue)
+            .WithMessage("VietGAP permitted status is invalid.");
+
+        RuleFor(x => x.PreHarvestIntervalDays)
+            .GreaterThanOrEqualTo(0)
+            .WithErrorCode(InputProductValidationCodes.PreHarvestIntervalDaysNegative)
+            .WithMessage("Pre-harvest interval days cannot be negative.");
+
+        RuleFor(x => x.ReEntryIntervalHours)
+            .GreaterThanOrEqualTo(0)
+            .WithErrorCode(InputProductValidationCodes.ReEntryIntervalHoursNegative)
+            .WithMessage("Re-entry interval hours cannot be negative.");
+
+        RuleFor(x => x.UsageRestrictionNote)
+            .Must(value => value is null || value.Trim().Length <= InputProduct.MaxUsageRestrictionNoteLength)
+            .WithErrorCode(InputProductValidationCodes.UsageRestrictionNoteTooLong)
+            .WithMessage($"Usage restriction note must not exceed {InputProduct.MaxUsageRestrictionNoteLength} characters.");
     }
 }

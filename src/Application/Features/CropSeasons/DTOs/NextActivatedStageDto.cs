@@ -9,4 +9,5 @@ public sealed record NextActivatedStageDto
     public DateOnly StartDate { get; init; }
     public DateOnly ExpectedReviewDate { get; init; }
     public int ExpectedCaresCount { get; init; }
+    public IReadOnlyList<Guid> PendingCareTaskIds { get; init; } = [];
 }

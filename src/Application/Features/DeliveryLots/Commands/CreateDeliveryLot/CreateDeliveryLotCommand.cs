@@ -5,7 +5,7 @@ namespace HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
 
 public sealed record CreateDeliveryLotCommand(Guid OrchardId, string LotCode, Guid SupplyRequestItemId,
     Guid CropSeasonId, Guid ZoneId, Guid? HarvestRecordId, Guid? SupplementaryRequestId, DateOnly? DeliveryDate,
-    decimal? DeliveredQuantity, string DeliveryInformation) : ICommand<Result<CreatedDeliveryLotDto>>, IDeliveryMutationCommand
+    decimal? DeliveredQuantity, string DeliveryInformation) : ICommand<Result<CreatedDeliveryLotDto>>, IDeliveryMutationCommand, IPhiSeasonMutationCommand
 {
     public Guid OutputContractId => Guid.Empty;
 }

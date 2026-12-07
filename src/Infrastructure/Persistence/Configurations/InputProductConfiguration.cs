@@ -12,6 +12,11 @@ internal sealed class InputProductConfiguration : IEntityTypeConfiguration<Input
         builder.ToTable("InputProducts", t =>
         {
             t.HasCheckConstraint("CK_InputProducts_Status", "[Status] IN ('Active', 'Inactive')");
+            t.HasCheckConstraint(
+                "CK_InputProducts_VietGapPermittedStatus",
+                "[VietGapPermittedStatus] IN ('Permitted', 'Restricted', 'Prohibited')");
+            t.HasCheckConstraint("CK_InputProducts_PreHarvestIntervalDays", "[PreHarvestIntervalDays] >= 0");
+            t.HasCheckConstraint("CK_InputProducts_ReEntryIntervalHours", "[ReEntryIntervalHours] >= 0");
         });
 
         builder.HasKey(x => x.Id);
@@ -36,6 +41,27 @@ internal sealed class InputProductConfiguration : IEntityTypeConfiguration<Input
 
         builder.Property(x => x.ActiveIngredient)
             .HasMaxLength(InputProduct.MaxActiveIngredientLength);
+
+        builder.Property(x => x.RegistrationCode)
+            .HasMaxLength(InputProduct.MaxRegistrationCodeLength);
+
+        builder.Property(x => x.VietGapPermittedStatus)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsUnicode(false)
+            .HasDefaultValue(VietGapPermittedStatus.Permitted)
+            .IsRequired();
+
+        builder.Property(x => x.PreHarvestIntervalDays)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        builder.Property(x => x.ReEntryIntervalHours)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        builder.Property(x => x.UsageRestrictionNote)
+            .HasMaxLength(InputProduct.MaxUsageRestrictionNoteLength);
 
         builder.Property(x => x.Status)
             .HasConversion<string>()

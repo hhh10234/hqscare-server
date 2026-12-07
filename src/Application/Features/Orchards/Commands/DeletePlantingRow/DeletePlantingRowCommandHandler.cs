@@ -15,6 +15,7 @@ internal sealed class DeletePlantingRowCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IZoneRepository zoneRepository,
     IPlantingRowRepository plantingRowRepository,
+    IPlantPositionRepository plantPositionRepository,
 #if !NAME_KEY_DROP
     IPlantingRowLegacyCodes legacyCodes,
 #endif
@@ -58,11 +59,10 @@ internal sealed class DeletePlantingRowCommandHandler(
             return Result.Failure(canDeleteResult.Error);
         }
 
-        var hasHistory = await plantingRowRepository.HasAssociatedHistoryAsync(row.Id, ct);
-        if (hasHistory)
-        {
-            return Result.Failure(PlantingRowErrors.CannotDeleteWithHistory);
-        }
+        var shouldSoftDelete = await plantingRowRepository.HasAssociatedHistoryAsync(row.Id, ct)
+            || await plantPositionRepository.HasSoftDeletedByRowIdAsync(row.Id, ct);
+
+        var now = timeProvider.GetUtcNow();
 
 #if NAME_KEY_DROP
         var oldValues = JsonSerializer.Serialize(new
@@ -71,7 +71,14 @@ internal sealed class DeletePlantingRowCommandHandler(
             RowLineGeometry = GeoJsonLineStringParser.FromLineString(row.RowLineGeometry)
         });
 
-        plantingRowRepository.Remove(row);
+        if (shouldSoftDelete)
+        {
+            row.SoftDelete(now);
+        }
+        else
+        {
+            plantingRowRepository.Remove(row);
+        }
 
         var history = ChangeHistory.Create(
             entityType: "PlantingRow",
@@ -83,7 +90,7 @@ internal sealed class DeletePlantingRowCommandHandler(
             reason: null,
             changedBy: currentUser.Id,
             actorType: ActorType.User,
-            changedAt: timeProvider.GetUtcNow());
+            changedAt: now);
 #else
         var oldValues = JsonSerializer.Serialize(new
         {
@@ -92,7 +99,20 @@ internal sealed class DeletePlantingRowCommandHandler(
             RowLineGeometry = GeoJsonLineStringParser.FromLineString(row.RowLineGeometry)
         });
 
-        plantingRowRepository.Remove(row);
+        if (shouldSoftDelete)
+        {
+            var archived = await legacyCodes.ArchiveSoftDeletedCodeAsync(row, rowVersionBytes, ct);
+            if (!archived)
+            {
+                return Result.Failure(CommonErrors.ConcurrencyConflict);
+            }
+
+            row.SoftDelete(now);
+        }
+        else
+        {
+            plantingRowRepository.Remove(row);
+        }
 
         var history = ChangeHistory.Create(
             entityType: "PlantingRow",
@@ -104,7 +124,7 @@ internal sealed class DeletePlantingRowCommandHandler(
             reason: null,
             changedBy: currentUser.Id,
             actorType: ActorType.User,
-            changedAt: timeProvider.GetUtcNow());
+            changedAt: now);
 #endif
 
         await changeHistoryRepository.AddAsync(history, ct);

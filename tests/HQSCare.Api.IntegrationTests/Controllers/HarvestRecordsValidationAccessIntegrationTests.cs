@@ -94,7 +94,7 @@ public class HarvestRecordsValidationAccessIntegrationTests
         var lifecycle = await db.VarietyLifecycles
             .Include(l => l.Stages)
             .ThenInclude(ls => ls.SeasonalStages)
-            .FirstAsync(l => l.MemberOrchardId == orchardId && l.VarietyId == varietyId);
+            .FirstAsync(l => l.VarietyId == varietyId && l.IsCurrent);
         var lStage = lifecycle.Stages.First();
         var sStage = lStage.SeasonalStages.First();
 

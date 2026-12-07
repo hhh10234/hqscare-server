@@ -24,4 +24,7 @@ public interface IUserRepository
     Task<bool> ExistsByPhoneNumberAsync(string phoneNumber, Guid? excludeUserId = null, CancellationToken ct = default);
 
     Task AddAsync(User user, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Guid>> GetActiveCooperativeRepresentativeIdsAsync(CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<Guid>>([]);
 }

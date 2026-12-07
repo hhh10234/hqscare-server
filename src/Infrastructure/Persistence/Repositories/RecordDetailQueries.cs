@@ -87,7 +87,7 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
                 task.TotalLaborCost,
                 task.MaterialsCount,
                 task.WorkInstructions,
-                task.TargetScope.ToString(),
+                task.TargetScope?.ToString(),
                 task.TargetZoneId,
                 task.TargetRowId,
                 task.TargetPlantId,

@@ -11,4 +11,4 @@ public sealed record CorrectHarvestRecordCommand(
     decimal? EstimatedDiscardedQuantityKg,
     IReadOnlyList<HarvestGradeQuantityInput?>? GradeQuantities,
     string? CorrectionReason,
-    byte[]? RowVersion) : ICommand;
+    byte[]? RowVersion) : ICommand, IPhiSeasonMutationCommand;

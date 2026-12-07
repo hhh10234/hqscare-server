@@ -10,9 +10,16 @@ public sealed record CareActionDto
     public int? CycleIntervalDays { get; init; }
     public string? Milestone { get; init; }
     public string? Instructions { get; init; }
-    public Guid? DefaultInventoryItemId { get; init; }
-    public string? DefaultItemName { get; init; }
-    public string? UnitCode { get; init; }
-    public string? UnitName { get; init; }
+    public Guid? DefaultInputProductId { get; init; }
+    public string? DefaultInputProductName { get; init; }
+    public string? DefaultInputProductRegistrationCode { get; init; }
+    public VietGapPermittedStatus? DefaultInputProductVietGapStatus { get; init; }
+    public int? PreHarvestIntervalDays { get; init; }
     public decimal? DefaultQuantity { get; init; }
+    public CareEnforcementLevel EnforcementLevel { get; init; }
+    public string? VietGapCriterionCode { get; init; }
+    public int AllowedToleranceDays { get; init; }
+    public string? RecommendedDosage { get; init; }
+    public int? PreHarvestCutoffDays { get; init; }
+    public string? ProtocolProductBasis { get; init; }
 }

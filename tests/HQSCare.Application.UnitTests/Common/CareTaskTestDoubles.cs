@@ -121,6 +121,15 @@ public sealed class FakeCareTaskRepository : ICareTaskRepository
         return Task.FromResult(Tasks.FirstOrDefault(t => t.Id == id));
     }
 
+    public Task<CareTask?> GetForCancellationAsync(Guid id, CancellationToken ct = default)
+        => GetByIdAsync(id, ct);
+
+    public Task<bool> HasOtherNonCancelledTasksForExpectedCareAsync(
+        Guid expectedCareId, Guid excludedTaskId, CancellationToken ct = default)
+        => Task.FromResult(Tasks.Any(task => task.ExpectedCareId == expectedCareId
+            && task.Id != excludedTaskId
+            && task.Status != CareTaskStatus.Cancelled));
+
     public Task<bool> HasActiveTasksByFindingIdAsync(Guid findingId, CancellationToken ct = default)
     {
         return Task.FromResult(Tasks.Any(t => t.FindingId == findingId && t.Status != CareTaskStatus.Completed && t.Status != CareTaskStatus.Verified && t.Status != CareTaskStatus.Cancelled));
@@ -143,9 +152,25 @@ public sealed class FakeCareTaskRepository : ICareTaskRepository
     }
 }
 
-public sealed class FakeCropSeasonRepository : ICropSeasonRepository
+public sealed class FakeCropSeasonRepository : ICropSeasonRepository, ICropSeasonCloseRepository
 {
     public List<CropSeason> Seasons { get; } = [];
+    public bool HasUnfinishedTasksForSeasonResult { get; set; }
+
+    public Task<(byte[] RowVersion, Guid? ActiveStageId)?> GetClosePrecheckAsync(
+        Guid id, Guid ownerId, CancellationToken ct = default)
+    {
+        var season = Seasons.FirstOrDefault(s => s.Id == id && s.Zone?.MemberOrchard?.OwnerId == ownerId);
+        return Task.FromResult<(byte[] RowVersion, Guid? ActiveStageId)?>(season is null ? null :
+            (season.RowVersion, season.Stages.FirstOrDefault(s => s.Status == CropSeasonStageStatus.Active)?.Id));
+    }
+
+    public Task<(CropSeason? Season, Guid OrchardId, bool HasUnfinishedTasks)> GetForCloseAsync(
+        Guid id, Guid ownerId, DateOnly endDate, byte[] originalRowVersion, CancellationToken ct = default)
+    {
+        var season = Seasons.FirstOrDefault(s => s.Id == id && s.Zone?.MemberOrchard?.OwnerId == ownerId);
+        return Task.FromResult((season, season?.Zone?.MemberOrchardId ?? Guid.Empty, HasUnfinishedTasksForSeasonResult));
+    }
 
     public Task<CropSeason?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {

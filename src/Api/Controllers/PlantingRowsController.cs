@@ -1,4 +1,6 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.Orchards.Commands.AutoGenerateZoneLayout;
+using HQSCare.Application.Features.Orchards.Commands.CopyLayoutFromVersion;
 using HQSCare.Application.Features.Orchards.Commands.CreatePlantingRow;
 using HQSCare.Application.Features.Orchards.Commands.DeletePlantingRow;
 using HQSCare.Application.Features.Orchards.Commands.UpdatePlantingRow;
@@ -6,6 +8,7 @@ using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRowById;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRowNameOptions;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRows;
+using HQSCare.Application.Features.Orchards.Queries.PreviewAutoGenerateZoneLayout;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -144,5 +147,95 @@ public sealed class PlantingRowsController : ApiControllerBase
         var command = new DeletePlantingRowCommand(orchardId, zoneId, rowId, rowVersion);
         var result = await Sender.Send(command, ct);
         return HandleResult(result);
+    }
+
+    [HttpPost("auto-generate/preview", Name = "PlantingRows_PreviewAutoGenerateLayout")]
+    [ProducesResponseType(typeof(AutoGenerateZoneLayoutPreviewResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> PreviewAutoGenerateLayoutAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid zoneId,
+        [FromBody] AutoGenerateZoneLayoutRequest request,
+        CancellationToken ct)
+    {
+        var query = new PreviewAutoGenerateZoneLayoutQuery(
+            orchardId,
+            zoneId,
+            request.DirectionMode,
+            request.ReferenceEdgeIndex,
+            request.BearingDegrees,
+            request.RowSizingMode,
+            request.RowCount,
+            request.RowSpacingMeters,
+            request.PositionSizingMode,
+            request.PositionsPerRow,
+            request.PlantSpacingMeters,
+            request.BoundaryMarginMeters,
+            request.RowNamePrefix,
+            request.ZoneRowVersion);
+        var result = await Sender.Send(query, ct);
+        return HandleResult(result);
+    }
+
+    [HttpPost("auto-generate", Name = "PlantingRows_AutoGenerateLayout")]
+    [ProducesResponseType(typeof(AutoGenerateZoneLayoutResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AutoGenerateLayoutAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid zoneId,
+        [FromBody] AutoGenerateZoneLayoutRequest request,
+        CancellationToken ct)
+    {
+        var command = new AutoGenerateZoneLayoutCommand(
+            orchardId,
+            zoneId,
+            request.DirectionMode,
+            request.ReferenceEdgeIndex,
+            request.BearingDegrees,
+            request.RowSizingMode,
+            request.RowCount,
+            request.RowSpacingMeters,
+            request.PositionSizingMode,
+            request.PositionsPerRow,
+            request.PlantSpacingMeters,
+            request.BoundaryMarginMeters,
+            request.RowNamePrefix,
+            request.ZoneRowVersion);
+        var result = await Sender.Send(command, ct);
+        var location = result.IsSuccess ? $"/api/orchards/{orchardId}/zones/{zoneId}/rows" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpPost("copy-from-version", Name = "PlantingRows_CopyLayoutFromVersion")]
+    [ProducesResponseType(typeof(AutoGenerateZoneLayoutResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CopyLayoutFromVersionAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid zoneId,
+        [FromBody] CopyZoneLayoutFromVersionRequest request,
+        CancellationToken ct)
+    {
+        var command = new CopyLayoutFromVersionCommand(
+            orchardId,
+            zoneId,
+            request.VersionId,
+            request.SourceZoneId,
+            request.IncludePositions,
+            request.ZoneRowVersion);
+        var result = await Sender.Send(command, ct);
+        var location = result.IsSuccess ? $"/api/orchards/{orchardId}/zones/{zoneId}/rows" : null;
+        return HandleCreatedResult(result, location);
     }
 }

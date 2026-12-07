@@ -45,7 +45,8 @@ public class CropSeasonModelMetadataTests
             typeof(CropSeasonStage),
             typeof(CarePlanAdjustment),
             typeof(ExpectedCare),
-            typeof(StageReview)
+            typeof(StageReview),
+            typeof(ProtocolAdoption)
         ];
 
         Assert.Multiple(() =>
@@ -59,7 +60,7 @@ public class CropSeasonModelMetadataTests
     }
 
     [Test]
-    public void Batch4Entities_MustDeclareExact19CheckConstraints()
+    public void Batch4Entities_MustDeclareExact31CheckConstraints()
     {
         Type[] batch4EntityTypes =
         [
@@ -72,7 +73,8 @@ public class CropSeasonModelMetadataTests
             typeof(CropSeasonStage),
             typeof(CarePlanAdjustment),
             typeof(ExpectedCare),
-            typeof(StageReview)
+            typeof(StageReview),
+            typeof(ProtocolAdoption)
         ];
 
         var declaredCheckConstraintNames = batch4EntityTypes
@@ -85,11 +87,17 @@ public class CropSeasonModelMetadataTests
         string[] expectedCheckConstraintNames =
         [
             "CK_VarietyLifecycles_Version",
+            "CK_VarietyLifecycles_Status",
+            "CK_VarietyLifecycles_ScopeType",
             "CK_LifecycleStages_StageOrder",
             "CK_SeasonalStages_StageOrder",
+            "CK_SeasonalStages_ExpectedDurationDays",
             "CK_CareActions_Recurrence",
             "CK_CareActions_RecurrenceRule",
             "CK_CareActions_DefaultQuantity",
+            "CK_CareActions_EnforcementLevel",
+            "CK_CareActions_AllowedToleranceDays",
+            "CK_CareActions_PreHarvestCutoffDays",
             "CK_CropSeasons_Status",
             "CK_CropSeasons_Dates",
             "CK_SeasonalCarePlans_Version",
@@ -100,6 +108,12 @@ public class CropSeasonModelMetadataTests
             "CK_CarePlanAdjustments_Status",
             "CK_CarePlanAdjustments_AppliedIntegrity",
             "CK_CarePlanAdjustments_ActionPayload",
+            "CK_CarePlanAdjustments_DeviationClassification",
+            "CK_CarePlanAdjustments_ApprovalStatus",
+            "CK_ExpectedCares_EnforcementLevel",
+            "CK_ExpectedCares_ComplianceStatus",
+            "CK_ExpectedCares_DueWindow",
+            "CK_ProtocolAdoptions_AdoptionStatus",
             "CK_StageReviews_Decision",
             "CK_StageReviews_Observations",
             "CK_StageReviews_KeepRule"
@@ -107,7 +121,7 @@ public class CropSeasonModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(declaredCheckConstraintNames, Has.Count.EqualTo(19), "Batch 4 entities must declare exactly 19 CHECK constraints.");
+            Assert.That(declaredCheckConstraintNames, Has.Count.EqualTo(31), "Batch 4 entities must declare exactly 31 CHECK constraints.");
             foreach (var expectedName in expectedCheckConstraintNames)
             {
                 Assert.That(declaredCheckConstraintNames, Contains.Item(expectedName), $"CHECK constraint '{expectedName}' must be declared.");
@@ -121,7 +135,7 @@ public class CropSeasonModelMetadataTests
         var lifecycleType = _model.FindEntityType(typeof(VarietyLifecycle));
         Assert.That(lifecycleType, Is.Not.Null);
         var currentLifecycleIndex = lifecycleType!.GetIndexes()
-            .FirstOrDefault(i => i.GetDatabaseName() == "UQ_Current_VarietyLifecycle_Orchard_Variety");
+            .FirstOrDefault(i => i.GetDatabaseName() == "UQ_Current_VarietyLifecycle_Variety");
         Assert.That(currentLifecycleIndex, Is.Not.Null);
         Assert.That(currentLifecycleIndex!.IsUnique, Is.True);
         Assert.That(currentLifecycleIndex.GetFilter(), Is.EqualTo("[IsCurrent] = 1"));
@@ -191,7 +205,10 @@ public class CropSeasonModelMetadataTests
             .Where(fk => fk.PrincipalEntityType.ClrType != typeof(CareTask))
             .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk)
                 && !Fe02ForeignKeyScope.IsFe02Relationship(fk)
-                && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk))
+                && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk)
+                && !OrchardLayoutVersionForeignKeyScope.IsOrchardLayoutVersionRelationship(fk)
+                && !CooperativeProtocolForeignKeyScope.IsCooperativeProtocolRelationship(fk)
+                && !PhiEvidenceForeignKeyScope.IsReleaseRelationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();
@@ -200,10 +217,10 @@ public class CropSeasonModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(39), "Batch 1-4 entities must declare exactly 39 Foreign Keys.");
-            Assert.That(cascadeFks, Has.Count.EqualTo(12), "Batch 1-4 entities must declare exactly 12 CASCADE Foreign Keys.");
-            Assert.That(setNullFks, Has.Count.EqualTo(5), "Batch 1-4 entities must declare exactly 5 SET_NULL Foreign Keys.");
-            Assert.That(restrictFks, Has.Count.EqualTo(22), "Batch 1-4 entities must declare exactly 22 non-cascading (Restrict) Foreign Keys.");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(37), "Batch 1-4 entities (excluding Cooperative VietGAP governance FKs) must declare exactly 37 Foreign Keys.");
+            Assert.That(cascadeFks, Has.Count.EqualTo(12), "Batch 1-4 entities (excluding Cooperative VietGAP governance FKs) must declare exactly 12 CASCADE Foreign Keys.");
+            Assert.That(setNullFks, Has.Count.EqualTo(4), "Batch 1-4 entities (excluding Cooperative VietGAP governance FKs) must declare exactly 4 SET_NULL Foreign Keys.");
+            Assert.That(restrictFks, Has.Count.EqualTo(21), "Batch 1-4 entities (excluding Cooperative VietGAP governance FKs) must declare exactly 21 non-cascading (Restrict) Foreign Keys.");
         });
     }
 

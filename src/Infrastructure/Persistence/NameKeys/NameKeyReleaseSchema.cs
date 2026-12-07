@@ -38,6 +38,7 @@ internal static class NameKeyReleaseSchema
         }
 
         await VerifyShapeAsync(db, enforce: true, ct, dropped: true);
+        await PhiEvidenceReleaseSchema.VerifyStorageAsync(db, ct);
         var valid = await db.Database.SqlQuery<int>($"""
             SELECT CASE WHEN (SELECT COUNT_BIG(*) FROM dbo.NameKeyReleaseReceipt) = 1
                 AND (SELECT COUNT_BIG(*) FROM dbo.CatalogCodeDropReceipt) = 1
@@ -62,7 +63,9 @@ internal static class NameKeyReleaseSchema
     {
         var built = db.Database.GetMigrations().ToArray();
         var applied = await db.Database.GetAppliedMigrationsAsync(ct);
-        if (built.LastOrDefault() != Expand || !built.SequenceEqual(applied, StringComparer.Ordinal))
+        if (!built.Contains(Expand, StringComparer.Ordinal)
+            || !built.Contains(PhiEvidenceReleaseSchema.MigrationId, StringComparer.Ordinal)
+            || !built.SequenceEqual(applied, StringComparer.Ordinal))
         {
             throw new InvalidOperationException("NameKeyV1 release requires the exact qualified Expand migration history.");
         }

@@ -87,19 +87,33 @@ public sealed class CropSeasonStage : BaseEntity
         EndDate = endDate;
     }
 
-    internal ExpectedCare AddExpectedCare(Guid careActionId, DateOnly expectedDate)
+    internal ExpectedCare AddExpectedCare(
+        Guid careActionId,
+        DateOnly expectedDate,
+        CareEnforcementLevel enforcementLevel = CareEnforcementLevel.Mandatory,
+        Guid? assignedOwnerUserId = null,
+        int allowedToleranceDays = CareAction.DefaultAllowedToleranceDays)
     {
-        var expectedCare = ExpectedCare.Create(Id, careActionId, expectedDate);
+        var expectedCare = ExpectedCare.Create(
+            Id,
+            careActionId,
+            expectedDate,
+            enforcementLevel,
+            assignedOwnerUserId,
+            allowedToleranceDays);
         _expectedCares.Add(expectedCare);
         return expectedCare;
     }
 
-    internal void UpdateExpectedCareDate(Guid careActionId, DateOnly newDate)
+    internal void UpdateExpectedCareDate(
+        Guid careActionId,
+        DateOnly newDate,
+        int allowedToleranceDays = CareAction.DefaultAllowedToleranceDays)
     {
         var existing = _expectedCares.FirstOrDefault(e => e.CareActionId == careActionId);
         if (existing != null)
         {
-            existing.UpdateDate(newDate);
+            existing.UpdateDate(newDate, allowedToleranceDays);
         }
     }
 

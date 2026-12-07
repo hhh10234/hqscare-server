@@ -779,7 +779,7 @@ public class PlantingRowsIntegrationTests
     }
 
     [Test]
-    public async Task DeleteRow_WhenHasOperationalHistory_Returns409CannotDeleteWithHistory()
+    public async Task DeleteRow_WhenHasOperationalHistory_SoftDeletesAndPreservesRowInDatabase()
     {
         // Arrange
         var (client, orchard, zone, _) = await SetupOwnerOrchardAndZoneAsync();
@@ -816,19 +816,23 @@ public class PlantingRowsIntegrationTests
 
         // Act
         var response = await client.DeleteAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}?rowVersion={encodedToken}");
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var exists = await verifyDb.PlantingRows.AnyAsync(r => r.Id == rowId);
+        var existsActive = await verifyDb.PlantingRows.AnyAsync(r => r.Id == rowId);
+        var archivedRow = await verifyDb.PlantingRows
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(r => r.Id == rowId);
 
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-            Assert.That(problem, Is.Not.Null);
-            Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(PlantingRowErrors.CannotDeleteWithHistory.Code));
-            Assert.That(exists, Is.True, "Row with operational history must not be deleted.");
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(existsActive, Is.False, "Soft-deleted row must be filtered out of active queries.");
+            Assert.That(archivedRow, Is.Not.Null, "Row with operational history must be preserved via soft-delete.");
+            Assert.That(archivedRow!.IsDeleted, Is.True);
+            Assert.That(archivedRow.RowName, Does.EndWith($"~del~{rowId:N}"));
         });
     }
 

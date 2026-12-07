@@ -85,4 +85,34 @@ public static class InputProductValidationCodes
         Conditions = "The optional status filter is outside Active and Inactive.",
         Distinctions = "Null means no status filter.")]
     public const string StatusInvalidValue = "InputProduct.Status.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Registration code exceeds the maximum length.",
+        Conditions = "Trimmed registration code exceeds 100 characters.",
+        Distinctions = "Optional MARD/CPVR registration number length cap.")]
+    public const string RegistrationCodeTooLong = "InputProduct.RegistrationCode.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "VietGAP permitted status is invalid.",
+        Conditions = "Supplied VietGAP permitted status is outside Permitted, Restricted, and Prohibited.",
+        Distinctions = "Enum validity check per TCVN 11892-1:2017.")]
+    public const string VietGapPermittedStatusInvalidValue = "InputProduct.VietGapPermittedStatus.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Pre-harvest interval days cannot be negative.",
+        Conditions = "Pre-harvest interval days is strictly less than zero.",
+        Distinctions = "Enforces non-negative PHI withholding days per TCVN 11892-1:2017 §3.2.3.1.")]
+    public const string PreHarvestIntervalDaysNegative = "InputProduct.PreHarvestIntervalDays.Negative";
+
+    [ValidationCodeMetadata(
+        Description = "Re-entry interval hours cannot be negative.",
+        Conditions = "Re-entry interval hours is strictly less than zero.",
+        Distinctions = "Enforces non-negative worker safety re-entry hours per TCVN 11892-1:2017 §3.2.2.4.")]
+    public const string ReEntryIntervalHoursNegative = "InputProduct.ReEntryIntervalHours.Negative";
+
+    [ValidationCodeMetadata(
+        Description = "Usage restriction note exceeds the maximum length.",
+        Conditions = "Trimmed usage restriction note exceeds 500 characters.",
+        Distinctions = "Optional usage restriction note storage cap.")]
+    public const string UsageRestrictionNoteTooLong = "InputProduct.UsageRestrictionNote.TooLong";
 }

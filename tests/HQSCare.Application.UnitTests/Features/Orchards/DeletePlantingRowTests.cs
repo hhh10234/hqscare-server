@@ -22,11 +22,12 @@ public class DeletePlantingRowTests
         FakeZoneRepository zoneRepo,
         FakePlantingRowRepository rowRepo,
         FakeChangeHistoryRepository historyRepo,
-        FakeCurrentUser currentUser) =>
+        FakeCurrentUser currentUser,
+        FakePlantPositionRepository? posRepo = null) =>
 #if NAME_KEY_DROP
-        new(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        new(orchardRepo, zoneRepo, rowRepo, posRepo ?? new FakePlantPositionRepository(), historyRepo, currentUser, TimeProvider.System);
 #else
-        new(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        new(orchardRepo, zoneRepo, rowRepo, posRepo ?? new FakePlantPositionRepository(), rowRepo, historyRepo, currentUser, TimeProvider.System);
 #endif
 
     [Test]
@@ -277,7 +278,7 @@ public class DeletePlantingRowTests
     }
 
     [Test]
-    public async Task Handler_WhenRowHasAssociatedHistory_ShouldReturnCannotDeleteWithHistory()
+    public async Task Handler_WhenRowHasAssociatedHistory_ShouldSoftDeleteAndArchiveRow()
     {
         var ownerId = Guid.NewGuid();
         var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
@@ -321,8 +322,71 @@ public class DeletePlantingRowTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error, Is.EqualTo(PlantingRowErrors.CannotDeleteWithHistory));
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(row.IsDeleted, Is.True);
+            Assert.That(row.DeletedAt, Is.Not.Null);
+            Assert.That(row.RowName, Is.EqualTo(PlantingRow.BuildArchivedRowName("Hàng 1", row.Id)));
+#if !NAME_KEY_DROP
+            Assert.That(rowRepo.LegacyCodes[row.Id], Is.EqualTo($"DEL_{row.Id:N}".ToUpperInvariant()));
+#endif
+            Assert.That(rowRepo.PlantingRows, Has.Count.EqualTo(1));
+            Assert.That(historyRepo.Histories, Has.Count.EqualTo(1));
+            Assert.That(historyRepo.Histories[0].Action, Is.EqualTo("Delete"));
+        });
+    }
+
+    [Test]
+    public async Task Handler_WhenRowHasSoftDeletedPositions_ShouldSoftDeleteRow()
+    {
+        var ownerId = Guid.NewGuid();
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
+        orchard.AssignOwner(ownerId);
+
+        var zoneCoords = new[]
+        {
+            new Coordinate(105.70, 10.00),
+            new Coordinate(105.80, 10.00),
+            new Coordinate(105.80, 10.10),
+            new Coordinate(105.70, 10.10),
+            new Coordinate(105.70, 10.00)
+        };
+        var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
+
+        var rowLine = GeometryFactory.CreateLineString([
+            new Coordinate(105.72, 10.02),
+            new Coordinate(105.74, 10.04)
+        ]);
+        var row = PlantingRow.Create(zone.Id, "Hàng 2", rowLine);
+
+        var softDeletedPos = PlantPosition.Create(row.Id, 1, GeometryFactory.CreatePoint(new Coordinate(105.73, 10.03)));
+        softDeletedPos.SoftDelete(DateTimeOffset.UtcNow);
+
+        var orchardRepo = new FakeMemberOrchardRepository();
+        orchardRepo.Orchards.Add(orchard);
+
+        var zoneRepo = new FakeZoneRepository();
+        zoneRepo.Seed(zone, "ZN-01");
+
+        var rowRepo = new FakePlantingRowRepository();
+        rowRepo.Seed(row, "ROW-02");
+
+        var posRepo = new FakePlantPositionRepository();
+        posRepo.Positions.Add(softDeletedPos);
+
+        var historyRepo = new FakeChangeHistoryRepository();
+        var currentUser = new FakeCurrentUser(ownerId);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, posRepo);
+
+        var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(row.IsDeleted, Is.True);
+            Assert.That(row.DeletedAt, Is.Not.Null);
+            Assert.That(row.RowName, Does.Contain($"~del~{row.Id:N}"));
         });
     }
 

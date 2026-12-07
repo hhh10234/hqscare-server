@@ -59,16 +59,10 @@ internal sealed class PreviewPlantPositionsQueryHandler(
                 return Result.Failure<PlantPositionPreviewResponse>(PlantPositionErrors.ResourceBudgetExceeded);
             }
 
-            // Generate-only plant guard
+            // Generate-only active plant guard
             if (snapshot.HasPlants)
             {
                 return Result.Failure<PlantPositionPreviewResponse>(PlantPositionErrors.CannotRegenerateWithPlants);
-            }
-
-            // Reduction not supported guard
-            if (request.Count < existingCount)
-            {
-                return Result.Failure<PlantPositionPreviewResponse>(PlantPositionErrors.ReductionNotSupported);
             }
         }
         else

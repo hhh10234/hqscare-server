@@ -75,15 +75,40 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
                 TaskType = t.TaskType,
                 Status = t.Status,
                 TargetScope = t.TargetScope,
-                TargetDescription = t.TargetScope == CareTaskTargetScope.Zone
-                    ? (t.TargetZone != null ? t.TargetZone.ZoneName : "Zone")
-                    : t.TargetScope == CareTaskTargetScope.Row
-                        ? (t.TargetRow != null ? t.TargetRow.RowName : "Row")
-                        : t.TargetScope == CareTaskTargetScope.Plant
-                            ? (t.TargetPlant != null ? "Plant " + t.TargetPlantId : "Plant")
-                            : "Specific Plants",
+                TargetDescription = t.TargetScope == null
+                    ? null
+                    : t.TargetScope == CareTaskTargetScope.Zone
+                        ? (t.TargetZone != null ? t.TargetZone.ZoneName : "Zone")
+                        : t.TargetScope == CareTaskTargetScope.Row
+                            ? (t.TargetRow != null ? t.TargetRow.RowName : "Row")
+                            : t.TargetScope == CareTaskTargetScope.Plant
+                                ? (t.TargetPlant != null ? "Plant " + t.TargetPlantId : "Plant")
+                                : "Specific Plants",
                 ExecutionDate = t.ExecutionDate,
                 ExecutionMethod = t.ExecutionMethod,
+                CanSchedule = t.Status == CareTaskStatus.PendingScheduling
+                    && t.IsPlanGenerated
+                    && t.ExpectedCare != null
+                    && t.ExpectedCareOccurrenceNumber == t.ExpectedCare.OccurrenceNumber
+                    && t.ExpectedCare.EnforcementLevel == CareEnforcementLevel.Mandatory
+                    && t.ExpectedCare.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+                    && t.ExpectedCare.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                    && t.CropSeason != null
+                    && t.CropSeason.Status == CropSeasonStatus.Active
+                    && t.CropSeason.Zone != null
+                    && t.CropSeason.Zone.MemberOrchardId == t.MemberOrchardId
+                    && t.CropSeasonStage != null
+                    && t.CropSeasonStage.Status == CropSeasonStageStatus.Active
+                    && t.CropSeasonStage.CropSeasonId == t.CropSeasonId
+                    && t.CropSeasonStage.Id == t.ExpectedCare.CropSeasonStageId,
+                ExpectedCareId = t.ExpectedCareId,
+                ExpectedCareOccurrenceNumber = t.ExpectedCareOccurrenceNumber,
+                ExpectedDate = t.ExpectedCare != null && t.ExpectedCareOccurrenceNumber == t.ExpectedCare.OccurrenceNumber
+                    ? t.ExpectedCare.ExpectedDate : null,
+                DueWindowStart = t.ExpectedCare != null && t.ExpectedCareOccurrenceNumber == t.ExpectedCare.OccurrenceNumber
+                    ? t.ExpectedCare.DueWindowStart : null,
+                DueWindowEnd = t.ExpectedCare != null && t.ExpectedCareOccurrenceNumber == t.ExpectedCare.OccurrenceNumber
+                    ? t.ExpectedCare.DueWindowEnd : null,
                 IsOverdue = t.ExecutionDate < todayInVietnam &&
                     (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress),
                 CropSeasonName = t.CropSeason != null ? t.CropSeason.SeasonName : null,
@@ -118,11 +143,33 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
                 SpecificPlantIds = t.TargetPlants.Select(p => p.PlantId).ToList(),
                 t.ExecutionDate,
                 t.ExecutionMethod,
+                CanSchedule = t.Status == CareTaskStatus.PendingScheduling
+                    && t.IsPlanGenerated
+                    && t.ExpectedCare != null
+                    && t.ExpectedCareOccurrenceNumber == t.ExpectedCare.OccurrenceNumber
+                    && t.ExpectedCare.EnforcementLevel == CareEnforcementLevel.Mandatory
+                    && t.ExpectedCare.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+                    && t.ExpectedCare.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                    && t.CropSeason != null
+                    && t.CropSeason.Status == CropSeasonStatus.Active
+                    && t.CropSeason.Zone != null
+                    && t.CropSeason.Zone.MemberOrchardId == t.MemberOrchardId
+                    && t.CropSeasonStage != null
+                    && t.CropSeasonStage.Status == CropSeasonStageStatus.Active
+                    && t.CropSeasonStage.CropSeasonId == t.CropSeasonId
+                    && t.CropSeasonStage.Id == t.ExpectedCare.CropSeasonStageId,
                 t.WorkInstructions,
                 t.Notes,
                 t.CropSeasonId,
                 t.CropSeasonStageId,
                 t.ExpectedCareId,
+                t.ExpectedCareOccurrenceNumber,
+                ExpectedDate = t.ExpectedCare != null && t.ExpectedCareOccurrenceNumber == t.ExpectedCare.OccurrenceNumber
+                    ? (DateOnly?)t.ExpectedCare.ExpectedDate : null,
+                DueWindowStart = t.ExpectedCare != null && t.ExpectedCareOccurrenceNumber == t.ExpectedCare.OccurrenceNumber
+                    ? (DateOnly?)t.ExpectedCare.DueWindowStart : null,
+                DueWindowEnd = t.ExpectedCare != null && t.ExpectedCareOccurrenceNumber == t.ExpectedCare.OccurrenceNumber
+                    ? (DateOnly?)t.ExpectedCare.DueWindowEnd : null,
                 t.FindingId,
                 t.ChosenTreatment,
                 t.CycleIntervalDays,
@@ -240,11 +287,16 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
             SpecificPlantIds = taskData.SpecificPlantIds,
             ExecutionDate = taskData.ExecutionDate,
             ExecutionMethod = taskData.ExecutionMethod,
+            CanSchedule = taskData.CanSchedule,
             WorkInstructions = taskData.WorkInstructions,
             Notes = taskData.Notes,
             CropSeasonId = taskData.CropSeasonId,
             CropSeasonStageId = taskData.CropSeasonStageId,
             ExpectedCareId = taskData.ExpectedCareId,
+            ExpectedCareOccurrenceNumber = taskData.ExpectedCareOccurrenceNumber,
+            ExpectedDate = taskData.ExpectedDate,
+            DueWindowStart = taskData.DueWindowStart,
+            DueWindowEnd = taskData.DueWindowEnd,
             FindingId = taskData.FindingId,
             ChosenTreatment = taskData.ChosenTreatment,
             CycleIntervalDays = taskData.CycleIntervalDays,
@@ -341,9 +393,9 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
                 t.Id,
                 t.TaskType,
                 t.Status,
-                t.ExecutionMethod,
-                t.TargetScope,
-                t.ExecutionDate,
+                t.ExecutionMethod!.Value,
+                t.TargetScope!.Value,
+                t.ExecutionDate!.Value,
                 t.CompletedAt,
                 t.VerifiedAt,
                 t.CropSeasonId,

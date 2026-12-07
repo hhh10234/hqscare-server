@@ -4,6 +4,7 @@ using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.VarietyLifecycles.DTOs;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Constants;
 using HQSCare.Domain.Errors;
 using MediatR;
 
@@ -28,7 +29,13 @@ internal sealed class GetVarietyLifecycleVersionsQueryHandler(
         GetVarietyLifecycleVersionsQuery request,
         CancellationToken cancellationToken)
     {
-        var versions = await queries.GetVersionsByLifecycleIdAsync(currentUser.Id, request.Id, cancellationToken);
+        var isCoopRep = currentUser.IsInRole(Roles.CooperativeRepresentative);
+        var versions = await queries.GetVersionsByLifecycleIdAsync(
+            currentUser.Id,
+            isCoopRep,
+            request.Id,
+            cancellationToken);
+
         if (versions is null)
         {
             return Result.Failure<IReadOnlyList<VarietyLifecycleVersionDto>>(VarietyLifecycleErrors.NotFound(request.Id));

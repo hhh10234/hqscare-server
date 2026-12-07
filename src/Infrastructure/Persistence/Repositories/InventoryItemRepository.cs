@@ -60,6 +60,16 @@ internal sealed class InventoryItemRepository(ApplicationDbContext context)
                 && (!excludedItemId.HasValue || x.Id != excludedItemId.Value), ct);
     }
 
+    public async Task<InventoryItem?> GetByOrchardAndProductAsync(
+        Guid memberOrchardId, Guid inputProductId, CancellationToken ct = default)
+    {
+        return await context.InventoryItems
+            .Include(x => x.StockUnit)
+            .FirstOrDefaultAsync(x => x.MemberOrchardId == memberOrchardId
+                && x.InputProductId == inputProductId
+                && x.Status == HQSCare.Domain.Enums.InventoryItemStatus.Active, ct);
+    }
+
     public async Task AddAsync(InventoryItem item, CancellationToken ct = default)
     {
         await context.InventoryItems.AddAsync(item, ct);

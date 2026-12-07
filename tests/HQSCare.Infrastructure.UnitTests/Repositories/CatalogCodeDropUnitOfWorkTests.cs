@@ -253,6 +253,14 @@ public sealed class CatalogCodeDropUnitOfWorkTests
         {
             if (throwOnUpdateOnly)
             {
+                if (cmd.CommandText.Contains("INSERTED.[IsDeleted]", StringComparison.Ordinal))
+                {
+                    return new OfflineSqlDataReader(
+                        ["IsDeleted", "RowVersion"],
+                        [typeof(bool), typeof(byte[])],
+                        [[false, (byte[])[1, 0, 0, 0, 0, 0, 0, 1]]]);
+                }
+
                 return OfflineSqlDataReader.SingleRowVersion();
             }
 

@@ -19,13 +19,13 @@ using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CareTasks.DTOs;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
 using HQSCare.Application.Features.CropSeasons.DTOs;
-using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -333,20 +333,18 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             });
         }
 
-        // Concurrent Barrier(2) create race
         var (tokRace, _, envRace) = await CreateOwnedEnvironmentAsync(seedSeason: false);
-        using var barrier = new Barrier(2);
+        var barrier = new RequestRaceBarrier();
         using var raceFactory = CreateBarrierFactory(barrier);
-        using var client1 = raceFactory.CreateClient();
-        using var client2 = raceFactory.CreateClient();
-        client1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokRace);
-        client2.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokRace);
+        using var client1 = CreateRaceClient(raceFactory, tokRace);
+        using var client2 = CreateRaceClient(raceFactory, tokRace);
 
         var cmd1 = BuildCreateCommand(envRace, "Race Winner A");
         var cmd2 = BuildCreateCommand(envRace, "Race Winner B");
         var results = await Task.WhenAll(
             client1.PostAsJsonAsync("/api/crop-seasons", cmd1),
             client2.PostAsJsonAsync("/api/crop-seasons", cmd2));
+        barrier.AssertBothArrived();
 
         var winnerResp = results.Single(r => r.StatusCode == HttpStatusCode.Created);
         var loserResp = results.Single(r => r.StatusCode == HttpStatusCode.Conflict);
@@ -427,7 +425,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
     }
 
     [Test]
-    public async Task IT_CSN_006_Create_ForeignOwnerReferencesMaskedIdenticallyToMissing_Returns404()
+    public async Task IT_CSN_006_Create_MasksForeignOrchardAndZone_AndRejectsUndesignatedOrchard()
     {
         var (tokenA, _, _, _, ownerAId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (_, _, _, _, ownerBId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
@@ -455,25 +453,62 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             envA.OrchardId, absentId, envA.VarietyId, envA.LifecycleStageId, envA.LifecycleId, envA.InitialSeasonalStageId,
             "Missing Zone", new DateOnly(2026, 11, 15)));
 
-        var respForeignLc = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
-            envA.OrchardId, envA.ZoneId, envA.VarietyId, envB.LifecycleStageId, envB.LifecycleId, envB.InitialSeasonalStageId,
-            "Foreign LC", new DateOnly(2026, 11, 15)));
-        var respMissingLc = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
+        var respMissingProtocol = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
             envA.OrchardId, envA.ZoneId, envA.VarietyId, envA.LifecycleStageId, absentId, envA.InitialSeasonalStageId,
-            "Missing LC", new DateOnly(2026, 11, 15)));
+            "Missing Protocol", new DateOnly(2026, 11, 15)));
 
         await AssertProblemDetailsAsync(respForeignOrchard, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
         await AssertProblemDetailsAsync(respMissingOrchard, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
         await AssertProblemDetailsAsync(respMissingVariety, HttpStatusCode.NotFound, "Variety.NotFound");
         await AssertProblemDetailsAsync(respForeignZone, HttpStatusCode.NotFound, "Zone.NotFound");
         await AssertProblemDetailsAsync(respMissingZone, HttpStatusCode.NotFound, "Zone.NotFound");
-        await AssertProblemDetailsAsync(respForeignLc, HttpStatusCode.NotFound, "VarietyLifecycle.NotFound");
-        await AssertProblemDetailsAsync(respMissingLc, HttpStatusCode.NotFound, "VarietyLifecycle.NotFound");
+        await AssertProblemDetailsAsync(respMissingProtocol, HttpStatusCode.NotFound, "VarietyLifecycle.NotFound");
+
+        Guid protocolId;
+        Guid stageId;
+        Guid seasonalStageId;
+        using (var seedScope = _factory.Services.CreateScope())
+        {
+            var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var existingProtocol = await seedDb.VarietyLifecycles.SingleAsync(l => l.Id == envA.LifecycleId);
+            var timeProvider = seedScope.ServiceProvider.GetRequiredService<TimeProvider>();
+            var today = timeProvider.GetVietnamToday();
+            var protocol = existingProtocol.CreateNextPublishedVersion(
+                existingProtocol.ProtocolName,
+                today,
+                today,
+                ownerAId,
+                "Cooperative Representative",
+                "Agronomist",
+                "CERT-DESIGNATED",
+                timeProvider.GetUtcNow(),
+                "Designated orchard scope",
+                scopeType: ProtocolScopeType.DesignatedOrchards).Value;
+            var stage = protocol.AddLifecycleStage(1, "Fruiting").Value;
+            var seasonalStage = stage.AddSeasonalStage(1, "Flowering").Value;
+            seedDb.VarietyLifecycles.Add(protocol);
+            await seedDb.SaveChangesAsync();
+
+            protocolId = protocol.Id;
+            stageId = stage.Id;
+            seasonalStageId = seasonalStage.Id;
+        }
+
+        var respExcludedProtocol = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
+            envA.OrchardId, envA.ZoneId, envA.VarietyId, stageId, protocolId, seasonalStageId,
+            "Orchard Outside Protocol Scope", new DateOnly(2026, 11, 15)));
+        await AssertProblemDetailsAsync(respExcludedProtocol, HttpStatusCode.Conflict, "CropSeason.ProtocolScopeExcluded");
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var totalSeasons = await db.CropSeasons.CountAsync(s => s.ZoneId == envA.ZoneId || s.ZoneId == envB.ZoneId);
-        Assert.That(totalSeasons, Is.EqualTo(0));
+        var hasCreateAudit = await db.ChangeHistories.AnyAsync(h =>
+            h.EntityType == "CropSeason" && h.Action == "Create" && h.ChangedBy == ownerAId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(totalSeasons, Is.Zero);
+            Assert.That(hasCreateAudit, Is.False);
+        });
     }
 
     [Test]
@@ -579,7 +614,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
     }
 
     [Test]
-    public async Task IT_CSN_008_ApplyCarePlan_UsesPinnedVersion1AfterVersion2Created_AndCopiesV1StagesInSql()
+    public async Task IT_CSN_008_ApplyCarePlan_UsesPinnedVersion1WhenVersion2IsScheduled_AndCopiesV1StagesInSql()
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -590,7 +625,26 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var lcV1 = await db.VarietyLifecycles.SingleAsync(l => l.Id == env.LifecycleId);
-            var lcV2 = lcV1.CreateNextVersion(new DateOnly(2026, 6, 1)).Value;
+            var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+            var today = timeProvider.GetVietnamToday();
+            var lcV2 = lcV1.CreateNextPublishedVersion(
+                lcV1.ProtocolName,
+                today.AddDays(1),
+                today,
+                ownerId,
+                "Cooperative Representative",
+                "Agronomist",
+                "CERT-V2",
+                timeProvider.GetUtcNow(),
+                "V2 update").Value;
+            Assert.Multiple(() =>
+            {
+                Assert.That(lcV1.Status, Is.EqualTo(ProtocolLifecycleStatus.Published));
+                Assert.That(lcV1.IsCurrent, Is.True);
+                Assert.That(lcV2.Status, Is.EqualTo(ProtocolLifecycleStatus.Published));
+                Assert.That(lcV2.IsCurrent, Is.False);
+            });
+
             var lsV2 = lcV2.AddLifecycleStage(1, "V2 Stage").Value;
             lsV2.AddSeasonalStage(1, "V2 Completely Different Stage");
             db.VarietyLifecycles.Add(lcV2);
@@ -2945,15 +2999,12 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             rvInProgress = Convert.ToBase64String((await db.CareTasks.AsNoTracking().SingleAsync(t => t.Id == inProgressId)).RowVersion);
         }
 
-        // 1. Barrier race on same Scheduled task
-        using (var barrier1 = new Barrier(2))
-        using (var raceFactory1 = CreateBarrierFactory(barrier1))
-        using (var c1 = raceFactory1.CreateClient())
-        using (var c2 = raceFactory1.CreateClient())
+        // Both requests reach the transaction before the task's SQL application lock serializes them.
+        var sameTaskBarrier = new RequestRaceBarrier();
+        using (var raceFactory1 = CreateBarrierFactory(sameTaskBarrier, beforeTransaction: true))
+        using (var c1 = CreateRaceClient(raceFactory1, token))
+        using (var c2 = CreateRaceClient(raceFactory1, token))
         {
-            c1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            c2.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
             var r12 = await Task.WhenAll(
                 c1.PutAsJsonAsync($"/api/care-tasks/{taskId}/details", new UpdateCareTaskDetailsRequestDto
                 {
@@ -2968,6 +3019,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
                     RowVersion = rvTask
                 }));
 
+            sameTaskBarrier.AssertBothArrived();
             Assert.That(r12.Count(r => r.StatusCode == HttpStatusCode.OK), Is.EqualTo(1));
             var loser = r12.Single(r => r.StatusCode == HttpStatusCode.Conflict);
             await AssertProblemDetailsAsync(loser, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
@@ -2982,15 +3034,12 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         });
         await AssertProblemDetailsAsync(staleResp, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
 
-        // 2. Shared InventoryItem pool barrier race across TaskAlpha & TaskBeta
-        using (var barrier2 = new Barrier(2))
-        using (var raceFactory2 = CreateBarrierFactory(barrier2))
-        using (var cA = raceFactory2.CreateClient())
-        using (var cB = raceFactory2.CreateClient())
+        // Distinct task locks let both transactions read the shared inventory row before either saves.
+        var sharedPoolBarrier = new RequestRaceBarrier();
+        using (var raceFactory2 = CreateBarrierFactory(sharedPoolBarrier))
+        using (var cA = CreateRaceClient(raceFactory2, token))
+        using (var cB = CreateRaceClient(raceFactory2, token))
         {
-            cA.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            cB.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
             var poolRaces = await Task.WhenAll(
                 cA.PutAsJsonAsync($"/api/care-tasks/{taskAlphaId}/details", new UpdateCareTaskDetailsRequestDto
                 {
@@ -3007,6 +3056,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
                     PlannedResources = [new PlannedResourceInputDto { InventoryItemId = env.MaterialItemId, PlannedQuantity = 6m }]
                 }));
 
+            sharedPoolBarrier.AssertBothArrived();
             Assert.That(poolRaces.Count(r => r.StatusCode == HttpStatusCode.OK), Is.EqualTo(1));
             await AssertProblemDetailsAsync(poolRaces.Single(r => r.StatusCode == HttpStatusCode.Conflict),
                 HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
@@ -3618,21 +3668,19 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             new RescheduleCareTaskRequestDto { NewExecutionDate = today.AddDays(4), RowVersion = initialRv }),
             HttpStatusCode.Forbidden, "Auth.Forbidden");
 
-        // Concurrent Barrier(2) race
-        using (var barrier = new Barrier(2))
+        // Race both reschedules before saving.
+        var barrier = new RequestRaceBarrier();
         using (var raceFactory = CreateBarrierFactory(barrier))
-        using (var c1 = raceFactory.CreateClient())
-        using (var c2 = raceFactory.CreateClient())
+        using (var c1 = CreateRaceClient(raceFactory, token))
+        using (var c2 = CreateRaceClient(raceFactory, token))
         {
-            c1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            c2.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
             var results = await Task.WhenAll(
                 c1.PatchAsJsonAsync($"/api/care-tasks/{taskId}/reschedule",
                     new RescheduleCareTaskRequestDto { NewExecutionDate = today.AddDays(5), RowVersion = initialRv }),
                 c2.PatchAsJsonAsync($"/api/care-tasks/{taskId}/reschedule",
                     new RescheduleCareTaskRequestDto { NewExecutionDate = today.AddDays(6), RowVersion = initialRv }));
 
+            barrier.AssertBothArrived();
             Assert.That(results.Count(r => r.StatusCode == HttpStatusCode.OK), Is.EqualTo(1));
             await AssertProblemDetailsAsync(results.Single(r => r.StatusCode == HttpStatusCode.Conflict),
                 HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
@@ -3873,20 +3921,18 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             "rowVersion", "CareTask.RowVersion.Invalid");
 
         // Race POST /cancel vs PATCH /notes
-        using (var barrier = new Barrier(2))
+        var barrier = new RequestRaceBarrier();
         using (var raceFactory = CreateBarrierFactory(barrier))
-        using (var c1 = raceFactory.CreateClient())
-        using (var c2 = raceFactory.CreateClient())
+        using (var c1 = CreateRaceClient(raceFactory, token))
+        using (var c2 = CreateRaceClient(raceFactory, token))
         {
-            c1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            c2.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
             var results = await Task.WhenAll(
                 c1.PostAsJsonAsync($"/api/care-tasks/{raceTaskId}/cancel",
                     new CancelCareTaskRequestDto { CancellationReason = "Cancel wins or loses", RowVersion = rv }),
                 c2.PatchAsJsonAsync($"/api/care-tasks/{raceTaskId}/notes",
                     new UpdateCareTaskNotesRequestDto { Notes = "Notes wins or loses", RowVersion = rv }));
 
+            barrier.AssertBothArrived();
             Assert.That(results.Count(r => r.StatusCode == HttpStatusCode.OK), Is.EqualTo(1));
             await AssertProblemDetailsAsync(results.Single(r => r.StatusCode == HttpStatusCode.Conflict),
                 HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
@@ -4093,7 +4139,8 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             toolItem.RecordToolPurchase(toolStock, 100000m, now);
         }
 
-        var matItem = InventoryItem.CreateConsumableMaterial(orchard.Id, $"MaterialFertilizer {suffix}", unitKg.Id).Value;
+        var matProduct = InputProduct.Create($"MaterialFertilizer {suffix}", "Fertilizer", "Bao");
+        var matItem = InventoryItem.CreateConsumableMaterial(orchard.Id, $"MaterialFertilizer {suffix}", unitKg.Id, inputProductId: matProduct.Id).Value;
         if (materialStock > 0m)
         {
             matItem.RecordStockReceipt(materialStock, 50000m, now);
@@ -4113,7 +4160,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             if (includeOneTimeAction)
             {
                 var otAction = ss1.AddCareAction("Fertilizing", CareActionRecurrence.OneTime, null, "Pre-bloom", "Apply NPK",
-                    matItem.Id, 5m, matItem).Value;
+                    matProduct.Id, 5m, matProduct).Value;
                 oneTimeActionId = otAction.Id;
             }
         }
@@ -4124,6 +4171,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             emptyLifecycleStageId = lifecycle.AddLifecycleStage(2, "Empty Stage").Value.Id;
         }
 
+        db.InputProducts.Add(matProduct);
         await db.AddRangeAsync(orchard, zone1, zone2, row, pos1, fruit, variety1, variety2);
 #if !NAME_KEY_DROP
         db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"ORC_{suffix}".ToUpperInvariant();
@@ -4541,19 +4589,23 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             });
         });
 
-    private WebApplicationFactory<Program> CreateBarrierFactory(Barrier barrier) =>
+    private WebApplicationFactory<Program> CreateBarrierFactory(RequestRaceBarrier barrier, bool beforeTransaction = false) =>
         _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
-                var existing = services.Last(d => d.ServiceType == typeof(IUnitOfWork));
-                var implType = existing.ImplementationType!;
-                services.Remove(existing);
-                services.AddScoped(implType);
-                services.AddScoped<IUnitOfWork>(sp =>
-                    new BarrierUnitOfWork((IUnitOfWork)sp.GetRequiredService(implType), barrier));
+                services.AddSingleton<IInterceptor>(sp =>
+                    new RaceBarrierInterceptor(sp.GetRequiredService<IHttpContextAccessor>(), barrier, beforeTransaction));
             });
         });
+
+    private static HttpClient CreateRaceClient(WebApplicationFactory<Program> factory, string token)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        client.DefaultRequestHeaders.Add(RequestRaceBarrier.RequestHeader, "1");
+        return client;
+    }
 
     private sealed record SliceI4Env(
         Guid OrchardId,
@@ -4589,12 +4641,91 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         public void SetUtcNow(DateTimeOffset utcNow) => Interlocked.Exchange(ref _utcTicks, utcNow.UtcTicks);
     }
 
-    private sealed class BarrierUnitOfWork(IUnitOfWork inner, Barrier barrier) : IUnitOfWork
+    private sealed class RequestRaceBarrier
     {
-        public async Task<Result> SaveChangesAsync(CancellationToken ct = default)
+        public const string RequestHeader = "X-HQSCare-Test-Race";
+
+        private static readonly TimeSpan _arrivalTimeout = TimeSpan.FromSeconds(10);
+
+        private readonly object _gate = new();
+        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Task? _release;
+        private long _firstArrivalTimestamp;
+        private int _arrivals;
+
+        public Task ArriveAsync(HttpContext? context, CancellationToken cancellationToken)
         {
-            await Task.Run(() => barrier.SignalAndWait(TimeSpan.FromSeconds(10), ct), ct);
-            return await inner.SaveChangesAsync(ct);
+            if (context is null || !context.Request.Headers.ContainsKey(RequestHeader) || !context.Items.TryAdd(this, true))
+            {
+                return Task.CompletedTask;
+            }
+
+            Task release;
+            lock (_gate)
+            {
+                if (_release is null)
+                {
+                    _firstArrivalTimestamp = TimeProvider.System.GetTimestamp();
+                    _release = _bothArrived.Task.WaitAsync(_arrivalTimeout, CancellationToken.None);
+                }
+
+                // A late peer must not release the barrier even if the timeout callback is delayed.
+                if (++_arrivals == 2 && TimeProvider.System.GetElapsedTime(_firstArrivalTimestamp) < _arrivalTimeout)
+                {
+                    _bothArrived.TrySetResult();
+                }
+
+                release = _release;
+            }
+
+            return release.WaitAsync(cancellationToken);
+        }
+
+        public void AssertBothArrived()
+        {
+            int arrivals;
+            bool released;
+            lock (_gate)
+            {
+                arrivals = _arrivals;
+                released = _release?.IsCompletedSuccessfully == true;
+            }
+
+            Assert.That(arrivals == 2 && released, Is.True,
+                $"Both HTTP requests must reach the race barrier within 10 seconds. Observed {arrivals} arrivals.");
+        }
+    }
+
+    private sealed class RaceBarrierInterceptor(
+        IHttpContextAccessor httpContextAccessor,
+        RequestRaceBarrier barrier,
+        bool beforeTransaction) : SaveChangesInterceptor, IDbTransactionInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!beforeTransaction)
+            {
+                await barrier.ArriveAsync(httpContextAccessor.HttpContext, cancellationToken);
+            }
+
+            return result;
+        }
+
+        public async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+            DbConnection connection,
+            TransactionStartingEventData eventData,
+            InterceptionResult<DbTransaction> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (beforeTransaction)
+            {
+                await barrier.ArriveAsync(httpContextAccessor.HttpContext, cancellationToken);
+            }
+
+            return result;
         }
     }
 

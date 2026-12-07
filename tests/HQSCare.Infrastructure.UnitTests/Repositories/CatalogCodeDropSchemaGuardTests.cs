@@ -14,6 +14,22 @@ public sealed class CatalogCodeDropSchemaGuardTests
 {
     private const string BaselineMigration = "20261203040419_AddInputCampaignRegistrationDetails";
     private const string ExpandMigration = "20261204185103_ExpandNormalizedNameKeys";
+    private const string HybridDeleteLayoutVersionsMigration = "20261205003004_AddHybridDeleteAndOrchardLayoutVersions";
+    private const string CooperativeVietGapProtocolGovernanceMigration = "20261205041027_AddCooperativeVietGapProtocolGovernance";
+    private const string PhiEvidenceMigration = "20261205122720_AddVietGapPhiEvidence";
+    private const string RestrictVerifiedCareOccurrenceDeletionMigration = "20261205141700_RestrictVerifiedCareOccurrenceDeletion";
+    private const string AddCareTaskPendingSchedulingMigration = "20261206104500_AddCareTaskPendingScheduling";
+
+    private static readonly string[] ExpectedMigrations =
+    [
+        BaselineMigration,
+        ExpandMigration,
+        HybridDeleteLayoutVersionsMigration,
+        CooperativeVietGapProtocolGovernanceMigration,
+        PhiEvidenceMigration,
+        RestrictVerifiedCareOccurrenceDeletionMigration,
+        AddCareTaskPendingSchedulingMigration,
+    ];
 
     private static readonly string[] ExpectedV1Tables =
     [
@@ -71,23 +87,27 @@ public sealed class CatalogCodeDropSchemaGuardTests
             Assert.That(connection.Commands.Any(c => c.CommandText.Contains("OBJECT_ID(N'dbo.NameKeyReleaseReceipt'", StringComparison.Ordinal)), Is.True);
             Assert.That(connection.Commands.Any(c => c.CommandText.Contains("OBJECT_ID(N'dbo.CatalogCodeDropReceipt'", StringComparison.Ordinal)), Is.True);
             Assert.That(connection.Commands.Any(c => c.CommandText.Contains("FROM sys.columns c", StringComparison.Ordinal)), Is.True);
+            Assert.That(connection.Commands.Any(c => c.CommandText.Contains("OBJECT_ID(N'dbo.VerifiedCareOccurrences'", StringComparison.Ordinal)), Is.True);
             Assert.That(connection.Commands.Any(c => c.CommandText.Contains("FROM dbo.NameKeyReleaseReceipt e CROSS JOIN dbo.CatalogCodeDropReceipt d", StringComparison.Ordinal)), Is.True);
         });
     }
 
-    [TestCase("MissingExpand")]
-    [TestCase("UnexpectedExtraMigration")]
-    public async Task VerifyAsync_WhenMigrationHistoryDoesNotMatchExpand_ThrowsInvalidOperationException(string mutation)
+    [TestCase(ExpandMigration)]
+    [TestCase(PhiEvidenceMigration)]
+    [TestCase(RestrictVerifiedCareOccurrenceDeletionMigration)]
+    [TestCase(AddCareTaskPendingSchedulingMigration)]
+    [TestCase(null)]
+    public async Task VerifyAsync_WhenMigrationHistoryDoesNotMatchArtifact_ThrowsInvalidOperationException(string? missingMigration)
     {
         var ct = TestContext.CurrentContext.CancellationToken;
         var catalog = CreateValidDropCatalog();
-        if (mutation == "MissingExpand")
+        if (missingMigration is null)
         {
-            catalog.AppliedMigrations.Remove(ExpandMigration);
+            catalog.AppliedMigrations.Add("20261130000000_UnexpectedDropMigration");
         }
         else
         {
-            catalog.AppliedMigrations.Add("20261130000000_UnexpectedDropMigration");
+            Assert.That(catalog.AppliedMigrations.Remove(missingMigration), Is.True);
         }
 
         await using var connection = CreateCatalogConnection(catalog);
@@ -96,6 +116,20 @@ public sealed class CatalogCodeDropSchemaGuardTests
         var ex = Assert.ThrowsAsync<InvalidOperationException>(
             async () => await NameKeyDropStartup.VerifyAsync(provider, ct));
         Assert.That(ex!.Message, Does.Contain("Expand migration history"));
+    }
+
+    [Test]
+    public async Task VerifyAsync_WhenPhiEvidenceStorageIsMissing_RejectsTheRelease()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var catalog = CreateValidDropCatalog();
+        catalog.HasPhiEvidenceTables = false;
+        await using var connection = CreateCatalogConnection(catalog);
+        await using var provider = BuildServiceProvider(connection);
+
+        var error = Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await NameKeyDropStartup.VerifyAsync(provider, ct));
+        Assert.That(error!.Message, Does.Contain("PHI evidence storage tables"));
     }
 
     [TestCase("MissingEnforceReceiptTable")]
@@ -320,7 +354,7 @@ public sealed class CatalogCodeDropSchemaGuardTests
                 .UseSqlServer("Server=offline-unit-test;Database=HQSCare_OfflineTest;", sql => sql.UseNetTopologySuite())
                 .Options);
         var builtMigrations = baselineContext.Database.GetMigrations().ToList();
-        Assert.That(builtMigrations[^2..], Is.EqualTo(new[] { BaselineMigration, ExpandMigration }));
+        Assert.That(builtMigrations.SkipWhile(id => id != BaselineMigration), Is.EqualTo(ExpectedMigrations));
 
         var hashBytes = Convert.FromHexString(ExpectedTableHash);
         var columns = ExpectedV1Tables
@@ -382,6 +416,18 @@ public sealed class CatalogCodeDropSchemaGuardTests
             && cmd.CommandText.Contains("UX_Varieties_FruitTypeId_NormalizedNameKey", StringComparison.Ordinal))
         {
             return OfflineSqlDataReader.SingleInt("Value", EvaluateShapePredicate(cmd, catalog));
+        }
+
+        if (cmd.CommandText.Contains("OBJECT_ID(N'dbo.PhiEvidenceDocuments', N'U')", StringComparison.Ordinal)
+            && cmd.CommandText.Contains("OBJECT_ID(N'dbo.PhiEvidenceRevisions', N'U')", StringComparison.Ordinal))
+        {
+            AssertGuardQuery(cmd, """
+                SELECT CASE WHEN OBJECT_ID(N'dbo.PhiEvidenceDocuments', N'U') IS NOT NULL
+                    AND OBJECT_ID(N'dbo.PhiEvidenceRevisions', N'U') IS NOT NULL
+                    AND OBJECT_ID(N'dbo.VerifiedCareOccurrences', N'U') IS NOT NULL
+                    THEN 1 ELSE 0 END AS [Value]
+                """, []);
+            return OfflineSqlDataReader.SingleInt("Value", catalog.HasPhiEvidenceTables ? 1 : 0);
         }
 
         if (cmd.CommandText.Contains("FROM dbo.NameKeyReleaseReceipt e CROSS JOIN dbo.CatalogCodeDropReceipt d", StringComparison.Ordinal))
@@ -589,6 +635,7 @@ public sealed class CatalogCodeDropSchemaGuardTests
         List<ReceiptRow>? catalogCodeDropReceipts)
     {
         public List<string> AppliedMigrations { get; } = appliedMigrations;
+        public bool HasPhiEvidenceTables { get; set; } = true;
         public List<ColumnRow> Columns { get; } = columns;
         public List<IndexRow> Indexes { get; } = indexes;
         public List<ReceiptRow>? NameKeyReleaseReceipts { get; set; } = nameKeyReleaseReceipts;

@@ -1481,10 +1481,10 @@ public sealed class SliceU1SpatialApplicationParityGapTests
 
 #if NAME_KEY_DROP
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, new FakePlantPositionRepository(), historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 #else
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, new FakePlantPositionRepository(), rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 #endif
         var result = await handler.Handle(
             new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersionBase64),
@@ -1565,10 +1565,10 @@ public sealed class SliceU1SpatialApplicationParityGapTests
 
 #if NAME_KEY_DROP
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, new FakePlantPositionRepository(), historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 #else
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, new FakePlantPositionRepository(), rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 #endif
 
         var missingZoneId = Guid.NewGuid();
@@ -1612,10 +1612,10 @@ public sealed class SliceU1SpatialApplicationParityGapTests
 
 #if NAME_KEY_DROP
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, new FakePlantPositionRepository(), historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 #else
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, new FakePlantPositionRepository(), rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 #endif
         var result = await handler.Handle(
             new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersionBase64), CancellationToken.None);

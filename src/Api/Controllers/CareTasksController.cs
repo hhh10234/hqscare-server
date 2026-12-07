@@ -8,6 +8,7 @@ using HQSCare.Application.Features.CareTasks.Commands.CreateRoutineCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.RecordTaskLaborCost;
 using HQSCare.Application.Features.CareTasks.Commands.RequestCareTaskRework;
 using HQSCare.Application.Features.CareTasks.Commands.RescheduleCareTask;
+using HQSCare.Application.Features.CareTasks.Commands.ScheduleCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.StartCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskDetails;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskNotes;
@@ -171,6 +172,25 @@ public sealed class CareTasksController : ApiControllerBase
             "CareTasks_GetById",
             new { id = result.Value.Id },
             result.Value);
+    }
+
+    [HttpPut("{id:guid}/schedule", Name = "CareTasks_Schedule")]
+    [ProducesResponseType(typeof(CreateCareTaskResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ScheduleAsync(
+        [FromRoute] Guid id,
+        [FromBody] ScheduleCareTaskRequestDto request,
+        CancellationToken ct = default)
+    {
+        var command = new ScheduleCareTaskCommand(id, request.RowVersion, request.ExecutionDate, request.TargetScope,
+            request.ExecutionMethod, request.TargetZoneId, request.TargetRowId, request.TargetPlantId, request.SpecificPlantIds,
+            request.WorkInstructions, request.Notes, request.PlannedResources);
+        var result = await Sender.Send(command, ct);
+        return HandleResult(result);
     }
 
     [HttpPut("{id:guid}/details", Name = "CareTasks_UpdateDetails")]

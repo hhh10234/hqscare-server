@@ -6,5 +6,6 @@ public enum CareTaskStatus
     InProgress = 2,
     Completed = 3,
     Verified = 4,
-    Cancelled = 5
+    Cancelled = 5,
+    PendingScheduling = 6
 }

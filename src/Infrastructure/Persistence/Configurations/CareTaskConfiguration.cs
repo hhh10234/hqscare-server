@@ -11,6 +11,8 @@ namespace HQSCare.Infrastructure.Persistence.Configurations;
 
 internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
 {
+    internal const string PlanGeneratedOccurrenceIndex = "UX_CareTasks_PlanGeneratedOccurrence";
+
     public void Configure(EntityTypeBuilder<CareTask> builder)
     {
         builder.ToTable("CareTasks", t =>
@@ -18,12 +20,20 @@ internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
             t.HasCheckConstraint("CK_CareTasks_TaskType", "[TaskType] IN ('RoutineCare', 'Corrective')");
             t.HasCheckConstraint("CK_CareTasks_TargetScope", "[TargetScope] IN ('Zone', 'Row', 'Plant', 'SpecificPlants')");
             t.HasCheckConstraint("CHK_CareTasks_TargetScope",
+                "[Status] = 'PendingScheduling' OR " +
                 "([TargetScope] = 'Zone' AND [TargetZoneId] IS NOT NULL AND [TargetRowId] IS NULL AND [TargetPlantId] IS NULL) OR " +
                 "([TargetScope] = 'Row' AND [TargetRowId] IS NOT NULL AND [TargetZoneId] IS NULL AND [TargetPlantId] IS NULL) OR " +
                 "([TargetScope] = 'Plant' AND [TargetPlantId] IS NOT NULL AND [TargetZoneId] IS NULL AND [TargetRowId] IS NULL) OR " +
                 "([TargetScope] = 'SpecificPlants' AND [TargetZoneId] IS NOT NULL AND [TargetRowId] IS NULL AND [TargetPlantId] IS NULL)");
             t.HasCheckConstraint("CK_CareTasks_ExecutionMethod", "[ExecutionMethod] IN ('Personal', 'Worker')");
-            t.HasCheckConstraint("CK_CareTasks_Status", "[Status] IN ('Scheduled', 'InProgress', 'Completed', 'Verified', 'Cancelled')");
+            t.HasCheckConstraint("CK_CareTasks_Status", "[Status] IN ('Scheduled', 'InProgress', 'Completed', 'Verified', 'Cancelled', 'PendingScheduling')");
+            t.HasCheckConstraint("CK_CareTasks_SchedulingDetails",
+                "([Status] = 'PendingScheduling' AND [IsPlanGenerated] = 1 AND [ExecutionDate] IS NULL AND [ExecutionMethod] IS NULL AND [TargetScope] IS NULL " +
+                "AND [TargetZoneId] IS NULL AND [TargetRowId] IS NULL AND [TargetPlantId] IS NULL) OR " +
+                "([Status] <> 'PendingScheduling' AND [ExecutionDate] IS NOT NULL AND [ExecutionMethod] IS NOT NULL AND [TargetScope] IS NOT NULL)");
+            t.HasCheckConstraint("CK_CareTasks_PlanGeneratedSource",
+                "[IsPlanGenerated] = 0 OR ([TaskType] = 'RoutineCare' AND [CropSeasonId] IS NOT NULL AND [CropSeasonStageId] IS NOT NULL " +
+                "AND [ExpectedCareId] IS NOT NULL AND [ExpectedCareOccurrenceNumber] IS NOT NULL AND [ExpectedCareOccurrenceNumber] > 0)");
             t.HasCheckConstraint("CK_CareTasks_TotalLaborCost_NonNegative", "[TotalLaborCost] IS NULL OR [TotalLaborCost] >= 0");
             t.HasCheckConstraint("CK_CareTasks_CycleIntervalDays_Positive", "[CycleIntervalDays] IS NULL OR [CycleIntervalDays] > 0");
             t.HasCheckConstraint("CK_CareTasks_CompletionRevision_NonNegative", "[CompletionRevision] >= 0 AND [CompletionRevision] <= 9007199254740991");
@@ -43,8 +53,7 @@ internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
 
         builder.Property(x => x.TargetScope)
             .HasConversion<string>()
-            .HasMaxLength(20)
-            .IsRequired();
+            .HasMaxLength(20);
 
         builder.Property(x => x.TargetZoneId);
         builder.Property(x => x.TargetRowId);
@@ -54,8 +63,7 @@ internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
         builder.Property(x => x.FindingId);
 
         builder.Property(x => x.ExecutionDate)
-            .HasColumnType("date")
-            .IsRequired();
+            .HasColumnType("date");
 
         builder.Property(x => x.WorkInstructions)
             .HasColumnType("nvarchar(max)");
@@ -65,9 +73,10 @@ internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
 
         builder.Property(x => x.ExecutionMethod)
             .HasConversion<string>()
-            .HasMaxLength(20)
-            .HasDefaultValue(CareTaskExecutionMethod.Personal)
-            .IsRequired();
+            .HasMaxLength(20);
+
+        builder.Property(x => x.IsPlanGenerated)
+            .HasDefaultValue(false);
 
         builder.Property(x => x.Status)
             .HasConversion<string>()
@@ -150,6 +159,10 @@ internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
         builder.HasIndex(x => x.FindingId);
         builder.HasIndex(x => x.VerifiedByUserId);
         builder.HasIndex(x => x.ExecutionDate);
+        builder.HasIndex(x => new { x.ExpectedCareId, x.ExpectedCareOccurrenceNumber })
+            .IsUnique()
+            .HasDatabaseName(PlanGeneratedOccurrenceIndex)
+            .HasFilter("[IsPlanGenerated] = 1 AND [ExpectedCareId] IS NOT NULL AND [ExpectedCareOccurrenceNumber] IS NOT NULL");
 
         builder.HasIndex(x => x.InvitationTokenHash)
             .IsUnique()

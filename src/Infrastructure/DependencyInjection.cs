@@ -29,6 +29,7 @@ using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Plants;
+using HQSCare.Application.Features.ProtocolCompliance;
 using HQSCare.Application.Features.SeasonProductionSummaries;
 using HQSCare.Application.Features.SupplyRequests;
 using HQSCare.Application.Features.SupplementaryRequests;
@@ -218,6 +219,10 @@ public static class DependencyInjection
 #endif
         services.AddScoped<IPlantPositionRepository, PlantPositionRepository>();
         services.AddScoped<IPlantPositionQueries, PlantPositionQueries>();
+        services.AddScoped<OrchardLayoutVersionRepository>();
+        services.AddScoped<IOrchardLayoutVersionRepository>(sp => sp.GetRequiredService<OrchardLayoutVersionRepository>());
+        services.AddScoped<IOrchardLayoutVersionQueries>(sp => sp.GetRequiredService<OrchardLayoutVersionRepository>());
+        services.AddScoped<IOrchardLayoutSnapshotService>(sp => sp.GetRequiredService<OrchardLayoutVersionRepository>());
         services.AddSingleton<IGeodeticDistanceCalculator, GeodeticDistanceCalculator>();
         services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
         services.AddScoped<IOrchardQueries, OrchardQueries>();
@@ -231,7 +236,15 @@ public static class DependencyInjection
         services.AddScoped<IMaterialConsumptionQueries, MaterialConsumptionQueries>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
         services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
+        services.AddScoped<IProtocolAdoptionRepository, ProtocolAdoptionRepository>();
+        services.AddScoped<IPhiComplianceQueries, PhiComplianceQueries>();
+        services.AddScoped<IPhiDecisionAudit, PhiDecisionAudit>();
+        services.AddScoped<PhiAdjustmentDecisionReader>();
+        services.AddScoped<IPhiEvidenceRepository, PhiEvidenceRepository>();
+        services.AddScoped<HQSCare.Application.Features.PhiEvidence.IPhiEvidenceQueries, PhiEvidenceReadService>();
+        services.AddScoped<IProtocolComplianceQueries, ProtocolComplianceQueries>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
+        services.AddScoped<ICropSeasonCloseRepository, CropSeasonRepository>();
         services.AddScoped<ICropSeasonQueries, CropSeasonQueries>();
         services.AddScoped<IAdjustCarePlanContextLoader, AdjustCarePlanContextLoader>();
         services.AddScoped<ISeasonalCarePlanQueries, SeasonalCarePlanQueries>();
@@ -469,9 +482,11 @@ public static class DependencyInjection
         services.AddScoped<IStageReviewReminderStore, EfStageReviewReminderStore>();
         services.AddScoped<ICareDueReminderCycleExecutor, CareDueReminderCycleExecutor>();
         services.AddScoped<IStageReviewReminderCycleExecutor, StageReviewReminderCycleExecutor>();
+        services.AddScoped<IMandatoryProtocolComplianceCycleExecutor, MandatoryProtocolComplianceCycleExecutor>();
 
         services.AddSingleton<ICareDueReminderCoordinationLock, RedisCareDueReminderCoordinationLock>();
         services.AddSingleton<IStageReviewReminderCoordinationLock, RedisStageReviewReminderCoordinationLock>();
+        services.AddSingleton<IMandatoryProtocolComplianceCoordinationLock, RedisMandatoryProtocolComplianceCoordinationLock>();
 
         // The generator builds the API host for metadata only; workers can write to external stores.
         if (!isDocumentGenerationRun)
@@ -487,6 +502,7 @@ public static class DependencyInjection
             services.AddHostedService<SeasonalCarePlanEffectiveAdjustmentProcessor>();
             services.AddHostedService<CareDueReminderJob>();
             services.AddHostedService<StageReviewReminderJob>();
+            services.AddHostedService<MonitorMandatoryProtocolDeadlinesJob>();
         }
 
         return services;

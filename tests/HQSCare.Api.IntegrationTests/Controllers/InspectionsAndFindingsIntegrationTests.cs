@@ -2558,7 +2558,7 @@ public sealed class InspectionsAndFindingsIntegrationTests
         var (ownerAToken, _, _, _, ownerAId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (ownerBToken, _, _, _, ownerBId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (coopToken, _, _, _, coopId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
 
         var today = _timeProvider.GetVietnamToday();
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -2588,7 +2588,19 @@ public sealed class InspectionsAndFindingsIntegrationTests
         var posB = PlantPosition.Create(rowB.Id, 1, GeometryFactory.CreatePoint(new Coordinate(106.7, 10.7)));
         var plantB = Plant.Create(posB.Id, variety.Id, today.AddDays(-30), today).Value;
 
-        var lifecycleB = VarietyLifecycle.Create(orchardB.Id, variety.Id, today.AddDays(-10), 1).Value;
+        var approvedAt = _timeProvider.GetUtcNow();
+        // Schedule the designated protocol so the same variety retains one current version.
+        var lifecycleB = lifecycleA.CreateNextPublishedVersion(
+            "Designated VietGAP Protocol",
+            today.AddDays(1),
+            today,
+            coopId,
+            "Cooperative Technical Board",
+            "Agronomy Specialist",
+            "VG-CERT-TEST",
+            approvedAt,
+            "Designate the next protocol for the foreign orchard.",
+            scopeType: ProtocolScopeType.DesignatedOrchards).Value;
         var lStageB = lifecycleB.AddLifecycleStage(1, "Vegetative").Value;
         var sStageB = lStageB.AddSeasonalStage(1, "Flush").Value;
         var careActionB = sStageB.AddCareAction("Foreign check", CareActionRecurrence.Recurring, 7, null).Value;
@@ -2607,6 +2619,7 @@ public sealed class InspectionsAndFindingsIntegrationTests
         await db.PlantPositions.AddRangeAsync(posA, posB);
         await db.Plants.AddRangeAsync(plantA, plantB);
         await db.VarietyLifecycles.AddRangeAsync(lifecycleA, lifecycleB);
+        db.ProtocolAdoptions.Add(ProtocolAdoption.Create(lifecycleB.Id, orchardB.Id, approvedAt));
         await db.SaveChangesAsync();
 
         return new SeededTenancyContext(

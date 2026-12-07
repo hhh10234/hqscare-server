@@ -50,6 +50,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<PlantPosition> PlantPositions => Set<PlantPosition>();
 
+    public DbSet<OrchardLayoutVersion> OrchardLayoutVersions => Set<OrchardLayoutVersion>();
+
     public DbSet<Plant> Plants => Set<Plant>();
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
@@ -69,6 +71,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<OperationalExpense> OperationalExpenses => Set<OperationalExpense>();
 
     public DbSet<VarietyLifecycle> VarietyLifecycles => Set<VarietyLifecycle>();
+
+    public DbSet<ProtocolAdoption> ProtocolAdoptions => Set<ProtocolAdoption>();
 
     public DbSet<LifecycleStage> LifecycleStages => Set<LifecycleStage>();
 
@@ -124,6 +128,12 @@ public class ApplicationDbContext : DbContext
     public DbSet<HarvestGrade> HarvestGrades => Set<HarvestGrade>();
 
     public DbSet<HarvestRecord> HarvestRecords => Set<HarvestRecord>();
+
+    public DbSet<PhiEvidenceDocument> PhiEvidenceDocuments => Set<PhiEvidenceDocument>();
+
+    public DbSet<PhiEvidenceRevision> PhiEvidenceRevisions => Set<PhiEvidenceRevision>();
+
+    internal HashSet<HarvestRecord> PendingHarvestCorrections { get; } = new(ReferenceEqualityComparer.Instance);
 
     public DbSet<HarvestGradeQuantity> HarvestGradeQuantities => Set<HarvestGradeQuantity>();
 

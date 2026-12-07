@@ -114,10 +114,11 @@ public class Phase6HarvestPersistenceIntegrationTests
             $"ORC-{suffix.ToUpperInvariant()}", $"FT-{suffix.ToUpperInvariant()}", $"VAR-{suffix.ToUpperInvariant()}",
             zoneId, $"Khu {suffix}", $"Z-{suffix.ToUpperInvariant()}");
         var id = seasonId ?? Guid.NewGuid();
+        var protocolCode = $"VG-{id:N}"[..20].ToUpperInvariant();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @lifecycleId uniqueidentifier = NEWID(), @stageId uniqueidentifier = NEWID(), @seasonalId uniqueidentifier = NEWID();
-            INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-            VALUES (@lifecycleId, {orchardId}, {varietyId}, '2026-01-01', 1, 1);
+            INSERT INTO VarietyLifecycles (Id, VarietyId, ProtocolCode, ProtocolName, EffectiveDate, Version, IsCurrent, Status, StandardCode, StandardVersion, ScopeType)
+            VALUES (@lifecycleId, {varietyId}, {protocolCode}, {$"Quy trình {suffix}"}, '2026-01-01', 1, 1, 'Published', 'TCVN 11892-1:2017', '2017', 'AllVarietyOrchards');
             INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
             VALUES (@stageId, @lifecycleId, 1, {$"Giai đoạn {suffix}"});
             INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
@@ -153,18 +154,18 @@ public class Phase6HarvestPersistenceIntegrationTests
               VALUES (@p3, 'KG-RT', N'Kilogram', N'Đơn vị đo khối lượng', 'Active');
               INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
               VALUES (@p4, 'testuser', 'user@test.com', 'pwd_hash', N'Nguyễn Văn A', 'OrchardOwner', 1, 0, @p5);
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              VALUES (NEWID(), @p0, @p1, '2026-01-01', 1, 1);
+              INSERT INTO VarietyLifecycles (Id, VarietyId, ProtocolCode, ProtocolName, EffectiveDate, Version, IsCurrent, Status, StandardCode, StandardVersion, ScopeType)
+              VALUES (NEWID(), @p1, 'VG-' + LEFT(CONVERT(varchar(36), NEWID()), 18), N'Quy trình VietGAP RT', '2026-01-01', 1, 1, 'Published', 'TCVN 11892-1:2017', '2017', 'AllVarietyOrchards');
               INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), Id, 1, N'Giai đoạn thu hoạch' FROM VarietyLifecycles WHERE MemberOrchardId = @p0;
+              SELECT NEWID(), Id, 1, N'Giai đoạn thu hoạch' FROM VarietyLifecycles WHERE VarietyId = @p1;
               INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Giai đoạn mùa 1' FROM LifecycleStages ls JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id WHERE vl.MemberOrchardId = @p0;
+              SELECT NEWID(), ls.Id, 1, N'Giai đoạn mùa 1' FROM LifecycleStages ls JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id WHERE vl.VarietyId = @p1;
               INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
               SELECT @p6, @p2, @p1, N'Vụ Mùa 2026', @p7, NULL, 'Active', vl.Id, ls.Id, ss.Id
               FROM VarietyLifecycles vl
               JOIN LifecycleStages ls ON ls.VarietyLifecycleId = vl.Id
               JOIN SeasonalStages ss ON ss.LifecycleStageId = ls.Id
-              WHERE vl.MemberOrchardId = @p0;",
+              WHERE vl.VarietyId = @p1;",
             orchardId, varietyId, zoneId, unitId, userId, _now, seasonId, _today);
 
         var loadedSeason = await db.CropSeasons.Include(s => s.Zone).FirstAsync(s => s.Id == seasonId);
@@ -601,18 +602,18 @@ public class Phase6HarvestPersistenceIntegrationTests
               INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@p4, 'KG-AUD1', N'Kilogram', N'kg', 'Active');
               INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
               VALUES (@p5, 'user_aud1', 'user_aud1@test.com', 'pwd_hash', N'Auditor User', 'OrchardOwner', 1, 0, @p6);
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              VALUES (NEWID(), @p0, @p1, '2026-01-01', 1, 1);
+              INSERT INTO VarietyLifecycles (Id, VarietyId, ProtocolCode, ProtocolName, EffectiveDate, Version, IsCurrent, Status, StandardCode, StandardVersion, ScopeType)
+              VALUES (NEWID(), @p1, 'VG-' + LEFT(CONVERT(varchar(36), NEWID()), 18), N'Quy trình VietGAP Aud1', '2026-01-01', 1, 1, 'Published', 'TCVN 11892-1:2017', '2017', 'AllVarietyOrchards');
               INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), Id, 1, N'Giai đoạn Aud1' FROM VarietyLifecycles WHERE MemberOrchardId = @p0;
+              SELECT NEWID(), Id, 1, N'Giai đoạn Aud1' FROM VarietyLifecycles WHERE VarietyId = @p1;
               INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Mùa Aud1' FROM LifecycleStages ls JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id WHERE vl.MemberOrchardId = @p0;
+              SELECT NEWID(), ls.Id, 1, N'Mùa Aud1' FROM LifecycleStages ls JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id WHERE vl.VarietyId = @p1;
               INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
               SELECT @p7, @p3, @p1, N'Vụ Aud1', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
               FROM VarietyLifecycles vl
               JOIN LifecycleStages ls ON ls.VarietyLifecycleId = vl.Id
               JOIN SeasonalStages ss ON ss.LifecycleStageId = ls.Id
-              WHERE vl.MemberOrchardId = @p0;
+              WHERE vl.VarietyId = @p1;
               INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
               VALUES (@p8, @p7, @p3, @p4, '2026-10-26', 100.0000, 100.0000);
               INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
@@ -771,18 +772,18 @@ public class Phase6HarvestPersistenceIntegrationTests
             "ORC-OCC1", "FT-OCC1", "VAR-OCC1", zoneId, "Khu Occ1", "Z-OCC1");
         await db1.Database.ExecuteSqlRawAsync(
             @"INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@p3, 'KG-OCC1', N'Kilogram', N'kg', 'Active');
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              VALUES (NEWID(), @p0, @p1, '2026-01-01', 1, 1);
+              INSERT INTO VarietyLifecycles (Id, VarietyId, ProtocolCode, ProtocolName, EffectiveDate, Version, IsCurrent, Status, StandardCode, StandardVersion, ScopeType)
+              VALUES (NEWID(), @p1, 'VG-' + LEFT(CONVERT(varchar(36), NEWID()), 18), N'Quy trình VietGAP Occ1', '2026-01-01', 1, 1, 'Published', 'TCVN 11892-1:2017', '2017', 'AllVarietyOrchards');
               INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), Id, 1, N'Giai đoạn Occ1' FROM VarietyLifecycles WHERE MemberOrchardId = @p0;
+              SELECT NEWID(), Id, 1, N'Giai đoạn Occ1' FROM VarietyLifecycles WHERE VarietyId = @p1;
               INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Mùa Occ1' FROM LifecycleStages ls JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id WHERE vl.MemberOrchardId = @p0;
+              SELECT NEWID(), ls.Id, 1, N'Mùa Occ1' FROM LifecycleStages ls JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id WHERE vl.VarietyId = @p1;
               INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
               SELECT @p4, @p2, @p1, N'Vụ Occ1', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
               FROM VarietyLifecycles vl
               JOIN LifecycleStages ls ON ls.VarietyLifecycleId = vl.Id
               JOIN SeasonalStages ss ON ss.LifecycleStageId = ls.Id
-              WHERE vl.MemberOrchardId = @p0;
+              WHERE vl.VarietyId = @p1;
               INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
               VALUES (@p5, @p4, @p2, @p3, '2026-10-26', 100.0000, 100.0000);",
             orchardId, varietyId, zoneId, unitId, seasonId, recordId);

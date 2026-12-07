@@ -4,6 +4,22 @@ namespace HQSCare.Domain.Errors;
 
 public static class DeliveryLotErrors
 {
+    public const string PhiViolationCode = "DeliveryLot.PhiViolation";
+    [ErrorMetadata(Description = "The lot was harvested before satisfying its preharvest interval.",
+        Conditions = "At least one applicable actual application requires a later harvest date.",
+        Distinctions = "Blocks delivery and acceptance of any positive quantity, including after the earliest safe harvest date.",
+        DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error PhiViolation =
+        Error.Conflict(PhiViolationCode, "The lot was harvested before satisfying its preharvest interval.");
+
+    public const string PhiEvidenceInsufficientCode = "DeliveryLot.PhiEvidenceInsufficient";
+    [ErrorMetadata(Description = "The lot lacks sufficient preharvest interval evidence.",
+        Conditions = "The actual harvest date, applicable applications, verified coverage, or historical label basis cannot be established.",
+        Distinctions = "Blocks delivery and positive acceptance. An otherwise valid full rejection can still be recorded.",
+        DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error PhiEvidenceInsufficient =
+        Error.Conflict(PhiEvidenceInsufficientCode, "The lot lacks sufficient preharvest interval evidence.");
+
     public const string CropSeasonVarietyMismatchCode = "DeliveryLot.CropSeasonVarietyMismatch";
     [ErrorMetadata(Description = "The crop season fruit or variety does not match the contract item.", Conditions = "Trusted crop season variety fruit or specified variety differs from the contract item.",
         Distinctions = "Only evaluated after source ownership and contract scope checks.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]

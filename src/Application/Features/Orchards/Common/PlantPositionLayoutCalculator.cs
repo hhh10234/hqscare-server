@@ -161,13 +161,10 @@ public static class PlantPositionLayoutCalculator
         var m = sortedExisting.Count;
         var maxExistingCode = m > 0 ? sortedExisting.Max(p => p.PositionCode) : 0;
 
-        if (n < m)
-        {
-            return Result.Failure<LayoutCalculationResult>(PlantPositionErrors.ReductionNotSupported);
-        }
-
         var candidates = new List<CalculatedCandidatePosition>(n);
-        var surplusPositionIds = new List<Guid>();
+        var surplusPositionIds = n < m
+            ? sortedExisting.Skip(n).Select(p => p.Id).ToList()
+            : new List<Guid>();
 
         double minX = double.MaxValue, minY = double.MaxValue;
         double maxX = double.MinValue, maxY = double.MinValue;

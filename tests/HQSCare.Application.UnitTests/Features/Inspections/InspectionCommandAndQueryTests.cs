@@ -95,7 +95,10 @@ public sealed class InspectionCommandAndQueryTests
         AttachCareActionSeasonalStage(_ownedCareAction, ownedSStage);
         _careActionRepo.CareActions.Add(_ownedCareAction);
 
-        var foreignLifecycle = VarietyLifecycle.Create(_foreignOrchard.Id, varietyId, TodayInVietnam.AddDays(-10), 1).Value;
+        var foreignLifecycle = VarietyLifecycle.CreatePublished(
+            varietyId, "VG-MANGO-DESIGNATED", "Designated Mango Protocol", TodayInVietnam.AddDays(-10), TodayInVietnam,
+            Guid.NewGuid(), "Cooperative Representative", "Chief Agronomist", "VG-CERT-001", FixedUtcNow,
+            scopeType: ProtocolScopeType.DesignatedOrchards).Value;
         var foreignLStage = foreignLifecycle.AddLifecycleStage(1, "Vegetative").Value;
         var foreignSStage = foreignLStage.AddSeasonalStage(1, "Leaf Flush").Value;
         _foreignCareAction = foreignSStage.AddCareAction("Foreign Inspection", CareActionRecurrence.Recurring, 7, null).Value;
@@ -104,6 +107,7 @@ public sealed class InspectionCommandAndQueryTests
 
         var brokenSStage = ownedLStage.AddSeasonalStage(2, "Flowering").Value;
         _missingStageCareAction = brokenSStage.AddCareAction("Broken Graph Action", CareActionRecurrence.Recurring, 14, null).Value;
+        AttachCareActionSeasonalStage(_missingStageCareAction, null);
         _careActionRepo.CareActions.Add(_missingStageCareAction);
     }
 
@@ -507,7 +511,7 @@ public sealed class InspectionCommandAndQueryTests
             .SetValue(plant, position);
     }
 
-    private static void AttachCareActionSeasonalStage(CareAction action, SeasonalStage seasonalStage) =>
+    private static void AttachCareActionSeasonalStage(CareAction action, SeasonalStage? seasonalStage) =>
         typeof(CareAction).GetProperty(nameof(CareAction.SeasonalStage), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
             .SetValue(action, seasonalStage);
 
@@ -640,6 +644,9 @@ public sealed class InspectionCommandAndQueryTests
 
         public Task<bool> HasPlantsOnRowAsync(Guid rowId, CancellationToken ct = default) =>
             _inner.HasPlantsOnRowAsync(rowId, ct);
+
+        public Task<bool> HasActivePlantsOnRowAsync(Guid rowId, CancellationToken ct = default) =>
+            _inner.HasActivePlantsOnRowAsync(rowId, ct);
 
         public Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) =>
             _inner.HasAnyPlantByPositionIdAsync(plantPositionId, ct);

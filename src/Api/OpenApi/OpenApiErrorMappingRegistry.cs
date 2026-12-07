@@ -141,6 +141,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
                 AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue, AllocationValidationCodes.ApplyInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code, ContractAllocationErrors.SnapshotStaleCode, ContractAllocationErrors.ConfirmationRequiredCode);
@@ -151,6 +152,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
                 AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
         });

@@ -9190,7 +9190,8 @@ public class OpenApiErrorMappingIntegrityTests
             {
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"), ("ContractAllocation.Pairs.Required", "validationErrorItem"),
-                    ("ContractAllocation.Pairs.InvalidValue", "validationErrorItem"), ("ContractAllocation.Apply.InvalidValue", "validationErrorItem")],
+                    ("ContractAllocation.Pairs.InvalidValue", "validationErrorItem"), ("ContractAllocation.Apply.InvalidValue", "validationErrorItem"),
+                    ("ContractAllocation.BelowDeliveredQuantity", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("OutputContract.NotFound", "errorCode"), ("ContractAllocation.NotFound", "errorCode")],
@@ -9209,7 +9210,8 @@ public class OpenApiErrorMappingIntegrityTests
             StatusErrors = new()
             {
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"), ("ContractAllocation.Pairs.Required", "validationErrorItem"), ("ContractAllocation.Pairs.InvalidValue", "validationErrorItem")],
+                    ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"), ("ContractAllocation.Pairs.Required", "validationErrorItem"), ("ContractAllocation.Pairs.InvalidValue", "validationErrorItem"),
+                    ("ContractAllocation.BelowDeliveredQuantity", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("OutputContract.NotFound", "errorCode"), ("ContractAllocation.NotFound", "errorCode")],

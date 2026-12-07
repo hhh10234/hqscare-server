@@ -50,4 +50,15 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         }
         return Result.Success(commitment);
     }
+
+    // MSG-84: the cooperative is told only when the orchard already holds an allocation (> 0); the allocation itself is not changed.
+    public async Task NotifyIfAllocatedAsync(OutputCommitment commitment, DateTimeOffset occurredAt,
+        Func<CommitmentAllocationInfo, string> message, CancellationToken ct)
+    {
+        var allocation = await context.GetAllocationAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct);
+        if (allocation is { AllocatedQuantity: > 0m })
+        {
+            await context.StageCommitmentChangedAsync(commitment.Id, actor.Id, occurredAt, message(allocation), ct);
+        }
+    }
 }

@@ -85,6 +85,29 @@ internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataPro
         var commitmentVersions = await db.OutputCommitments.AsNoTracking()
             .Where(c => c.DeletedAt == null && c.SupplyRequestItem!.ContractItem!.OutputContractId == contractId).OrderBy(c => c.Id)
             .Select(c => new { c.Id, c.RowVersion }).ToListAsync(ct);
+        var lowered = pairs.Where(p => !current.Any(c => c.SupplyRequestItemId == p.SupplyRequestItemId && c.MemberOrchardId == p.MemberOrchardId &&
+            c.Quantity == p.Quantity)).ToArray();
+        if (lowered.Length > 0)
+        {
+            var loweredOrchards = lowered.Select(p => p.MemberOrchardId).Distinct().ToArray();
+            var loweredItems = lowered.Select(p => p.SupplyRequestItemId).Distinct().ToArray();
+            // H2: ordinary lots only; pending lots count delivered, inspected lots count accepted, cancelled lots count nothing.
+            var delivered = await db.DeliveryLots.AsNoTracking().Where(l => loweredOrchards.Contains(l.MemberOrchardId) &&
+                    loweredItems.Contains(l.SupplyRequestItemId) && l.SupplementaryRequestId == null && l.Status != DeliveryLotStatus.Cancelled)
+                .GroupBy(l => new { l.MemberOrchardId, l.SupplyRequestItemId })
+                .Select(g => new { g.Key.MemberOrchardId, g.Key.SupplyRequestItemId,
+                    Quantity = g.Sum(l => l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m : l.DeliveredQuantity) })
+                .ToListAsync(ct);
+            var below = lowered.OrderBy(p => p.SupplyRequestItemId).ThenBy(p => p.MemberOrchardId)
+                .Select(p => (Pair: p, Delivered: delivered.SingleOrDefault(d => d.MemberOrchardId == p.MemberOrchardId &&
+                    d.SupplyRequestItemId == p.SupplyRequestItemId)?.Quantity ?? 0m))
+                .FirstOrDefault(x => x.Pair.Quantity < x.Delivered);
+            if (below.Pair is not null)
+            {
+                return Result.Failure<AllocationPreviewDto>(
+                    ContractAllocationErrors.BelowDeliveredQuantity(below.Pair.MemberOrchardId, below.Pair.SupplyRequestItemId, below.Delivered));
+            }
+        }
         var calculated = AllocationPatchCalculator.Calculate(current, pairs, commitments, items, targets);
         var state = JsonSerializer.Serialize(new
         {

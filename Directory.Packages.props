@@ -43,6 +43,9 @@
     <!-- Transitive security pin: Microsoft.EntityFrameworkCore.SqlServer -> Microsoft.Data.SqlClient 6.1.6 -> System.Security.Cryptography.Pkcs 9.0.11 (CVE-2026-84008, CVE-2026-70162). Remove when SqlClient brings a patched version. -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
 
+    <!-- Transitive security pin: Microsoft.IdentityModel.Tokens -> Microsoft.Bcl.Cryptography (CVE-2026-128145). Remove when the dependency chain resolves a patched version. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+
     <!-- Tests -->
     <PackageVersion Include="NUnit" Version="4.3.2" />
     <PackageVersion Include="NUnit3TestAdapter" Version="4.6.0" />

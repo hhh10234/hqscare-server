@@ -14,6 +14,17 @@
 
 ## [Chưa phát hành]
 
+### FE-02 đợt 1 · Phiên bản điều khoản và xác nhận lại cam kết
+
+Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.6.md`. Bản 281 operations (thêm `Commitments_Reconfirm`).
+
+- 🔧 **CHANGED** — `POST /api/supply-requests/{id}/changes` không còn trả 409 `SupplyRequestItem.HasActiveCommitments`: giảm số lượng cần, đổi tiêu chuẩn và đổi giá đều được khi đã có cam kết. Đổi tiêu chuẩn hoặc hạ giá thu mua (cả giá cũ và mới có giá trị) làm `termsVersion` của mặt hàng tăng 1. Khi đó thông báo `SupplyRequestChanged` có câu yêu cầu xác nhận lại và mặt hàng ghi `(reconfirm)`.
+- ➕ **ADDED** — `SupplyRequestItemDto.termsVersion` (int, bắt đầu từ 1) ở mọi phản hồi thông báo nhu cầu.
+- ➕ **ADDED** — `POST /api/orchards/{orchardId}/output-commitments` nhận `items[].termsVersion` và `PUT /api/orchards/{orchardId}/output-commitments/{id}` nhận `termsVersion` (tùy chọn, ≥ 1; sai → 400 `OutputCommitment.Items.InvalidValue` / `OutputCommitment.Update.InvalidValue`). Khác phiên bản hiện tại → 409 `OutputCommitment.TermsChanged`, không ghi gì. Gửi/sửa thành công nghĩa là đồng ý điều khoản hiện tại.
+- ➕ **ADDED** — `POST /api/orchards/{orchardId}/output-commitments/{id}/reconfirm` (`Commitments_Reconfirm`, Chủ vườn). Body `{ termsVersion, quantity?, rowVersion }`, HTTP 200 trả `CommitmentMutationDto`. Lỗi: 404 `OutputCommitment.NotFound`; 409 `OutputContract.ContractNotOpen`/`ContractAlreadyCompleted`; 400 `OutputCommitment.SupplyRequestClosed` khi request đã đóng mà cam kết không chờ xác nhận lại, hoặc khi tăng số lượng sau khi đóng; 409 `Common.ConcurrencyConflict`; 400 `OutputCommitment.AlreadyWithdrawn`; 409 `OutputCommitment.TermsChanged`; 409 `OutputCommitment.NoReconfirmationNeeded`; 400 `OutputCommitment.ResponseDeadlineExpired` khi quá hạn mà tăng số lượng hoặc đã có lô.
+- 🔧 **CHANGED** — `POST …/output-commitments/{id}/withdraw`: cam kết đang chờ xác nhận lại rút được cả khi quá hạn phản hồi hoặc request đã đóng, nếu vườn chưa có lô không huỷ cho mặt hàng.
+- ➕ **ADDED** — `CommitmentMutationDto.acceptedTermsVersion`; `OutputCommitmentDetailDto.acceptedTermsVersion`, `currentTermsVersion`, `needsReconfirmation`, `acceptedQualityCriteria?`, `acceptedMemberPurchasePrice?`; `OrchardCommitmentDetailDto.acceptedTermsVersion`, `needsReconfirmation`; `ContractCommitmentItemSummaryDto.awaitingReconfirmationQuantity`.
+
 ### FE #99 · Phiếu chăm sóc bắt buộc chờ bố trí
 
 Bản 280 operations sau hợp nhất `origin/develop` (`a83f0f3`, gồm các thay đổi FE-02/FE-05 và cụm `#99`/VietGAP/PHI/bố trí vườn). SHA-256 của `src/Api/openapi.json` là `B3FFFC5DE65FB2BD58F774A743764612E61B205EA7FBD364B563FB25BF35875A` (`4,551,888` byte, UTF-8 không BOM, LF, sinh từ build `135` và kiểm khớp OpenAPI disk artifact trong `ArchitectureTests` `139`). Nghiệm thu backend còn chạy.

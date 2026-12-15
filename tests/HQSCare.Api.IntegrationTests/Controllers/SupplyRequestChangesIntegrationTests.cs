@@ -96,11 +96,6 @@ public sealed class SupplyRequestChangesIntegrationTests
         Assert.That(committed.StatusCode, Is.EqualTo(HttpStatusCode.Created), await committed.Content.ReadAsStringAsync());
 
         var token = await RowVersionAsync(requestId);
-        using var reduce = await _client.PostAsJsonAsync($"/api/supply-requests/{requestId}/changes",
-            new { rowVersion = token, reason = Reason, items = new[] { new { id = itemId, quantityNeeded = 8m } } });
-        await AssertProblemAsync(reduce, HttpStatusCode.Conflict, "SupplyRequestItem.HasActiveCommitments");
-        Assert.That(await RowVersionAsync(requestId), Is.EqualTo(token));
-
         using var change = await _client.PostAsJsonAsync($"/api/supply-requests/{requestId}/changes", new
         {
             rowVersion = token, reason = Reason,
@@ -282,6 +277,129 @@ public sealed class SupplyRequestChangesIntegrationTests
         Assert.That(await RowVersionAsync(seed.RequestId), Is.EqualTo(token));
     }
 
+    // AMENDMENT-v0.6 AC-W1-01..06: a criteria change with a commitment raises the terms version; the owner must accept the new
+    // version before anything else, and stale versions are refused.
+    [Test]
+    public async Task CriteriaChange_WithCommitment_RequiresAndAcceptsReconfirmation()
+    {
+        var seed = await SeedAsync(withCommitment: true);
+        var commitmentId = seed.CommitmentId!.Value;
+        using var change = await _client.PostAsJsonAsync($"/api/supply-requests/{seed.RequestId}/changes", new
+        {
+            rowVersion = await RowVersionAsync(seed.RequestId), reason = Reason,
+            items = new[] { new { id = seed.SupplyItemId, qualityCriteria = "Grade B, Brix >= 11", quantityNeeded = 8m } }
+        });
+        var changeText = await change.Content.ReadAsStringAsync();
+        Assert.That(change.StatusCode, Is.EqualTo(HttpStatusCode.OK), changeText);
+        using (var changed = JsonDocument.Parse(changeText))
+        {
+            Assert.That(changed.RootElement.GetProperty("items")[0].GetProperty("termsVersion").GetInt32(), Is.EqualTo(2));
+        }
+
+        using (var detail = JsonDocument.Parse(await _owner.GetStringAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{commitmentId}")))
+        using (var summary = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{seed.ContractId}/commitments/summary")))
+        using (var list = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{seed.ContractId}/commitments")))
+        {
+            var owner = detail.RootElement;
+            Assert.Multiple(() =>
+            {
+                Assert.That(owner.GetProperty("needsReconfirmation").GetBoolean(), Is.True);
+                Assert.That(owner.GetProperty("acceptedTermsVersion").GetInt32(), Is.EqualTo(1));
+                Assert.That(owner.GetProperty("currentTermsVersion").GetInt32(), Is.EqualTo(2));
+                Assert.That(owner.GetProperty("acceptedQualityCriteria").GetString(), Is.EqualTo("Grade A"));
+                Assert.That(owner.GetProperty("acceptedMemberPurchasePrice").GetDecimal(), Is.EqualTo(12_000m));
+                Assert.That(summary.RootElement.GetProperty("items")[0].GetProperty("awaitingReconfirmationQuantity").GetDecimal(), Is.EqualTo(10m));
+                Assert.That(list.RootElement.GetProperty("items")[0].GetProperty("needsReconfirmation").GetBoolean(), Is.True);
+            });
+        }
+
+        var token = await CommitmentRowVersionAsync(commitmentId);
+        using var stale = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{commitmentId}/reconfirm",
+            new { termsVersion = 1, rowVersion = token });
+        using var staleRevise = await _owner.PutAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{commitmentId}",
+            new { quantity = 9m, notes = (string?)null, reason = (string?)null, rowVersion = token, termsVersion = 1 });
+        await AssertProblemAsync(stale, HttpStatusCode.Conflict, "OutputCommitment.TermsChanged");
+        await AssertProblemAsync(staleRevise, HttpStatusCode.Conflict, "OutputCommitment.TermsChanged");
+
+        using var reconfirm = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{commitmentId}/reconfirm",
+            new { termsVersion = 2, rowVersion = token });
+        var reconfirmText = await reconfirm.Content.ReadAsStringAsync();
+        Assert.That(reconfirm.StatusCode, Is.EqualTo(HttpStatusCode.OK), reconfirmText);
+        using var accepted = JsonDocument.Parse(reconfirmText);
+        Assert.That(accepted.RootElement.GetProperty("acceptedTermsVersion").GetInt32(), Is.EqualTo(2));
+        using var again = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{commitmentId}/reconfirm",
+            new { termsVersion = 2, rowVersion = accepted.RootElement.GetProperty("rowVersion").GetString() });
+        await AssertProblemAsync(again, HttpStatusCode.Conflict, "OutputCommitment.NoReconfirmationNeeded");
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var stored = await db.OutputCommitments.AsNoTracking().SingleAsync(c => c.Id == commitmentId);
+        var history = await db.ChangeHistories.AsNoTracking().SingleAsync(h => h.EntityId == commitmentId && h.Action == "Update");
+        var job = await db.Database.SqlQuery<string>($"""
+            SELECT Detail AS [Value] FROM Fe02NotificationJobs WHERE TargetId={seed.RequestId} AND EventKind='SupplyRequestChanged'
+            """).SingleAsync();
+        var commitmentJobs = await db.Database.SqlQuery<int>($"""
+            SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={commitmentId} AND EventKind='CommitmentChanged'
+            """).SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored.AcceptedTermsVersion, Is.EqualTo(2));
+            Assert.That(stored.AcceptedQualityCriteria, Is.EqualTo("Grade B, Brix >= 11"));
+            Assert.That(stored.CommittedQuantity, Is.EqualTo(10m));
+            Assert.That(history.ChangedFields, Is.EqualTo("AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice"));
+            Assert.That(history.ChangedBy, Is.EqualTo(_ownerId));
+            Assert.That(job, Does.Contain("must reconfirm their commitment").And.Contain("(reconfirm)"));
+            Assert.That(commitmentJobs, Is.Zero);
+        });
+    }
+
+    // AMENDMENT-v0.6 AC-W1-07, F3, F4: on a Closed request a commitment awaiting reconfirmation may only be lowered.
+    [Test]
+    public async Task ClosedRequest_AwaitingCommitment_ReconfirmsOnlyLowerQuantity()
+    {
+        var seed = await SeedAsync(withCommitment: true);
+        var commitmentId = seed.CommitmentId!.Value;
+        await ChangeTermsAndCloseAsync(seed);
+        var token = await CommitmentRowVersionAsync(commitmentId);
+        using var higher = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{commitmentId}/reconfirm",
+            new { termsVersion = 2, quantity = 12m, rowVersion = token });
+        await AssertProblemAsync(higher, HttpStatusCode.BadRequest, "OutputCommitment.SupplyRequestClosed");
+        using var lower = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{commitmentId}/reconfirm",
+            new { termsVersion = 2, quantity = 6m, rowVersion = token });
+        var lowerText = await lower.Content.ReadAsStringAsync();
+        Assert.That(lower.StatusCode, Is.EqualTo(HttpStatusCode.OK), lowerText);
+        using var lowered = JsonDocument.Parse(lowerText);
+        // Accepted terms bring the commitment back under the usual Closed rule.
+        using var withdraw = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{commitmentId}/withdraw",
+            new { reason = (string?)null, rowVersion = lowered.RootElement.GetProperty("rowVersion").GetString() });
+        await AssertProblemAsync(withdraw, HttpStatusCode.BadRequest, "OutputCommitment.SupplyRequestClosed");
+        Assert.That(lowered.RootElement.GetProperty("committedQuantity").GetDecimal(), Is.EqualTo(6m));
+    }
+
+    // AMENDMENT-v0.6 D3: an orchard that has not delivered may leave terms it does not accept, even on a Closed request.
+    [Test]
+    public async Task ClosedRequest_AwaitingCommitmentWithoutLots_CanWithdraw()
+    {
+        var seed = await SeedAsync(withCommitment: true);
+        await ChangeTermsAndCloseAsync(seed);
+        using var withdraw = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{seed.CommitmentId}/withdraw",
+            new { reason = (string?)null, rowVersion = await CommitmentRowVersionAsync(seed.CommitmentId!.Value) });
+        Assert.That(withdraw.StatusCode, Is.EqualTo(HttpStatusCode.OK), await withdraw.Content.ReadAsStringAsync());
+    }
+
+    private async Task ChangeTermsAndCloseAsync(Seed seed)
+    {
+        using var change = await _client.PostAsJsonAsync($"/api/supply-requests/{seed.RequestId}/changes", new
+        {
+            rowVersion = await RowVersionAsync(seed.RequestId), reason = Reason,
+            items = new[] { new { id = seed.SupplyItemId, memberPurchasePrice = 11_000m } }
+        });
+        Assert.That(change.StatusCode, Is.EqualTo(HttpStatusCode.OK), await change.Content.ReadAsStringAsync());
+        using var close = await _client.PostAsJsonAsync($"/api/supply-requests/{seed.RequestId}/close",
+            new { rowVersion = await RowVersionAsync(seed.RequestId), reason = Reason });
+        Assert.That(close.StatusCode, Is.EqualTo(HttpStatusCode.OK), await close.Content.ReadAsStringAsync());
+    }
+
     internal sealed record Seed(Guid ContractId, Guid ContractItemId, Guid RequestId, Guid SupplyItemId, Guid OrchardId, DateOnly Today,
         Guid? CommitmentId);
 
@@ -311,7 +429,8 @@ public sealed class SupplyRequestChangesIntegrationTests
         OutputCommitment? commitment = null;
         if (withCommitment)
         {
-            commitment = OutputCommitment.Create(orchardId, item.Id, 10m, today, clock.GetUtcNow(), item.ResponseDeadline).Value;
+            commitment = OutputCommitment.Create(orchardId, item.Id, 10m, today, clock.GetUtcNow(), item.ResponseDeadline,
+                terms: item.CurrentCommitmentTerms).Value;
             await db.AddAsync(commitment);
         }
         await db.SaveChangesAsync();

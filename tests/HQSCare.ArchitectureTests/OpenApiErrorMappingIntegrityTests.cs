@@ -19,7 +19,8 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class OpenApiErrorMappingIntegrityTests
 {
-    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2;
+    // FE-02 wave 1 adds Commitments_Reconfirm (AMENDMENT-v0.6 §2).
+    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2 + 1;
     private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -9512,7 +9513,30 @@ public class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
-                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                    ("OutputCommitment.TermsChanged", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["Commitments_Reconfirm"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CommitmentsController),
+            ActionMethodName = nameof(CommitmentsController.ReconfirmAsync),
+            OperationId = "Commitments_Reconfirm",
+            HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"), ("MemberOrchard.OrchardId.Required", "validationErrorItem"), ("OutputCommitment.Id.Required", "validationErrorItem"),
+                    ("OutputCommitment.RowVersion.Required", "validationErrorItem"), ("OutputCommitment.Update.InvalidValue", "validationErrorItem"),
+                    ("OutputCommitment.AlreadyWithdrawn", "errorCode"), ("OutputCommitment.ResponseDeadlineExpired", "errorCode"),
+                    ("OutputCommitment.SupplyRequestClosed", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                    ("OutputCommitment.TermsChanged", "errorCode"), ("OutputCommitment.NoReconfirmationNeeded", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
         ["Commitments_Withdraw"] = new ExpectedOperationSpec
@@ -9551,7 +9575,8 @@ public class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode"), ("OutputContract.NotFound", "errorCode")],
-                [409] = [("OutputCommitment.AlreadyCommitted", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [409] = [("OutputCommitment.AlreadyCommitted", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"),
+                    ("OutputCommitment.TermsChanged", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -9661,7 +9686,7 @@ public class OpenApiErrorMappingIntegrityTests
                     ("SupplyRequestItem.ResponseDeadlineExceedsDelivery", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("OrchardSupplyRequest.NotFound", "errorCode"), ("SupplyRequestItem.NotFound", "errorCode")],
-                [409] = [("OrchardSupplyRequest.AlreadyClosed", "errorCode"), ("SupplyRequestItem.HasActiveCommitments", "errorCode"),
+                [409] = [("OrchardSupplyRequest.AlreadyClosed", "errorCode"),
                     ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
@@ -10575,7 +10600,7 @@ public class OpenApiErrorMappingIntegrityTests
         var registry = OpenApiErrorMappingRegistry.Instance;
 
         Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(ExpectedMergedOperationCount),
-            "The oracle must retain all 280 merged operations across develop FE-02/FE-05 and VietGAP/PHI/Layout/MandatoryCare.");
+            "The oracle must retain all 281 merged operations across develop FE-02/FE-05, VietGAP/PHI/Layout/MandatoryCare and FE-02 wave 1.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -10639,7 +10664,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 6 + 1 + 3 + 1 + 2 + 2 + 2 + 1 + 1),
+        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 6 + 1 + 3 + 1 + 2 + 2 + 2 + 1 + 1 + 1),
             "The 133 HEAD request-body operations plus 8 develop FE-02 request-body operations must declare request body contracts.");
         Assert.That(bodyOps.Where(entry => entry.Value.ControllerType == typeof(PhiEvidenceController)).Select(entry => entry.Key),
             Is.EquivalentTo(_expectedPhiEvidenceBodyOperations));

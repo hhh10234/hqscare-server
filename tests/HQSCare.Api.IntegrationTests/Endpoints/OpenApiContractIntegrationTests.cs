@@ -41,6 +41,7 @@ public class OpenApiContractIntegrationTests
         ["get /api/output-contracts/{id}/commitments/summary"] = "ContractCommitments_GetSummary",
         ["put /api/orchards/{orchardId}/output-commitments/{id}"] = "Commitments_Revise",
         ["post /api/orchards/{orchardId}/output-commitments/{id}/withdraw"] = "Commitments_Withdraw",
+        ["post /api/orchards/{orchardId}/output-commitments/{id}/reconfirm"] = "Commitments_Reconfirm",
         ["post /api/orchards/{orchardId}/output-commitments"] = "Commitments_Submit",
         ["get /api/orchards/{orchardId}/output-commitments"] = "Commitments_GetPaged",
         ["get /api/orchards/{orchardId}/output-commitments/{id}"] = "Commitments_GetById",

@@ -59,4 +59,20 @@ public static class OutputCommitmentErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error SupplyRequestClosed =
         Error.Validation(SupplyRequestClosedCode, "The supply request has been closed and no longer accepts commitment changes.");
+
+    public const string TermsChangedCode = "OutputCommitment.TermsChanged";
+    [ErrorMetadata(Description = "The supply terms changed after the orchard owner loaded them.",
+        Conditions = "Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).",
+        Distinctions = "Checked after the row version and withdrawal state; nothing is written and the client reloads the current terms.",
+        DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error TermsChanged =
+        Error.Conflict(TermsChangedCode, "The supply terms have changed; review the current terms and submit again.");
+
+    public const string NoReconfirmationNeededCode = "OutputCommitment.NoReconfirmationNeeded";
+    [ErrorMetadata(Description = "The commitment already follows the current supply terms.",
+        Conditions = "Reconfirming a commitment whose accepted terms version equals the item's current terms version.",
+        Distinctions = "A stale termsVersion returns TermsChanged first; use revise to change the quantity of a current commitment.",
+        DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NoReconfirmationNeeded =
+        Error.Conflict(NoReconfirmationNeededCode, "The commitment already follows the current supply terms.");
 }

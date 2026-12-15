@@ -2849,6 +2849,19 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("AcceptedMemberPurchasePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("AcceptedQualityCriteria")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("AcceptedTermsVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<DateOnly>("CommitmentDate")
                         .HasColumnType("date");
 
@@ -2903,7 +2916,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UX_OutputCommitments_ActivePair")
                         .HasFilter("[DeletedAt] IS NULL");
 
-                    b.ToTable("OutputCommitments", (string)null);
+                    b.ToTable("OutputCommitments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OutputCommitments_AcceptedTermsVersion", "[AcceptedTermsVersion] >= 1");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.OutputContract", b =>
@@ -3118,7 +3134,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("PhiEvidenceDocuments", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PhiEvidenceDocuments_Scope", "([Kind] = 1 AND [InputProductId] IS NOT NULL AND [DeliveryLotId] IS NULL)\nOR ([Kind] IN (2, 3, 5) AND [InputProductId] IS NULL AND [DeliveryLotId] IS NULL AND [TaskResourceId] IS NULL)\nOR ([Kind] = 4 AND [InputProductId] IS NULL AND [DeliveryLotId] IS NOT NULL AND [TaskResourceId] IS NULL)\nOR ([Kind] = 6 AND [InputProductId] IS NOT NULL AND [DeliveryLotId] IS NULL AND [TaskResourceId] IS NULL)\nOR ([Kind] = 7 AND [DeliveryLotId] IS NULL AND [TaskResourceId] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_PhiEvidenceDocuments_Scope", "([Kind] = 1 AND [InputProductId] IS NOT NULL AND [DeliveryLotId] IS NULL)\r\nOR ([Kind] IN (2, 3, 5) AND [InputProductId] IS NULL AND [DeliveryLotId] IS NULL AND [TaskResourceId] IS NULL)\r\nOR ([Kind] = 4 AND [InputProductId] IS NULL AND [DeliveryLotId] IS NOT NULL AND [TaskResourceId] IS NULL)\r\nOR ([Kind] = 6 AND [InputProductId] IS NOT NULL AND [DeliveryLotId] IS NULL AND [TaskResourceId] IS NULL)\r\nOR ([Kind] = 7 AND [DeliveryLotId] IS NULL AND [TaskResourceId] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_PhiEvidenceDocuments_VersionAndStatus", "[CurrentVersion] > 0 AND [CurrentStatus] BETWEEN 1 AND 3 AND [Kind] BETWEEN 1 AND 7");
                         });
@@ -3229,9 +3245,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("PhiEvidenceRevisions", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PhiEvidenceRevisions_Intervals", "([PreHarvestIntervalDays] IS NULL OR [PreHarvestIntervalDays] BETWEEN 0 AND 3650)\nAND ([ReEntryIntervalHours] IS NULL OR [ReEntryIntervalHours] BETWEEN 0 AND 3650)");
+                            t.HasCheckConstraint("CK_PhiEvidenceRevisions_Intervals", "([PreHarvestIntervalDays] IS NULL OR [PreHarvestIntervalDays] BETWEEN 0 AND 3650)\r\nAND ([ReEntryIntervalHours] IS NULL OR [ReEntryIntervalHours] BETWEEN 0 AND 3650)");
 
-                            t.HasCheckConstraint("CK_PhiEvidenceRevisions_Review", "([Status] = 1 AND [ReviewedBy] IS NULL AND [ReviewedAt] IS NULL AND [ReviewReason] IS NULL)\nOR ([Status] IN (2, 3) AND [ReviewedBy] IS NOT NULL AND [ReviewedBy] <> [SubmittedBy]\n    AND [ReviewedAt] >= [SubmittedAt] AND [ReviewedAt] IS NOT NULL AND [ReviewReason] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_PhiEvidenceRevisions_Review", "([Status] = 1 AND [ReviewedBy] IS NULL AND [ReviewedAt] IS NULL AND [ReviewReason] IS NULL)\r\nOR ([Status] IN (2, 3) AND [ReviewedBy] IS NOT NULL AND [ReviewedBy] <> [SubmittedBy]\r\n    AND [ReviewedAt] >= [SubmittedAt] AND [ReviewedAt] IS NOT NULL AND [ReviewReason] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_PhiEvidenceRevisions_VersionAndDates", "[Version] > 0 AND ([EndDate] IS NULL OR [EndDate] >= [Date])");
                         });
@@ -4170,6 +4186,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("ResponseDeadline")
                         .HasColumnType("date");
 
+                    b.Property<int>("TermsVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
 
                     b.HasIndex("ContractItemId")
@@ -4181,6 +4202,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.ToTable("SupplyRequestItems", null, t =>
                         {
                             t.HasCheckConstraint("CK_SupplyRequestItems_MemberPurchasePrice", "[MemberPurchasePrice] IS NULL OR [MemberPurchasePrice] >= 0");
+
+                            t.HasCheckConstraint("CK_SupplyRequestItems_TermsVersion", "[TermsVersion] >= 1");
                         });
                 });
 

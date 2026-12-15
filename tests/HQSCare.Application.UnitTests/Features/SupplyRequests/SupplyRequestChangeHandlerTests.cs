@@ -36,12 +36,9 @@ public class SupplyRequestChangeHandlerTests
 
     private sealed class Store : ISupplyRequestMutationStore
     {
-        public HashSet<Guid> Committed { get; } = [];
         public List<string> Messages { get; } = [];
         public Task<Guid?> ResolveContractIdAsync(Guid requestId, CancellationToken ct) => Task.FromResult<Guid?>(null);
         public Task StagePublishedRecipientsAsync(Guid requestId, Guid actorId, DateTimeOffset occurredAt, CancellationToken ct) => Task.CompletedTask;
-        public Task<IReadOnlySet<Guid>> GetItemIdsWithActiveCommitmentsAsync(Guid requestId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<Guid>>(Committed);
         public Task StageChangedRecipientsAsync(Guid requestId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
         {
             Messages.Add(message);
@@ -123,27 +120,46 @@ public class SupplyRequestChangeHandlerTests
     }
 
     [Test]
-    public async Task Change_CriteriaAndPrice_MessageNamesEachChange()
+    public async Task Change_CriteriaAndPrice_MessageAsksToReconfirm()
     {
         var (request, item) = SeedPublished();
         var result = await ChangeHandler().Handle(new ChangeSupplyRequestCommand(request.Id, request.RowVersion, "Reason",
             [new ChangeSupplyRequestItem(item.Id, null, 8m, "Grade B", 13_500.5m)]), CancellationToken.None);
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(_store.Messages.Single(), Is.EqualTo("Supply request SR-07 has been updated: Pomelo: quantity reduced from 10 KG to 8 KG, " +
-            "quality criteria changed, member purchase price changed from 12000 to 13500.5."));
+        var history = _histories.Histories.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value.Items.Single().TermsVersion, Is.EqualTo(2));
+            Assert.That(history.ChangedFields, Is.EqualTo("QuantityNeeded,QualityCriteria,MemberPurchasePrice,TermsVersion"));
+            Assert.That(history.OldValues, Does.Contain("\"TermsVersion\":1"));
+            Assert.That(history.NewValues, Does.Contain("\"TermsVersion\":2"));
+            Assert.That(_store.Messages.Single(), Is.EqualTo("Supply request SR-07 has been updated; orchards that committed to an item marked " +
+                "\"reconfirm\" must reconfirm their commitment: Pomelo (reconfirm): quantity reduced from 10 KG to 8 KG, " +
+                "quality criteria changed, member purchase price changed from 12000 to 13500.5."));
+        });
+    }
+
+    [Test]
+    public async Task Change_QuantityOnly_KeepsVersionAndPlainMessage()
+    {
+        var (request, item) = SeedPublished();
+        var result = await ChangeHandler().Handle(new ChangeSupplyRequestCommand(request.Id, request.RowVersion, "Reason",
+            [new ChangeSupplyRequestItem(item.Id, null, 5m, null, null)]), CancellationToken.None);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.TermsVersion, Is.EqualTo(1));
+            Assert.That(_histories.Histories.Single().ChangedFields, Is.EqualTo("QuantityNeeded"));
+            Assert.That(_store.Messages.Single(), Is.EqualTo("Supply request SR-07 has been updated: Pomelo: quantity reduced from 10 KG to 5 KG."));
+        });
     }
 
     [TestCase("stale", "Common.ConcurrencyConflict")]
-    [TestCase("committed", "SupplyRequestItem.HasActiveCommitments")]
     [TestCase("ended", "OutputContract.ContractNotOpen")]
     [TestCase("missing", "OrchardSupplyRequest.NotFound")]
     public async Task Change_Rejected_DoesNotMutateOrStage(string variant, string code)
     {
         var (request, item) = SeedPublished();
-        if (variant == "committed")
-        {
-            _store.Committed.Add(item.Id);
-        }
         if (variant == "ended")
         {
             _contracts.Contract!.Cancel("Buyer cancelled", false, new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero));

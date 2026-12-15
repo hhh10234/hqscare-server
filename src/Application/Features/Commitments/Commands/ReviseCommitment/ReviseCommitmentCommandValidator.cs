@@ -15,5 +15,6 @@ public sealed class ReviseCommitmentCommandValidator : AbstractValidator<ReviseC
             .WithErrorCode(CommitmentValidationCodes.UpdateInvalidValue);
         RuleFor(x => x.Notes).MaximumLength(500).WithErrorCode(CommitmentValidationCodes.UpdateInvalidValue);
         RuleFor(x => x.Reason).MaximumLength(500).WithErrorCode(CommitmentValidationCodes.UpdateInvalidValue);
+        RuleFor(x => x.TermsVersion).Must(v => v is null or >= 1).WithErrorCode(CommitmentValidationCodes.UpdateInvalidValue);
     }
 }

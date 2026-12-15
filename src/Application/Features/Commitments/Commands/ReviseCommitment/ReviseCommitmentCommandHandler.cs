@@ -22,22 +22,27 @@ internal sealed class ReviseCommitmentCommandHandler(CommitmentMutationGuard gua
         }
         var commitment = loaded.Value;
         var previousQuantity = commitment.CommittedQuantity;
-        var previous = JsonSerializer.Serialize(new { commitment.CommittedQuantity, commitment.Notes });
+        var previousVersion = commitment.AcceptedTermsVersion;
+        var previous = JsonSerializer.Serialize(new { commitment.CommittedQuantity, commitment.Notes, commitment.AcceptedTermsVersion });
         var now = clock.GetUtcNow();
-        var result = commitment.Revise(command.Quantity!.Value, clock.GetVietnamToday(), now, commitment.SupplyRequestItem!.ResponseDeadline, command.Notes);
+        var item = commitment.SupplyRequestItem!;
+        var result = commitment.Revise(command.Quantity!.Value, clock.GetVietnamToday(), now, item.ResponseDeadline, command.Notes,
+            item.CurrentCommitmentTerms, command.TermsVersion);
         if (result.IsFailure)
         {
             return Result.Failure<CommitmentMutationDto>(result.Error);
         }
-        await histories.AddAsync(ChangeHistory.Create("OutputCommitment", commitment.Id, "Update", "CommittedQuantity,Notes,CommitmentDate,CommittedAt",
-            previous, JsonSerializer.Serialize(new { commitment.CommittedQuantity, commitment.Notes }), command.Reason,
+        var fields = commitment.AcceptedTermsVersion != previousVersion
+            ? "CommittedQuantity,Notes,CommitmentDate,CommittedAt,AcceptedTermsVersion"
+            : "CommittedQuantity,Notes,CommitmentDate,CommittedAt";
+        await histories.AddAsync(ChangeHistory.Create("OutputCommitment", commitment.Id, "Update", fields,
+            previous, JsonSerializer.Serialize(new { commitment.CommittedQuantity, commitment.Notes, commitment.AcceptedTermsVersion }), command.Reason,
             actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         if (commitment.CommittedQuantity != previousQuantity)
         {
             await guard.NotifyIfAllocatedAsync(commitment, now,
                 allocation => CommitmentChangeMessage.Revised(allocation, previousQuantity, commitment.CommittedQuantity, command.Reason), ct);
         }
-        return Result.Success(new CommitmentMutationDto(commitment.Id, commitment.SupplyRequestItemId, commitment.CommittedQuantity,
-            commitment.DeletedAt, () => commitment.RowVersion));
+        return Result.Success(CommitmentMutationDto.From(commitment));
     }
 }

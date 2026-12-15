@@ -11,6 +11,9 @@ public interface ICommitmentMutationContext
     Task<Guid?> ResolveSupplyItemAsync(Guid orchardId, Guid commitmentId, Guid actorId, CancellationToken ct);
     Task<IReadOnlyList<SupplyRequestItem>> LoadItemsAsync(IReadOnlyList<Guid> ids, CancellationToken ct);
 
+    // GBR-132: whether the orchard has a non-cancelled delivery lot for the supply request item.
+    Task<bool> HasActiveLotsAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct);
+
     // GBR-127 / MSG-84: allocation of the orchard on the supply request item, or null when none is recorded.
     Task<CommitmentAllocationInfo?> GetAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct);
 

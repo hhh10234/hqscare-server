@@ -11,4 +11,4 @@ public sealed record SupplyRequestDetailDto(Guid Id, Guid OutputContractId, stri
 public sealed record SupplyRequestItemDto(Guid Id, Guid ContractItemId, decimal QuantityNeeded,
     string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice,
     Guid FruitTypeId, string FruitTypeName, Guid? VarietyId, string? VarietyName,
-    Guid UnitId, string UnitName, string UnitCode, string? Grade);
+    Guid UnitId, string UnitName, string UnitCode, string? Grade, int TermsVersion);

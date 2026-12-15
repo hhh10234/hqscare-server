@@ -52,7 +52,12 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
             {
                 return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.SupplyRequestClosed);
             }
-            var created = OutputCommitment.Create(command.OrchardId, item.Id, input.Quantity!.Value, today, now, item.ResponseDeadline, input.Notes);
+            if (input.TermsVersion is { } presented && presented != item.TermsVersion)
+            {
+                return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.TermsChanged);
+            }
+            var created = OutputCommitment.Create(command.OrchardId, item.Id, input.Quantity!.Value, today, now, item.ResponseDeadline, input.Notes,
+                terms: item.CurrentCommitmentTerms);
             if (created.IsFailure)
             {
                 return Result.Failure<CommitmentBatchResultDto>(created.Error);
@@ -60,10 +65,11 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
             added.Add(created.Value);
         }
         await commitments.AddRangeAsync(added, ct);
-        await histories.AddRangeAsync(added.Select(commitment => ChangeHistory.Create("OutputCommitment", commitment.Id, "Create", "MemberOrchardId,SupplyRequestItemId,CommittedQuantity,Notes",
-            null, JsonSerializer.Serialize(new { commitment.MemberOrchardId, commitment.SupplyRequestItemId, commitment.CommittedQuantity, commitment.Notes }),
+        await histories.AddRangeAsync(added.Select(commitment => ChangeHistory.Create("OutputCommitment", commitment.Id, "Create",
+            "MemberOrchardId,SupplyRequestItemId,CommittedQuantity,Notes,AcceptedTermsVersion", null,
+            JsonSerializer.Serialize(new { commitment.MemberOrchardId, commitment.SupplyRequestItemId, commitment.CommittedQuantity, commitment.Notes,
+                commitment.AcceptedTermsVersion }),
             null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp)), ct);
-        return Result.Success(new CommitmentBatchResultDto(added.Select(c => new CommitmentMutationDto(c.Id, c.SupplyRequestItemId,
-            c.CommittedQuantity, c.DeletedAt, () => c.RowVersion)).ToArray()));
+        return Result.Success(new CommitmentBatchResultDto(added.Select(CommitmentMutationDto.From).ToArray()));
     }
 }

@@ -267,6 +267,7 @@ public static class DependencyInjection
         services.AddScoped<IHarvestGradeQueries, HarvestGradeQueries>();
         services.AddScoped<IHarvestRecordRepository, HarvestRecordRepository>();
         services.AddScoped<IHarvestRecordQueries, HarvestRecordQueries>();
+        services.AddScoped<IHarvestUsageQueries, HarvestUsageQueries>();
         services.AddScoped<IRevenueTransactionRepository, RevenueTransactionRepository>();
         services.AddScoped<ISeasonProductionSummaryRepository, SeasonProductionSummaryRepository>();
         services.AddScoped<IInputCampaignRepository, InputCampaignRepository>();

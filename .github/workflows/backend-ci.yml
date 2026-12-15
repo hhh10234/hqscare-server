@@ -88,7 +88,7 @@ jobs:
           fi
           TOTAL_MEM_MB=$(awk '/MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
           if [ "$TOTAL_MEM_MB" -le 8500 ]; then
-            MSSQL_MEM_MB=2048
+            MSSQL_MEM_MB=2560
           else
             MSSQL_MEM_MB=4096
           fi
@@ -254,15 +254,34 @@ jobs:
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/05-ci-architecture-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.ArchitectureTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=architecture-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Api.IntegrationTests
-        id: run-api-integration-tests
+      - name: Run Api.IntegrationTests (Part 1 - Controllers A-M)
+        id: run-api-integration-tests-1
         if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
         shell: pwsh
-        env:
-          DOTNET_gcServer: '0'
-          DOTNET_GCConserveMemory: '3'
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06-ci-api-integration-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests.trx')
+          $pfx = 'HQSCare.Api.IntegrationTests.Controllers.'
+          $filter = ('A','B','C','D','E','F','G','H','I','J','K','L','M' | ForEach-Object { "FullyQualifiedName~${pfx}$_" }) -join '|'
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06a-ci-api-integration-tests-part1.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--filter', $filter, '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests-part1.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Api.IntegrationTests (Part 2 - Controllers N-Z)
+        id: run-api-integration-tests-2
+        if: ${{ !cancelled() && steps.run-api-integration-tests-1.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $pfx = 'HQSCare.Api.IntegrationTests.Controllers.'
+          $notAm = ('A','B','C','D','E','F','G','H','I','J','K','L','M' | ForEach-Object { "FullyQualifiedName!~${pfx}$_" }) -join '&'
+          $filter = "FullyQualifiedName~${pfx}&$notAm"
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06b-ci-api-integration-tests-part2.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--filter', $filter, '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests-part2.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Api.IntegrationTests (Part 3 - Non-Controllers)
+        id: run-api-integration-tests-3
+        if: ${{ !cancelled() && steps.run-api-integration-tests-2.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $filter = 'FullyQualifiedName!~HQSCare.Api.IntegrationTests.Controllers.'
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06c-ci-api-integration-tests-part3.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--filter', $filter, '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests-part3.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build HQSCare.sln (NameKeyReleaseProfile=Drop)
@@ -334,7 +353,9 @@ jobs:
           RUN_INFRASTRUCTURE_TESTS: ${{ steps.run-infrastructure-tests.outcome }}
           RUN_DECODER_WORKER_TESTS: ${{ steps.run-decoder-worker-tests.outcome }}
           RUN_ARCHITECTURE_TESTS: ${{ steps.run-architecture-tests.outcome }}
-          RUN_API_INTEGRATION_TESTS: ${{ steps.run-api-integration-tests.outcome }}
+          RUN_API_INTEGRATION_TESTS_1: ${{ steps.run-api-integration-tests-1.outcome }}
+          RUN_API_INTEGRATION_TESTS_2: ${{ steps.run-api-integration-tests-2.outcome }}
+          RUN_API_INTEGRATION_TESTS_3: ${{ steps.run-api-integration-tests-3.outcome }}
           RUN_DROP_DOMAIN_TESTS: ${{ steps.run-drop-domain-tests.outcome }}
           RUN_DROP_APPLICATION_TESTS: ${{ steps.run-drop-application-tests.outcome }}
           RUN_DROP_INFRASTRUCTURE_TESTS: ${{ steps.run-drop-infrastructure-tests.outcome }}
@@ -347,7 +368,9 @@ jobs:
             @{ Name = 'Infrastructure.UnitTests'; Trx = 'TestResults/default/infrastructure-unit-tests.trx'; Dll = 'tests/HQSCare.Infrastructure.UnitTests/bin/Release/net10.0/HQSCare.Infrastructure.UnitTests.dll'; Outcome = $env:RUN_INFRASTRUCTURE_TESTS }
             @{ Name = 'DecoderWorker.UnitTests'; Trx = 'TestResults/default/decoder-worker-unit-tests.trx'; Dll = 'tests/HQSCare.DecoderWorker.UnitTests/bin/Release/net10.0/HQSCare.DecoderWorker.UnitTests.dll'; Outcome = $env:RUN_DECODER_WORKER_TESTS }
             @{ Name = 'ArchitectureTests'; Trx = 'TestResults/default/architecture-tests.trx'; Dll = 'tests/HQSCare.ArchitectureTests/bin/Release/net10.0/HQSCare.ArchitectureTests.dll'; Outcome = $env:RUN_ARCHITECTURE_TESTS }
-            @{ Name = 'Api.IntegrationTests'; Trx = 'TestResults/default/api-integration-tests.trx'; Dll = 'tests/HQSCare.Api.IntegrationTests/bin/Release/net10.0/HQSCare.Api.IntegrationTests.dll'; Outcome = $env:RUN_API_INTEGRATION_TESTS }
+            @{ Name = 'Api.IntegrationTests (Part 1)'; Trx = 'TestResults/default/api-integration-tests-part1.trx'; Dll = 'tests/HQSCare.Api.IntegrationTests/bin/Release/net10.0/HQSCare.Api.IntegrationTests.dll'; Outcome = $env:RUN_API_INTEGRATION_TESTS_1 }
+            @{ Name = 'Api.IntegrationTests (Part 2)'; Trx = 'TestResults/default/api-integration-tests-part2.trx'; Dll = 'tests/HQSCare.Api.IntegrationTests/bin/Release/net10.0/HQSCare.Api.IntegrationTests.dll'; Outcome = $env:RUN_API_INTEGRATION_TESTS_2 }
+            @{ Name = 'Api.IntegrationTests (Part 3)'; Trx = 'TestResults/default/api-integration-tests-part3.trx'; Dll = 'tests/HQSCare.Api.IntegrationTests/bin/Release/net10.0/HQSCare.Api.IntegrationTests.dll'; Outcome = $env:RUN_API_INTEGRATION_TESTS_3 }
             @{ Name = 'Drop Domain.UnitTests'; Trx = 'TestResults/drop/drop-domain-unit-tests.trx'; Dll = '.artifacts/drop-ci/bin/HQSCare.Domain.UnitTests/release/HQSCare.Domain.UnitTests.dll'; Outcome = $env:RUN_DROP_DOMAIN_TESTS }
             @{ Name = 'Drop Application.UnitTests'; Trx = 'TestResults/drop/drop-application-unit-tests.trx'; Dll = '.artifacts/drop-ci/bin/HQSCare.Application.UnitTests/release/HQSCare.Application.UnitTests.dll'; Outcome = $env:RUN_DROP_APPLICATION_TESTS }
             @{ Name = 'Drop Infrastructure.UnitTests'; Trx = 'TestResults/drop/drop-infrastructure-unit-tests.trx'; Dll = '.artifacts/drop-ci/bin/HQSCare.Infrastructure.UnitTests/release/HQSCare.Infrastructure.UnitTests.dll'; Outcome = $env:RUN_DROP_INFRASTRUCTURE_TESTS }

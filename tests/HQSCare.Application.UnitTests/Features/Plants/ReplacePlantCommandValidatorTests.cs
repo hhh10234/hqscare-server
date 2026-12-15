@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Plants.Commands.ReplacePlant;
 using NUnit.Framework;
+using HQSCare.Application.Features.Plants.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Plants;
 

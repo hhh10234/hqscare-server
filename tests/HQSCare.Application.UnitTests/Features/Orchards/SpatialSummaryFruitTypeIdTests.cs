@@ -1,5 +1,5 @@
 using System.Text.Json;
-using HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary;
+using HQSCare.Application.Features.Orchards.Common;
 using NUnit.Framework;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;

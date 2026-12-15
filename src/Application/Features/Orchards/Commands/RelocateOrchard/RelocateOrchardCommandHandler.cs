@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -19,9 +19,9 @@ internal sealed class RelocateOrchardCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<RelocateOrchardCommand, Result<RelocateOrchardResponseDto>>
+    : IRequestHandler<RelocateOrchardCommand, Result<RelocateOrchardResponse>>
 {
-    public async Task<Result<RelocateOrchardResponseDto>> Handle(
+    public async Task<Result<RelocateOrchardResponse>> Handle(
         RelocateOrchardCommand request,
         CancellationToken ct)
     {
@@ -30,27 +30,27 @@ internal sealed class RelocateOrchardCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<RelocateOrchardResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<RelocateOrchardResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         if (orchard.Status != OrchardStatus.Active)
         {
-            return Result.Failure<RelocateOrchardResponseDto>(MemberOrchardErrors.OrchardInactive);
+            return Result.Failure<RelocateOrchardResponse>(MemberOrchardErrors.OrchardInactive);
         }
 
         if (orchard.Boundary is null)
         {
-            return Result.Failure<RelocateOrchardResponseDto>(MemberOrchardErrors.BoundaryRequiredForRelocation);
+            return Result.Failure<RelocateOrchardResponse>(MemberOrchardErrors.BoundaryRequiredForRelocation);
         }
 
         if (!RowVersionHelper.TryParse(request.BoundaryRowVersion, out var rowVersionBytes))
         {
-            return Result.Failure<RelocateOrchardResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<RelocateOrchardResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (!orchard.RowVersion.SequenceEqual(rowVersionBytes))
         {
-            return Result.Failure<RelocateOrchardResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<RelocateOrchardResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         memberOrchardRepository.SetOriginalRowVersion(orchard, rowVersionBytes);
@@ -64,7 +64,7 @@ internal sealed class RelocateOrchardCommandHandler(
 
         if (affineResult.IsFailure)
         {
-            return Result.Failure<RelocateOrchardResponseDto>(affineResult.Error);
+            return Result.Failure<RelocateOrchardResponse>(affineResult.Error);
         }
 
         var affine = affineResult.Value;
@@ -76,7 +76,7 @@ internal sealed class RelocateOrchardCommandHandler(
 
         if (newBoundaryResult.IsFailure)
         {
-            return Result.Failure<RelocateOrchardResponseDto>(newBoundaryResult.Error);
+            return Result.Failure<RelocateOrchardResponse>(newBoundaryResult.Error);
         }
 
         var newBoundary = newBoundaryResult.Value;
@@ -96,7 +96,7 @@ internal sealed class RelocateOrchardCommandHandler(
 
         if (snapshotResult.IsFailure)
         {
-            return Result.Failure<RelocateOrchardResponseDto>(snapshotResult.Error);
+            return Result.Failure<RelocateOrchardResponse>(snapshotResult.Error);
         }
 
         var zones = await zoneRepository.GetByMemberOrchardIdAsync(orchard.Id, ct);
@@ -108,7 +108,7 @@ internal sealed class RelocateOrchardCommandHandler(
         var boundaryUpdate = orchard.UpdateBoundary(newBoundary);
         if (boundaryUpdate.IsFailure)
         {
-            return Result.Failure<RelocateOrchardResponseDto>(boundaryUpdate.Error);
+            return Result.Failure<RelocateOrchardResponse>(boundaryUpdate.Error);
         }
 
         histories.Add(ChangeHistory.Create(
@@ -138,7 +138,7 @@ internal sealed class RelocateOrchardCommandHandler(
 
             if (newZoneResult.IsFailure)
             {
-                return Result.Failure<RelocateOrchardResponseDto>(newZoneResult.Error);
+                return Result.Failure<RelocateOrchardResponse>(newZoneResult.Error);
             }
 
             var newZonePolygon = newZoneResult.Value;
@@ -148,7 +148,7 @@ internal sealed class RelocateOrchardCommandHandler(
             var zoneUpdate = zone.RelocatePolygon(newZonePolygon);
             if (zoneUpdate.IsFailure)
             {
-                return Result.Failure<RelocateOrchardResponseDto>(zoneUpdate.Error);
+                return Result.Failure<RelocateOrchardResponse>(zoneUpdate.Error);
             }
 
             histories.Add(ChangeHistory.Create(
@@ -176,7 +176,7 @@ internal sealed class RelocateOrchardCommandHandler(
 
                 if (newRowLineResult.IsFailure)
                 {
-                    return Result.Failure<RelocateOrchardResponseDto>(newRowLineResult.Error);
+                    return Result.Failure<RelocateOrchardResponse>(newRowLineResult.Error);
                 }
 
                 var newRowLine = newRowLineResult.Value;
@@ -186,7 +186,7 @@ internal sealed class RelocateOrchardCommandHandler(
                 var rowUpdate = row.UpdateGeometry(newRowLine);
                 if (rowUpdate.IsFailure)
                 {
-                    return Result.Failure<RelocateOrchardResponseDto>(rowUpdate.Error);
+                    return Result.Failure<RelocateOrchardResponse>(rowUpdate.Error);
                 }
 
                 relocatedRowCount++;
@@ -214,7 +214,7 @@ internal sealed class RelocateOrchardCommandHandler(
 
                     if (newPointResult.IsFailure)
                     {
-                        return Result.Failure<RelocateOrchardResponseDto>(newPointResult.Error);
+                        return Result.Failure<RelocateOrchardResponse>(newPointResult.Error);
                     }
 
                     var newPoint = newPointResult.Value;
@@ -223,7 +223,7 @@ internal sealed class RelocateOrchardCommandHandler(
                     var posUpdate = pos.UpdateCoordinates(newPoint);
                     if (posUpdate.IsFailure)
                     {
-                        return Result.Failure<RelocateOrchardResponseDto>(posUpdate.Error);
+                        return Result.Failure<RelocateOrchardResponse>(posUpdate.Error);
                     }
 
                     relocatedPositionCount++;
@@ -247,7 +247,7 @@ internal sealed class RelocateOrchardCommandHandler(
             await changeHistoryRepository.AddRangeAsync(histories, ct);
         }
 
-        return Result.Success(new RelocateOrchardResponseDto(
+        return Result.Success(new RelocateOrchardResponse(
             orchard.Id,
             newBoundaryJson,
             () => RowVersionHelper.ToBase64(orchard.RowVersion),

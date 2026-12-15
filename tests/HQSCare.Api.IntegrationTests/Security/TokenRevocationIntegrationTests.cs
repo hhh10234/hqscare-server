@@ -7,10 +7,10 @@ using System.Security.Claims;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Application.Features.Users.Commands.DeleteUser;
 using HQSCare.Application.Features.Users.Commands.UpdateUserStatus;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using MediatR;
@@ -133,7 +133,7 @@ public class TokenRevocationIntegrationTests
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", representativeToken);
         var response = await _client.SendAsync(request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var owner = await response.Content.ReadFromJsonAsync<OrchardOwnerDto>(_jsonOptions);
+        var owner = await response.Content.ReadFromJsonAsync<OrchardOwnerResponse>(_jsonOptions);
         Assert.That(owner, Is.Not.Null);
         return owner!.RowVersion;
     }
@@ -219,7 +219,7 @@ public class TokenRevocationIntegrationTests
         // 7. Login again with password -> 200, new token works
         var loginResponse2 = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var auth2 = await loginResponse2.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var auth2 = await loginResponse2.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         using var request4 = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
         request4.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth2!.AccessToken);
@@ -331,7 +331,7 @@ public class TokenRevocationIntegrationTests
         // 2. Login second time for Session 2
         var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = oldPassword });
         Assert.That(login2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authSession2 = await login2Response.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authSession2 = await login2Response.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Control: Both access tokens return 200 before password change
         using var ctrlReq1 = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
@@ -366,7 +366,7 @@ public class TokenRevocationIntegrationTests
         // 5. Login with new password works -> new token returns 200
         var loginNewRes = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(loginNewRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authNew = await loginNewRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authNew = await loginNewRes.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         using var newReq = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
         newReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authNew!.AccessToken);
@@ -395,7 +395,7 @@ public class TokenRevocationIntegrationTests
 
         var loginRes1 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = oldPassword });
         Assert.That(loginRes1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var auth1 = await loginRes1.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var auth1 = await loginRes1.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Act 1: Change password at T0 (.100 ms)
         using var changePassReq = new HttpRequestMessage(HttpMethod.Post, "/api/account/change-password");
@@ -417,7 +417,7 @@ public class TokenRevocationIntegrationTests
         // Act 3: Relogin with new password at T1
         var loginRes2 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(loginRes2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var auth2 = await loginRes2.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var auth2 = await loginRes2.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Verify claims in newly issued access token
         var jwtHandler = new JwtSecurityTokenHandler();
@@ -457,7 +457,7 @@ public class TokenRevocationIntegrationTests
 
         var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(login2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authSession2 = await login2Response.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authSession2 = await login2Response.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // 2. Session 1 rotates refresh token (Token A -> Token B)
         var refreshRes1 = await _client.PostAsJsonAsync("/api/auth/refresh-token", new { authSession1.RefreshToken });
@@ -513,7 +513,7 @@ public class TokenRevocationIntegrationTests
 
         var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Act: Make authenticated request with valid access token while Redis check fails
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
@@ -654,7 +654,7 @@ public class TokenRevocationIntegrationTests
 
         var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authSession2 = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authSession2 = await login2Res.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Control: Both sessions work before logout
         using var ctrlReq1 = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
@@ -708,7 +708,7 @@ public class TokenRevocationIntegrationTests
 
         var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authSession2 = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authSession2 = await login2Res.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // 2. Session 1 calls logout with non-existent refresh token in body -> returns 200
         using var logoutReq = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
@@ -754,7 +754,7 @@ public class TokenRevocationIntegrationTests
         // 2. User rotates refresh token -> AccessToken A2, RefreshToken R2
         var refreshRes = await _client.PostAsJsonAsync("/api/auth/refresh-token", new { RefreshToken = tokenR1 });
         Assert.That(refreshRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var rotatedAuth = await refreshRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var rotatedAuth = await refreshRes.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         var tokenA2 = rotatedAuth!.AccessToken;
         var tokenR2 = rotatedAuth.RefreshToken;
 
@@ -814,7 +814,7 @@ public class TokenRevocationIntegrationTests
         // Act: Login to receive access token
         var loginRes = await timeClient.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(auth, Is.Not.Null);
 
         // Assert: Read claims from access token

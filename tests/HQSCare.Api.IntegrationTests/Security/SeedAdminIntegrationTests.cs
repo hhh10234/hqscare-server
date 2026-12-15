@@ -4,8 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Auth.DTOs;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.Auth.Contracts;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -356,7 +357,7 @@ public class SeedAdminIntegrationTests
 
         // Act
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -370,7 +371,7 @@ public class SeedAdminIntegrationTests
         using var profileRequest = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
         profileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authData!.AccessToken);
         var profileResponse = await _client.SendAsync(profileRequest);
-        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
+        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileResponse>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>

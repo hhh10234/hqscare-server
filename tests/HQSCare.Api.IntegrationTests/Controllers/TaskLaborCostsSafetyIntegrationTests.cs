@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using HQSCare.Api.Controllers;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;

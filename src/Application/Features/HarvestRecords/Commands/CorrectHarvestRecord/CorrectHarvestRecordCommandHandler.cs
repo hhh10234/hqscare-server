@@ -1,12 +1,12 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.HarvestRecords.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.HarvestRecords.Common;
 
 namespace HQSCare.Application.Features.HarvestRecords.Commands.CorrectHarvestRecord;
 

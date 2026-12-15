@@ -1,14 +1,14 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InputProducts.DTOs;
+using HQSCare.Application.Features.InputProducts.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.InputProducts.Queries.GetInputProductsPaged;
 
 internal sealed class GetInputProductsPagedQueryHandler(IInputProductQueries queries)
-    : IRequestHandler<GetInputProductsPagedQuery, Result<PaginatedList<InputProductDto>>>
+    : IRequestHandler<GetInputProductsPagedQuery, Result<PaginatedList<InputProductResponse>>>
 {
-    public async Task<Result<PaginatedList<InputProductDto>>> Handle(
+    public async Task<Result<PaginatedList<InputProductResponse>>> Handle(
         GetInputProductsPagedQuery request, CancellationToken cancellationToken)
     {
         var page = await queries.GetPagedListAsync(

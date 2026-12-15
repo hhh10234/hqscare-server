@@ -1,16 +1,15 @@
-using HQSCare.Application.Common.Interfaces;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
 
 namespace HQSCare.Application.Features.OutputContracts.Queries.GetOutputContractAttachmentContent;
 
-internal sealed class GetOutputContractAttachmentContentQueryHandler(IOutputContractAttachmentQueries queries, IContractFileStorage storage)
+internal sealed class GetOutputContractAttachmentContentQueryHandler(IOutputContractQueries queries, IContractFileStorage storage)
     : IRequestHandler<GetOutputContractAttachmentContentQuery, Result<AttachmentContent>>
 {
     public async Task<Result<AttachmentContent>> Handle(GetOutputContractAttachmentContentQuery request, CancellationToken ct)
     {
-        var file = await queries.FindFileAsync(request.Id, request.AttachmentId, ct);
+        var file = await queries.FindAttachmentFileAsync(request.Id, request.AttachmentId, ct);
         if (file is null)
         {
             return Result.Failure<AttachmentContent>(AttachmentErrors.NotFound);

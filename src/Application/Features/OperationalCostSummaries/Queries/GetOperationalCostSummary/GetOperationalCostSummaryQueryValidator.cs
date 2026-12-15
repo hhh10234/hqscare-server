@@ -1,9 +1,10 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.OperationalCostSummaries.Validation;
 
 namespace HQSCare.Application.Features.OperationalCostSummaries.Queries.GetOperationalCostSummary;
 
-internal sealed class GetOperationalCostSummaryQueryValidator : AbstractValidator<GetOperationalCostSummaryQuery>
+internal sealed class GetOperationalCostSummaryQueryValidator : PaginatedQueryValidator<GetOperationalCostSummaryQuery>
 {
     public static readonly DateOnly MinDate = new(2000, 1, 1);
     public static readonly DateOnly MaxDate = new(2100, 12, 31);
@@ -55,20 +56,6 @@ internal sealed class GetOperationalCostSummaryQueryValidator : AbstractValidato
             .When(BothDatesInRange)
             .WithErrorCode(OperationalCostSummaryValidationCodes.ToDateBeforeFromDate)
             .WithMessage("End date must not be before the start date.");
-
-        RuleFor(x => x.PageNumber).GreaterThanOrEqualTo(1)
-            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange)
-            .WithMessage("Page number must be at least 1.");
-
-        RuleFor(x => x.PageSize).InclusiveBetween(1, 100)
-            .WithErrorCode(CommonValidationCodes.PageSizeOutOfRange)
-            .WithMessage("Page size must be between 1 and 100.");
-
-        RuleFor(x => x.PageNumber)
-            .Must((query, number) => ((long)number - 1) * query.PageSize <= int.MaxValue)
-            .When(x => x.PageNumber >= 1 && x.PageSize >= 1)
-            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange)
-            .WithMessage("Page offset exceeds the supported range.");
     }
 
     private static bool BothDatesInRange(GetOperationalCostSummaryQuery query) =>

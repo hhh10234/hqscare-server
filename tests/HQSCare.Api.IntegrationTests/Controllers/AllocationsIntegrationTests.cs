@@ -3,15 +3,16 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
-using HQSCare.Application.Features.Allocations;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.Allocations.Common;
+using HQSCare.Application.Features.Allocations.Contracts;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -82,7 +83,7 @@ public class AllocationsIntegrationTests
         var response = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/allocations/preview",
             new { pairs = new[] { new AllocationPair(supplyId, orchardId, 60m) } });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
-        var preview = await response.Content.ReadFromJsonAsync<AllocationPreviewDto>();
+        var preview = await response.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
         Assert.That(preview, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -134,7 +135,7 @@ public class AllocationsIntegrationTests
         Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await stale.Content.ReadAsStringAsync(), Does.Contain("ContractAllocation.SnapshotStale"));
         var refresh = await _client.PostAsJsonAsync($"{applyPath}/preview", new { pairs });
-        var fresh = await refresh.Content.ReadFromJsonAsync<AllocationPreviewDto>();
+        var fresh = await refresh.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
         Assert.That(fresh, Is.Not.Null);
         await verifyDb.ContractAllocations.Where(a => a.SupplyRequestItemId == supplyId)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.AllocatedQuantity, 61m));
@@ -143,17 +144,17 @@ public class AllocationsIntegrationTests
         var aba = await _client.PutAsJsonAsync(applyPath, new { pairs, fresh!.SnapshotToken, fresh.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
         Assert.That(aba.StatusCode, Is.EqualTo(HttpStatusCode.Conflict), "A changed rowversion must invalidate the preview even when quantity returns to its prior value.");
         var renewed = await _client.PostAsJsonAsync($"{applyPath}/preview", new { pairs });
-        fresh = await renewed.Content.ReadFromJsonAsync<AllocationPreviewDto>();
+        fresh = await renewed.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
         Assert.That(fresh, Is.Not.Null);
         var noOp = await _client.PutAsJsonAsync(applyPath, new { pairs, fresh!.SnapshotToken, fresh.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
         Assert.That(noOp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var allocationId = await verifyDb.ContractAllocations.Where(a => a.SupplyRequestItemId == supplyId).Select(a => a.Id).SingleAsync();
         Assert.That(await verifyDb.ChangeHistories.CountAsync(h => h.EntityId == allocationId), Is.EqualTo(1));
         Assert.That(await verifyDb.Notifications.CountAsync(n => n.ReferenceRecordId == allocationId), Is.EqualTo(1));
-        var safe = await verification.ServiceProvider.GetRequiredService<HQSCare.Application.Features.Dashboards.Common.IRecordDetailQueries>()
+        var safe = await verification.ServiceProvider.GetRequiredService<HQSCare.Application.Features.Dashboards.IRecordDetailQueries>()
             .GetRecordDetailAsync("ContractAllocation", allocationId, actor, false, CancellationToken.None);
         Assert.That(safe?.ContractAllocation?.AllocatedQuantity, Is.EqualTo(60m));
-        var foreign = await verification.ServiceProvider.GetRequiredService<HQSCare.Application.Features.Dashboards.Common.IRecordDetailQueries>()
+        var foreign = await verification.ServiceProvider.GetRequiredService<HQSCare.Application.Features.Dashboards.IRecordDetailQueries>()
             .GetRecordDetailAsync("ContractAllocation", allocationId, Guid.NewGuid(), false, CancellationToken.None);
         Assert.That(foreign, Is.Null);
     }

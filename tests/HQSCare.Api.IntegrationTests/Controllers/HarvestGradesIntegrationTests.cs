@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.HarvestGrades.DTOs;
+using HQSCare.Application.Features.HarvestGrades.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -134,7 +134,7 @@ public class HarvestGradesIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
         var id = await HarvestGradeTestData.ReadCreatedIdAsync(response);
-        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, id));
 
         Assert.Multiple(() =>
@@ -164,7 +164,7 @@ public class HarvestGradesIntegrationTests
 
         await HarvestGradeTestData.MarkGradeUsedAsync(_factory, seeded, idB);
 
-        var list = await HarvestGradeTestData.GetAsync<List<HarvestGradeDto>>(
+        var list = await HarvestGradeTestData.GetAsync<List<HarvestGradeResponse>>(
             client, HarvestGradeTestData.GradesUrl(seeded.OrchardId, seeded.VarietyId));
 
         Assert.Multiple(() =>
@@ -188,7 +188,7 @@ public class HarvestGradesIntegrationTests
         var idRetired = await HarvestGradeTestData.SeedGradeAsync(
             _factory, seeded.OrchardId, seeded.VarietyId, "Retired Grade", 2, retired: true);
 
-        var activeList = await HarvestGradeTestData.GetAsync<List<HarvestGradeDto>>(
+        var activeList = await HarvestGradeTestData.GetAsync<List<HarvestGradeResponse>>(
             client, HarvestGradeTestData.GradesUrl(seeded.OrchardId, seeded.VarietyId) + "?status=Active");
         Assert.Multiple(() =>
         {
@@ -196,7 +196,7 @@ public class HarvestGradesIntegrationTests
             Assert.That(activeList[0].Id, Is.EqualTo(idActive));
         });
 
-        var retiredList = await HarvestGradeTestData.GetAsync<List<HarvestGradeDto>>(
+        var retiredList = await HarvestGradeTestData.GetAsync<List<HarvestGradeResponse>>(
             client, HarvestGradeTestData.GradesUrl(seeded.OrchardId, seeded.VarietyId) + "?status=Retired");
         Assert.Multiple(() =>
         {
@@ -204,7 +204,7 @@ public class HarvestGradesIntegrationTests
             Assert.That(retiredList[0].Id, Is.EqualTo(idRetired));
         });
 
-        var allList = await HarvestGradeTestData.GetAsync<List<HarvestGradeDto>>(
+        var allList = await HarvestGradeTestData.GetAsync<List<HarvestGradeResponse>>(
             client, HarvestGradeTestData.GradesUrl(seeded.OrchardId, seeded.VarietyId));
         Assert.That(allList, Has.Count.EqualTo(2));
     }
@@ -220,7 +220,7 @@ public class HarvestGradesIntegrationTests
         var grade1Id = await HarvestGradeTestData.SeedGradeAsync(_factory, seeded.OrchardId, seeded.VarietyId, "Grade V1", 1);
         var gradeOtherId = await HarvestGradeTestData.SeedGradeAsync(_factory, seeded.OrchardId, otherVarietyId, "Grade V2", 1);
 
-        var list1 = await HarvestGradeTestData.GetAsync<List<HarvestGradeDto>>(
+        var list1 = await HarvestGradeTestData.GetAsync<List<HarvestGradeResponse>>(
             client, HarvestGradeTestData.GradesUrl(seeded.OrchardId, seeded.VarietyId));
         Assert.Multiple(() =>
         {
@@ -230,7 +230,7 @@ public class HarvestGradesIntegrationTests
 
         await HarvestGradeTestData.RetireVarietyAsync(_factory, seeded.VarietyId);
 
-        var listAfterRetire = await HarvestGradeTestData.GetAsync<List<HarvestGradeDto>>(
+        var listAfterRetire = await HarvestGradeTestData.GetAsync<List<HarvestGradeResponse>>(
             client, HarvestGradeTestData.GradesUrl(seeded.OrchardId, seeded.VarietyId));
         Assert.That(listAfterRetire.Select(g => g.Id), Does.Contain(grade1Id));
     }
@@ -244,7 +244,7 @@ public class HarvestGradesIntegrationTests
 
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(
             _factory, seeded.OrchardId, seeded.VarietyId, "Old Name", 1, description: "Old Desc");
-        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         var rowVersionBase64 = Convert.ToBase64String(initialDto.RowVersion);
 
@@ -274,7 +274,7 @@ public class HarvestGradesIntegrationTests
             Assert.That(updateHistory.NewValues, Does.Contain("New Name"));
         });
 
-        var newDto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var newDto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         Assert.That(newDto.RowVersion, Is.Not.EqualTo(initialDto.RowVersion));
     }
@@ -288,7 +288,7 @@ public class HarvestGradesIntegrationTests
 
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(
             _factory, seeded.OrchardId, seeded.VarietyId, "Retired Original", 1, retired: true);
-        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
 
         var putBody = new
@@ -327,7 +327,7 @@ public class HarvestGradesIntegrationTests
         var (gradesBefore, historyBefore) = await HarvestGradeTestData.CountWritesAsync(
             _factory, seeded.OrchardId, ownerId);
 
-        var dtoA = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dtoA = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeAId));
 
         var putBody = new
@@ -363,7 +363,7 @@ public class HarvestGradesIntegrationTests
 
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(
             _factory, seeded.OrchardId, seeded.VarietyId, "Grade To Retire", 1);
-        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
 
         var postBody = new
@@ -397,7 +397,7 @@ public class HarvestGradesIntegrationTests
 
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(
             _factory, seeded.OrchardId, seeded.VarietyId, "Grade Double Retire", 1);
-        var dto1 = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto1 = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
 
         var postBody1 = new
@@ -408,7 +408,7 @@ public class HarvestGradesIntegrationTests
             HarvestGradeTestData.RetireUrl(seeded.OrchardId, seeded.VarietyId, gradeId), postBody1, HarvestGradeTestData.JsonOptions);
         Assert.That(resp1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var dto2 = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto2 = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         var postBody2 = new
         {
@@ -432,7 +432,7 @@ public class HarvestGradesIntegrationTests
 
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(
             _factory, seeded.OrchardId, seeded.VarietyId, "Grade To Delete", 1);
-        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         var rowVersionBase64 = Convert.ToBase64String(dto.RowVersion);
 
@@ -460,7 +460,7 @@ public class HarvestGradesIntegrationTests
 
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(
             _factory, seeded.OrchardId, seeded.VarietyId, "Retired To Delete", 1, retired: true);
-        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         var rowVersionBase64 = Convert.ToBase64String(dto.RowVersion);
 
@@ -483,7 +483,7 @@ public class HarvestGradesIntegrationTests
             _factory, seeded.OrchardId, seeded.VarietyId, "Used Grade", 1);
         await HarvestGradeTestData.MarkGradeUsedAsync(_factory, seeded, gradeId);
 
-        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         var rowVersionBase64 = Convert.ToBase64String(dto.RowVersion);
 
@@ -616,7 +616,7 @@ public class HarvestGradesIntegrationTests
         using var resp = await client.PostAsJsonAsync(url, postBody, HarvestGradeTestData.JsonOptions);
         await AssertProblemDetailsAsync(resp, HttpStatusCode.Conflict, "Variety.Inactive");
 
-        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var dto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
 
         var putBody = new

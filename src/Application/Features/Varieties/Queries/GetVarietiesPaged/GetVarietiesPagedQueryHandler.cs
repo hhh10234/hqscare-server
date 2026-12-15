@@ -1,14 +1,14 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.Varieties.Queries.GetVarietiesPaged;
 
 internal sealed class GetVarietiesPagedQueryHandler(IVarietyQueries queries)
-    : IRequestHandler<GetVarietiesPagedQuery, Result<PaginatedList<VarietyDto>>>
+    : IRequestHandler<GetVarietiesPagedQuery, Result<PaginatedList<VarietyResponse>>>
 {
-    public async Task<Result<PaginatedList<VarietyDto>>> Handle(
+    public async Task<Result<PaginatedList<VarietyResponse>>> Handle(
         GetVarietiesPagedQuery request, CancellationToken cancellationToken)
     {
         var page = await queries.GetPagedListAsync(

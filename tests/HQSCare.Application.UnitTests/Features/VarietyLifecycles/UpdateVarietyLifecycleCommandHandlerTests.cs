@@ -1,6 +1,6 @@
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.UpdateVarietyLifecycle;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -51,7 +51,7 @@ public sealed class UpdateVarietyLifecycleCommandHandlerTests
         _orchard = MemberOrchard.Create("Green Orchard", "123 Farm Rd", ownerId: _ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
-        _varietyQueries.Varieties[_varietyId] = new VarietyDto(
+        _varietyQueries.Varieties[_varietyId] = new VarietyResponse(
             _varietyId,
             Guid.NewGuid(),
             "Fruit",

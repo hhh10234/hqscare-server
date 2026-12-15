@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Infrastructure.BackgroundJobs;
 using HQSCare.Infrastructure.Security;
 using HQSCare.Infrastructure.Services;

@@ -1,9 +1,9 @@
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Features.OrchardMap;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Api.IntegrationTests.Persistence;
 
@@ -124,7 +125,7 @@ public class OrchardMapIndicatorsIntegrationTests
         return new SeededIndicatorLayout(orchardId, zone.Id, row.Id, pos1.Id, plant1Result.Value.Id, pos2.Id, plant2Result.Value.Id);
     }
 
-    private async Task<OrchardMapLayersDto> GetMapLayersAsync(Guid orchardId)
+    private async Task<OrchardMapLayersResponse> GetMapLayersAsync(Guid orchardId)
     {
         using var scope = _factory.Services.CreateScope();
         var queries = scope.ServiceProvider.GetRequiredService<IOrchardMapQueries>();

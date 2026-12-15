@@ -7,8 +7,8 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.Auth.DTOs;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Constants;
 using Microsoft.IdentityModel.Tokens;
 using NUnit.Framework;
@@ -59,7 +59,7 @@ public class AuthControllerTests
 
         // Act
         var response = await _client.PostAsJsonAsync("/api/auth/login", request);
-        var result = await response.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -85,7 +85,7 @@ public class AuthControllerTests
 
         // Act
         var response = await _client.PostAsJsonAsync("/api/auth/login", request);
-        var result = await response.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -155,7 +155,7 @@ public class AuthControllerTests
             Password = _factory.SeedAdminPassword
         };
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(authData, Is.Not.Null);
 
         var refreshRequest = new
@@ -165,7 +165,7 @@ public class AuthControllerTests
 
         // Act
         var refreshResponse = await _client.PostAsJsonAsync("/api/auth/refresh-token", refreshRequest);
-        var rotatedData = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var rotatedData = await refreshResponse.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -198,14 +198,14 @@ public class AuthControllerTests
             Password = _factory.SeedAdminPassword
         };
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(authData, Is.Not.Null);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authData!.AccessToken);
 
         // Act
         var response = await _client.GetAsync("/api/account/me");
-        var profile = await response.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
+        var profile = await response.Content.ReadFromJsonAsync<UserProfileResponse>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>

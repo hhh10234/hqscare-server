@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Reflection;
-using HQSCare.Application.Features.InventoryItems.Commands.RecordToolStatusChange;
+using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;

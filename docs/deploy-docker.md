@@ -136,13 +136,32 @@ Log khởi động tốt có:
 
 Các dòng sau là **bình thường**:
 - Cảnh báo EF Core về global query filter và sentinel value: cảnh báo của model hiện tại, không phải lỗi deploy.
-- `Storing keys in a directory '/home/app/.aspnet/DataProtection-Keys'...` và `No XML encryptor configured`: app xác
-  thực bằng JWT, không dùng DataProtection, nên mất key khi tạo lại container không ảnh hưởng gì.
 - Cảnh báo license AutoMapper khi `AUTOMAPPER_LICENSE_KEY` để trống.
 - Không có dòng `Now listening on`, vì `appsettings.json` hạ log `Microsoft.*` xuống Warning.
 
+Cảnh báo `Storing keys in a directory '/home/app/.aspnet/DataProtection-Keys'...` và `No XML encryptor configured`
+cho biết cần kiểm tra độ bền hoặc mã hóa key ring. DevOps xác minh các điều kiện ở mục Data Protection trước khi
+xác nhận triển khai.
+
 Nếu API dừng, dòng lỗi nêu **tên khoá cấu hình** sai hoặc thiếu (ví dụ `Configuration 'Smtp:Host' is required.`).
 Sửa `.env` rồi chạy lại `docker compose up -d`.
+
+### Data Protection cho lời mời nhân công và bản xem trước phân bổ
+
+Backend đăng ký ASP.NET Core Data Protection. Worker Portal bảo vệ nội dung lời mời bằng purpose riêng theo task và
+generation. FE-02 dùng purpose khác để bảo vệ bản xem trước phân bổ. Khóa ký JWT phục vụ xác thực và có vòng đời riêng.
+
+Trước khi mở phục vụ, DevOps xác minh key ring tồn tại ngoài filesystem tạm của container, dùng chung giữa các replica
+của đúng một môi trường và được mã hóa khi lưu. Giữ định danh ứng dụng nhất quán giữa replica và tách môi trường.
+Giới hạn đọc/ghi vào định danh dịch vụ thực sự cần; giữ các khóa cần thiết cho ciphertext còn hiệu lực trong cả quá
+trình xoay vòng. DBA/DevOps xác nhận bản sao lưu và thử khôi phục cặp key ring và vật liệu giải mã bằng cơ chế đã duyệt.
+Bằng chứng chỉ ghi định danh môi trường, thời điểm, instance và kết quả, không ghi khóa hoặc lời mời.
+
+Sai đường dẫn bền, thiếu mã hóa hoặc mất khóa giải mã là sự cố vận hành. Khi không thể giải mã lời mời đã lưu,
+GET trả `503 WorkerPortal.SecurityStateUnavailable` và không phát sinh liên kết khác. Sau khi khôi phục key ring,
+DevOps phối hợp chủ trì bảo mật kiểm đọc lời mời có kiểm soát từ các replica và kiểm bản xem trước phân bổ FE-02.
+Các bước trên là điều kiện xác nhận vận hành. Mã đăng ký `AddDataProtection()` và tài liệu này chưa chứng nhận
+key ring triển khai đáp ứng các điều kiện. Xem [runbook khôi phục Worker Portal](worker-portal-restore-fence.md).
 
 ## 5. Kiểm tra sau deploy
 

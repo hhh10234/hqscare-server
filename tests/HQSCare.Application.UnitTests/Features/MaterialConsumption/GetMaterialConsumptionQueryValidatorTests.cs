@@ -3,6 +3,7 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.MaterialConsumption.Queries.GetMaterialConsumption;
 using NUnit.Framework;
+using HQSCare.Application.Features.MaterialConsumption.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.MaterialConsumption;
 

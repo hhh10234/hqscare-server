@@ -53,7 +53,7 @@ public class GetCareTasksPagedQueryValidatorTests
         var query = new GetCareTasksPagedQuery(Guid.NewGuid(), PageNumber: pageNumber);
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.PageNumber)
-            .WithErrorCode(CareTaskValidationCodes.PageNumberOutOfRange);
+            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange);
     }
 
     [TestCase(0)]
@@ -64,7 +64,7 @@ public class GetCareTasksPagedQueryValidatorTests
         var query = new GetCareTasksPagedQuery(Guid.NewGuid(), PageSize: pageSize);
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.PageSize)
-            .WithErrorCode(CareTaskValidationCodes.PageSizeOutOfRange);
+            .WithErrorCode(CommonValidationCodes.PageSizeOutOfRange);
     }
 
     [Test]
@@ -73,7 +73,7 @@ public class GetCareTasksPagedQueryValidatorTests
         var query = new GetCareTasksPagedQuery(Guid.NewGuid(), PageNumber: int.MaxValue, PageSize: 100);
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.PageNumber)
-            .WithErrorCode(CareTaskValidationCodes.PageNumberOutOfRange);
+            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange);
     }
 
     [Test]

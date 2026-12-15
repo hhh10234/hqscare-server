@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Plants.Commands.ReplacePlant;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -10,6 +10,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.UnitTests.Features.Plants;
 
@@ -99,7 +100,7 @@ public class ReplacePlantCommandHandlerTests
         new(positionId, currentPlantId, _varietyId, plantingDate ?? _newPlantingDate, reason, confirmedOpenTasksVersion,
             currentPlantId is null ? null : _rowVersion);
 
-    private static PlantOpenTaskDto OpenTask() =>
+    private static PlantOpenTaskResponse OpenTask() =>
         new(Guid.NewGuid(), CareTaskType.Corrective, CareTaskTargetScope.Plant, CareTaskStatus.Scheduled, new DateOnly(2026, 11, 2));
 
     private void AssertNothingChanged(Plant? oldPlant = null)

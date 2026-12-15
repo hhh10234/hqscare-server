@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
@@ -126,9 +126,9 @@ internal sealed class PreviewPlantPositionsQueryHandler(
             ct);
 
         var previewPositions = calculation.Positions
-            .Select(p => new PositionPreviewDto(
+            .Select(p => new PositionPreviewResponse(
                 p.PositionCode,
-                new PositionCoordinatesDto(p.Coordinates.X, p.Coordinates.Y),
+                new PositionCoordinates(p.Coordinates.X, p.Coordinates.Y),
                 p.MeasureAlongRow,
                 p.ExpectedAction,
                 p.ExistingPositionId))

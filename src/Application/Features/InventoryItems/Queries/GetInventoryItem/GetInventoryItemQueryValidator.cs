@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItem;
 

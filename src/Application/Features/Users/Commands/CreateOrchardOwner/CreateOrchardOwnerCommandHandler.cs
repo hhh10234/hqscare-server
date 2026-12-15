@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Logging;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -23,25 +23,25 @@ internal sealed class CreateOrchardOwnerCommandHandler(
     IClientIpProvider clientIpProvider,
     ISecurityLogCollector securityLogCollector,
     ILogger<CreateOrchardOwnerCommandHandler> logger)
-    : IRequestHandler<CreateOrchardOwnerCommand, Result<CreateOrchardOwnerResponseDto>>
+    : IRequestHandler<CreateOrchardOwnerCommand, Result<CreateOrchardOwnerResponse>>
 {
-    public async Task<Result<CreateOrchardOwnerResponseDto>> Handle(
+    public async Task<Result<CreateOrchardOwnerResponse>> Handle(
         CreateOrchardOwnerCommand request,
         CancellationToken cancellationToken)
     {
         if (await userRepository.ExistsByUsernameAsync(request.Username, cancellationToken))
         {
-            return Result.Failure<CreateOrchardOwnerResponseDto>(UserErrors.UsernameAlreadyExists);
+            return Result.Failure<CreateOrchardOwnerResponse>(UserErrors.UsernameAlreadyExists);
         }
 
         if (await userRepository.ExistsByEmailAsync(request.Email, cancellationToken))
         {
-            return Result.Failure<CreateOrchardOwnerResponseDto>(UserErrors.EmailAlreadyExists);
+            return Result.Failure<CreateOrchardOwnerResponse>(UserErrors.EmailAlreadyExists);
         }
 
         if (await userRepository.ExistsByPhoneNumberAsync(request.PhoneNumber, null, cancellationToken))
         {
-            return Result.Failure<CreateOrchardOwnerResponseDto>(UserErrors.PhoneNumberAlreadyExists);
+            return Result.Failure<CreateOrchardOwnerResponse>(UserErrors.PhoneNumberAlreadyExists);
         }
 
         var passwordHash = passwordHasher.HashPassword(request.InitialPassword);
@@ -85,7 +85,7 @@ internal sealed class CreateOrchardOwnerCommandHandler(
         var clientIp = clientIpProvider.ClientIp;
         securityLogCollector.Enqueue(() => SecurityLogMessages.UserRegistered(logger, userId, clientIp));
 
-        return Result.Success(new CreateOrchardOwnerResponseDto(
+        return Result.Success(new CreateOrchardOwnerResponse(
             user.Id,
             user.Username,
             user.Email,

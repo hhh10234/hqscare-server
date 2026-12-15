@@ -1,6 +1,6 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.Features.CropSeasons.Commands.CloseCropSeason;
 

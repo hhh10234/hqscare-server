@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.DeliveryLots.Validation;
 
 namespace HQSCare.Application.Features.DeliveryLots.Queries.GetDeliveryLot;
 

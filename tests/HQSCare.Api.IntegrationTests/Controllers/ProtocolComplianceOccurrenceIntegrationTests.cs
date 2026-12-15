@@ -6,8 +6,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.CareTasks.DTOs;
-using HQSCare.Application.Features.ProtocolCompliance.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
+using HQSCare.Application.Features.ProtocolCompliance.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -198,7 +198,7 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
     private async Task<(Guid Id, string RowVersion)> CreateCompletedTaskAsync(
         CropSeason season, CropSeasonStage stage, ExpectedCare expectedCare, Guid zoneId, DateOnly executionDate)
     {
-        using var response = await _client.PostAsJsonAsync(CareTasksPath, new CreateRoutineCareTaskRequestDto
+        using var response = await _client.PostAsJsonAsync(CareTasksPath, new CreateRoutineCareTaskRequest
         {
             CropSeasonId = season.Id,
             CropSeasonStageId = stage.Id,
@@ -212,7 +212,7 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
             ? await _factory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(response)
             : null;
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), diagnostics);
-        var created = (await response.Content.ReadFromJsonAsync<CreateCareTaskResponseDto>(JsonOptions))!;
+        var created = (await response.Content.ReadFromJsonAsync<CreateCareTaskResponse>(JsonOptions))!;
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -227,24 +227,24 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
     private async Task VerifyAsync((Guid Id, string RowVersion) task, DateOnly actualVerifiedDate)
     {
         using var response = await _client.PostAsJsonAsync($"/api/care-tasks/{task.Id}/verify",
-            new VerifyCareTaskRequestDto(null, actualVerifiedDate, null, task.RowVersion), JsonOptions);
+            new VerifyCareTaskRequest(null, actualVerifiedDate, null, task.RowVersion), JsonOptions);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
     }
 
-    private async Task<ProtocolComplianceReportDto> ReadReportAsync(
+    private async Task<ProtocolComplianceReportResponse> ReadReportAsync(
         Guid orchardId, DateOnly start, DateOnly end, string additionalFilters = "")
     {
         using var response = await _client.GetAsync(
             $"/api/reports/protocol-compliance?memberOrchardId={orchardId}&{Period(start, end)}{additionalFilters}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<ProtocolComplianceReportDto>(JsonOptions))!;
+        return (await response.Content.ReadFromJsonAsync<ProtocolComplianceReportResponse>(JsonOptions))!;
     }
 
-    private async Task<OrchardProtocolComplianceDetailDto> ReadDetailAsync(Guid orchardId, DateOnly start, DateOnly end)
+    private async Task<OrchardProtocolComplianceDetailResponse> ReadDetailAsync(Guid orchardId, DateOnly start, DateOnly end)
     {
         using var response = await _client.GetAsync($"/api/reports/protocol-compliance/orchards/{orchardId}?{Period(start, end)}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<OrchardProtocolComplianceDetailDto>(JsonOptions))!;
+        return (await response.Content.ReadFromJsonAsync<OrchardProtocolComplianceDetailResponse>(JsonOptions))!;
     }
 
     private static string Period(DateOnly start, DateOnly end) => string.Create(CultureInfo.InvariantCulture,

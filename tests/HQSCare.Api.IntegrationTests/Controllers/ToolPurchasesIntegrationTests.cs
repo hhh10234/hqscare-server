@@ -4,11 +4,10 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -17,6 +16,7 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -94,36 +94,36 @@ public class ToolPurchasesIntegrationTests
         return unit.Id;
     }
 
-    private static async Task<InventoryItemDto> CreateToolItemAsync(
+    private static async Task<InventoryItemResponse> CreateToolItemAsync(
         HttpClient client, Guid orchardId, Guid unitId, string name = "Test Pruning Tool")
     {
         var request = new CreateLocalToolRequest(name, unitId);
         using var response = await client.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/inventory-items/tools", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created!.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }
 
-    private static async Task<InventoryItemDto> CreateMaterialItemAsync(
+    private static async Task<InventoryItemResponse> CreateMaterialItemAsync(
         HttpClient client, Guid orchardId, Guid unitId, string name = "Test Material")
     {
         var request = new CreateLocalMaterialRequest(name, unitId, 1.0m, null);
         using var response = await client.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/inventory-items/materials", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created!.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }
@@ -200,7 +200,7 @@ public class ToolPurchasesIntegrationTests
         // Verify GET endpoint returns new 8-byte rowVersion different from old token
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{tool.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var updatedDto = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var updatedDto = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(updatedDto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -371,7 +371,7 @@ public class ToolPurchasesIntegrationTests
 
         // Get fresh token
         using var getResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{tool.Id}");
-        var toolNearMax = await getResp.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var toolNearMax = await getResp.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(toolNearMax, Is.Not.Null);
 
         // Attempt purchase of 1 -> 99_999_999_999_999 + 1 = 100_000_000_000_000 > decimal(18,4) max
@@ -680,7 +680,7 @@ public class ToolPurchasesIntegrationTests
 
         // Get updated token
         var get1 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{tool.Id}");
-        var tool1 = await get1.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var tool1 = await get1.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(tool1, Is.Not.Null);
 
         // 2. Exact clock now + whitespace note (normalized to null in DB)
@@ -691,7 +691,7 @@ public class ToolPurchasesIntegrationTests
 
         // Get updated token
         var get2 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{tool.Id}");
-        var tool2 = await get2.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var tool2 = await get2.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(tool2, Is.Not.Null);
 
         // 3. Offset UTC (+07:00) + exact 500-char note
@@ -880,7 +880,7 @@ public class ToolPurchasesIntegrationTests
 
         // Get fresh token
         using var getResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{tool.Id}");
-        var retiredTool = await getResp.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var retiredTool = await getResp.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(retiredTool, Is.Not.Null);
 
         var request = new RecordToolPurchaseRequest(
@@ -966,7 +966,7 @@ public class ToolPurchasesIntegrationTests
 
         // Get fresh token
         using var getResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{tool.Id}");
-        var toolWithPools = await getResp.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var toolWithPools = await getResp.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(toolWithPools, Is.Not.Null);
 
         var request = new RecordToolPurchaseRequest(

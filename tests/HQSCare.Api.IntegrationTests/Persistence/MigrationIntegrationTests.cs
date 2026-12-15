@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -495,7 +495,7 @@ public class MigrationIntegrationTests
         Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),
             "Pre-migration refresh token must continue working under Option A.");
 
-        var authDto = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var authDto = await refreshResponse.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.That(authDto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -611,7 +611,7 @@ public class MigrationIntegrationTests
         Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),
             "Pre-migration refresh token must continue working under Option A after upgrading all the way to latest migration.");
 
-        var authDto = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var authDto = await refreshResponse.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.That(authDto, Is.Not.Null);
 
         Assert.Multiple(() =>

@@ -1,9 +1,10 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.Queries.SearchOrchardObjects;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.OrchardMap.Common;
+using HQSCare.Application.Features.OrchardMap.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.OrchardMap;
 
@@ -130,4 +131,3 @@ public class SearchOrchardObjectsQueryValidatorTests
         Assert.That(result.Errors, Has.Count.EqualTo(1));
     }
 }
-

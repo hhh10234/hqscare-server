@@ -10,19 +10,25 @@ using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.Auth.DTOs;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
+using HQSCare.Application.Features.Findings;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Infrastructure.Options;
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -320,7 +326,7 @@ public sealed class FindingPhotosIntegrationTests
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), $"Expected 201 for {mimeType}, body: {responseText}");
 
-            var dto = JsonSerializer.Deserialize<FindingPhotoAttachmentDto>(responseText, JsonOptions);
+            var dto = JsonSerializer.Deserialize<FindingPhotoAttachmentResponse>(responseText, JsonOptions);
             Assert.That(dto, Is.Not.Null);
             uploadedIds.Add(dto!.Id);
 
@@ -391,7 +397,7 @@ public sealed class FindingPhotosIntegrationTests
         using var detailResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/findings/{ctx.FindingId}");
         var detailBody = await detailResp.Content.ReadAsStringAsync();
         Assert.That(detailResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), detailBody);
-        var detailDto = JsonSerializer.Deserialize<FindingDetailDto>(detailBody, JsonOptions);
+        var detailDto = JsonSerializer.Deserialize<FindingDetailResponse>(detailBody, JsonOptions);
 
         Assert.That(detailDto, Is.Not.Null);
         Assert.That(detailDto!.Photos.Select(p => p.Id), Is.EqualTo(uploadedIds));
@@ -410,12 +416,12 @@ public sealed class FindingPhotosIntegrationTests
         using var firstResp = await PostFindingPhotoMultipartAsync(
             ctx.OrchardId, ctx.FindingId, payloadA, "photo.png", "image/png", idemKey);
         Assert.That(firstResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await firstResp.Content.ReadFromJsonAsync<FindingPhotoAttachmentDto>(JsonOptions);
+        var created = await firstResp.Content.ReadFromJsonAsync<FindingPhotoAttachmentResponse>(JsonOptions);
 
         using var replayResp = await PostFindingPhotoMultipartAsync(
             ctx.OrchardId, ctx.FindingId, payloadA, "photo.png", "image/png", idemKey);
         var replayBody = await replayResp.Content.ReadAsStringAsync();
-        var replayed = JsonSerializer.Deserialize<FindingPhotoAttachmentDto>(replayBody, JsonOptions);
+        var replayed = JsonSerializer.Deserialize<FindingPhotoAttachmentResponse>(replayBody, JsonOptions);
 
         using var mismatchResp = await PostFindingPhotoMultipartAsync(
             ctx.OrchardId, ctx.FindingId, payloadB, "photo.png", "image/png", idemKey);
@@ -448,6 +454,7 @@ public sealed class FindingPhotosIntegrationTests
 
         var photo10Payload = CreateValidStaticPngBytes(72, 72);
         var photo10Key = $"photo10-{Guid.NewGuid():N}";
+        long uploadedBytes = 0;
 
         for (var i = 1; i <= 10; i++)
         {
@@ -457,6 +464,14 @@ public sealed class FindingPhotosIntegrationTests
                 ctx.OrchardId, ctx.FindingId, payload, $"p{i}.png", "image/png", key);
             var txt = await resp.Content.ReadAsStringAsync();
             Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.Created), $"Photo #{i} failed: {txt}");
+            uploadedBytes += payload.LongLength;
+        }
+
+        using (var pressureScope = _testFactory.Services.CreateScope())
+        {
+            var pressureDb = pressureScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await pressureDb.StorageVolumeAccountings.Where(x => x.Id == 1)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastObservedMetricTimestamp, (DateTimeOffset?)null));
         }
 
         using var eleventhNoKey = await PostFindingPhotoMultipartAsync(
@@ -470,6 +485,11 @@ public sealed class FindingPhotosIntegrationTests
         using var replay10th = await PostFindingPhotoMultipartAsync(
             ctx.OrchardId, ctx.FindingId, photo10Payload, "p10.png", "image/png", photo10Key);
 
+        using var readbackScope = _testFactory.Services.CreateScope();
+        var readback = readbackScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var ledger = await readback.Set<DailyStorageIngestionLedger>().AsNoTracking().SingleAsync();
+        var attachments = await readback.Attachments.CountAsync(x => x.EntityType == "Finding" && x.EntityId == ctx.FindingId);
+
         Assert.Multiple(() =>
         {
             Assert.That(eleventhNoKey.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -479,6 +499,78 @@ public sealed class FindingPhotosIntegrationTests
             Assert.That(eleventhWithNewKeyBody, Does.Contain(FindingErrors.TooManyPhotos.Code));
             Assert.That(eleventhWithNewKeyBody, Does.Not.Contain("validationErrors"));
             Assert.That(replay10th.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(attachments, Is.EqualTo(10));
+            Assert.That(ledger.IngestedBytes, Is.EqualTo(uploadedBytes));
+        });
+    }
+
+    [Test]
+    public async Task UploadPhoto_MissingTelemetryAndRefundedStaging_RejectsUntilFreshThenChargesOnce()
+    {
+        var ctx = await SeedOrchardAndFindingAsync();
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ctx.OwnerToken);
+
+        var now = _timeProvider.GetUtcNow();
+        using var scope = _testFactory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var refundedRows = Enumerable.Range(0, PhotoStorageOptions.DefaultMaxStagingSlotsPerTask)
+            .Select(_ =>
+            {
+                var attempt = Guid.NewGuid();
+                return TaskPhotoUploadReservation.CreateReserved(
+                    ctx.FindingId, ctx.OwnerId, null, $"fixture/{attempt:N}.png", 1024, attempt,
+                    Guid.NewGuid(), now.AddHours(-1), now.AddMinutes(-30));
+            });
+        await db.Set<TaskPhotoUploadReservation>().AddRangeAsync(refundedRows);
+        await db.SaveChangesAsync();
+
+        await db.Set<TaskPhotoUploadReservation>().Where(x => x.TaskId == ctx.FindingId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, UploadReservationStatus.Cancelled)
+                .SetProperty(x => x.ChargeState, ChargeAccountingState.Refunded));
+        var payload = CreateValidStaticPngBytes(64, 64);
+
+        Task<int> SetPhysicalObservationAsync(long? bytes, DateTimeOffset observedAt) =>
+            db.StorageVolumeAccountings.Where(x => x.Id == 1)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastPhysicalBytesObserved, bytes)
+                    .SetProperty(x => x.LastObservedMetricTimestamp, (DateTimeOffset?)observedAt)
+                    .SetProperty(x => x.LastTelemetryPolledAt, (DateTimeOffset?)now));
+
+        async Task AssertPhysicalRejectionAsync(string fileName)
+        {
+            using var rejected = await PostFindingPhotoMultipartAsync(
+                ctx.OrchardId, ctx.FindingId, payload, fileName, "image/png");
+            Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable), fileName);
+            var problem = await rejected.Content.ReadAsStringAsync();
+            Assert.That(problem, Does.Contain(StorageErrors.CapacityUnknownOrExceeded.Code));
+            using var details = JsonDocument.Parse(problem);
+            Assert.That(details.RootElement.GetProperty("errorCode").GetString(),
+                Is.EqualTo(StorageErrors.CapacityUnknownOrExceeded.Code), fileName);
+            Assert.That(await db.Set<DailyStorageIngestionLedger>().AnyAsync(), Is.False);
+        }
+
+        await SetPhysicalObservationAsync(null, now);
+        await AssertPhysicalRejectionAsync("missing-metric.png");
+        await SetPhysicalObservationAsync(0L, now.AddHours(-2).AddSeconds(-1));
+        await AssertPhysicalRejectionAsync("stale-metric.png");
+        var photoStorage = _testFactory.Services.GetRequiredService<IOptions<PhotoStorageOptions>>().Value;
+        await SetPhysicalObservationAsync(photoStorage.MaxPhysicalThresholdBytes, now);
+        await AssertPhysicalRejectionAsync("physical-threshold.png");
+
+        var freshnessBoundary = now.AddHours(-2);
+        await SetPhysicalObservationAsync(0L, freshnessBoundary);
+
+        using var accepted = await PostFindingPhotoMultipartAsync(
+            ctx.OrchardId, ctx.FindingId, payload, "accepted.png", "image/png");
+        Assert.That(accepted.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var readbackScope = _testFactory.Services.CreateScope();
+        var readback = readbackScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var ledger = await readback.Set<DailyStorageIngestionLedger>().AsNoTracking().SingleAsync();
+        var reservations = await readback.Set<TaskPhotoUploadReservation>().AsNoTracking()
+            .CountAsync(x => x.TaskId == ctx.FindingId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ledger.IngestedBytes, Is.EqualTo(payload.LongLength));
+            Assert.That(reservations, Is.EqualTo(PhotoStorageOptions.DefaultMaxStagingSlotsPerTask + 1));
         });
     }
 
@@ -547,7 +639,7 @@ public sealed class FindingPhotosIntegrationTests
             "/api/auth/login",
             new { Identifier = ctx.OwnerUsername, Password = ctx.OwnerPassword });
         Assert.That(refreshLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var refreshedAuth = await refreshLoginResp.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var refreshedAuth = await refreshLoginResp.Content.ReadFromJsonAsync<AuthResponse>(JsonOptions);
         Assert.That(refreshedAuth, Is.Not.Null);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", refreshedAuth!.AccessToken);
 
@@ -642,6 +734,249 @@ public sealed class FindingPhotosIntegrationTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
             Assert.That(body, Does.Contain(StorageErrors.IngressBusy.Code));
         });
+    }
+
+    [Test]
+    public async Task ResolveUploadAttempt_WithScopedLease_ReturnsOnlyMatchingReservationWithoutWrites()
+    {
+        var finding = await SeedOrchardAndFindingAsync();
+        var other = await SeedOrchardAndFindingAsync();
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var attemptKey = Guid.NewGuid();
+        const string idempotencyKey = "finding-attempt-recovery";
+        const long reservedBytes = 1_024L;
+
+        using var scope = _testFactory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IFindingPhotoUploadLeaseService>();
+        var acquired = await service.AcquireLeaseAsync(
+            finding.OrchardId, finding.FindingId, finding.OwnerId, attemptKey, idempotencyKey, reservedBytes, ct);
+        Assert.That(acquired.IsSuccess, Is.True, acquired.Error?.Description);
+
+        var found = await service.ResolveUploadAttemptAsync(finding.FindingId, finding.OwnerId, attemptKey, idempotencyKey, ct);
+        Assert.That(found.IsSuccess, Is.True, found.Error?.Description);
+        Assert.That(found.Value, Is.EqualTo(new UploadAttemptResolution(
+            true, acquired.Value.ReservationId, acquired.Value.LeaseToken, UploadReservationStatus.Reserved, null)));
+
+        Result<UploadAttemptResolution>[] misses =
+        [
+            await service.ResolveUploadAttemptAsync(other.FindingId, finding.OwnerId, attemptKey, idempotencyKey, ct),
+            await service.ResolveUploadAttemptAsync(finding.FindingId, other.OwnerId, attemptKey, idempotencyKey, ct),
+            await service.ResolveUploadAttemptAsync(finding.FindingId, finding.OwnerId, Guid.NewGuid(), idempotencyKey, ct)
+        ];
+        foreach (var miss in misses)
+        {
+            Assert.That(miss.IsSuccess, Is.True, miss.Error?.Description);
+            Assert.That(miss.Value, Is.EqualTo(new UploadAttemptResolution(false, null, null, null, null)));
+        }
+
+        var oversizedKey = new string('x', TaskPhotoUploadReservation.MaxIdempotencyKeyLength + 1);
+        Result<UploadAttemptResolution>[] invalidInputs =
+        [
+            await service.ResolveUploadAttemptAsync(Guid.Empty, finding.OwnerId, attemptKey, idempotencyKey, ct),
+            await service.ResolveUploadAttemptAsync(finding.FindingId, Guid.Empty, attemptKey, idempotencyKey, ct),
+            await service.ResolveUploadAttemptAsync(finding.FindingId, finding.OwnerId, Guid.Empty, idempotencyKey, ct),
+            await service.ResolveUploadAttemptAsync(finding.FindingId, finding.OwnerId, attemptKey, oversizedKey, ct)
+        ];
+        foreach (var invalid in invalidInputs)
+        {
+            Assert.That(invalid.IsFailure, Is.True);
+            Assert.That(invalid.Error, Is.EqualTo(CareTaskErrors.PhotoAttachment.InvalidAttachment));
+        }
+
+        using var verifyScope = _testFactory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var reservation = await db.TaskPhotoUploadReservations.AsNoTracking().SingleAsync(ct);
+        var hasAttachments = await db.Attachments.AsNoTracking().AnyAsync(
+            attachment => attachment.EntityType == "Finding" &&
+                (attachment.EntityId == finding.FindingId || attachment.EntityId == other.FindingId), ct);
+        Assert.Multiple(() =>
+        {
+            Assert.That(reservation.Id, Is.EqualTo(acquired.Value.ReservationId));
+            Assert.That(reservation.TaskId, Is.EqualTo(finding.FindingId));
+            Assert.That(reservation.CurrentUserOwnerId, Is.EqualTo(finding.OwnerId));
+            Assert.That(reservation.AttemptKey, Is.EqualTo(attemptKey));
+            Assert.That(reservation.IdempotencyKey, Is.EqualTo(idempotencyKey));
+            Assert.That(reservation.LeaseToken, Is.EqualTo(acquired.Value.LeaseToken));
+            Assert.That(reservation.Status, Is.EqualTo(UploadReservationStatus.Reserved));
+            Assert.That(reservation.ChargeState, Is.EqualTo(ChargeAccountingState.Outstanding));
+            Assert.That(reservation.ReservedBytes, Is.EqualTo(reservedBytes));
+            Assert.That(reservation.AttachmentId, Is.Null);
+            Assert.That(hasAttachments, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task ResolveUploadAttempt_WhenFindingLockTimesOut_RollsBackBeforeReadingReservation()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CurrentContext.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+        await using var scope = _testFactory.Services.CreateAsyncScope();
+        var normalService = scope.ServiceProvider.GetRequiredService<IFindingPhotoUploadLeaseService>();
+        var (finding, attemptKey, expected) = await SeedFindingAttemptAsync(normalService, ct);
+
+        var readProbe = new FindingAttemptReadProbe();
+        var transactionProbe = new FindingAttemptTransactionProbe();
+        var logger = NullLogger<FindingPhotoUploadLeaseService>.Instance;
+        var service = CreateObservedFindingLeaseService(scope.ServiceProvider, logger, readProbe, transactionProbe);
+        await using (var blockerScope = _testFactory.Services.CreateAsyncScope())
+        {
+            var db = blockerScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await using var blocker = await db.Database.BeginTransactionAsync(ct);
+            var acquired = await SqlServerAppLockHelper.AcquireAsync(db, blocker, $"Finding_Upload_{finding.FindingId:N}",
+                0, _timeProvider, logger, ct);
+            Assert.That(acquired.IsSuccess, Is.True, acquired.Error.Description);
+
+            var result = await service.ResolveUploadAttemptAsync(finding.FindingId, finding.OwnerId, attemptKey, null, ct);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsFailure, Is.True);
+                Assert.That(result.Error, Is.EqualTo(StorageErrors.LockTimeout));
+                Assert.That(transactionProbe.RolledBackCount, Is.EqualTo(1));
+                Assert.That(transactionProbe.CommittedCount, Is.Zero);
+                Assert.That(readProbe.ReservationReadCount, Is.Zero);
+            });
+            await blocker.CommitAsync(ct);
+        }
+
+        var recovered = await normalService.ResolveUploadAttemptAsync(finding.FindingId, finding.OwnerId, attemptKey, null, ct);
+        Assert.That(recovered.IsSuccess, Is.True, recovered.Error.Description);
+        Assert.That(recovered.Value, Is.EqualTo(expected));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ResolveUploadAttempt_WhenReservationReadThrows_ReturnsDatabaseUnavailable(bool logWarnings)
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        await using var scope = _testFactory.Services.CreateAsyncScope();
+        var normalService = scope.ServiceProvider.GetRequiredService<IFindingPhotoUploadLeaseService>();
+        var (finding, attemptKey, expected) = await SeedFindingAttemptAsync(normalService, ct);
+
+        var fault = new SimulatedSqlUnavailableException("Simulated SQL outage during Finding attempt recovery.");
+        var readProbe = new FindingAttemptReadProbe(fault);
+        var transactionProbe = new FindingAttemptTransactionProbe();
+        var logger = new FindingAttemptWarningProbe(logWarnings);
+        var service = CreateObservedFindingLeaseService(scope.ServiceProvider, logger, readProbe, transactionProbe);
+
+        var result = await service.ResolveUploadAttemptAsync(finding.FindingId, finding.OwnerId, attemptKey, null, ct);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(StorageErrors.DatabaseUnavailable));
+            Assert.That(readProbe.ReservationReadCount, Is.EqualTo(1));
+            Assert.That(transactionProbe.CommittedCount, Is.Zero);
+            Assert.That(logger.Warnings, Has.Count.EqualTo(logWarnings ? 1 : 0));
+        });
+        if (logWarnings)
+        {
+            var warning = logger.Warnings.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(warning.Exception, Is.SameAs(fault));
+                Assert.That(warning.Message, Does.Contain(finding.FindingId.ToString()));
+            });
+        }
+
+        var recovered = await normalService.ResolveUploadAttemptAsync(finding.FindingId, finding.OwnerId, attemptKey, null, ct);
+        Assert.That(recovered.IsSuccess, Is.True, recovered.Error.Description);
+        Assert.That(recovered.Value, Is.EqualTo(expected));
+    }
+
+    private async Task<(SeededFindingContext Finding, Guid AttemptKey, UploadAttemptResolution Expected)> SeedFindingAttemptAsync(
+        IFindingPhotoUploadLeaseService service,
+        CancellationToken ct)
+    {
+        var finding = await SeedOrchardAndFindingAsync();
+        var attemptKey = Guid.NewGuid();
+        var acquired = await service.AcquireLeaseAsync(finding.OrchardId, finding.FindingId, finding.OwnerId,
+            attemptKey, null, 1_024L, ct);
+        Assert.That(acquired.IsSuccess, Is.True, acquired.Error.Description);
+
+        return (finding, attemptKey, new UploadAttemptResolution(
+            true, acquired.Value.ReservationId, acquired.Value.LeaseToken, UploadReservationStatus.Reserved, null));
+    }
+
+    private FindingPhotoUploadLeaseService CreateObservedFindingLeaseService(
+        IServiceProvider services,
+        ILogger<FindingPhotoUploadLeaseService> logger,
+        params IInterceptor[] interceptors)
+    {
+        var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>(
+                services.GetRequiredService<DbContextOptions<ApplicationDbContext>>())
+            .AddInterceptors(interceptors)
+            .Options;
+        return new FindingPhotoUploadLeaseService(new FindingAttemptDbContextFactory(dbOptions), _timeProvider,
+            services.GetRequiredService<IClientIpProvider>(), Options.Create(new PhotoStorageOptions { AppLockTimeoutMs = 0 }), logger);
+    }
+
+    private sealed class FindingAttemptDbContextFactory(DbContextOptions<ApplicationDbContext> options)
+        : IDbContextFactory<ApplicationDbContext>
+    {
+        public ApplicationDbContext CreateDbContext() => new(options);
+    }
+
+    private sealed class FindingAttemptReadProbe(DbException? fault = null) : DbCommandInterceptor
+    {
+        public int ReservationReadCount { get; private set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("[TaskPhotoUploadReservations]", StringComparison.Ordinal))
+            {
+                ReservationReadCount++;
+                if (fault is not null)
+                {
+                    throw fault;
+                }
+            }
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class FindingAttemptTransactionProbe : DbTransactionInterceptor
+    {
+        public int RolledBackCount { get; private set; }
+        public int CommittedCount { get; private set; }
+
+        public override Task TransactionRolledBackAsync(
+            DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            RolledBackCount++;
+            return base.TransactionRolledBackAsync(transaction, eventData, cancellationToken);
+        }
+
+        public override Task TransactionCommittedAsync(
+            DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            CommittedCount++;
+            return base.TransactionCommittedAsync(transaction, eventData, cancellationToken);
+        }
+    }
+
+    private sealed class FindingAttemptWarningProbe(bool enabled) : ILogger<FindingPhotoUploadLeaseService>
+    {
+        public List<(string Message, Exception? Exception)> Warnings { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => enabled && logLevel == LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+            {
+                Warnings.Add((formatter(state, exception), exception));
+            }
+        }
     }
 
     private async Task<HttpResponseMessage> PostFindingPhotoMultipartAsync(

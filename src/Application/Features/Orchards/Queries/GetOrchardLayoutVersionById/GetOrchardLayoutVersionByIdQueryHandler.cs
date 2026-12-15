@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
@@ -9,11 +9,11 @@ namespace HQSCare.Application.Features.Orchards.Queries.GetOrchardLayoutVersionB
 
 internal sealed class GetOrchardLayoutVersionByIdQueryHandler(
     IMemberOrchardRepository memberOrchardRepository,
-    IOrchardLayoutVersionQueries layoutVersionQueries,
+    IOrchardQueries orchardQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetOrchardLayoutVersionByIdQuery, Result<OrchardLayoutVersionDetailDto>>
+    : IRequestHandler<GetOrchardLayoutVersionByIdQuery, Result<OrchardLayoutVersionDetailResponse>>
 {
-    public async Task<Result<OrchardLayoutVersionDetailDto>> Handle(
+    public async Task<Result<OrchardLayoutVersionDetailResponse>> Handle(
         GetOrchardLayoutVersionByIdQuery request,
         CancellationToken ct)
     {
@@ -22,9 +22,9 @@ internal sealed class GetOrchardLayoutVersionByIdQueryHandler(
         var orchard = await memberOrchardRepository.GetByIdAsNoTrackingAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<OrchardLayoutVersionDetailDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<OrchardLayoutVersionDetailResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
-        return await layoutVersionQueries.GetDetailByIdAsync(orchard.Id, request.VersionId, ct);
+        return await orchardQueries.GetLayoutVersionDetailByIdAsync(orchard.Id, request.VersionId, ct);
     }
 }

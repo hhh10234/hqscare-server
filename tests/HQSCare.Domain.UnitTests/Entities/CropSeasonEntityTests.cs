@@ -554,6 +554,29 @@ public class CropSeasonEntityTests
         Assert.That(oneTimeExpected!.ExpectedDate, Is.EqualTo(_today.AddDays(20))); // Q4
     }
 
+    [TestCase(-29, false)]
+    [TestCase(-30, true)]
+    public void Rf28_ApplyCarePlan_ValidatesDefaultReviewDateBeforeAddingStages(int offset, bool succeeds)
+    {
+        var startDate = DateOnly.MaxValue.AddDays(offset);
+        var (baseline, _, _, _, _, action) = CreateTestBaseline(Guid.NewGuid(), Guid.NewGuid());
+        var season = CreateValidTestSeason(startDate, baseline: baseline);
+        var plan = season.ApplyCarePlan(baseline, startDate, new Dictionary<Guid, DateOnly> { [action.Id] = startDate });
+        Assert.That(plan.IsSuccess, Is.EqualTo(succeeds));
+        if (succeeds)
+        {
+            Assert.That(season.Stages.Select(stage => stage.ExpectedReviewDate), Is.All.EqualTo(DateOnly.MaxValue));
+            return;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.Error.Code, Is.EqualTo("CropSeason.CarePlanDateOutOfRange"));
+            Assert.That(season.CarePlan, Is.Null);
+            Assert.That(season.Stages, Is.Empty);
+        });
+    }
+
     [Test]
     public void ApplyCarePlan_WhenOneTimeActionMissingDate_ShouldReturnOneTimeExpectedDateRequired()
     {

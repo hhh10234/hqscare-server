@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -53,11 +53,11 @@ internal sealed class PreviewAutoGenerateZoneLayoutQueryHandler(
 
         var layout = calcResult.Value;
         var previewRows = layout.Rows
-            .Select(r => new AutoGenerateRowPreviewItemDto(
+            .Select(r => new AutoGenerateRowPreviewItemResponse(
                 r.RowName,
                 GeoJsonLineStringParser.FromLineString(r.RowLineGeometry)!,
                 r.LengthMeters,
-                r.Positions.Select(p => new PositionCoordinatesDto(p.X, p.Y)).ToList()))
+                r.Positions.Select(p => new PositionCoordinates(p.X, p.Y)).ToList()))
             .ToList();
 
         return Result.Success(new AutoGenerateZoneLayoutPreviewResponse(

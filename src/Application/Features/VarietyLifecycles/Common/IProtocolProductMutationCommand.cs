@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 
 namespace HQSCare.Application.Features.VarietyLifecycles.Common;
 

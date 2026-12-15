@@ -1,9 +1,9 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
-using HQSCare.Application.Features.MemberOrchards.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -28,37 +28,37 @@ internal sealed class RegisterMemberOrchardCommandHandler(
     TimeProvider timeProvider,
     Func<Guid>? candidateGuidProvider = null)
 #endif
-    : IRequestHandler<RegisterMemberOrchardCommand, Result<RegisterMemberOrchardResponseDto>>
+    : IRequestHandler<RegisterMemberOrchardCommand, Result<RegisterMemberOrchardResponse>>
 {
 #if !NAME_KEY_DROP
     private const int MaxCodeAllocationAttempts = 5;
 #endif
 
-    public async Task<Result<RegisterMemberOrchardResponseDto>> Handle(
+    public async Task<Result<RegisterMemberOrchardResponse>> Handle(
         RegisterMemberOrchardCommand request,
         CancellationToken cancellationToken)
     {
         var owner = await userRepository.GetByIdAsync(request.TargetOwnerId, cancellationToken);
         if (owner is null || owner.IsDeleted || owner.Role != Roles.OrchardOwner)
         {
-            return Result.Failure<RegisterMemberOrchardResponseDto>(UserErrors.NotFound(request.TargetOwnerId));
+            return Result.Failure<RegisterMemberOrchardResponse>(UserErrors.NotFound(request.TargetOwnerId));
         }
 
         if (!owner.IsActive)
         {
-            return Result.Failure<RegisterMemberOrchardResponseDto>(MemberOrchardErrors.OwnerInactive);
+            return Result.Failure<RegisterMemberOrchardResponse>(MemberOrchardErrors.OwnerInactive);
         }
 
         if (await orchardRepository.GetByOwnerIdAsync(owner.Id, cancellationToken) is not null)
         {
-            return Result.Failure<RegisterMemberOrchardResponseDto>(MemberOrchardErrors.OwnerAlreadyAssigned);
+            return Result.Failure<RegisterMemberOrchardResponse>(MemberOrchardErrors.OwnerAlreadyAssigned);
         }
 
 #if !NAME_KEY_DROP
         var normalizedCode = await AllocateCodeAsync(cancellationToken);
         if (normalizedCode is null)
         {
-            return Result.Failure<RegisterMemberOrchardResponseDto>(CommonErrors.UniqueConstraintViolation);
+            return Result.Failure<RegisterMemberOrchardResponse>(CommonErrors.UniqueConstraintViolation);
         }
 #endif
 
@@ -69,7 +69,7 @@ internal sealed class RegisterMemberOrchardCommandHandler(
             request.ContactInformation,
             owner.Id);
 
-        var response = new RegisterMemberOrchardResponseDto(
+        var response = new RegisterMemberOrchardResponse(
             orchard.Id,
             orchard.OrchardName,
             orchard.Address,

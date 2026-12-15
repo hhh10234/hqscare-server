@@ -1,6 +1,6 @@
-using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Common;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -19,4 +19,4 @@ public sealed record RegisterPlantsCommand(
     string? StatusReason = null,
     string? Notes = null,
     bool ConfirmRemaining = false,
-    string? ConfirmationSnapshotToken = null) : ICommand<Result<RegisterPlantsResponseDto>>, ISpatialCommand;
+    string? ConfirmationSnapshotToken = null) : ICommand<Result<RegisterPlantsResponse>>, ISpatialCommand;

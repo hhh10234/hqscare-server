@@ -1,11 +1,12 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OperationalCostSummaries;
-using HQSCare.Application.Features.OperationalCostSummaries.DTOs;
+using HQSCare.Application.Features.OperationalCostSummaries.Contracts;
 using HQSCare.Application.Features.OperationalCostSummaries.Queries.GetOperationalCostSummary;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.OperationalCostSummaries.Common;
 
 namespace HQSCare.Application.UnitTests.Features.OperationalCostSummaries;
 
@@ -223,7 +224,7 @@ public class GetOperationalCostSummaryQueryHandlerTests
         public int LastPageSize { get; private set; }
         public CancellationToken LastToken { get; private set; }
 
-        public OperationalCostSummaryDto Response { get; set; } = CreateSampleDto();
+        public OperationalCostSummaryResponse Response { get; set; } = CreateSampleDto();
 
         public Task<bool> CareTaskBelongsToOrchardAsync(Guid orchardId, Guid careTaskId, CancellationToken ct = default)
         {
@@ -237,7 +238,7 @@ public class GetOperationalCostSummaryQueryHandlerTests
             return Task.FromResult(CropSeasonBelongsResult);
         }
 
-        public Task<OperationalCostSummaryDto> GetAsync(
+        public Task<OperationalCostSummaryResponse> GetAsync(
             Guid orchardId,
             CostSummaryScope scope,
             DateOnly fromDate,
@@ -260,10 +261,10 @@ public class GetOperationalCostSummaryQueryHandlerTests
             return Task.FromResult(Response);
         }
 
-        private static OperationalCostSummaryDto CreateSampleDto()
+        private static OperationalCostSummaryResponse CreateSampleDto()
         {
-            var breakdown = new CostBreakdownDto(0m, 0m, 0m, 0m, 0, 0, false, false, false);
-            return new OperationalCostSummaryDto(
+            var breakdown = new CostBreakdownResponse(0m, 0m, 0m, 0m, 0, 0, false, false, false);
+            return new OperationalCostSummaryResponse(
                 CostSummaryScope.Task,
                 null,
                 new DateOnly(2026, 11, 1),
@@ -275,7 +276,7 @@ public class GetOperationalCostSummaryQueryHandlerTests
                 null,
                 0,
                 false,
-                new PaginatedList<CostSummaryRowDto>([], 0, 1, 20));
+                new PaginatedList<CostSummaryRowResponse>([], 0, 1, 20));
         }
     }
 }

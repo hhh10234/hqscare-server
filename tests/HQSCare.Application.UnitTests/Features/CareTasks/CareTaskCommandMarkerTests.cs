@@ -4,7 +4,7 @@ using HQSCare.Application.Features.CareTasks.Commands.CreateRoutineCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.RescheduleCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskDetails;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskNotes;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using NUnit.Framework;
 
@@ -18,11 +18,11 @@ public sealed class CareTaskCommandMarkerTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(typeof(ICommand<Result<CreateCareTaskResponseDto>>).IsAssignableFrom(typeof(CreateRoutineCareTaskCommand)), Is.True);
-            Assert.That(typeof(ICommand<Result<UpdateCareTaskDetailsResponseDto>>).IsAssignableFrom(typeof(UpdateCareTaskDetailsCommand)), Is.True);
-            Assert.That(typeof(ICommand<Result<UpdateCareTaskNotesResponseDto>>).IsAssignableFrom(typeof(UpdateCareTaskNotesCommand)), Is.True);
-            Assert.That(typeof(ICommand<Result<RescheduleCareTaskResponseDto>>).IsAssignableFrom(typeof(RescheduleCareTaskCommand)), Is.True);
-            Assert.That(typeof(ICommand<Result<CancelCareTaskResponseDto>>).IsAssignableFrom(typeof(CancelCareTaskCommand)), Is.True);
+            Assert.That(typeof(ICommand<Result<CreateCareTaskResponse>>).IsAssignableFrom(typeof(CreateRoutineCareTaskCommand)), Is.True);
+            Assert.That(typeof(ICommand<Result<UpdateCareTaskDetailsResponse>>).IsAssignableFrom(typeof(UpdateCareTaskDetailsCommand)), Is.True);
+            Assert.That(typeof(ICommand<Result<UpdateCareTaskNotesResponse>>).IsAssignableFrom(typeof(UpdateCareTaskNotesCommand)), Is.True);
+            Assert.That(typeof(ICommand<Result<RescheduleCareTaskResponse>>).IsAssignableFrom(typeof(RescheduleCareTaskCommand)), Is.True);
+            Assert.That(typeof(ICommand<Result<CancelCareTaskResponse>>).IsAssignableFrom(typeof(CancelCareTaskCommand)), Is.True);
         });
     }
 }

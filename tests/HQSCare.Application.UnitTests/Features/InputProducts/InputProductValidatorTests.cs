@@ -8,12 +8,48 @@ using HQSCare.Application.Features.InputProducts.Queries.GetInputProductById;
 using HQSCare.Application.Features.InputProducts.Queries.GetInputProductsPaged;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.InputProducts.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.InputProducts;
 
 [TestFixture]
 public class InputProductValidatorTests
 {
+    [Test]
+    public void CreateAndUpdate_WhenMultipleFieldsInvalid_PreserveOrderedFailures()
+    {
+        var create = new CreateInputProductCommand(null!, " ", "", new string('B', 101), null, null,
+            VietGapPermittedStatus: (VietGapPermittedStatus)999, PreHarvestIntervalDays: -1, ReEntryIntervalHours: -1);
+        var update = new UpdateInputProductCommand(Guid.Empty, create.ProductName, create.Category, create.PurchasePackage,
+            create.Brand, null, null, [1], VietGapPermittedStatus: create.VietGapPermittedStatus,
+            PreHarvestIntervalDays: -1, ReEntryIntervalHours: -1);
+
+        (string, string, string)[] expected =
+        [
+            ("ProductName", InputProductValidationCodes.ProductNameRequired, "Product name is required."),
+            ("Category", InputProductValidationCodes.CategoryRequired, "Category is required."),
+            ("PurchasePackage", InputProductValidationCodes.PurchasePackageRequired, "Purchase package is required."),
+            ("Brand", InputProductValidationCodes.BrandTooLong, "Brand must not exceed 100 characters."),
+            ("VietGapPermittedStatus", InputProductValidationCodes.VietGapPermittedStatusInvalidValue, "VietGAP permitted status is invalid."),
+            ("PreHarvestIntervalDays", InputProductValidationCodes.PreHarvestIntervalDaysNegative, "Pre-harvest interval days cannot be negative."),
+            ("ReEntryIntervalHours", InputProductValidationCodes.ReEntryIntervalHoursNegative, "Re-entry interval hours cannot be negative."),
+        ];
+        (string, string, string)[] expectedUpdate =
+        [
+            ("Id", InputProductValidationCodes.IdRequired, "Input product identifier is required."),
+            ("RowVersion", InputProductValidationCodes.RowVersionInvalidFormat, "Row version must contain exactly eight bytes."),
+            .. expected,
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(new CreateInputProductCommandValidator().Validate(create).Errors
+                .Select(e => (e.PropertyName, e.ErrorCode, e.ErrorMessage)), Is.EqualTo(expected));
+            Assert.That(new UpdateInputProductCommandValidator().Validate(update).Errors
+                .Select(e => (e.PropertyName, e.ErrorCode, e.ErrorMessage)), Is.EqualTo(expectedUpdate));
+        });
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]

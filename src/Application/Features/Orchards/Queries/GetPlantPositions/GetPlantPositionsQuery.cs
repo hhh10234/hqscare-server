@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Orchards.Queries.GetPlantPositions;

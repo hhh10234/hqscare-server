@@ -1,5 +1,5 @@
 using System.Text.Json;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -312,7 +312,7 @@ internal static class ProtocolPublicationHelper
         }
     }
 
-    public static VarietyLifecycleDetailDto MapToDetailDto(
+    public static VarietyLifecycleDetailResponse MapToDetailDto(
         VarietyLifecycle lifecycle,
         string varietyName,
         string fruitTypeName,
@@ -320,7 +320,7 @@ internal static class ProtocolPublicationHelper
     {
         var stagesDto = lifecycle.Stages
             .OrderBy(s => s.StageOrder)
-            .Select(s => new LifecycleStageDto
+            .Select(s => new LifecycleStageResponse
             {
                 Id = s.Id,
                 StageOrder = s.StageOrder,
@@ -330,7 +330,7 @@ internal static class ProtocolPublicationHelper
                 VietGapClauseRef = s.VietGapClauseRef,
                 SeasonalStages = s.SeasonalStages
                     .OrderBy(ss => ss.StageOrder)
-                    .Select(ss => new SeasonalStageDto
+                    .Select(ss => new SeasonalStageResponse
                     {
                         Id = ss.Id,
                         StageOrder = ss.StageOrder,
@@ -340,7 +340,7 @@ internal static class ProtocolPublicationHelper
                         TransitionCriteria = ss.TransitionCriteria,
                         VietGapClauseRef = ss.VietGapClauseRef,
                         CareActions = ss.CareActions
-                            .Select(ca => new CareActionDto
+                            .Select(ca => new CareActionResponse
                             {
                                 Id = ca.Id,
                                 CareType = ca.CareType,
@@ -369,7 +369,7 @@ internal static class ProtocolPublicationHelper
             .ToList();
 
         var adoptions = lifecycle.Adoptions
-            .Select(a => new ProtocolAdoptionSummaryDto
+            .Select(a => new ProtocolAdoptionSummaryResponse
             {
                 Id = a.Id,
                 MemberOrchardId = a.MemberOrchardId,
@@ -383,7 +383,7 @@ internal static class ProtocolPublicationHelper
             })
             .ToList();
 
-        return new VarietyLifecycleDetailDto(() => Convert.ToBase64String(lifecycle.RowVersion))
+        return new VarietyLifecycleDetailResponse(() => Convert.ToBase64String(lifecycle.RowVersion))
         {
             Id = lifecycle.Id,
             VarietyId = lifecycle.VarietyId,

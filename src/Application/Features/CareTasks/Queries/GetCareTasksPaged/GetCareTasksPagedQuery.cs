@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using MediatR;
@@ -17,4 +18,4 @@ public sealed record GetCareTasksPagedQuery(
     DateOnly? FromDate = null,
     DateOnly? ToDate = null,
     bool IsOverdueOnly = false)
-    : IRequest<Result<PaginatedList<CareTaskSummaryDto>>>;
+    : IRequest<Result<PaginatedList<CareTaskSummaryResponse>>>, IPaginatedQuery;

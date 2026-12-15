@@ -1,15 +1,15 @@
 using System.Text.Json;
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Commands.UpdatePlantingRow;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -19,7 +19,7 @@ public class UpdatePlantingRowTests
     private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
     private static readonly string ValidRowVersion = Convert.ToBase64String(new byte[8] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-    private static GeoJsonLineStringDto CreateValidLineStringDto() =>
+    private static GeoJsonLineString CreateValidLineStringDto() =>
         new(
             "LineString",
             [
@@ -339,7 +339,7 @@ public class UpdatePlantingRowTests
         var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         // Line extending outside the zone polygon
-        var outsideLineDto = new GeoJsonLineStringDto(
+        var outsideLineDto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72, 10.02],
@@ -592,7 +592,7 @@ public class UpdatePlantingRowTests
     public void PlantingRowDto_JsonSerialization_ShouldNotExposeDelegateAndShouldSerializeRowVersionCorrectly()
     {
         var rowVersionBase64 = "AQIDBAUGBwg=";
-        var dto = new PlantingRowDto(
+        var dto = new PlantingRowResponse(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Hàng 1",
@@ -618,7 +618,7 @@ public class UpdatePlantingRowTests
     public void UpdatePlantingRowResponseDto_JsonSerialization_ShouldNotExposeDelegateAndShouldSerializeRowVersionCorrectly()
     {
         var rowVersionBase64 = "AQIDBAUGBwg=";
-        var dto = new UpdatePlantingRowResponseDto(
+        var dto = new UpdatePlantingRowResponse(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Hàng 1",
@@ -648,13 +648,13 @@ public class UpdatePlantingRowTests
         var zoneId = Guid.NewGuid();
         var posId = Guid.NewGuid();
         var geom = CreateValidLineStringDto();
-        var farPositions = new List<FarPlantPositionDto>
+        var farPositions = new List<FarPlantPositionResponse>
         {
-            new(posId, 1, new GeoJsonPointDto("Point", [105.73, 10.03]), 2.5)
+            new(posId, 1, new GeoJsonPoint("Point", [105.73, 10.03]), 2.5)
         };
 
         // 1. Parameterless constructor with object initializer
-        var dto1 = new UpdatePlantingRowResponseDto
+        var dto1 = new UpdatePlantingRowResponse
         {
             Id = id,
             ZoneId = zoneId,
@@ -678,7 +678,7 @@ public class UpdatePlantingRowTests
         });
 
         // 2. Positional constructor with string rowVersion
-        var dto2 = new UpdatePlantingRowResponseDto(
+        var dto2 = new UpdatePlantingRowResponse(
             id,
             zoneId,
             "Hàng Pos 2",
@@ -699,7 +699,7 @@ public class UpdatePlantingRowTests
         });
 
         // 3. Positional constructor with rowVersionProvider delegate
-        var dto3 = new UpdatePlantingRowResponseDto(
+        var dto3 = new UpdatePlantingRowResponse(
             id,
             zoneId,
             "Hàng Prov 3",
@@ -728,7 +728,7 @@ public class UpdatePlantingRowTests
         var geom = CreateValidLineStringDto();
 
         // 1. Parameterless constructor with object initializer
-        var dto1 = new PlantingRowDto
+        var dto1 = new PlantingRowResponse
         {
             Id = id,
             ZoneId = zoneId,
@@ -747,7 +747,7 @@ public class UpdatePlantingRowTests
         });
 
         // 2. Positional constructor with string rowVersion
-        var dto2 = new PlantingRowDto(
+        var dto2 = new PlantingRowResponse(
             id,
             zoneId,
             "Hàng Pos 2",
@@ -764,7 +764,7 @@ public class UpdatePlantingRowTests
         });
 
         // 3. Positional constructor with rowVersionProvider delegate
-        var dto3 = new PlantingRowDto(
+        var dto3 = new PlantingRowResponse(
             id,
             zoneId,
             "Hàng Prov 3",
@@ -870,7 +870,7 @@ public class UpdatePlantingRowTests
         var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         // Single-coordinate LineString is invalid geometry
-        var invalidLineDto = new GeoJsonLineStringDto(
+        var invalidLineDto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72, 10.02]

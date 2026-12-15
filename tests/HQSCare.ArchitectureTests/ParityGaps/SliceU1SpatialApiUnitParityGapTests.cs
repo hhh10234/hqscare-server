@@ -4,8 +4,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api;
-using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using HQSCare.Infrastructure.Services;
@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Common;
 
 namespace HQSCare.ArchitectureTests.ParityGaps;
 
@@ -58,35 +59,35 @@ public sealed class SliceU1SpatialApiUnitParityGapTests
         return [ring];
     }
 
-    private static ZoneDto CreateSyntheticZone(
+    private static ZoneResponse CreateSyntheticZone(
         Guid orchardId,
         int index,
         string zoneName,
         double[][][] coordinates)
     {
         var zoneId = Guid.Parse($"00000000-0000-0000-0000-{index.ToString("D12", CultureInfo.InvariantCulture)}");
-        return new ZoneDto(
+        return new ZoneResponse(
             zoneId,
             orchardId,
             zoneName,
-            new GeoJsonPolygonDto("Polygon", coordinates),
+            new GeoJsonPolygon("Polygon", coordinates),
             "AAAAAAAAB9E=");
     }
 
-    private static ZoneMapListDto CreatePayloadWithExactUtf8Bytes(
+    private static ZoneMapListResponse CreatePayloadWithExactUtf8Bytes(
         int targetBytes,
         JsonSerializerOptions serializerOptions,
         bool includeEscapedAndUnicodeContent)
     {
         var orchardId = Guid.Parse("11111111-2222-3333-4444-555555555555");
         var baseRing = CreateSyntheticRing(220);
-        var items = new List<ZoneDto>();
+        var items = new List<ZoneResponse>();
         var prefixName = includeEscapedAndUnicodeContent
             ? "Khu \"Buoi Da Xanh\" \\ DBSCL \t\n\u0001 — Phan khu mau"
             : "Zone-Standard-Payload-Item";
 
-        var sampleSingle = new ZoneMapListDto([CreateSyntheticZone(orchardId, 1, prefixName, baseRing)]);
-        var sampleEmpty = new ZoneMapListDto([]);
+        var sampleSingle = new ZoneMapListResponse([CreateSyntheticZone(orchardId, 1, prefixName, baseRing)]);
+        var sampleEmpty = new ZoneMapListResponse([]);
         var approxPerZoneBytes = JsonSerializer.SerializeToUtf8Bytes(sampleSingle, serializerOptions).Length
             - JsonSerializer.SerializeToUtf8Bytes(sampleEmpty, serializerOptions).Length;
 
@@ -101,7 +102,7 @@ public sealed class SliceU1SpatialApiUnitParityGapTests
         while (true)
         {
             var tailEmpty = CreateSyntheticZone(orchardId, index, string.Empty, baseRing);
-            var probe = new ZoneMapListDto([.. items, tailEmpty]);
+            var probe = new ZoneMapListResponse([.. items, tailEmpty]);
             var probeBytes = JsonSerializer.SerializeToUtf8Bytes(probe, serializerOptions).Length;
             var diff = targetBytes - probeBytes;
 
@@ -115,7 +116,7 @@ public sealed class SliceU1SpatialApiUnitParityGapTests
             {
                 Assert.That(diff, Is.GreaterThanOrEqualTo(0));
                 items.Add(CreateSyntheticZone(orchardId, index, new string('A', diff), baseRing));
-                var finalDto = new ZoneMapListDto(items);
+                var finalDto = new ZoneMapListResponse(items);
                 var finalBytes = JsonSerializer.SerializeToUtf8Bytes(finalDto, serializerOptions).Length;
                 Assert.That(finalBytes, Is.EqualTo(targetBytes));
                 return finalDto;
@@ -203,7 +204,7 @@ public sealed class SliceU1SpatialApiUnitParityGapTests
 
             Assert.Throws<ArgumentNullException>(() => guard.EnsureWithinBudget(null!));
             Assert.Throws<OperationCanceledException>(() =>
-                guard.EnsureWithinBudget(new ZoneMapListDto([]), cts.Token));
+                guard.EnsureWithinBudget(new ZoneMapListResponse([]), cts.Token));
             Assert.Throws<OverflowException>(() => overflowStream.Write([1, 2, 3, 4]));
 
             var ctor = guardType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)[0];

@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -18,12 +18,12 @@ internal static class CropSeasonResultsTestData
 
     public static string ResultsUrl(Guid seasonId) => $"/api/crop-seasons/{seasonId}/results";
 
-    public static async Task<CropSeasonProductionResultsDto> GetResultsAsync(HttpClient client, Guid seasonId)
+    public static async Task<CropSeasonProductionResultsResponse> GetResultsAsync(HttpClient client, Guid seasonId)
     {
         var url = ResultsUrl(seasonId);
         using var response = await client.GetAsync(url);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var result = await response.Content.ReadFromJsonAsync<CropSeasonProductionResultsDto>(JsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<CropSeasonProductionResultsResponse>(JsonOptions);
         Assert.That(result, Is.Not.Null);
         return result!;
     }

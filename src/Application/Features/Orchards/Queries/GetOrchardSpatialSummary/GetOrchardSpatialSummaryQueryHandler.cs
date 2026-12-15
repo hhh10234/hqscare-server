@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
@@ -10,9 +10,9 @@ namespace HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary
 internal sealed class GetOrchardSpatialSummaryQueryHandler(
     IOrchardQueries orchardQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetOrchardSpatialSummaryQuery, Result<OrchardSpatialSummaryDto>>
+    : IRequestHandler<GetOrchardSpatialSummaryQuery, Result<OrchardSpatialSummaryResponse>>
 {
-    public async Task<Result<OrchardSpatialSummaryDto>> Handle(
+    public async Task<Result<OrchardSpatialSummaryResponse>> Handle(
         GetOrchardSpatialSummaryQuery request,
         CancellationToken cancellationToken)
     {
@@ -23,12 +23,12 @@ internal sealed class GetOrchardSpatialSummaryQueryHandler(
 
         if (!belongsToOwner)
         {
-            return Result.Failure<OrchardSpatialSummaryDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<OrchardSpatialSummaryResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         if (request.HasObsoleteFruitTypeQuery)
         {
-            return Result.Failure<OrchardSpatialSummaryDto>(ValidationError.FromItems(
+            return Result.Failure<OrchardSpatialSummaryResponse>(ValidationError.FromItems(
                 [new ValidationErrorItem("fruitType", CommonValidationCodes.FruitTypeUnsupported,
                     "The fruit type code filter is no longer supported. Use fruitTypeId instead.")]));
         }

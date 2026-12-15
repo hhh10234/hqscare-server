@@ -10,20 +10,22 @@ using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Infrastructure.Options;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
@@ -44,7 +46,6 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
     private const long TwelveMiB = 12L * 1024 * 1024;
     private const long OneHundredFiftyMiB = 150L * 1024 * 1024;
     private const long TwoGiB = 2L * 1024 * 1024 * 1024;
-    private const long NineGiB = 9L * 1024 * 1024 * 1024;
     private const long TenGiB = 10L * 1024 * 1024 * 1024;
     private static readonly DateTimeOffset BaseUtc = new(2026, 11, 25, 10, 0, 0, TimeSpan.Zero);
 
@@ -271,7 +272,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
             var responseText = await response.Content.ReadAsStringAsync();
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), $"Expected 201 Created for {mimeType}, body: {responseText}");
 
-            var dto = JsonSerializer.Deserialize<AttachmentDto>(responseText, JsonOptions);
+            var dto = JsonSerializer.Deserialize<AttachmentResponse>(responseText, JsonOptions);
             Assert.That(dto, Is.Not.Null);
 
             Assert.Multiple(() =>
@@ -336,7 +337,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
         // 1. First upload -> 201 Created
         using var createResp = await PostPhotoMultipartAsync(taskId, pngPayloadA, "photo.png", "image/png", idemKey);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await createResp.Content.ReadFromJsonAsync<AttachmentDto>(JsonOptions);
+        var created = await createResp.Content.ReadFromJsonAsync<AttachmentResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
 
         long allocatedAfterFirst;
@@ -356,7 +357,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
 
         // 2. Identical replay -> 200 OK with same attachment Id and zero extra disk/DB writes
         using var replayResp = await PostPhotoMultipartAsync(taskId, pngPayloadA, "photo.png", "image/png", idemKey);
-        var replayed = await replayResp.Content.ReadFromJsonAsync<AttachmentDto>(JsonOptions);
+        var replayed = await replayResp.Content.ReadFromJsonAsync<AttachmentResponse>(JsonOptions);
 
         using (var scope = _testFactory.Services.CreateScope())
         {
@@ -715,6 +716,25 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
 
         await ResetGlobalAccountingAndLedgersAsync();
 
+        // Missing physical bytes fail closed even when polling and the metric timestamp are current.
+        await ConfigureGlobalAccountingAsync(
+            lastPhysicalBytes: null,
+            lastObservedTimestamp: BaseUtc,
+            lastPolledAt: BaseUtc);
+        using (var missingResp = await PostPhotoMultipartAsync(taskId, pngBytes, "missing.png", "image/png"))
+        {
+            var body = await missingResp.Content.ReadAsStringAsync();
+            using var problem = JsonDocument.Parse(body);
+            Assert.Multiple(() =>
+            {
+                Assert.That(missingResp.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+                Assert.That(problem.RootElement.GetProperty("errorCode").GetString(),
+                    Is.EqualTo(StorageErrors.CapacityUnknownOrExceeded.Code));
+            });
+        }
+
+        await ResetGlobalAccountingAndLedgersAsync();
+
         // 3. Stale physical telemetry (> 2h) -> 503 ServiceUnavailable
         await ConfigureGlobalAccountingAsync(
             lastPhysicalBytes: 0L,
@@ -724,30 +744,41 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
         using (var staleResp = await PostPhotoMultipartAsync(taskId, pngBytes, "stale.png", "image/png"))
         {
             var body = await staleResp.Content.ReadAsStringAsync();
+            using var problem = JsonDocument.Parse(body);
             Assert.Multiple(() =>
             {
                 Assert.That(staleResp.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
                 Assert.That(body, Does.Contain(StorageErrors.CapacityUnknownOrExceeded.Code));
+                Assert.That(problem.RootElement.GetProperty("errorCode").GetString(),
+                    Is.EqualTo(StorageErrors.CapacityUnknownOrExceeded.Code));
             });
         }
 
         await ResetGlobalAccountingAndLedgersAsync();
 
-        // 4. Physical threshold reached (>= 9 GiB) -> 503 ServiceUnavailable
+        // 4. Physical usage at the configured threshold -> 503 ServiceUnavailable
+        var photoStorage = _testFactory.Services.GetRequiredService<IOptions<PhotoStorageOptions>>().Value;
         await ConfigureGlobalAccountingAsync(
-            lastPhysicalBytes: NineGiB,
+            lastPhysicalBytes: photoStorage.MaxPhysicalThresholdBytes,
             lastObservedTimestamp: BaseUtc,
             lastPolledAt: BaseUtc);
 
         using (var physicalResp = await PostPhotoMultipartAsync(taskId, pngBytes, "phys-full.png", "image/png"))
         {
             var body = await physicalResp.Content.ReadAsStringAsync();
+            using var problem = JsonDocument.Parse(body);
             Assert.Multiple(() =>
             {
                 Assert.That(physicalResp.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
                 Assert.That(body, Does.Contain(StorageErrors.CapacityUnknownOrExceeded.Code));
+                Assert.That(problem.RootElement.GetProperty("errorCode").GetString(),
+                    Is.EqualTo(StorageErrors.CapacityUnknownOrExceeded.Code));
             });
         }
+
+        await ConfigureGlobalAccountingAsync(lastObservedTimestamp: BaseUtc, lastPolledAt: BaseUtc);
+        using var recovered = await PostPhotoMultipartAsync(taskId, pngBytes, "recovered.png", "image/png");
+        Assert.That(recovered.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 
     [Test]
@@ -858,7 +889,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
 
         var completeText = await completeResp.Content.ReadAsStringAsync();
         Assert.That(completeResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), $"Expected 200 OK on Complete, body: {completeText}");
-        var actionDto = JsonSerializer.Deserialize<CareTaskActionResponseDto>(completeText, JsonOptions);
+        var actionDto = JsonSerializer.Deserialize<CareTaskActionResponse>(completeText, JsonOptions);
         Assert.That(actionDto, Is.Not.Null);
 
         using (var scope = _testFactory.Services.CreateScope())
@@ -896,7 +927,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
         // Verify GET /api/care-tasks/{id} projects CurrentCompletion.Photos accurately and hides unsubmitted staging photos
         using var getResp = await _client.GetAsync($"/api/care-tasks/{taskId}");
         Assert.That(getResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResp.Content.ReadFromJsonAsync<CareTaskDetailDto>(JsonOptions);
+        var detail = await getResp.Content.ReadFromJsonAsync<CareTaskDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
 
         Guid[] expectedCompletedPhotoIds = [photo1.Id, photo2.Id];
@@ -1127,7 +1158,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
         var rv2 = await GetTaskRowVersionBase64Async(taskId);
         using (var reworkResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/rework",
-            new RequestCareTaskReworkRequestDto("Photo blurry; take a fresh shot", rv2)))
+            new RequestCareTaskReworkRequest("Photo blurry; take a fresh shot", rv2)))
         {
             Assert.That(reworkResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         }
@@ -1152,7 +1183,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
         using (var detailResp = await _client.GetAsync($"/api/care-tasks/{taskId}"))
         {
             Assert.That(detailResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var detail = await detailResp.Content.ReadFromJsonAsync<CareTaskDetailDto>(JsonOptions);
+            var detail = await detailResp.Content.ReadFromJsonAsync<CareTaskDetailResponse>(JsonOptions);
             Assert.Multiple(() =>
             {
                 Assert.That(detail, Is.Not.Null);
@@ -1196,7 +1227,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
         return await _client.SendAsync(request);
     }
 
-    private async Task<AttachmentDto> UploadPhotoSuccessfullyAsync(
+    private async Task<AttachmentResponse> UploadPhotoSuccessfullyAsync(
         Guid taskId,
         byte[] payload,
         string fileName,
@@ -1205,7 +1236,7 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
         using var resp = await PostPhotoMultipartAsync(taskId, payload, fileName, contentType, Guid.NewGuid().ToString("N"));
         var text = await resp.Content.ReadAsStringAsync();
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.Created), $"Upload prerequisite failed: {text}");
-        var dto = JsonSerializer.Deserialize<AttachmentDto>(text, JsonOptions);
+        var dto = JsonSerializer.Deserialize<AttachmentResponse>(text, JsonOptions);
         Assert.That(dto, Is.Not.Null);
         return dto!;
     }

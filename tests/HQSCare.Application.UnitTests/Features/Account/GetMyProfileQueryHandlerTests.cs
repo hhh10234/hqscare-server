@@ -1,6 +1,6 @@
 using HQSCare.Application.Features.Account.Queries.GetMyProfile;
 using HQSCare.Application.Features.Users;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Errors;
@@ -44,7 +44,7 @@ public class GetMyProfileQueryHandlerTests
         var orchardId = Guid.NewGuid();
         var currentUser = new FakeCurrentUser(userId);
 
-        var profile = new UserProfileDto(
+        var profile = new UserProfileResponse(
             userId,
             "test_user",
             "test@hqscare.com",
@@ -84,7 +84,7 @@ public class GetMyProfileQueryHandlerTests
         var userId = Guid.NewGuid();
         var currentUser = new FakeCurrentUser(userId);
 
-        var profile = new UserProfileDto(
+        var profile = new UserProfileResponse(
             userId,
             "member_user",
             "member@hqscare.com",
@@ -111,17 +111,17 @@ public class GetMyProfileQueryHandlerTests
 
     private sealed class FakeUserQueries : IUserQueries
     {
-        public Dictionary<Guid, UserProfileDto> Profiles { get; } = [];
+        public Dictionary<Guid, UserProfileResponse> Profiles { get; } = [];
 
-        public Task<UserProfileDto?> GetProfileAsync(Guid userId, CancellationToken ct = default)
+        public Task<UserProfileResponse?> GetProfileAsync(Guid userId, CancellationToken ct = default)
         {
             Profiles.TryGetValue(userId, out var profile);
             return Task.FromResult(profile);
         }
 
-        public Task<UserDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<HQSCare.Application.Common.Models.PaginatedList<UserDto>> GetPagedListAsync(int pageNumber, int pageSize, string? searchTerm = null, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<HQSCare.Application.Features.Users.DTOs.OrchardOwnerDto?> GetOrchardOwnerByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<HQSCare.Application.Common.Models.PaginatedList<HQSCare.Application.Features.Users.DTOs.OrchardOwnerDto>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, bool availableOnly = false, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<HQSCare.Application.Common.Models.PaginatedList<UserResponse>> GetPagedListAsync(int pageNumber, int pageSize, string? searchTerm = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<HQSCare.Application.Features.Users.Contracts.OrchardOwnerResponse?> GetOrchardOwnerByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<HQSCare.Application.Common.Models.PaginatedList<HQSCare.Application.Features.Users.Contracts.OrchardOwnerResponse>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, bool availableOnly = false, CancellationToken ct = default) => throw new NotImplementedException();
     }
 }

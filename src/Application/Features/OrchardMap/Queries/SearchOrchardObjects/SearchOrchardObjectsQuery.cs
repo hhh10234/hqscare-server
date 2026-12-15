@@ -1,7 +1,8 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Application.Features.OrchardMap.Queries.SearchOrchardObjects;
 
@@ -14,5 +15,4 @@ public sealed record SearchOrchardObjectsQuery(
     IReadOnlyList<OrchardObjectType>? ObjectTypes,
     bool? IsEmptyPosition = null,
     Guid? FruitTypeId = null,
-    bool HasObsoleteFruitTypeQuery = false) : IQuery<Result<MapSearchResultDto>>;
-
+    bool HasObsoleteFruitTypeQuery = false) : IQuery<Result<MapSearchResultResponse>>;

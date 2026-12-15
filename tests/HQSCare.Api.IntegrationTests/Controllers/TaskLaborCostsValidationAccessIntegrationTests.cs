@@ -565,8 +565,8 @@ public class TaskLaborCostsValidationAccessIntegrationTests
         var schemas = root.GetProperty("components").GetProperty("schemas");
         Assert.Multiple(() =>
         {
-            Assert.That(schemas.TryGetProperty("TaskLaborCostDto", out _), Is.True);
-            Assert.That(schemas.TryGetProperty("TaskLaborCostWorkerDto", out _), Is.True);
+            Assert.That(schemas.TryGetProperty("TaskLaborCostResponse", out _), Is.True);
+            Assert.That(schemas.TryGetProperty("TaskLaborCostWorkerResponse", out _), Is.True);
             Assert.That(schemas.TryGetProperty("RecordTaskLaborCostRequest", out _), Is.True);
             Assert.That(schemas.TryGetProperty("CareTaskExecutionMethod", out _), Is.True);
         });

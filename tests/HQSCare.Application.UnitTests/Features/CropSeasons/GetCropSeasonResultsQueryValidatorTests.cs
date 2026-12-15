@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonResults;
 using NUnit.Framework;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.CropSeasons;
 

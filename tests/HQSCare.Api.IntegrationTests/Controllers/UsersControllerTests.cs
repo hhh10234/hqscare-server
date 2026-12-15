@@ -7,7 +7,7 @@ using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Users;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -48,11 +48,11 @@ public class UsersControllerTests
         _factory.Dispose();
     }
 
-    private async Task<OrchardOwnerDto> GetOwnerAsync(Guid targetUserId)
+    private async Task<OrchardOwnerResponse> GetOwnerAsync(Guid targetUserId)
     {
         var response = await _client.GetAsync($"/api/orchard-owners/{targetUserId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var owner = await response.Content.ReadFromJsonAsync<OrchardOwnerDto>(_jsonOptions);
+        var owner = await response.Content.ReadFromJsonAsync<OrchardOwnerResponse>(_jsonOptions);
         Assert.That(owner, Is.Not.Null);
         return owner!;
     }
@@ -79,7 +79,7 @@ public class UsersControllerTests
 
         var response = await _client.GetAsync("/api/orchard-owners?pageNumber=1&pageSize=10");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var result = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerDto>>(_jsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerResponse>>(_jsonOptions);
 
         Assert.That(result, Is.Not.Null);
         Assert.Multiple(() =>
@@ -126,11 +126,11 @@ public class UsersControllerTests
 
         var responsePage1 = await _client.GetAsync("/api/orchard-owners?pageNumber=1&pageSize=2");
         Assert.That(responsePage1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var resultPage1 = await responsePage1.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerDto>>(_jsonOptions);
+        var resultPage1 = await responsePage1.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerResponse>>(_jsonOptions);
 
         var responsePage2 = await _client.GetAsync("/api/orchard-owners?pageNumber=2&pageSize=2");
         Assert.That(responsePage2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var resultPage2 = await responsePage2.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerDto>>(_jsonOptions);
+        var resultPage2 = await responsePage2.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerResponse>>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -361,7 +361,7 @@ public class UsersControllerTests
 
         var profileResponse = await _client.GetAsync("/api/account/me");
         Assert.That(profileResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
+        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileResponse>(_jsonOptions);
         var adminId = profile!.Id;
 
         // Act: Admin attempts to deactivate themselves
@@ -542,7 +542,7 @@ public class UsersControllerTests
         var farPage = totalPages + 1000;
         var response = await _client.GetAsync($"/api/orchard-owners?pageNumber={farPage}&pageSize=10");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var result = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerDto>>(_jsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerResponse>>(_jsonOptions);
 
         Assert.That(result, Is.Not.Null);
         Assert.Multiple(() =>

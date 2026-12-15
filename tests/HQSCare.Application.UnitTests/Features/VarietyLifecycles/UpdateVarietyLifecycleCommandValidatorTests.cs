@@ -1,8 +1,8 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.UpdateVarietyLifecycle;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using NUnit.Framework;
+using HQSCare.Application.Features.VarietyLifecycles.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.VarietyLifecycles;
 
@@ -206,6 +206,35 @@ public sealed class UpdateVarietyLifecycleCommandValidatorTests
         var result = _validator.TestValidate(command);
         result.ShouldHaveValidationErrorFor(x => x.Reason)
             .WithErrorCode(VarietyLifecycleValidationCodes.ReasonTooLong);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Validate_DesignatedScopeAndMissingApproval_RetainsRuleOrderAndPublishCondition(bool publishImmediately)
+    {
+        var command = new UpdateVarietyLifecycleCommand(
+            Guid.NewGuid(),
+            new DateOnly(2026, 11, 7),
+            _validRowVersion,
+            "Update the protocol",
+            [CreateValidStage()],
+            StandardCode: " ",
+            ScopeType: HQSCare.Domain.Enums.ProtocolScopeType.DesignatedOrchards,
+            DesignatedOrchardIds: [Guid.Empty],
+            PublishImmediately: publishImmediately);
+        var result = _validator.Validate(command);
+        var expected = new List<(string, string)>
+        {
+            ("StandardCode", VarietyLifecycleValidationCodes.StandardCodeRequired),
+            ("DesignatedOrchardIds[0]", VarietyLifecycleValidationCodes.DesignatedOrchardsInvalidId)
+        };
+        if (publishImmediately)
+        {
+            expected.Add(("ApproverTechnicalTitle", VarietyLifecycleValidationCodes.ApproverTechnicalTitleRequired));
+            expected.Add(("ApproverCredentialRef", VarietyLifecycleValidationCodes.ApproverCredentialRefRequired));
+        }
+
+        Assert.That(result.Errors.Select(error => (error.PropertyName, error.ErrorCode)), Is.EqualTo(expected));
     }
 
     [Test]

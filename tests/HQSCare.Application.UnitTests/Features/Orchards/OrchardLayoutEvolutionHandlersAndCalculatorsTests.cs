@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CropSeasons.Commands.CloseCropSeason;
 using HQSCare.Application.Features.Orchards.Commands.AutoGenerateZoneLayout;
 using HQSCare.Application.Features.Orchards.Commands.ClearRowPlantPositions;
@@ -12,7 +11,7 @@ using HQSCare.Application.Features.Orchards.Commands.DeletePlantPosition;
 using HQSCare.Application.Features.Orchards.Commands.RelocateOrchard;
 using HQSCare.Application.Features.Orchards.Commands.UpdateOrchardLayoutVersion;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardLayoutVersionById;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardLayoutVersions;
 using HQSCare.Application.Features.Orchards.Queries.PreviewAutoGenerateZoneLayout;
@@ -24,6 +23,8 @@ using HQSCare.Domain.Errors;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.CropSeasons.Validation;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -458,7 +459,7 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
         var snapshotService = new FakeOrchardLayoutSnapshotService(versionRepo);
         var historyRepo = new FakeChangeHistoryRepository();
 
-        var targetCenter = new PositionCoordinatesDto(108.4500, 11.9400);
+        var targetCenter = new PositionCoordinates(108.4500, 11.9400);
         var handler = new RelocateOrchardCommandHandler(
             orchardRepo,
             zoneRepo,
@@ -512,16 +513,16 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
             new FakeTimeProvider(FixedNow));
 
         var noBoundary = await handler.Handle(
-            new RelocateOrchardCommand(orchardWithoutBoundary.Id, new PositionCoordinatesDto(106.7, 10.7), ValidRowVersion),
+            new RelocateOrchardCommand(orchardWithoutBoundary.Id, new PositionCoordinates(106.7, 10.7), ValidRowVersion),
             CancellationToken.None);
 
         var concurrencyConflict = await handler.Handle(
-            new RelocateOrchardCommand(activeOrchard.Id, new PositionCoordinatesDto(106.8, 10.8), OtherRowVersion),
+            new RelocateOrchardCommand(activeOrchard.Id, new PositionCoordinates(106.8, 10.8), OtherRowVersion),
             CancellationToken.None);
 
         activeOrchard.Deactivate("Paused");
         var inactiveResult = await handler.Handle(
-            new RelocateOrchardCommand(activeOrchard.Id, new PositionCoordinatesDto(106.8, 10.8), ValidRowVersion),
+            new RelocateOrchardCommand(activeOrchard.Id, new PositionCoordinates(106.8, 10.8), ValidRowVersion),
             CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -718,7 +719,7 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
 
         var orchardRepo = new FakeMemberOrchardRepository { Orchards = { orchard } };
         var versionRepo = new FakeOrchardLayoutVersionRepository();
-        var versionQueries = new FakeOrchardLayoutVersionQueries();
+        var orchardQueries = new FakeOrchardQueries();
         var seasonRepo = new FakeCropSeasonRepository { Seasons = { season } };
         var snapshotService = new FakeOrchardLayoutSnapshotService(versionRepo);
         var historyRepo = new FakeChangeHistoryRepository();
@@ -748,11 +749,11 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
             CancellationToken.None);
         versionRepo.ManualVersionCountOverride = null;
 
-        versionQueries.PagedResponse = new PaginatedList<OrchardLayoutVersionSummaryDto>([created.Value], 1, 1, 10);
-        var getListResult = await new GetOrchardLayoutVersionsQueryHandler(orchardRepo, versionQueries, currentUser)
+        orchardQueries.LayoutVersionsPagedResponse = new PaginatedList<OrchardLayoutVersionSummaryResponse>([created.Value], 1, 1, 10);
+        var getListResult = await new GetOrchardLayoutVersionsQueryHandler(orchardRepo, orchardQueries, currentUser)
             .Handle(new GetOrchardLayoutVersionsQuery(orchard.Id, 1, 10, season.Id, OrchardLayoutVersion.SourceTypeManual), CancellationToken.None);
 
-        var detailDto = new OrchardLayoutVersionDetailDto(
+        var detailDto = new OrchardLayoutVersionDetailResponse(
             created.Value.Id,
             orchard.Id,
             1,
@@ -769,8 +770,8 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
             null,
             null,
             []);
-        versionQueries.DetailResponse = Result.Success(detailDto);
-        var getByIdResult = await new GetOrchardLayoutVersionByIdQueryHandler(orchardRepo, versionQueries, currentUser)
+        orchardQueries.LayoutVersionDetailResponse = Result.Success(detailDto);
+        var getByIdResult = await new GetOrchardLayoutVersionByIdQueryHandler(orchardRepo, orchardQueries, currentUser)
             .Handle(new GetOrchardLayoutVersionByIdQuery(orchard.Id, created.Value.Id), CancellationToken.None);
 
         var updateResult = await new UpdateOrchardLayoutVersionCommandHandler(orchardRepo, versionRepo, historyRepo, currentUser, timeProvider)
@@ -843,7 +844,7 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
             null,
             null,
             [
-                new VersionedZoneDetailDto(
+                new VersionedZoneDetailResponse(
                     sourceZoneId,
                     "Original Zone",
                     GeoJsonPolygonParser.FromPolygon(sourceZonePolygon)!,
@@ -853,7 +854,7 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
                     0,
                     [],
                     [
-                        new VersionedRowDetailDto(
+                        new VersionedRowDetailResponse(
                             Guid.NewGuid(),
                             "Copied Row 1",
                             rowLine,
@@ -861,8 +862,8 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
                             2,
                             0,
                             [
-                                new VersionedPositionDetailDto(Guid.NewGuid(), 1, new PositionCoordinatesDto(p1.X, p1.Y), null, 0),
-                                new VersionedPositionDetailDto(Guid.NewGuid(), 2, new PositionCoordinatesDto(p2.X, p2.Y), null, 0)
+                                new VersionedPositionDetailResponse(Guid.NewGuid(), 1, new PositionCoordinates(p1.X, p1.Y), null, 0),
+                                new VersionedPositionDetailResponse(Guid.NewGuid(), 2, new PositionCoordinates(p2.X, p2.Y), null, 0)
                             ])
                     ])
             ]);

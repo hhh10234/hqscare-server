@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Behaviours;
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Options;
 using HQSCare.Domain.Common;
 using MediatR;
 using Microsoft.Extensions.Logging;

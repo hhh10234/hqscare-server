@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Features.HarvestGrades.Commands.DeleteHarvestGrade;
 using HQSCare.Application.Features.HarvestGrades.Commands.RetireHarvestGrade;
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Application.UnitTests.Features.VarietyLifecycles;
 using HQSCare.Domain.Entities;
@@ -45,7 +45,7 @@ public class RetireDeleteHarvestGradeCommandHandlerTests
 
         _varietyId = Guid.NewGuid();
         _varietyQueries = new FakeVarietyQueries();
-        _varietyQueries.Varieties[_varietyId] = new VarietyDto(
+        _varietyQueries.Varieties[_varietyId] = new VarietyResponse(
             _varietyId,
             Guid.NewGuid(),
             "Mango",
@@ -151,7 +151,7 @@ public class RetireDeleteHarvestGradeCommandHandlerTests
     public async Task Retire_InactiveVariety_Succeeds()
     {
         var grade = CreateGrade();
-        _varietyQueries.Varieties[_varietyId] = new VarietyDto(
+        _varietyQueries.Varieties[_varietyId] = new VarietyResponse(
             _varietyId,
             Guid.NewGuid(),
             "Mango",

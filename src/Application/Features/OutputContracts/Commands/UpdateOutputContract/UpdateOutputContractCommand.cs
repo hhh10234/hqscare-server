@@ -1,11 +1,11 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.UpdateOutputContract;
 
 // UC-088, GBR-122: amend an open contract with a reason and an optional appendix.
-public sealed record UpdateOutputContractCommand : ICommand<Result<OutputContractDetailDto>>, IContractMutationCommand
+public sealed record UpdateOutputContractCommand : ICommand<Result<OutputContractDetailResponse>>, IContractMutationCommand
 {
     public Guid Id { get; init; }
     public byte[] RowVersion { get; init; } = [];

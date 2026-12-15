@@ -3,14 +3,14 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 #if !NAME_KEY_DROP
 using HQSCare.Application.Features.FruitTypes;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitType;
-using HQSCare.Application.Features.FruitTypes.DTOs;
+using HQSCare.Application.Features.FruitTypes.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -54,23 +54,23 @@ public class FruitTypesIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
-    private async Task<FruitTypeDto> CreateAsync(CreateFruitTypeCommand command)
+    private async Task<FruitTypeResponse> CreateAsync(CreateFruitTypeCommand command)
     {
         using var response = await _client.PostAsJsonAsync(Route, command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateFruitTypeResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<CreateFruitTypeResponse>();
         Assert.That(created, Is.Not.Null);
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"{Route}/{created!.Id}"));
         return await GetAsync(created.Id);
     }
 
-    private async Task<FruitTypeDto> GetAsync(Guid id)
+    private async Task<FruitTypeResponse> GetAsync(Guid id)
     {
         using var response = await _client.GetAsync($"{Route}/{id}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.That(payload.RootElement.TryGetProperty("code", out _), Is.False);
-        var detail = payload.RootElement.Deserialize<FruitTypeDto>(JsonOptions);
+        var detail = payload.RootElement.Deserialize<FruitTypeResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
         return detail;
@@ -97,7 +97,7 @@ public class FruitTypesIntegrationTests
         await AuthenticateAsync();
         using var response = await _client.PostAsJsonAsync($"{Route}/by-name", new { Name = $" {name} ", Description = " Description " });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var receipt = await response.Content.ReadFromJsonAsync<CreateFruitTypeResponseDto>();
+        var receipt = await response.Content.ReadFromJsonAsync<CreateFruitTypeResponse>();
         Assert.That(receipt, Is.Not.Null);
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"{Route}/{receipt!.Id}"));
         var created = await GetAsync(receipt.Id);
@@ -347,7 +347,7 @@ public class FruitTypesIntegrationTests
         using var response = await _client.GetAsync(
             $"{Route}?searchTerm={marker}&status=Active&pageNumber=1&pageSize=1");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page = await response.Content.ReadFromJsonAsync<PaginatedList<FruitTypeDto>>(JsonOptions);
+        var page = await response.Content.ReadFromJsonAsync<PaginatedList<FruitTypeResponse>>(JsonOptions);
         Assert.That(page, Is.Not.Null);
         Assert.That(page!.Items.Single().Id, Is.EqualTo(first.Id));
         Assert.That(page.Metadata.TotalCount, Is.EqualTo(1));
@@ -484,7 +484,7 @@ public class FruitTypesIntegrationTests
             responses.Single(r => r.StatusCode == HttpStatusCode.Conflict),
             HttpStatusCode.Conflict, "FruitType.NameAlreadyExists");
         var created = await responses.Single(r => r.StatusCode == HttpStatusCode.Created)
-            .Content.ReadFromJsonAsync<CreateFruitTypeResponseDto>(JsonOptions);
+            .Content.ReadFromJsonAsync<CreateFruitTypeResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

@@ -3,11 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -98,19 +97,19 @@ public class StockAdjustmentsSafetyIntegrationTests
         return unit.Id;
     }
 
-    private static async Task<InventoryItemDto> CreateMaterialItemAsync(
+    private static async Task<InventoryItemResponse> CreateMaterialItemAsync(
         HttpClient client, Guid orchardId, Guid unitId, string name = "Test Material")
     {
         var request = new CreateLocalMaterialRequest(name, unitId, 1.0m, null);
         using var response = await client.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/inventory-items/materials", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created!.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }
@@ -125,11 +124,11 @@ public class StockAdjustmentsSafetyIntegrationTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task<InventoryItemDto> GetItemAsync(HttpClient client, Guid orchardId, Guid itemId)
+    private static async Task<InventoryItemResponse> GetItemAsync(HttpClient client, Guid orchardId, Guid itemId)
     {
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{itemId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await response.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }

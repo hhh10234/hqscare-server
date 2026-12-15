@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Findings.Commands.CreateFinding;
@@ -13,4 +13,4 @@ public sealed record CreateFindingCommand(
     Guid? AffectedPlantId,
     Guid? InspectionResultId,
     string? Description,
-    string? Notes) : ICommand<Result<FindingDetailDto>>;
+    string? Notes) : ICommand<Result<FindingDetailResponse>>;

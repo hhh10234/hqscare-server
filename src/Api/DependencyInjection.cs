@@ -8,9 +8,9 @@ using HQSCare.Api.Middlewares;
 using HQSCare.Api.OpenApi;
 using HQSCare.Api.RateLimiting;
 using HQSCare.Api.Serialization;
-using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Common.Logging;
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -95,19 +95,6 @@ public static class DependencyInjection
             options.AddOperationTransformer<OpenApiOperationSecurityTransformer>();
             options.AddOperationTransformer<OpenApiOperationIdTransformer>();
             options.AddOperationTransformer<OpenApiErrorMappingOperationTransformer>();
-            options.AddDocumentTransformer((document, _, _) =>
-            {
-                if (document.Components?.Schemas != null)
-                {
-                    if (document.Components.Schemas.TryGetValue("UpdateVarietyLifecycleRequest", out var lifecycleSchema) &&
-                        lifecycleSchema is Microsoft.OpenApi.OpenApiSchema lifecycleReqSchema)
-                    {
-                        lifecycleReqSchema.Required?.Remove("reason");
-                    }
-                }
-
-                return Task.CompletedTask;
-            });
         });
 
         services.ConfigureHttpJsonOptions(options => ConfigureJsonSerializerOptions(options.SerializerOptions));

@@ -159,57 +159,33 @@ internal sealed class EfCareDueReminderStore(
             return [];
         }
 
-        // Support both baseline develop schema and UC-049 CarePlanAdjustment schema cleanly without hard compile coupling.
-        var adjustmentType = dbContext.Model.FindEntityType(typeof(CarePlanAdjustment));
-        var statusProp = adjustmentType?.FindProperty("Status")?.PropertyInfo;
-        var targetStageProp = adjustmentType?.FindProperty("TargetCropSeasonStageId")?.PropertyInfo;
-        var newOneTimeDateProp = adjustmentType?.FindProperty("NewOneTimeDate")?.PropertyInfo;
-        var appliedAtProp = adjustmentType?.FindProperty("AppliedAt")?.PropertyInfo;
-
-        if (statusProp is null || targetStageProp is null || newOneTimeDateProp is null || appliedAtProp is null)
+        // A compatibility model without the UC-049 receipt mapping has nothing to project.
+        var entity = dbContext.Model.FindEntityType(typeof(CarePlanAdjustment));
+        if (entity?.FindProperty(nameof(CarePlanAdjustment.Status)) is null
+            || entity.FindProperty(nameof(CarePlanAdjustment.TargetCropSeasonStageId)) is null
+            || entity.FindProperty(nameof(CarePlanAdjustment.NewOneTimeDate)) is null
+            || entity.FindProperty(nameof(CarePlanAdjustment.AppliedAt)) is null)
         {
             return [];
         }
 
-        var adjustments = await dbContext.CarePlanAdjustments
-            .AsNoTracking()
-            .Where(a => a.SeasonalCarePlan != null && oneTimeSeasonIds.Contains(a.SeasonalCarePlan.CropSeasonId))
-            .Select(a => new
+        var rows = await dbContext.CarePlanAdjustments.AsNoTracking()
+            .Where(adjustment => adjustment.SeasonalCarePlan != null
+                && oneTimeSeasonIds.Contains(adjustment.SeasonalCarePlan.CropSeasonId)
+                && adjustment.Status == CarePlanAdjustmentStatus.Applied
+                && adjustment.NewOneTimeDate != null && adjustment.AppliedAt != null)
+            .Select(adjustment => new
             {
-                Adjustment = a,
-                CropSeasonId = a.SeasonalCarePlan!.CropSeasonId
+                adjustment.SeasonalCarePlan!.CropSeasonId,
+                Snapshot = new AppliedOneTimeAdjustmentSnapshot(
+                    adjustment.Id, adjustment.TargetCropSeasonStageId, adjustment.CareActionId,
+                    true, adjustment.NewOneTimeDate, adjustment.AppliedAt)
             })
             .ToListAsync(cancellationToken);
 
-        var grouped = new Dictionary<Guid, List<AppliedOneTimeAdjustmentSnapshot>>();
-        foreach (var entry in adjustments)
-        {
-            var isApplied = string.Equals(statusProp.GetValue(entry.Adjustment)?.ToString(), "Applied", StringComparison.Ordinal);
-            var targetStageId = (Guid?)targetStageProp.GetValue(entry.Adjustment);
-            var newOneTimeDate = (DateOnly?)newOneTimeDateProp.GetValue(entry.Adjustment);
-            var appliedAt = (DateTimeOffset?)appliedAtProp.GetValue(entry.Adjustment);
-
-            if (!isApplied || newOneTimeDate is null || appliedAt is null)
-            {
-                continue;
-            }
-
-            if (!grouped.TryGetValue(entry.CropSeasonId, out var list))
-            {
-                list = [];
-                grouped[entry.CropSeasonId] = list;
-            }
-
-            list.Add(new AppliedOneTimeAdjustmentSnapshot(
-                entry.Adjustment.Id,
-                targetStageId,
-                entry.Adjustment.CareActionId,
-                IsApplied: true,
-                newOneTimeDate,
-                appliedAt));
-        }
-
-        return grouped.ToDictionary(kvp => kvp.Key, kvp => (IReadOnlyList<AppliedOneTimeAdjustmentSnapshot>)kvp.Value);
+        return rows.GroupBy(row => row.CropSeasonId)
+            .ToDictionary(group => group.Key,
+                group => (IReadOnlyList<AppliedOneTimeAdjustmentSnapshot>)group.Select(row => row.Snapshot).ToArray());
     }
 
     internal static bool IsUniqueDeduplicationConflict(DbUpdateException ex)

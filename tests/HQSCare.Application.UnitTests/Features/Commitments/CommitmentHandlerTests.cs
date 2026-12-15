@@ -7,6 +7,7 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
 using NUnit.Framework;
+using HQSCare.Application.Features.Commitments.Common;
 
 namespace HQSCare.Application.UnitTests.Features.Commitments;
 

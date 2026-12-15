@@ -3,11 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FluentValidation;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Api.Controllers;
 using HQSCare.Application;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -19,6 +17,7 @@ using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -321,7 +320,7 @@ public partial class MaterialStockReceiptsIntegrationTests
             // Get fresh material DTO with current rowVersion
             using var getResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{materialId}");
             Assert.That(getResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var matDto = await getResp.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+            var matDto = await getResp.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
             Assert.That(matDto, Is.Not.Null);
 
             // POST historical/backdated receipt: 4 units @ 20, receivedAt 3 days ago (before old task verification 1 day ago)

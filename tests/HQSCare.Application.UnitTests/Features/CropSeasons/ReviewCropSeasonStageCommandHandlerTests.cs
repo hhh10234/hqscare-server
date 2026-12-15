@@ -4,9 +4,10 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.CropSeasons.Commands.ReviewCropSeasonStage;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using HQSCare.Application.UnitTests.Common;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -1148,10 +1149,10 @@ public sealed class ReviewCropSeasonStageCommandHandlerTests
         public int HasUnfinishedTasksCallCount { get; private set; }
         public Action<Guid>? OnCheckUnfinished { get; set; }
 
-        public Task<CropSeasonDetailDto?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default)
+        public Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<PaginatedList<CropSeasonSummaryDto>> GetPagedAsync(GetCropSeasonsPagedQuery query, Guid ownerId, CancellationToken ct = default)
+        public Task<PaginatedList<CropSeasonSummaryResponse>> GetPagedAsync(GetCropSeasonsPagedQuery query, Guid ownerId, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         public Task<bool> HasActivePlantsInZoneAsync(Guid zoneId, Guid varietyId, CancellationToken ct = default)
@@ -1163,6 +1164,26 @@ public sealed class ReviewCropSeasonStageCommandHandlerTests
             OnCheckUnfinished?.Invoke(cropSeasonStageId);
             return Task.FromResult(HasUnfinishedTasksResult);
         }
+
+        public Task<Guid?> GetOrchardOwnerIdByZoneAsync(Guid zoneId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> GetSeasonIdsBelongingToZoneAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<CropSeasonComparisonResponse?> CompareSeasonsAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<CropSeasonProductionResultsResponse?> GetResultsAsync(Guid cropSeasonId, DateOnly asOfDate, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<SeasonalCarePlanDetailResponse>> GetCarePlanOverviewAsync(
+            Guid cropSeasonId, Guid ownerId, DateOnly todayVn, int maxExpectedCares = ICropSeasonQueries.OverviewExpectedCaresHardLimit, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<PagedAdjustmentsResponse>> GetAdjustmentsHistoryAsync(
+            Guid cropSeasonId, Guid ownerId, int limit, AdjustmentHistoryCursor? cursor, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeStageLockTransactionManager(

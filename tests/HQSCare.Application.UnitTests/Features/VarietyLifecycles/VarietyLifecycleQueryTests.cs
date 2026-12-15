@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecycleByVariety;
 using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecycleDetail;
 using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecyclesPaged;
@@ -9,6 +9,7 @@ using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecycle
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.VarietyLifecycles.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.VarietyLifecycles;
 
@@ -41,7 +42,7 @@ public sealed class VarietyLifecycleQueryTests
     public async Task GetDetail_WhenFound_ReturnsSuccess()
     {
         var id = Guid.NewGuid();
-        _queries.DetailByIdResult = new VarietyLifecycleDetailDto(() => "AQIDBAUGBwg=")
+        _queries.DetailByIdResult = new VarietyLifecycleDetailResponse(() => "AQIDBAUGBwg=")
         {
             Id = id,
             VarietyId = Guid.NewGuid(),
@@ -76,7 +77,7 @@ public sealed class VarietyLifecycleQueryTests
     public async Task GetCurrentByVariety_WhenFound_ReturnsSuccess()
     {
         var varietyId = Guid.NewGuid();
-        _queries.CurrentByVarietyResult = new VarietyLifecycleDetailDto(() => "AQIDBAUGBwg=")
+        _queries.CurrentByVarietyResult = new VarietyLifecycleDetailResponse(() => "AQIDBAUGBwg=")
         {
             Id = Guid.NewGuid(),
             VarietyId = varietyId,
@@ -98,7 +99,7 @@ public sealed class VarietyLifecycleQueryTests
     [Test]
     public async Task GetPaged_ReturnsPaginatedList()
     {
-        var items = new List<VarietyLifecycleSummaryDto>
+        var items = new List<VarietyLifecycleSummaryResponse>
         {
             new()
             {
@@ -113,7 +114,7 @@ public sealed class VarietyLifecycleQueryTests
             }
         };
 
-        _queries.PagedSummaryResult = new PaginatedList<VarietyLifecycleSummaryDto>(items, 1, 1, 20);
+        _queries.PagedSummaryResult = new PaginatedList<VarietyLifecycleSummaryResponse>(items, 1, 1, 20);
 
         var handler = new GetVarietyLifecyclesPagedQueryHandler(_queries, new FakeCurrentUser(_ownerId));
         var result = await handler.Handle(new GetVarietyLifecyclesPagedQuery(null, 1, 20), CancellationToken.None);
@@ -141,7 +142,7 @@ public sealed class VarietyLifecycleQueryTests
         var id = Guid.NewGuid();
         _queries.VersionsResult =
         [
-            new VarietyLifecycleVersionDto
+            new VarietyLifecycleVersionResponse
             {
                 Id = id,
                 Version = 2,
@@ -149,7 +150,7 @@ public sealed class VarietyLifecycleQueryTests
                 IsCurrent = true,
                 CreatedAt = DateTimeOffset.UtcNow
             },
-            new VarietyLifecycleVersionDto
+            new VarietyLifecycleVersionResponse
             {
                 Id = Guid.NewGuid(),
                 Version = 1,
@@ -169,7 +170,7 @@ public sealed class VarietyLifecycleQueryTests
     [Test]
     public void PagedQueryValidator_PageNumberLessThanOne_ReturnsError()
     {
-        var validator = new GetVarietyLifecyclesPagedQueryValidator();
+        var validator = DefaultPaginatedQueryValidator.Instance;
         var result = validator.TestValidate(new GetVarietyLifecyclesPagedQuery(null, PageNumber: 0, PageSize: 20));
 
         result.ShouldHaveValidationErrorFor(x => x.PageNumber)
@@ -179,7 +180,7 @@ public sealed class VarietyLifecycleQueryTests
     [Test]
     public void PagedQueryValidator_PageSizeOutOfRange_ReturnsError()
     {
-        var validator = new GetVarietyLifecyclesPagedQueryValidator();
+        var validator = DefaultPaginatedQueryValidator.Instance;
         var resultLow = validator.TestValidate(new GetVarietyLifecyclesPagedQuery(null, PageNumber: 1, PageSize: 0));
         resultLow.ShouldHaveValidationErrorFor(x => x.PageSize)
             .WithErrorCode(CommonValidationCodes.PageSizeOutOfRange);

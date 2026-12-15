@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.WorkerPortal.Commands.ReserveWorkerRejoinAdmission;
@@ -7,4 +7,4 @@ namespace HQSCare.Application.Features.WorkerPortal.Commands.ReserveWorkerRejoin
 public sealed record ReserveWorkerRejoinAdmissionCommand(
     Guid TaskId,
     string AdmissionReceiptId,
-    string TaskRowVersion) : ICommand<Result<WorkerRejoinAdmissionReservationDto>>;
+    string TaskRowVersion) : ICommand<Result<WorkerRejoinAdmissionReservationResponse>>;

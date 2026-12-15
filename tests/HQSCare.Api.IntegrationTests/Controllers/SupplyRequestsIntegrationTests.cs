@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -125,7 +125,7 @@ public class SupplyRequestsIntegrationTests
         Assert.That(await verifyDb.ChangeHistories.CountAsync(h => h.EntityId == id && h.Action == "StatusChange"), Is.EqualTo(1));
         using (var dispatchScope = _factory.Services.CreateScope())
         {
-            var dispatcher = dispatchScope.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IFe02NotificationDispatcher>();
+            var dispatcher = dispatchScope.ServiceProvider.GetRequiredService<HQSCare.Infrastructure.Services.IFe02NotificationDispatcher>();
             var eventId = await verifyDb.Database.SqlQuery<Guid>($"SELECT EventId AS [Value] FROM Fe02NotificationJobs WHERE TargetId={id}").SingleAsync();
             var leaseOwner = Guid.NewGuid();
             var remaining = snapshots;
@@ -137,7 +137,7 @@ public class SupplyRequestsIntegrationTests
                 var expires = dispatchScope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().AddMinutes(1);
                 await verifyDb.Database.ExecuteSqlInterpolatedAsync($"UPDATE Fe02NotificationJobs SET Status='Processing',LeaseOwner={leaseOwner},LeaseGeneration=LeaseGeneration+1,LeaseExpiresAt={expires} WHERE EventId={eventId}");
                 var generation = await verifyDb.Database.SqlQuery<long>($"SELECT LeaseGeneration AS [Value] FROM Fe02NotificationJobs WHERE EventId={eventId}").SingleAsync();
-                Assert.That(await dispatcher.ProcessAsync(new HQSCare.Application.Common.Interfaces.Fe02NotificationLease(eventId, leaseOwner, generation), CancellationToken.None), Is.Not.Null);
+                Assert.That(await dispatcher.ProcessAsync(new HQSCare.Infrastructure.Services.Fe02NotificationLease(eventId, leaseOwner, generation), CancellationToken.None), Is.Not.Null);
                 remaining = await verifyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM Fe02NotificationRecipients WHERE EventId={eventId} AND Status='Pending'").SingleAsync();
             }
             Assert.That(remaining, Is.Zero);
@@ -530,7 +530,7 @@ public class SupplyRequestsIntegrationTests
     public async Task OpenApi_SupplyRequestItemDto_DeclaresCatalogFieldsOnly()
     {
         using var doc = JsonDocument.Parse(await _client.GetStringAsync("/openapi/v1.json"));
-        var schema = doc.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("SupplyRequestItemDto");
+        var schema = doc.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("SupplyRequestItemResponse");
         var properties = schema.GetProperty("properties");
         var names = properties.EnumerateObject().Select(p => p.Name).ToList();
 

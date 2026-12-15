@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Reflection;
-using HQSCare.Application.Features.InventoryItems.Commands.RecordToolPurchase;
+using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;

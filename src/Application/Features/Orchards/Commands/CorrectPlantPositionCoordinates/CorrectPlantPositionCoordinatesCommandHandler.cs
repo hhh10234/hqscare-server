@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -93,7 +93,7 @@ internal sealed class CorrectPlantPositionCoordinatesCommandHandler(
             return Result.Success(new PlantPositionResponse(
                 position.Id,
                 position.PositionCode,
-                new PositionCoordinatesDto(position.Coordinates.X, position.Coordinates.Y),
+                new PositionCoordinates(position.Coordinates.X, position.Coordinates.Y),
                 RowVersionHelper.ToBase64(position.RowVersion),
                 hasPlant));
         }
@@ -129,7 +129,7 @@ internal sealed class CorrectPlantPositionCoordinatesCommandHandler(
         return Result.Success(new PlantPositionResponse(
             position.Id,
             position.PositionCode,
-            new PositionCoordinatesDto(newPoint.X, newPoint.Y),
+            new PositionCoordinates(newPoint.X, newPoint.Y),
             () => RowVersionHelper.ToBase64(position.RowVersion),
             hasPlant));
     }

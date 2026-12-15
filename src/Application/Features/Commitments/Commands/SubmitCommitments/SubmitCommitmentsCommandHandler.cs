@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.Commitments.DTOs;
+using HQSCare.Application.Features.Commitments.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -13,28 +13,28 @@ namespace HQSCare.Application.Features.Commitments.Commands.SubmitCommitments;
 
 internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext context, IOutputCommitmentRepository commitments,
     IOutputContractRepository contracts, IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
-    : IRequestHandler<SubmitCommitmentsCommand, Result<CommitmentBatchResultDto>>
+    : IRequestHandler<SubmitCommitmentsCommand, Result<CommitmentBatchResultResponse>>
 {
-    public async Task<Result<CommitmentBatchResultDto>> Handle(SubmitCommitmentsCommand command, CancellationToken ct)
+    public async Task<Result<CommitmentBatchResultResponse>> Handle(SubmitCommitmentsCommand command, CancellationToken ct)
     {
         // Reauthorize/reload after the parent contract lock; the pre-lock lookup is not trusted state.
         var parent = await context.ResolveContractAsync(command.OrchardId, ((HQSCare.Application.Common.Messaging.ICommitmentMutationCommand)command).SupplyRequestItemIds, actor.Id, ct);
         if (parent.IsFailure)
         {
-            return Result.Failure<CommitmentBatchResultDto>(parent.Error);
+            return Result.Failure<CommitmentBatchResultResponse>(parent.Error);
         }
         if (context.LockedContractId != parent.Value)
         {
-            return Result.Failure<CommitmentBatchResultDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CommitmentBatchResultResponse>(CommonErrors.ConcurrencyConflict);
         }
         var contract = await contracts.GetByIdAsync(parent.Value, ct);
         if (contract is null)
         {
-            return Result.Failure<CommitmentBatchResultDto>(OutputContractErrors.NotFound(parent.Value));
+            return Result.Failure<CommitmentBatchResultResponse>(OutputContractErrors.NotFound(parent.Value));
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<CommitmentBatchResultDto>(OutputContract.NotOpenError(contract.Status));
+            return Result.Failure<CommitmentBatchResultResponse>(OutputContract.NotOpenError(contract.Status));
         }
         var items = await context.LoadItemsAsync(((HQSCare.Application.Common.Messaging.ICommitmentMutationCommand)command).SupplyRequestItemIds, ct);
         var today = clock.GetVietnamToday();
@@ -46,16 +46,16 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
                 i.OrchardSupplyRequest.Status != SupplyRequestStatus.Draft);
             if (item is null)
             {
-                return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.NotFound(Guid.Empty));
+                return Result.Failure<CommitmentBatchResultResponse>(OutputCommitmentErrors.NotFound(Guid.Empty));
             }
             if (item.OrchardSupplyRequest!.Status == SupplyRequestStatus.Closed)
             {
-                return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.SupplyRequestClosed);
+                return Result.Failure<CommitmentBatchResultResponse>(OutputCommitmentErrors.SupplyRequestClosed);
             }
             var created = OutputCommitment.Create(command.OrchardId, item.Id, input.Quantity!.Value, today, now, item.ResponseDeadline, input.Notes);
             if (created.IsFailure)
             {
-                return Result.Failure<CommitmentBatchResultDto>(created.Error);
+                return Result.Failure<CommitmentBatchResultResponse>(created.Error);
             }
             added.Add(created.Value);
         }
@@ -63,7 +63,7 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
         await histories.AddRangeAsync(added.Select(commitment => ChangeHistory.Create("OutputCommitment", commitment.Id, "Create", "MemberOrchardId,SupplyRequestItemId,CommittedQuantity,Notes",
             null, JsonSerializer.Serialize(new { commitment.MemberOrchardId, commitment.SupplyRequestItemId, commitment.CommittedQuantity, commitment.Notes }),
             null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp)), ct);
-        return Result.Success(new CommitmentBatchResultDto(added.Select(c => new CommitmentMutationDto(c.Id, c.SupplyRequestItemId,
+        return Result.Success(new CommitmentBatchResultResponse(added.Select(c => new CommitmentMutationResponse(c.Id, c.SupplyRequestItemId,
             c.CommittedQuantity, c.DeletedAt, () => c.RowVersion)).ToArray()));
     }
 }

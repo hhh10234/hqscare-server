@@ -1,0 +1,113 @@
+# Production update only. Bootstrap the VPS first (docs/deploy-docker.md in the backend).
+# production environment: VPS_HOST, VPS_USER (variables), VPS_SSH_KEY and VPS_KNOWN_HOSTS (secrets).
+# The server uses a read-only Git deploy key and its existing Compose overrides.
+name: Backend CD
+
+on:
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+concurrency:
+  group: production-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    steps:
+      - name: Verify successful backend CI for the selected commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/backend-ci.yml/runs"
+          conclusion=$(gh api --method GET "$endpoint" -f branch=main -f event=push \
+            -f head_sha="$TARGET_SHA" -F per_page=1 --jq '.workflow_runs[0].conclusion')
+          if [[ "$conclusion" != success ]]; then
+            echo "::error::The push CI run for $TARGET_SHA on main must succeed before deployment."
+            exit 1
+          fi
+
+      - name: Update api on the production VPS
+        env:
+          TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]
+          : "${VPS_HOST:?Missing VPS_HOST}" "${VPS_USER:?Missing VPS_USER}"
+          : "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}" "${VPS_KNOWN_HOSTS:?Missing VPS_KNOWN_HOSTS}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o ConnectTimeout=15 -- "$VPS_USER@$VPS_HOST" "bash -se -- $TARGET_SHA" <<'REMOTE'
+          set -euo pipefail
+          sha=$1
+          cd /opt/hqscare
+          # Both repositories deploy to one Compose project.
+          exec 9>.production-deploy.lock
+          flock -w 1500 9
+
+          cd code_be
+          git diff --quiet && git diff --cached --quiet || {
+            echo "Tracked server files have local changes. Review them before deploying." >&2
+            exit 1
+          }
+          git fetch --no-tags origin refs/heads/main
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$sha" ]]; then
+            echo "main has moved. Deploy the latest commit after its CI succeeds." >&2
+            exit 1
+          fi
+          git checkout --detach "$sha"
+          cd /opt/hqscare/code_be/deploy
+          docker compose config --quiet
+          domain=$(docker compose exec -T web printenv DOMAIN)
+          : "${domain:?Running web service must have DOMAIN configured}"
+          docker compose build --pull api
+          runtimes=$(docker compose run --rm --no-deps --entrypoint dotnet api --list-runtimes)
+          if ! awk '$1 == "Microsoft.NETCore.App" && $2 ~ /^10\.0\.[0-9]+$/ {
+            split($2, v, "."); if (v[3] + 0 >= 16) patched = 1
+          } END { exit !patched }' <<< "$runtimes"; then
+            echo "The production image requires Microsoft.NETCore.App 10.0.16 or later in 10.0." >&2
+            exit 1
+          fi
+          # This VPS authenticates to Blob Storage with Azure CLI inside the API container.
+          docker compose run --rm --no-deps --entrypoint az api account show --output none
+          # The API applies migrations during startup.
+          bash ./backup.sh
+          docker compose up -d --no-deps --no-build api
+
+          for attempt in {1..30}; do
+            # This authenticated endpoint returns 401 once routing and startup are ready.
+            status=$(curl -sS --max-time 5 --resolve "$domain:443:127.0.0.1" \
+              -o /dev/null -w '%{http_code}' "https://$domain/api/notifications") || status=000
+            [[ "$status" == 401 ]] && exit 0
+            sleep 3
+          done
+          echo "Production api failed its HTTPS check. Inspect the service on the VPS." >&2
+          exit 1
+          REMOTE

@@ -2,10 +2,10 @@ using System.Data.Common;
 using System.Data.SqlTypes;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Features.OrchardMap;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -15,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Api.IntegrationTests.Persistence;
 
@@ -165,7 +166,7 @@ public class OrchardSearchQueriesIntegrationTests
         return row.Id;
     }
 
-    private async Task<MapSearchItemsDto> SearchAsync(
+    private async Task<MapSearchItemsResponse> SearchAsync(
         Guid orchardId,
         string? searchTerm = null,
         Guid? zoneId = null,

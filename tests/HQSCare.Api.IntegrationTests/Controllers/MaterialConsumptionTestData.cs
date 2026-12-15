@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.MaterialConsumption.DTOs;
+using HQSCare.Application.Features.MaterialConsumption.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -26,11 +26,11 @@ internal static class MaterialConsumptionTestData
         string.IsNullOrEmpty(query) ? $"/api/orchards/{orchardId}/material-consumption"
             : $"/api/orchards/{orchardId}/material-consumption?{query.TrimStart('?')}";
 
-    public static async Task<MaterialConsumptionReportDto> GetReportAsync(HttpClient client, Guid orchardId, string? query = null)
+    public static async Task<MaterialConsumptionReportResponse> GetReportAsync(HttpClient client, Guid orchardId, string? query = null)
     {
         using var response = await client.GetAsync(ReportUrl(orchardId, query));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var report = await response.Content.ReadFromJsonAsync<MaterialConsumptionReportDto>(JsonOptions);
+        var report = await response.Content.ReadFromJsonAsync<MaterialConsumptionReportResponse>(JsonOptions);
         Assert.That(report, Is.Not.Null);
         return report!;
     }

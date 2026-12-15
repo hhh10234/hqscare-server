@@ -1,15 +1,12 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.Dashboards;
 using HQSCare.Application.Features.Dashboards.Common;
-using HQSCare.Application.Features.Dashboards.Common.DTOs;
-using HQSCare.Application.Features.Dashboards.Common.Queries.GetRecordDetail;
-using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
-using HQSCare.Application.Features.Dashboards.CooperativeCoordination.DTOs;
-using HQSCare.Application.Features.Dashboards.CooperativeCoordination.Queries.GetCooperativeCoordinationDashboard;
-using HQSCare.Application.Features.Dashboards.CooperativeCoordination.Queries.GetCooperativeCoordinationIndicator;
-using HQSCare.Application.Features.Dashboards.OrchardOperational;
-using HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs;
-using HQSCare.Application.Features.Dashboards.OrchardOperational.Queries.GetOrchardOperationalDashboard;
-using HQSCare.Application.Features.Dashboards.OrchardOperational.Queries.GetOrchardOperationalIndicator;
+using HQSCare.Application.Features.Dashboards.Contracts;
+using HQSCare.Application.Features.Dashboards.Queries.GetCooperativeCoordinationDashboard;
+using HQSCare.Application.Features.Dashboards.Queries.GetCooperativeCoordinationIndicator;
+using HQSCare.Application.Features.Dashboards.Queries.GetOrchardOperationalDashboard;
+using HQSCare.Application.Features.Dashboards.Queries.GetOrchardOperationalIndicator;
+using HQSCare.Application.Features.Dashboards.Queries.GetRecordDetail;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Errors;
@@ -57,17 +54,17 @@ public class DashboardHandlerTests
     public async Task GetOrchardOperationalDashboard_Success_ShouldReturnDto()
     {
         _orchardQueries.OrchardIdToReturn = _orchardId;
-        var emptyCurrentSeasons = new HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs.BoundedIndicatorSectionDto<CurrentSeasonZoneSummaryDto>(0, []);
-        var emptyTasks = new HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs.BoundedIndicatorSectionDto<OrchardTaskSummaryDto>(0, []);
-        var emptyCare = new HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs.BoundedIndicatorSectionDto<OrchardExpectedCareSummaryDto>(0, []);
-        var emptyFindings = new HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs.BoundedIndicatorSectionDto<OrchardFindingSummaryDto>(0, []);
-        var emptyShortages = new HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs.BoundedIndicatorSectionDto<OrchardInventoryShortageSummaryDto>(0, []);
+        var emptyCurrentSeasons = new BoundedIndicatorSectionResponse<CurrentSeasonZoneSummaryResponse>(0, []);
+        var emptyTasks = new BoundedIndicatorSectionResponse<OrchardTaskSummaryResponse>(0, []);
+        var emptyCare = new BoundedIndicatorSectionResponse<OrchardExpectedCareSummaryResponse>(0, []);
+        var emptyFindings = new BoundedIndicatorSectionResponse<OrchardFindingSummaryResponse>(0, []);
+        var emptyShortages = new BoundedIndicatorSectionResponse<OrchardInventoryShortageSummaryResponse>(0, []);
 
-        _orchardQueries.DashboardDtoToReturn = new OrchardOperationalDashboardDto(
+        _orchardQueries.DashboardDtoToReturn = new OrchardOperationalDashboardResponse(
             _orchardId,
             "Test Orchard",
             new DateOnly(2026, 11, 5),
-            new OrchardFinancialKpiDto(10_000_000m, 3_000_000m, false, 2_000_000m, 0, false, 0m, 5_000_000m, 5_000_000m, 0m),
+            new OrchardFinancialKpiResponse(10_000_000m, 3_000_000m, false, 2_000_000m, 0, false, 0m, 5_000_000m, 5_000_000m, 0m),
             [],
             emptyCurrentSeasons,
             emptyTasks,
@@ -105,9 +102,9 @@ public class DashboardHandlerTests
     public async Task GetOrchardOperationalIndicator_Success_ShouldReturnPagedList()
     {
         _orchardQueries.OrchardIdToReturn = _orchardId;
-        var indicatorItem = new OrchardIndicatorItemDto(
+        var indicatorItem = new OrchardIndicatorItemResponse(
             OrchardDashboardIndicators.DueCare, Guid.NewGuid(), "Pruning", "Open", new DateOnly(2026, 11, 5), "Subtitle", null);
-        _orchardQueries.IndicatorResultToReturn = new PaginatedList<OrchardIndicatorItemDto>([indicatorItem], 1, 1, 20);
+        _orchardQueries.IndicatorResultToReturn = new PaginatedList<OrchardIndicatorItemResponse>([indicatorItem], 1, 1, 20);
 
         var handler = new GetOrchardOperationalIndicatorQueryHandler(_orchardQueries, _ownerUser, _timeProvider);
         var result = await handler.Handle(
@@ -122,14 +119,14 @@ public class DashboardHandlerTests
     [Test]
     public async Task GetCooperativeCoordinationDashboard_Success_ShouldReturnDto()
     {
-        _cooperativeQueries.DashboardDtoToReturn = new CooperativeCoordinationDashboardDto(
+        _cooperativeQueries.DashboardDtoToReturn = new CooperativeCoordinationDashboardResponse(
             new DateOnly(2026, 11, 5),
-            new CooperativeInputDemandKpiDto(3, 5, 0, []),
-            new HQSCare.Application.Features.Dashboards.CooperativeCoordination.DTOs.BoundedIndicatorSectionDto<CooperativeCampaignSummaryDto>(0, []),
-            new HQSCare.Application.Features.Dashboards.CooperativeCoordination.DTOs.BoundedIndicatorSectionDto<CooperativeContractSummaryDto>(0, []),
-            new HQSCare.Application.Features.Dashboards.CooperativeCoordination.DTOs.BoundedIndicatorSectionDto<CooperativeSupplementaryRequestSummaryDto>(0, []),
-            new HQSCare.Application.Features.Dashboards.CooperativeCoordination.DTOs.BoundedIndicatorSectionDto<PublishedSeasonSummaryDto>(0, []),
-            new HQSCare.Application.Features.Dashboards.CooperativeCoordination.DTOs.BoundedIndicatorSectionDto<UnpublishedOrchardSummaryDto>(0, []));
+            new CooperativeInputDemandKpiResponse(3, 5, 0, []),
+            new BoundedIndicatorSectionResponse<CooperativeCampaignSummaryResponse>(0, []),
+            new BoundedIndicatorSectionResponse<CooperativeContractSummaryResponse>(0, []),
+            new BoundedIndicatorSectionResponse<CooperativeSupplementaryRequestSummaryResponse>(0, []),
+            new BoundedIndicatorSectionResponse<PublishedSeasonSummaryResponse>(0, []),
+            new BoundedIndicatorSectionResponse<UnpublishedOrchardSummaryResponse>(0, []));
 
         var handler = new GetCooperativeCoordinationDashboardQueryHandler(_cooperativeQueries, _timeProvider);
         var result = await handler.Handle(new GetCooperativeCoordinationDashboardQuery(5), CancellationToken.None);
@@ -141,9 +138,9 @@ public class DashboardHandlerTests
     [Test]
     public async Task GetCooperativeCoordinationIndicator_Success_ShouldReturnPagedList()
     {
-        var indicatorItem = new CooperativeIndicatorItemDto(
+        var indicatorItem = new CooperativeIndicatorItemResponse(
             CooperativeDashboardIndicators.PublishedSummaries, Guid.NewGuid(), "Season 2026", "Active", new DateOnly(2026, 11, 5), "Orchard A", null);
-        _cooperativeQueries.IndicatorResultToReturn = new PaginatedList<CooperativeIndicatorItemDto>([indicatorItem], 1, 1, 20);
+        _cooperativeQueries.IndicatorResultToReturn = new PaginatedList<CooperativeIndicatorItemResponse>([indicatorItem], 1, 1, 20);
 
         var handler = new GetCooperativeCoordinationIndicatorQueryHandler(_cooperativeQueries, _timeProvider);
         var result = await handler.Handle(
@@ -171,7 +168,7 @@ public class DashboardHandlerTests
     public async Task GetRecordDetail_Found_ShouldReturnDto()
     {
         var recordId = Guid.NewGuid();
-        _recordQueries.DetailToReturn = new SafeRecordDetailDto("CareTask", recordId, "Spraying", "Completed");
+        _recordQueries.DetailToReturn = new SafeRecordDetailResponse("CareTask", recordId, "Spraying", "Completed");
         var handler = new GetRecordDetailQueryHandler(_recordQueries, _ownerUser);
 
         var result = await handler.Handle(new GetRecordDetailQuery("CareTask", recordId), CancellationToken.None);
@@ -184,21 +181,21 @@ public class DashboardHandlerTests
     private sealed class FakeOrchardDashboardQueries : IOrchardDashboardQueries
     {
         public Guid? OrchardIdToReturn { get; set; }
-        public OrchardOperationalDashboardDto? DashboardDtoToReturn { get; set; }
-        public PaginatedList<OrchardIndicatorItemDto> IndicatorResultToReturn { get; set; } = new([], 0, 1, 20);
+        public OrchardOperationalDashboardResponse? DashboardDtoToReturn { get; set; }
+        public PaginatedList<OrchardIndicatorItemResponse> IndicatorResultToReturn { get; set; } = new([], 0, 1, 20);
 
         public Task<Guid?> GetOrchardIdByOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(OrchardIdToReturn);
         }
 
-        public Task<OrchardOperationalDashboardDto?> GetDashboardAsync(
+        public Task<OrchardOperationalDashboardResponse?> GetDashboardAsync(
             Guid orchardId, DateOnly asOfDate, int boundedLimit, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(DashboardDtoToReturn);
         }
 
-        public Task<PaginatedList<OrchardIndicatorItemDto>> GetIndicatorItemsAsync(
+        public Task<PaginatedList<OrchardIndicatorItemResponse>> GetIndicatorItemsAsync(
             Guid orchardId, string indicator, DateOnly asOfDate, int pageNumber, int pageSize, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(IndicatorResultToReturn);
@@ -207,16 +204,16 @@ public class DashboardHandlerTests
 
     private sealed class FakeCooperativeDashboardQueries : ICooperativeDashboardQueries
     {
-        public CooperativeCoordinationDashboardDto? DashboardDtoToReturn { get; set; }
-        public PaginatedList<CooperativeIndicatorItemDto> IndicatorResultToReturn { get; set; } = new([], 0, 1, 20);
+        public CooperativeCoordinationDashboardResponse? DashboardDtoToReturn { get; set; }
+        public PaginatedList<CooperativeIndicatorItemResponse> IndicatorResultToReturn { get; set; } = new([], 0, 1, 20);
 
-        public Task<CooperativeCoordinationDashboardDto> GetDashboardAsync(
+        public Task<CooperativeCoordinationDashboardResponse> GetDashboardAsync(
             DateOnly asOfDate, int boundedLimit, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(DashboardDtoToReturn!);
         }
 
-        public Task<PaginatedList<CooperativeIndicatorItemDto>> GetIndicatorItemsAsync(
+        public Task<PaginatedList<CooperativeIndicatorItemResponse>> GetIndicatorItemsAsync(
             string indicator, DateOnly asOfDate, int pageNumber, int pageSize, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(IndicatorResultToReturn);
@@ -225,9 +222,9 @@ public class DashboardHandlerTests
 
     private sealed class FakeRecordDetailQueries : IRecordDetailQueries
     {
-        public SafeRecordDetailDto? DetailToReturn { get; set; }
+        public SafeRecordDetailResponse? DetailToReturn { get; set; }
 
-        public Task<SafeRecordDetailDto?> GetRecordDetailAsync(
+        public Task<SafeRecordDetailResponse?> GetRecordDetailAsync(
             string recordType, Guid recordId, Guid currentUserId, bool isHtx, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(DetailToReturn);

@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,7 +54,7 @@ public sealed class RecoveryEmailRateLimitingIntegrationTests
             firstProfile.RowVersion
         });
         Assert.That(confirmed.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var updated = await first.GetFromJsonAsync<UserProfileDto>("/api/account/me");
+        var updated = await first.GetFromJsonAsync<UserProfileResponse>("/api/account/me");
         Assert.That(updated!.Email, Is.EqualTo(email));
     }
 
@@ -112,16 +112,16 @@ public sealed class RecoveryEmailRateLimitingIntegrationTests
         });
     }
 
-    private static async Task<UserProfileDto> AuthenticateAsync(HttpClient client, CustomWebApplicationFactory factory)
+    private static async Task<UserProfileResponse> AuthenticateAsync(HttpClient client, CustomWebApplicationFactory factory)
     {
         var (token, _, _, _) = await client.CreateAndLoginCustomerAsync(factory);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return (await client.GetFromJsonAsync<UserProfileDto>("/api/account/me"))!;
+        return (await client.GetFromJsonAsync<UserProfileResponse>("/api/account/me"))!;
     }
 
-    private static async Task AssertUnchangedAsync(HttpClient client, UserProfileDto expected)
+    private static async Task AssertUnchangedAsync(HttpClient client, UserProfileResponse expected)
     {
-        var actual = (await client.GetFromJsonAsync<UserProfileDto>("/api/account/me"))!;
+        var actual = (await client.GetFromJsonAsync<UserProfileResponse>("/api/account/me"))!;
         Assert.Multiple(() =>
         {
             Assert.That(actual.Email, Is.EqualTo(expected.Email));

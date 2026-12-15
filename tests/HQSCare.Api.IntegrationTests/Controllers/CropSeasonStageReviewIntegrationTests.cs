@@ -9,13 +9,11 @@ using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.CareTasks.DTOs;
-using HQSCare.Application.Features.CropSeasons.DTOs;
-using HQSCare.Application.Features.InputCoordination;
+using HQSCare.Application.Features.CareTasks.Contracts;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
@@ -29,6 +27,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.InputCoordination.Common;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -75,7 +75,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
     private static string ReviewUrl(Guid seasonId, Guid stageId) =>
         $"/api/crop-seasons/{seasonId}/stages/{stageId}/reviews";
 
-    private static ReviewStageRequestDto CreateKeepRequest(
+    private static ReviewStageRequest CreateKeepRequest(
         string rowVersion,
         DateOnly? reviewDate = null,
         DateOnly? nextReviewDate = null,
@@ -84,7 +84,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
         IReadOnlyDictionary<Guid, DateOnly>? nextStageOneTimeDates = null)
     {
         var effectiveReviewDate = reviewDate ?? VietnamToday();
-        return new ReviewStageRequestDto
+        return new ReviewStageRequest
         {
             ReviewDate = effectiveReviewDate,
             FieldObservations = observations,
@@ -96,7 +96,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
         };
     }
 
-    private static ReviewStageRequestDto CreateTransitionRequest(
+    private static ReviewStageRequest CreateTransitionRequest(
         SeededReviewEnvironment env,
         string rowVersion,
         DateOnly? reviewDate = null,
@@ -105,7 +105,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
         IReadOnlyDictionary<Guid, DateOnly>? nextStageOneTimeDates = null)
     {
         var effectiveReviewDate = reviewDate ?? VietnamToday();
-        return new ReviewStageRequestDto
+        return new ReviewStageRequest
         {
             ReviewDate = effectiveReviewDate,
             FieldObservations = "Cây đạt tiêu chuẩn chuyển giai đoạn.",
@@ -237,7 +237,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
             CreateTransitionRequest(activeEnv, activeEnv.RowVersion),
             JsonOptions);
         Assert.That(transitionResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var transitioned = (await transitionResp.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var transitioned = (await transitionResp.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         var closedStageResp = await _client.PostAsJsonAsync(
             ReviewUrl(activeEnv.SeasonId, activeEnv.Stage1Id),
@@ -333,14 +333,14 @@ public sealed class CropSeasonStageReviewIntegrationTests
             CreateTransitionRequest(env, env.RowVersion, reviewDate: today),
             JsonOptions);
         Assert.That(r1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto1 = (await r1.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var dto1 = (await r1.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         var r2 = await _client.PostAsJsonAsync(
             ReviewUrl(env.SeasonId, env.Stage2Id),
             CreateTransitionRequest(env, dto1.RowVersion, reviewDate: today, nextStageOneTimeDates: new Dictionary<Guid, DateOnly>()),
             JsonOptions);
         Assert.That(r2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto2 = (await r2.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var dto2 = (await r2.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         // Attempt Transition on terminal active Stage 3 -> 400 InvalidStageTransition, season remains Active
         var r3 = await _client.PostAsJsonAsync(
@@ -655,7 +655,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
             JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = (await response.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var dto = (await response.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         Assert.Multiple(() =>
         {
@@ -829,7 +829,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
 
         var response = await client.PostAsJsonAsync(ReviewUrl(env.SeasonId, env.Stage1Id), request, JsonOptions);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = (await response.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var dto = (await response.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         Assert.Multiple(() =>
         {
@@ -936,7 +936,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
             }),
             JsonOptions);
         Assert.That(keepWithMapResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var keepDto = (await keepWithMapResp.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var keepDto = (await keepWithMapResp.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         // 5. Boundary equality (== reviewDate and == season.EndDate) succeeds on Transition; Stage 3 (no OneTime) succeeds with null map
         var exactBoundResp = await _client.PostAsJsonAsync(
@@ -948,7 +948,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
             }),
             JsonOptions);
         Assert.That(exactBoundResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var transDto = (await exactBoundResp.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var transDto = (await exactBoundResp.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         var noOneTimeStageResp = await _client.PostAsJsonAsync(
             ReviewUrl(env.SeasonId, env.Stage2Id),
@@ -1012,14 +1012,14 @@ public sealed class CropSeasonStageReviewIntegrationTests
             CreateKeepRequest(auditEnv.RowVersion),
             JsonOptions);
         Assert.That(keepResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var keepDto = (await keepResp.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var keepDto = (await keepResp.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         var transResp = await _client.PostAsJsonAsync(
             ReviewUrl(auditEnv.SeasonId, auditEnv.Stage1Id),
             CreateTransitionRequest(auditEnv, keepDto.RowVersion),
             JsonOptions);
         Assert.That(transResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var transDto = (await transResp.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var transDto = (await transResp.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         using (var auditScope = _factory.Services.CreateScope())
         {
@@ -1227,8 +1227,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
             Assert.That(respB.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         });
 
-        var dtoA = (await respA.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
-        var dtoB = (await respB.Content.ReadFromJsonAsync<ReviewStageResponseDto>(JsonOptions))!;
+        var dtoA = (await respA.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
+        var dtoB = (await respB.Content.ReadFromJsonAsync<ReviewStageResponse>(JsonOptions))!;
 
         using var endScope = customFactory.Services.CreateScope();
         var endDb = endScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1303,7 +1303,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
         winnerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         contenderClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var createTaskReq = new CreateRoutineCareTaskRequestDto
+        var createTaskReq = new CreateRoutineCareTaskRequest
         {
             TargetScope = CareTaskTargetScope.Zone,
             TargetZoneId = env.ZoneId,

@@ -1,5 +1,5 @@
-using HQSCare.Application.Features.InputCoordination;
-using HQSCare.Application.Features.InputCoordination.Validation;
+using HQSCare.Application.Features.InputCoordination.Commands.CreateInputCampaign;
+using HQSCare.Application.Features.InputCoordination.Contracts;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
 
@@ -16,7 +16,7 @@ public class CreateCampaignDatesValidatorTests
     {
         var input = new CreateCampaignInput("Campaign", InputCampaignMode.DemandCollection, "Supplier", new DateOnly(2026, 12, 10),
             [new CampaignItemInput(Guid.NewGuid(), Guid.NewGuid(), 1m)], RegistrationStartDate: day.HasValue ? new DateOnly(2026, 12, day.Value) : null);
-        var result = new CreateCampaignInputValidator().Validate(input);
+        var result = new CreateInputCampaignCommandValidator().Validate(new CreateInputCampaignCommand(input));
         Assert.That(result.IsValid, Is.EqualTo(succeeds));
         if (succeeds)
         {

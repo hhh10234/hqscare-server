@@ -2,7 +2,7 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.MemberOrchards;
-using HQSCare.Application.Features.MemberOrchards.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Contracts;
 using HQSCare.Application.Features.MemberOrchards.Queries.GetAvailableOrchards;
 using NUnit.Framework;
 
@@ -11,14 +11,14 @@ namespace HQSCare.Application.UnitTests.Features.MemberOrchards;
 [TestFixture]
 public class GetAvailableOrchardsQueryTests
 {
-    private GetAvailableOrchardsQueryValidator _validator = null!;
+    private DefaultPaginatedQueryValidator _validator = null!;
     private FakeMemberOrchardQueries _queries = null!;
     private GetAvailableOrchardsQueryHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _validator = new GetAvailableOrchardsQueryValidator();
+        _validator = DefaultPaginatedQueryValidator.Instance;
         _queries = new FakeMemberOrchardQueries();
         _handler = new GetAvailableOrchardsQueryHandler(_queries);
     }
@@ -58,7 +58,7 @@ public class GetAvailableOrchardsQueryTests
     [Test]
     public async Task Handle_WhenValidQuery_ReturnsPaginatedList()
     {
-        var pagedResult = new PaginatedList<MemberOrchardDto>([], 0, 1, 10);
+        var pagedResult = new PaginatedList<MemberOrchardResponse>([], 0, 1, 10);
         _queries.PagedResult = pagedResult;
 
         var query = new GetAvailableOrchardsQuery { PageNumber = 1, PageSize = 10 };
@@ -73,16 +73,16 @@ public class GetAvailableOrchardsQueryTests
 
     private sealed class FakeMemberOrchardQueries : IMemberOrchardQueries
     {
-        public Task<MemberOrchardDetailDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        public Task<MemberOrchardDetailResponse?> GetByIdAsync(Guid id, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<PaginatedList<MemberOrchardDetailDto>> GetPagedListAsync(
+        public Task<PaginatedList<MemberOrchardDetailResponse>> GetPagedListAsync(
             int pageNumber, int pageSize, string? searchTerm, HQSCare.Domain.Enums.OrchardStatus? status,
             CancellationToken ct = default) => throw new NotSupportedException();
 
-        public PaginatedList<MemberOrchardDto> PagedResult { get; set; } = new([], 0, 1, 10);
+        public PaginatedList<MemberOrchardResponse> PagedResult { get; set; } = new([], 0, 1, 10);
 
-        public Task<PaginatedList<MemberOrchardDto>> GetAvailableOrchardsPagedAsync(int pageNumber, int pageSize, CancellationToken ct = default)
+        public Task<PaginatedList<MemberOrchardResponse>> GetAvailableOrchardsPagedAsync(int pageNumber, int pageSize, CancellationToken ct = default)
         {
             return Task.FromResult(PagedResult);
         }

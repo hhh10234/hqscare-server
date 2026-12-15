@@ -2,10 +2,11 @@ using FluentValidation;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.Features.WorkerPortal.Queries.GetWorkerHistoryCompletionPhotos;
 
-public sealed class GetWorkerHistoryCompletionPhotosQueryValidator : AbstractValidator<GetWorkerHistoryCompletionPhotosQuery>
+public sealed class GetWorkerHistoryCompletionPhotosQueryValidator : WorkerPortalPaginatedQueryValidator<GetWorkerHistoryCompletionPhotosQuery>
 {
     public GetWorkerHistoryCompletionPhotosQueryValidator()
     {
@@ -23,13 +24,5 @@ public sealed class GetWorkerHistoryCompletionPhotosQueryValidator : AbstractVal
             .WithErrorCode(WorkerPortalValidationCodes.HistoryRowVersionRequired)
             .Must(RowVersionHelper.IsValidRowVersion)
             .WithErrorCode(WorkerPortalValidationCodes.HistoryRowVersionInvalidFormat);
-
-        RuleFor(x => x.PageNumber)
-            .InclusiveBetween(1L, WorkerPortalPaginatedList<object>.MaxSafeJsonInteger)
-            .WithErrorCode(WorkerPortalValidationCodes.PageNumberOutOfRange);
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100)
-            .WithErrorCode(WorkerPortalValidationCodes.PageSizeOutOfRange);
     }
 }

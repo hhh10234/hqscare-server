@@ -3,8 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.Auth.DTOs;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Constants;
 using NUnit.Framework;
 
@@ -63,7 +63,7 @@ public class AccountControllerTests
             role: Roles.OrchardOwner);
 
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(authData, Is.Not.Null);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authData!.AccessToken);
@@ -72,7 +72,7 @@ public class AccountControllerTests
         var response = await _client.GetAsync("/api/account/me");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var profile = await response.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
+        var profile = await response.Content.ReadFromJsonAsync<UserProfileResponse>(_jsonOptions);
 
         // Assert: Receives own profile (email, fullName, role), not admin profile
         Assert.Multiple(() =>
@@ -93,7 +93,7 @@ public class AccountControllerTests
         var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var initialProfile = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", _jsonOptions);
+        var initialProfile = await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", _jsonOptions);
         Assert.That(initialProfile, Is.Not.Null);
         var updateRequest = new
         {
@@ -108,7 +108,7 @@ public class AccountControllerTests
 
         // Assert
         var getProfileResponse = await _client.GetAsync("/api/account/me");
-        var profile = await getProfileResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
+        var profile = await getProfileResponse.Content.ReadFromJsonAsync<UserProfileResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -147,7 +147,7 @@ public class AccountControllerTests
     {
         var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var initialProfile = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", _jsonOptions);
+        var initialProfile = await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", _jsonOptions);
         Assert.That(initialProfile, Is.Not.Null);
 
         var response = await _client.PutAsJsonAsync("/api/account/me", new
@@ -163,7 +163,7 @@ public class AccountControllerTests
         Assert.That(problem.RootElement.GetProperty("validationErrors").EnumerateArray().Any(e =>
             e.GetProperty("field").GetString() == "phoneNumber" &&
             e.GetProperty("code").GetString() == "User.PhoneNumber.Required"), Is.True);
-        var profile = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", _jsonOptions);
+        var profile = await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", _jsonOptions);
         Assert.That(profile, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -246,14 +246,14 @@ public class AccountControllerTests
             phoneNumber: blankPhone);
 
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(authData, Is.Not.Null);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authData!.AccessToken);
         var meResponse = await _client.GetAsync("/api/account/me");
         Assert.That(meResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var profile = await meResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
+        var profile = await meResponse.Content.ReadFromJsonAsync<UserProfileResponse>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -269,7 +269,7 @@ public class AccountControllerTests
     {
         var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var initialProfile = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", _jsonOptions);
+        var initialProfile = await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", _jsonOptions);
         Assert.That(initialProfile, Is.Not.Null);
 
         var updateRequest = new
@@ -286,7 +286,7 @@ public class AccountControllerTests
         var meResponse = await _client.GetAsync("/api/account/me");
         Assert.That(meResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var profile = await meResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
+        var profile = await meResponse.Content.ReadFromJsonAsync<UserProfileResponse>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>

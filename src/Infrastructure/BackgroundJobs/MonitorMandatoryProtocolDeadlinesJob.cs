@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Domain.Constants;
@@ -78,7 +79,6 @@ public sealed class MandatoryProtocolComplianceCycleExecutor(
         var suppressedCount = 0;
         var skippedCount = 0;
         var failedCount = 0;
-        var dispatchAttempts = 0;
         var continuationPending = false;
 
         try
@@ -159,7 +159,7 @@ public sealed class MandatoryProtocolComplianceCycleExecutor(
                         break;
                     }
 
-                    if (dispatchAttempts >= jobOptions.MaxNotificationsPerCycle)
+                    if (evaluatedCount >= jobOptions.MaxNotificationsPerCycle)
                     {
                         continuationPending = true;
                         cursor = lastCompletedId ?? cursor;
@@ -170,58 +170,15 @@ public sealed class MandatoryProtocolComplianceCycleExecutor(
                     var candidate = batch[i];
                     evaluatedCount++;
 
-                    try
+                    await using var writeScope = scopeFactory.CreateAsyncScope();
+                    var writeDb = writeScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                    var candidateFailed = false;
+                    foreach (var notification in CreateNotifications(candidate, cooperativeRepIds, utcNow))
                     {
-                        await using var writeScope = scopeFactory.CreateAsyncScope();
-                        var writeDb = writeScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-                        var ownerDedupeKey = BuildOwnerOverdueDeduplicationKey(
-                            candidate.ExpectedCareId,
-                            candidate.DueWindowEnd);
-
-                        dispatchAttempts++;
-                        var ownerOutcome = await TryPersistNotificationAsync(
-                            writeDb,
-                            Notification.Create(
-                                userId: candidate.OwnerUserId,
-                                eventType: OwnerOverdueEventType,
-                                content: FormatOwnerOverdueContent(candidate),
-                                createdAt: utcNow,
-                                referenceRecordType: RecordTypeWhitelist.ExpectedCare,
-                                referenceRecordId: candidate.ExpectedCareId,
-                                deduplicationKey: ownerDedupeKey),
-                            cycleCts.Token);
-
-                        if (ownerOutcome == NotificationPersistenceOutcome.Created)
+                        try
                         {
-                            createdCount++;
-                        }
-                        else
-                        {
-                            deduplicatedCount++;
-                        }
-
-                        foreach (var repId in cooperativeRepIds)
-                        {
-                            var coopDedupeKey = BuildCooperativeEscalationDeduplicationKey(
-                                repId,
-                                candidate.ExpectedCareId,
-                                candidate.DueWindowEnd);
-
-                            dispatchAttempts++;
-                            var coopOutcome = await TryPersistNotificationAsync(
-                                writeDb,
-                                Notification.Create(
-                                    userId: repId,
-                                    eventType: CooperativeEscalationEventType,
-                                    content: FormatCooperativeEscalationContent(candidate),
-                                    createdAt: utcNow,
-                                    referenceRecordType: null,
-                                    referenceRecordId: candidate.ExpectedCareId,
-                                    deduplicationKey: coopDedupeKey),
-                                cycleCts.Token);
-
-                            if (coopOutcome == NotificationPersistenceOutcome.Created)
+                            var outcome = await PersistWithRetryAsync(writeDb, notification, cycleCts.Token);
+                            if (outcome == NotificationPersistenceOutcome.Created)
                             {
                                 createdCount++;
                             }
@@ -230,23 +187,24 @@ public sealed class MandatoryProtocolComplianceCycleExecutor(
                                 deduplicatedCount++;
                             }
                         }
+                        catch (Exception ex) when (ex is DbUpdateException or DbException)
+                        {
+                            candidateFailed = true;
+                            logger.LogError(
+                                "Failed to dispatch mandatory protocol notification in {JobName}. ExpectedCareId={ExpectedCareId} ErrorCode={ErrorCode}",
+                                _jobName,
+                                candidate.ExpectedCareId,
+                                ReminderErrorClassifier.MapToSafeErrorCode(ex));
+                        }
+                    }
 
-                        lastCompletedId = candidate.ExpectedCareId;
-                    }
-                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested || budgetCts.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
+                    if (candidateFailed)
                     {
                         failedCount++;
-                        lastCompletedId = candidate.ExpectedCareId;
-                        logger.LogError(
-                            "Failed to dispatch mandatory protocol notification in {JobName}. ExpectedCareId={ExpectedCareId} ErrorCode={ErrorCode}",
-                            _jobName,
-                            candidate.ExpectedCareId,
-                            ReminderErrorClassifier.MapToSafeErrorCode(ex));
                     }
+
+                    // Every recipient was attempted. Unwritten keys can be retried by the next sweep or after a restart.
+                    lastCompletedId = candidate.ExpectedCareId;
                 }
 
                 if (yieldedInBatch)
@@ -254,7 +212,7 @@ public sealed class MandatoryProtocolComplianceCycleExecutor(
                     break;
                 }
 
-                if (dispatchAttempts >= jobOptions.MaxNotificationsPerCycle && batch.Count >= jobOptions.BatchSize)
+                if (evaluatedCount >= jobOptions.MaxNotificationsPerCycle && batch.Count >= jobOptions.BatchSize)
                 {
                     continuationPending = true;
                     cursor = lastCompletedId ?? cursor;
@@ -327,6 +285,48 @@ public sealed class MandatoryProtocolComplianceCycleExecutor(
         return string.Create(
             CultureInfo.InvariantCulture,
             $"JOB05:CoopOverdue:{representativeUserId:N}:{expectedCareId:N}:{dueWindowEnd:yyyy-MM-dd}");
+    }
+
+    private async Task<NotificationPersistenceOutcome> PersistWithRetryAsync(
+        ApplicationDbContext context, Notification notification, CancellationToken ct)
+    {
+        try
+        {
+            return await TryPersistNotificationAsync(context, notification, ct);
+        }
+        catch (Exception ex) when (ex is DbUpdateException or DbException)
+        {
+            context.ChangeTracker.Clear();
+            await using var retryScope = scopeFactory.CreateAsyncScope();
+            var retryDb = retryScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            return await TryPersistNotificationAsync(retryDb, notification, ct);
+        }
+    }
+
+    private static IEnumerable<Notification> CreateNotifications(
+        OverdueMandatoryCareCandidate candidate, IReadOnlyList<Guid> cooperativeRepIds, DateTimeOffset utcNow)
+    {
+        yield return Notification.Create(
+            userId: candidate.OwnerUserId,
+            eventType: OwnerOverdueEventType,
+            content: FormatOwnerOverdueContent(candidate),
+            createdAt: utcNow,
+            referenceRecordType: RecordTypeWhitelist.ExpectedCare,
+            referenceRecordId: candidate.ExpectedCareId,
+            deduplicationKey: BuildOwnerOverdueDeduplicationKey(candidate.ExpectedCareId, candidate.DueWindowEnd));
+
+        var escalationContent = FormatCooperativeEscalationContent(candidate);
+        foreach (var repId in cooperativeRepIds)
+        {
+            yield return Notification.Create(
+                userId: repId,
+                eventType: CooperativeEscalationEventType,
+                content: escalationContent,
+                createdAt: utcNow,
+                referenceRecordType: null,
+                referenceRecordId: candidate.ExpectedCareId,
+                deduplicationKey: BuildCooperativeEscalationDeduplicationKey(repId, candidate.ExpectedCareId, candidate.DueWindowEnd));
+        }
     }
 
     private static async Task<NotificationPersistenceOutcome> TryPersistNotificationAsync(
@@ -415,64 +415,15 @@ public sealed class MonitorMandatoryProtocolDeadlinesJob(
 {
     public const string LockKeySuffix = RedisMandatoryProtocolComplianceCoordinationLock.LockKeySuffix;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (CareDueReminderJob.IsDocumentGenerationRun(isDocumentGenerationRun))
-        {
-            return;
-        }
-
-        var cursor = Guid.Empty;
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            var continuationPending = false;
-            var cycleFailed = false;
-
-            try
-            {
-                await using var lease = await coordinationLock.TryAcquireAsync(stoppingToken);
-                if (lease.ShouldProceed)
-                {
-                    await using var scope = scopeFactory.CreateAsyncScope();
-                    var executor = scope.ServiceProvider.GetRequiredService<IMandatoryProtocolComplianceCycleExecutor>();
-                    var result = await executor.ExecuteCycleAsync(cursor, stoppingToken);
-                    cursor = result.NextCursorId;
-                    continuationPending = result.ContinuationPending;
-                }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                cycleFailed = true;
-                logger.LogError(
-                    "MonitorMandatoryProtocolDeadlinesJob cycle failed. ErrorCode={ErrorCode}",
-                    ReminderErrorClassifier.MapToSafeErrorCode(ex));
-            }
-
-            if (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-
-            var jobOptions = options.Value;
-            var delay = cycleFailed
-                ? jobOptions.RetryBackoff
-                : ReminderScheduleHelper.ComputeNextWakeDelay(
-                    timeProvider.GetUtcNow(),
-                    continuationPending,
-                    jobOptions.ContinuationDelay);
-
-            try
-            {
-                await Task.Delay(delay, timeProvider, stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        ReminderHostedLoop.RunAsync(
+            scopeFactory,
+            coordinationLock.TryAcquireAsync,
+            static (services, cursor, cancellationToken) => services.GetRequiredService<IMandatoryProtocolComplianceCycleExecutor>()
+                .ExecuteCycleAsync(cursor, cancellationToken),
+            timeProvider,
+            options,
+            isDocumentGenerationRun,
+            errorCode => logger.LogError("MonitorMandatoryProtocolDeadlinesJob cycle failed. ErrorCode={ErrorCode}", errorCode),
+            stoppingToken);
 }

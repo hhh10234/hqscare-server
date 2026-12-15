@@ -2,7 +2,7 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Users;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Application.Features.Users.Queries.GetOrchardOwnersPaged;
 using NUnit.Framework;
 
@@ -11,14 +11,14 @@ namespace HQSCare.Application.UnitTests.Features.Users;
 [TestFixture]
 public class GetOrchardOwnersPagedQueryTests
 {
-    private GetOrchardOwnersPagedQueryValidator _validator = null!;
+    private DefaultPaginatedQueryValidator _validator = null!;
     private FakeUserQueries _userQueries = null!;
     private GetOrchardOwnersPagedQueryHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _validator = new GetOrchardOwnersPagedQueryValidator();
+        _validator = DefaultPaginatedQueryValidator.Instance;
         _userQueries = new FakeUserQueries();
         _handler = new GetOrchardOwnersPagedQueryHandler(_userQueries);
     }
@@ -58,7 +58,7 @@ public class GetOrchardOwnersPagedQueryTests
     [Test]
     public async Task Handle_WhenAvailableOnlyRequested_ForwardsFilterAndReturnsPaginatedList()
     {
-        var pagedResult = new PaginatedList<OrchardOwnerDto>([], 0, 1, 10);
+        var pagedResult = new PaginatedList<OrchardOwnerResponse>([], 0, 1, 10);
         _userQueries.PagedResult = pagedResult;
 
         var query = new GetOrchardOwnersPagedQuery { PageNumber = 1, PageSize = 10, AvailableOnly = true };
@@ -76,17 +76,17 @@ public class GetOrchardOwnersPagedQueryTests
     {
         public bool AvailableOnly { get; private set; }
 
-        public PaginatedList<OrchardOwnerDto> PagedResult { get; set; } = new([], 0, 1, 10);
+        public PaginatedList<OrchardOwnerResponse> PagedResult { get; set; } = new([], 0, 1, 10);
 
-        public Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, bool availableOnly = false, CancellationToken ct = default)
+        public Task<PaginatedList<OrchardOwnerResponse>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, bool availableOnly = false, CancellationToken ct = default)
         {
             AvailableOnly = availableOnly;
             return Task.FromResult(PagedResult);
         }
 
-        public Task<OrchardOwnerDto?> GetOrchardOwnerByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<UserProfileDto?> GetProfileAsync(Guid userId, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<UserDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<PaginatedList<UserDto>> GetPagedListAsync(int pageNumber, int pageSize, string? searchTerm = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<OrchardOwnerResponse?> GetOrchardOwnerByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<UserProfileResponse?> GetProfileAsync(Guid userId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginatedList<UserResponse>> GetPagedListAsync(int pageNumber, int pageSize, string? searchTerm = null, CancellationToken ct = default) => throw new NotImplementedException();
     }
 }

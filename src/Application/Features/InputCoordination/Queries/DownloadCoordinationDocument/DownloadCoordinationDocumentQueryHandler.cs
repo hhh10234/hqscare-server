@@ -1,12 +1,12 @@
-using HQSCare.Application.Features.InputCoordination.DTOs;
+using HQSCare.Application.Features.InputCoordination.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.InputCoordination.Queries.DownloadCoordinationDocument;
 
 internal sealed class DownloadCoordinationDocumentQueryHandler(ICoordinationDocuments documents)
-    : IRequestHandler<DownloadCoordinationDocumentQuery, Result<CoordinationDocumentDownloadDto>>
+    : IRequestHandler<DownloadCoordinationDocumentQuery, Result<CoordinationDocumentDownloadResponse>>
 {
-    public async Task<Result<CoordinationDocumentDownloadDto>> Handle(DownloadCoordinationDocumentQuery request, CancellationToken ct) =>
+    public async Task<Result<CoordinationDocumentDownloadResponse>> Handle(DownloadCoordinationDocumentQuery request, CancellationToken ct) =>
         await documents.DownloadAsync(request.TargetType, request.TargetId, request.Id, ct);
 }

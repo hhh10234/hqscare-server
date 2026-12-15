@@ -4,12 +4,10 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InputProducts.Commands.CreateInputProduct;
-using HQSCare.Application.Features.InputProducts.DTOs;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InputProducts.Contracts;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -18,6 +16,7 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -105,7 +104,7 @@ public partial class MaterialStockReceiptsIntegrationTests
         var command = new CreateInputProductCommand(name, "Category", "Package", null, null, null);
         using var postResponse = await adminClient.PostAsJsonAsync("/api/input-products", command);
         Assert.That(postResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await postResponse.Content.ReadFromJsonAsync<CreateInputProductResponseDto>();
+        var created = await postResponse.Content.ReadFromJsonAsync<CreateInputProductResponse>();
         Assert.That(created, Is.Not.Null);
         var id = created!.Id;
 
@@ -113,7 +112,7 @@ public partial class MaterialStockReceiptsIntegrationTests
         {
             using var getResponse = await adminClient.GetAsync($"/api/input-products/{id}");
             Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var detail = await getResponse.Content.ReadFromJsonAsync<InputProductDto>(JsonOptions);
+            var detail = await getResponse.Content.ReadFromJsonAsync<InputProductResponse>(JsonOptions);
             Assert.That(detail, Is.Not.Null);
 
             var updateReq = new UpdateInputProductStatusRequest(false, detail!.RowVersion);
@@ -124,17 +123,17 @@ public partial class MaterialStockReceiptsIntegrationTests
         return id;
     }
 
-    private static async Task<InventoryItemDto> CreateItemAsync(
+    private static async Task<InventoryItemResponse> CreateItemAsync(
         HttpClient client, Guid orchardId, CreateInventoryItemRequest request)
     {
         using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateInventoryItemResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<CreateInventoryItemResponse>();
         Assert.That(created, Is.Not.Null);
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created!.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }
@@ -203,7 +202,7 @@ public partial class MaterialStockReceiptsIntegrationTests
         // GET endpoint verification per UC-068
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var dto = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -334,7 +333,7 @@ public partial class MaterialStockReceiptsIntegrationTests
 
         // Get fresh rowVersion
         using var getResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var freshDto = await getResp.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var freshDto = await getResp.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(freshDto, Is.Not.Null);
 
         var request = new RecordMaterialStockReceiptRequest(
@@ -380,7 +379,7 @@ public partial class MaterialStockReceiptsIntegrationTests
         }
 
         using var getResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var freshDto = await getResp.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var freshDto = await getResp.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
 
         // Receipt: 1 @ 10.0002 -> (1 * 10.0001 + 1 * 10.0002) / 2 = 20.0003 / 2 = 10.00015 -> ToEven = 10.0002
         var request = new RecordMaterialStockReceiptRequest(
@@ -426,7 +425,7 @@ public partial class MaterialStockReceiptsIntegrationTests
         }
 
         using var getResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var freshDto = await getResp.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var freshDto = await getResp.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
 
         // POST receipt 50 @ 10,000
         var request = new RecordMaterialStockReceiptRequest(
@@ -745,7 +744,7 @@ public partial class MaterialStockReceiptsIntegrationTests
 
         // Get updated rowVersion
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var retiredDto = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var retiredDto = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(retiredDto!.Status, Is.EqualTo(InventoryItemStatus.Retired));
 
         var request = new RecordMaterialStockReceiptRequest(
@@ -1148,7 +1147,7 @@ public partial class MaterialStockReceiptsIntegrationTests
         }
 
         using var getResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var freshDto = await getResp.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var freshDto = await getResp.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
 
         // Add 20.0000m -> 99_999_999_999_990 + 20 > 99_999_999_999_999.9999m
         var request = new RecordMaterialStockReceiptRequest(

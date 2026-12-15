@@ -7,7 +7,7 @@ using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Security;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Constants;
 using HQSCare.Infrastructure.Persistence;
@@ -30,7 +30,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
-    private UserProfileDto _profile = null!;
+    private UserProfileResponse _profile = null!;
     private FakeSmtpEmailSender _smtp = null!;
     private string _newEmail = null!;
     private InMemoryLogSink _logs = null!;
@@ -61,7 +61,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         _client = _host.CreateClient();
         var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        _profile = (await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me"))!;
+        _profile = (await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me"))!;
         _smtp = _factory.FakeSmtpSender;
         _newEmail = $"changed_{Guid.NewGuid():N}@example.com";
     }
@@ -141,7 +141,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         using var other = _factory.CreateClient();
         var (token, _, _, _) = await other.CreateAndLoginCustomerAsync(_factory);
         other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var profile = (await other.GetFromJsonAsync<UserProfileDto>("/api/account/me"))!;
+        var profile = (await other.GetFromJsonAsync<UserProfileResponse>("/api/account/me"))!;
         using var response = await other.PostAsJsonAsync("/api/account/recovery-email/confirm", new
         {
             Email = _newEmail,
@@ -166,7 +166,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var stale = await ConfirmAsync(code);
         Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var latest = (await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me"))!;
+        var latest = (await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me"))!;
         using var forgedVersion = await _client.PostAsJsonAsync("/api/account/recovery-email/confirm", new
         {
             Email = _newEmail,
@@ -448,7 +448,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         var code = await RequestCodeAsync();
         using var first = await ConfirmAsync(code);
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var latest = (await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me"))!;
+        var latest = (await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me"))!;
         using var replay = await _client.PostAsJsonAsync("/api/account/recovery-email/confirm", new
         {
             Email = _newEmail,
@@ -638,7 +638,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         Assert.That(_smtp.SendCallCount, Is.EqualTo(1), "The representative's direct update must not send another OTP.");
         using var stale = await ConfirmAsync(code);
         Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var latest = (await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me"))!;
+        var latest = (await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me"))!;
         using var forgedVersion = await _client.PostAsJsonAsync("/api/account/recovery-email/confirm", new
         {
             Email = _newEmail,
@@ -660,7 +660,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
     {
         var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        _profile = (await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me"))!;
+        _profile = (await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me"))!;
         var code = await RequestCodeAsync();
         using var response = await ConfirmAsync(code);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));

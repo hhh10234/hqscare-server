@@ -1,14 +1,14 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.Features.Orchards.Commands.ClearRowPlantPositions;
 
@@ -21,9 +21,9 @@ internal sealed class ClearRowPlantPositionsCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<ClearRowPlantPositionsCommand, Result<ClearRowPositionsResponseDto>>
+    : IRequestHandler<ClearRowPlantPositionsCommand, Result<ClearRowPositionsResponse>>
 {
-    public async Task<Result<ClearRowPositionsResponseDto>> Handle(
+    public async Task<Result<ClearRowPositionsResponse>> Handle(
         ClearRowPlantPositionsCommand request,
         CancellationToken ct)
     {
@@ -32,48 +32,48 @@ internal sealed class ClearRowPlantPositionsCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<ClearRowPositionsResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<ClearRowPositionsResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         if (orchard.Status != OrchardStatus.Active)
         {
-            return Result.Failure<ClearRowPositionsResponseDto>(MemberOrchardErrors.OrchardInactive);
+            return Result.Failure<ClearRowPositionsResponse>(MemberOrchardErrors.OrchardInactive);
         }
 
         var zone = await zoneRepository.GetByIdWithoutRowsAsync(request.ZoneId, ct);
         if (zone is null || zone.MemberOrchardId != orchard.Id)
         {
-            return Result.Failure<ClearRowPositionsResponseDto>(ZoneErrors.NotFound(request.ZoneId));
+            return Result.Failure<ClearRowPositionsResponse>(ZoneErrors.NotFound(request.ZoneId));
         }
 
         var row = await plantingRowRepository.GetByIdAsync(request.RowId, ct);
         if (row is null || row.ZoneId != zone.Id)
         {
-            return Result.Failure<ClearRowPositionsResponseDto>(PlantingRowErrors.NotFound(request.RowId));
+            return Result.Failure<ClearRowPositionsResponse>(PlantingRowErrors.NotFound(request.RowId));
         }
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersionBytes))
         {
-            return Result.Failure<ClearRowPositionsResponseDto>(
+            return Result.Failure<ClearRowPositionsResponse>(
                 Error.Validation(PlantPositionValidationCodes.RowVersionInvalidFormat, "Invalid row version format."));
         }
 
         if (!row.RowVersion.SequenceEqual(rowVersionBytes))
         {
-            return Result.Failure<ClearRowPositionsResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<ClearRowPositionsResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         plantingRowRepository.SetOriginalRowVersion(row, rowVersionBytes);
 
         if (await plantRepository.HasActivePlantsOnRowAsync(row.Id, ct))
         {
-            return Result.Failure<ClearRowPositionsResponseDto>(PlantPositionErrors.CannotClearRowWithActivePlants);
+            return Result.Failure<ClearRowPositionsResponse>(PlantPositionErrors.CannotClearRowWithActivePlants);
         }
 
         var existingPositions = await plantPositionRepository.GetByRowIdAsync(row.Id, ct);
         if (existingPositions.Count == 0)
         {
-            return Result.Success(new ClearRowPositionsResponseDto(
+            return Result.Success(new ClearRowPositionsResponse(
                 row.Id,
                 0,
                 () => RowVersionHelper.ToBase64(row.RowVersion)));
@@ -129,7 +129,7 @@ internal sealed class ClearRowPlantPositionsCommandHandler(
             await changeHistoryRepository.AddRangeAsync(histories, ct);
         }
 
-        return Result.Success(new ClearRowPositionsResponseDto(
+        return Result.Success(new ClearRowPositionsResponse(
             row.Id,
             existingPositions.Count,
             () => RowVersionHelper.ToBase64(row.RowVersion)));

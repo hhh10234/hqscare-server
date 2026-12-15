@@ -1,7 +1,7 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.Features.Orchards.Commands.UpdatePlantingRow;
 

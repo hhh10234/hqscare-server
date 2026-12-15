@@ -1,29 +1,28 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
-using HQSCare.Domain.Repositories;
 using MediatR;
 
 namespace HQSCare.Application.Features.CareTasks.Queries.GetCareTasksPaged;
 
 internal sealed class GetCareTasksPagedQueryHandler(
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     ICareTaskQueries careTaskQueries,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<GetCareTasksPagedQuery, Result<PaginatedList<CareTaskSummaryDto>>>
+    : IRequestHandler<GetCareTasksPagedQuery, Result<PaginatedList<CareTaskSummaryResponse>>>
 {
-    public async Task<Result<PaginatedList<CareTaskSummaryDto>>> Handle(
+    public async Task<Result<PaginatedList<CareTaskSummaryResponse>>> Handle(
         GetCareTasksPagedQuery request,
         CancellationToken ct)
     {
-        var orchard = await memberOrchardRepository.GetByIdAsync(request.MemberOrchardId, ct);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.MemberOrchardId, currentUser.Id, ct))
         {
-            return Result.Failure<PaginatedList<CareTaskSummaryDto>>(MemberOrchardErrors.NotFound(request.MemberOrchardId));
+            return Result.Failure<PaginatedList<CareTaskSummaryResponse>>(MemberOrchardErrors.NotFound(request.MemberOrchardId));
         }
 
         var todayInVietnam = timeProvider.GetVietnamToday();

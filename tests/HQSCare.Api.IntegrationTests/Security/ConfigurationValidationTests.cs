@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
-using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Common.Options;
 using HQSCare.Infrastructure.Authentication;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Security;

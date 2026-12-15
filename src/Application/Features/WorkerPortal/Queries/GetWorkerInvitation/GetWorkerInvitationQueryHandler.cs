@@ -1,6 +1,7 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -11,31 +12,30 @@ namespace HQSCare.Application.Features.WorkerPortal.Queries.GetWorkerInvitation;
 
 internal sealed class GetWorkerInvitationQueryHandler(
     ICareTaskRepository careTaskRepository,
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IWorkerSecurityRepository securityRepository,
     IWorkerInvitationProtector invitationProtector,
     ICurrentUser currentUser)
-    : IRequestHandler<GetWorkerInvitationQuery, Result<WorkerInvitationResponseDto>>
+    : IRequestHandler<GetWorkerInvitationQuery, Result<WorkerInvitationResponse>>
 {
-    public async Task<Result<WorkerInvitationResponseDto>> Handle(
+    public async Task<Result<WorkerInvitationResponse>> Handle(
         GetWorkerInvitationQuery request,
         CancellationToken cancellationToken)
     {
         if (request.TaskId == Guid.Empty)
         {
-            return Result.Failure<WorkerInvitationResponseDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<WorkerInvitationResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         var task = await careTaskRepository.GetByIdAsync(request.TaskId, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<WorkerInvitationResponseDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<WorkerInvitationResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
-        var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(task.MemberOrchardId, currentUser.Id, cancellationToken))
         {
-            return Result.Failure<WorkerInvitationResponseDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<WorkerInvitationResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         if (!task.IsInvitationActive
@@ -43,7 +43,7 @@ internal sealed class GetWorkerInvitationQueryHandler(
             || task.ExecutionMethod != CareTaskExecutionMethod.Worker
             || task.Status is not (CareTaskStatus.Scheduled or CareTaskStatus.InProgress))
         {
-            return Result.Failure<WorkerInvitationResponseDto>(WorkerPortalErrors.InvitationNotFound);
+            return Result.Failure<WorkerInvitationResponse>(WorkerPortalErrors.InvitationNotFound);
         }
 
         var root = await securityRepository.GetSecurityRootAsync(cancellationToken);
@@ -53,7 +53,7 @@ internal sealed class GetWorkerInvitationQueryHandler(
             || state.IsClosed
             || !string.Equals(state.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal))
         {
-            return Result.Failure<WorkerInvitationResponseDto>(WorkerPortalErrors.InvitationNotFound);
+            return Result.Failure<WorkerInvitationResponse>(WorkerPortalErrors.InvitationNotFound);
         }
 
         var rawToken = invitationProtector.UnprotectToken(
@@ -63,10 +63,10 @@ internal sealed class GetWorkerInvitationQueryHandler(
 
         if (rawToken is null)
         {
-            return Result.Failure<WorkerInvitationResponseDto>(WorkerPortalErrors.SecurityStateUnavailable);
+            return Result.Failure<WorkerInvitationResponse>(WorkerPortalErrors.SecurityStateUnavailable);
         }
 
-        return Result.Success(new WorkerInvitationResponseDto(
+        return Result.Success(new WorkerInvitationResponse(
             task.Id,
             invitationProtector.BuildInvitationUrl(rawToken),
             state.InvitationGeneration,

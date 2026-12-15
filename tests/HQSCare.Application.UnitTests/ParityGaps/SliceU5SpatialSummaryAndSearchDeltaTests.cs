@@ -2,17 +2,20 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OrchardMap;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Application.Features.OrchardMap.Queries.SearchOrchardObjects;
 using HQSCare.Application.Features.Orchards;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
-using MapGeoJsonPolygonDto = HQSCare.Application.Features.OrchardMap.DTOs.GeoJsonPolygonDto;
+using MapGeoJsonPolygonDto = HQSCare.Application.Features.OrchardMap.Contracts.GeoJsonPolygon;
+using HQSCare.Application.Features.OrchardMap.Common;
+using HQSCare.Application.Features.OrchardMap.Validation;
 
 namespace HQSCare.Application.UnitTests.ParityGaps;
 
@@ -80,7 +83,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var orchardId = Guid.NewGuid();
         var queries = new FakeOrchardMapQueries();
         queries.OrchardsByOwnerId[ownerId] =
-            new OrchardMapHeaderDto(orchardId, "Orchard Alpha", OrchardStatus.Active, _mapBoundaryDto);
+            new OrchardMapHeaderResponse(orchardId, "Orchard Alpha", OrchardStatus.Active, _mapBoundaryDto);
 
         var handler = CreateSearchHandler(queries, ownerId);
 
@@ -237,16 +240,16 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var z1 = Guid.NewGuid();
         var z2 = Guid.NewGuid();
 
-        var summary = new OrchardSpatialSummaryDto(
+        var summary = new OrchardSpatialSummaryResponse(
             orchardId,
             "Tier 3 Orchard",
             HasBoundary: true,
             HasSpatialData: true,
-            new SpatialFilterAppliedDto(null, null, null),
-            new SpatialPhysicalMetricsDto(2, 0, 0, 0, 0, 0m, OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
-            new SpatialFilteredPlantMetricsDto(
+            new SpatialFilterAppliedResponse(null, null, null),
+            new SpatialPhysicalMetricsResponse(2, 0, 0, 0, 0, 0m, OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
+            new SpatialFilteredPlantMetricsResponse(
                 0,
-                new SpatialPlantsLifecycleBreakdownDto(
+                new SpatialPlantsLifecycleBreakdownResponse(
                     0, 0, 0, 0, 0,
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Dead),
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Removed),
@@ -254,8 +257,8 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
             [],
             [],
             [
-                new SpatialZoneBreakdownDto(z1, "Zone 1", 0, 0, 0, 0, 0, OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(z1)),
-                new SpatialZoneBreakdownDto(z2, "Zone 2", 0, 0, 0, 0, 0, OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(z2))
+                new SpatialZoneBreakdownResponse(z1, "Zone 1", 0, 0, 0, 0, 0, OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(z1)),
+                new SpatialZoneBreakdownResponse(z2, "Zone 2", 0, 0, 0, 0, 0, OrchardSpatialSummaryCalculator.BuildZoneLocateCriteria(z2))
             ],
             [],
             TotalZonesInScope: 2,
@@ -301,22 +304,22 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var pctA = OrchardSpatialSummaryCalculator.CalculatePercentage(4, 10);
         var occRate = OrchardSpatialSummaryCalculator.CalculatePercentage(10, 10);
 
-        var oracleSummary = new OrchardSpatialSummaryDto(
+        var oracleSummary = new OrchardSpatialSummaryResponse(
             orchardId,
             "Oracle Orchard",
             HasBoundary: true,
             HasSpatialData: true,
-            new SpatialFilterAppliedDto(null, varietyAId, null),
-            new SpatialPhysicalMetricsDto(1, 2, 10, 10, 0, occRate, OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
-            new SpatialFilteredPlantMetricsDto(
+            new SpatialFilterAppliedResponse(null, varietyAId, null),
+            new SpatialPhysicalMetricsResponse(1, 2, 10, 10, 0, occRate, OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
+            new SpatialFilteredPlantMetricsResponse(
                 4,
-                new SpatialPlantsLifecycleBreakdownDto(
+                new SpatialPlantsLifecycleBreakdownResponse(
                     4, 0, 0, 0, 4,
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, PlantLifecycleStatus.Dead),
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, PlantLifecycleStatus.Removed),
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, varietyAId, PlantLifecycleStatus.Ended))),
             [
-                new SpatialVarietyBreakdownDto(
+                new SpatialVarietyBreakdownResponse(
                     varietyAId,
                     "Variety A",
                     fruitTypeId,
@@ -326,7 +329,7 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
                     OrchardSpatialSummaryCalculator.BuildVarietyLocateCriteria(null, varietyAId, fruitTypeId))
             ],
             [
-                new SpatialFruitTypeBreakdownDto(
+                new SpatialFruitTypeBreakdownResponse(
                     fruitTypeId,
                     "Durian",
                     ActivePlantCount: 4,
@@ -377,16 +380,16 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var ownerId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
 
-        var lifecycleSummary = new OrchardSpatialSummaryDto(
+        var lifecycleSummary = new OrchardSpatialSummaryResponse(
             orchardId,
             "Lifecycle Orchard",
             HasBoundary: true,
             HasSpatialData: true,
-            new SpatialFilterAppliedDto(null, null, null),
-            new SpatialPhysicalMetricsDto(1, 1, 3, 1, 2, 33.33m, OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
-            new SpatialFilteredPlantMetricsDto(
+            new SpatialFilterAppliedResponse(null, null, null),
+            new SpatialPhysicalMetricsResponse(1, 1, 3, 1, 2, 33.33m, OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
+            new SpatialFilteredPlantMetricsResponse(
                 1,
-                new SpatialPlantsLifecycleBreakdownDto(
+                new SpatialPlantsLifecycleBreakdownResponse(
                     ActiveCount: 1,
                     DeadCount: 1,
                     RemovedCount: 1,
@@ -446,19 +449,19 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
 
         var ownerId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
-        var zeroOccSummary = new OrchardSpatialSummaryDto(
+        var zeroOccSummary = new OrchardSpatialSummaryResponse(
             orchardId,
             "Zero Occupied Orchard",
             HasBoundary: true,
             HasSpatialData: true,
-            new SpatialFilterAppliedDto(null, null, null),
-            new SpatialPhysicalMetricsDto(
+            new SpatialFilterAppliedResponse(null, null, null),
+            new SpatialPhysicalMetricsResponse(
                 1, 1, 5, 0, 5,
                 OrchardSpatialSummaryCalculator.CalculatePercentage(0, 5),
                 OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
-            new SpatialFilteredPlantMetricsDto(
+            new SpatialFilteredPlantMetricsResponse(
                 0,
-                new SpatialPlantsLifecycleBreakdownDto(
+                new SpatialPlantsLifecycleBreakdownResponse(
                     0, 0, 0, 0, 0,
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Dead),
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Removed),
@@ -564,16 +567,16 @@ public sealed class SliceU5SpatialSummaryAndSearchDeltaTests
         var ownerId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
 
-        var omittedRowsSummary = new OrchardSpatialSummaryDto(
+        var omittedRowsSummary = new OrchardSpatialSummaryResponse(
             orchardId,
             "Rows Omitted Orchard",
             HasBoundary: true,
             HasSpatialData: true,
-            new SpatialFilterAppliedDto(null, null, null),
-            new SpatialPhysicalMetricsDto(2, 25, 100, 50, 50, 50.00m, OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
-            new SpatialFilteredPlantMetricsDto(
+            new SpatialFilterAppliedResponse(null, null, null),
+            new SpatialPhysicalMetricsResponse(2, 25, 100, 50, 50, 50.00m, OrchardSpatialSummaryCalculator.BuildEmptyPositionsLocateCriteria(null)),
+            new SpatialFilteredPlantMetricsResponse(
                 50,
-                new SpatialPlantsLifecycleBreakdownDto(
+                new SpatialPlantsLifecycleBreakdownResponse(
                     50, 0, 0, 0, 50,
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Dead),
                     OrchardSpatialSummaryCalculator.BuildLifecyclePlantLocateCriteria(null, null, PlantLifecycleStatus.Removed),

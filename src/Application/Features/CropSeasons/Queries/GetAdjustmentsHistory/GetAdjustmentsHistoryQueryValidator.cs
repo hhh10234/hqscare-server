@@ -1,6 +1,6 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.Features.CropSeasons.Queries.GetAdjustmentsHistory;
 
@@ -14,7 +14,7 @@ internal sealed class GetAdjustmentsHistoryQueryValidator : AbstractValidator<Ge
             .WithMessage("Crop season identifier is required.");
 
         RuleFor(x => x.Limit)
-            .InclusiveBetween(1, ISeasonalCarePlanQueries.MaxHistoryLimit)
+            .InclusiveBetween(1, ICropSeasonQueries.MaxHistoryLimit)
             .WithErrorCode(AdjustCarePlanValidationCodes.LimitOutOfRange)
             .WithMessage("History page limit must be between 1 and 50.");
 
@@ -25,4 +25,3 @@ internal sealed class GetAdjustmentsHistoryQueryValidator : AbstractValidator<Ge
             .When(x => x.Cursor is not null);
     }
 }
-

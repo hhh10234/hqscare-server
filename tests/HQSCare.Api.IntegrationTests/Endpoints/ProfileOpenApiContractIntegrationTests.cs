@@ -73,8 +73,8 @@ public class ProfileOpenApiContractIntegrationTests
         using var doc = await GetOpenApiDocumentAsync();
         var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
 
-        // 1. UpdateProfileCommand schema assertions
-        Assert.That(schemas.TryGetProperty("UpdateProfileCommand", out var updateCmdSchema), Is.True);
+        // 1. UpdateProfileRequest schema assertions
+        Assert.That(schemas.TryGetProperty("UpdateProfileRequest", out var updateCmdSchema), Is.True);
         var cmdProps = updateCmdSchema.GetProperty("properties");
 
         Assert.That(cmdProps.TryGetProperty("rowVersion", out var cmdRowVersion), Is.True);
@@ -94,8 +94,8 @@ public class ProfileOpenApiContractIntegrationTests
             Assert.That(cmdRequired, Does.Not.Contain("phoneNumber"), "phoneNumber should be conditionally required by role, not schema required.");
         });
 
-        // 2. UserProfileDto schema assertions
-        Assert.That(schemas.TryGetProperty("UserProfileDto", out var profileDtoSchema), Is.True);
+        // 2. UserProfileResponse schema assertions
+        Assert.That(schemas.TryGetProperty("UserProfileResponse", out var profileDtoSchema), Is.True);
         var dtoProps = profileDtoSchema.GetProperty("properties");
 
         Assert.Multiple(() =>
@@ -144,8 +144,8 @@ public class ProfileOpenApiContractIntegrationTests
         var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
         (string SchemaName, string Route, string OperationId, string[] Fields)[] cases =
         [
-            ("RequestRecoveryEmailChangeCommand", "/api/account/recovery-email/request", "Account_RequestRecoveryEmailChange", ["email", "rowVersion"]),
-            ("ConfirmRecoveryEmailChangeCommand", "/api/account/recovery-email/confirm", "Account_ConfirmRecoveryEmailChange", ["email", "code", "rowVersion"])
+            ("RequestRecoveryEmailChangeRequest", "/api/account/recovery-email/request", "Account_RequestRecoveryEmailChange", ["email", "rowVersion"]),
+            ("ConfirmRecoveryEmailChangeRequest", "/api/account/recovery-email/confirm", "Account_ConfirmRecoveryEmailChange", ["email", "code", "rowVersion"])
         ];
         foreach (var (schemaName, route, operationId, fields) in cases)
         {
@@ -166,7 +166,7 @@ public class ProfileOpenApiContractIntegrationTests
             }
         }
 
-        var code = schemas.GetProperty("ConfirmRecoveryEmailChangeCommand").GetProperty("properties").GetProperty("code");
+        var code = schemas.GetProperty("ConfirmRecoveryEmailChangeRequest").GetProperty("properties").GetProperty("code");
         Assert.That(code.GetProperty("pattern").GetString(), Is.EqualTo("^[0-9]{6}$"));
         Assert.That(code.GetProperty("writeOnly").GetBoolean(), Is.True);
     }
@@ -178,8 +178,8 @@ public class ProfileOpenApiContractIntegrationTests
         var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
         (string SchemaName, string Route, string OperationId, string[] Fields)[] cases =
         [
-            ("RequestEmailVerificationCommand", "/api/account/email-verification/request", "Account_RequestEmailVerification", ["rowVersion"]),
-            ("ConfirmEmailVerificationCommand", "/api/account/email-verification/confirm", "Account_ConfirmEmailVerification", ["code", "rowVersion"])
+            ("RequestEmailVerificationRequest", "/api/account/email-verification/request", "Account_RequestEmailVerification", ["rowVersion"]),
+            ("ConfirmEmailVerificationRequest", "/api/account/email-verification/confirm", "Account_ConfirmEmailVerification", ["code", "rowVersion"])
         ];
         foreach (var (schemaName, route, operationId, fields) in cases)
         {
@@ -198,13 +198,13 @@ public class ProfileOpenApiContractIntegrationTests
             }
         }
 
-        var code = schemas.GetProperty("ConfirmEmailVerificationCommand").GetProperty("properties").GetProperty("code");
+        var code = schemas.GetProperty("ConfirmEmailVerificationRequest").GetProperty("properties").GetProperty("code");
         Assert.That(code.GetProperty("pattern").GetString(), Is.EqualTo("^[0-9]{6}$"));
         Assert.That(code.GetProperty("writeOnly").GetBoolean(), Is.True);
-        var profile = schemas.GetProperty("UserProfileDto");
+        var profile = schemas.GetProperty("UserProfileResponse");
         Assert.That(profile.GetProperty("properties").GetProperty("emailVerified").GetProperty("type").GetString(), Is.EqualTo("boolean"));
         Assert.That(profile.GetProperty("required").EnumerateArray().Select(p => p.GetString()), Does.Contain("emailVerified"));
-        var owner = schemas.GetProperty("OrchardOwnerDto");
+        var owner = schemas.GetProperty("OrchardOwnerResponse");
         Assert.That(owner.GetProperty("properties").GetProperty("emailVerified").GetProperty("type").GetString(), Is.EqualTo("boolean"));
     }
 
@@ -214,7 +214,7 @@ public class ProfileOpenApiContractIntegrationTests
         using var runtime = await GetOpenApiDocumentAsync();
         var artifactPath = ResolveArtifactPath();
         using var artifact = JsonDocument.Parse(await File.ReadAllTextAsync(artifactPath));
-        foreach (var schema in new[] { "UpdateProfileCommand", "UserProfileDto", "RequestRecoveryEmailChangeCommand", "ConfirmRecoveryEmailChangeCommand" })
+        foreach (var schema in new[] { "UpdateProfileRequest", "UserProfileResponse", "RequestRecoveryEmailChangeRequest", "ConfirmRecoveryEmailChangeRequest" })
         {
             Assert.That(JsonElement.DeepEquals(
                 runtime.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(schema),

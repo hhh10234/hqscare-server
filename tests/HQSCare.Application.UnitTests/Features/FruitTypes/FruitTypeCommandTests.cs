@@ -6,6 +6,7 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.FruitTypes;
 #endif
 using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitType;
+using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitTypeByName;
 using HQSCare.Application.Features.FruitTypes.Commands.UpdateFruitType;
 using HQSCare.Application.Features.FruitTypes.Commands.UpdateFruitTypeStatus;
 using HQSCare.Application.UnitTests.Common;
@@ -27,6 +28,7 @@ public class FruitTypeCommandTests
     private Guid _actor;
     private FruitType _existing = null!;
     private CreateFruitTypeCommandHandler _create = null!;
+    private CreateFruitTypeByNameCommandHandler _createByName = null!;
     private UpdateFruitTypeCommandHandler _update = null!;
     private UpdateFruitTypeStatusCommandHandler _status = null!;
 
@@ -43,6 +45,7 @@ public class FruitTypeCommandTests
         _repository.Seed(_existing, "EXISTING");
         var currentUser = new FakeCurrentUser(_actor);
         _create = new(_repository, _history, currentUser, _clock);
+        _createByName = new(_repository, _history, currentUser, _clock);
 #if NAME_KEY_DROP
         _update = new(_repository, _history, currentUser, _clock);
 #else
@@ -120,7 +123,7 @@ public class FruitTypeCommandTests
     [Test]
     public async Task CreateByName_WhenNameIsNew_GeneratesCodeAndRecordsActor()
     {
-        var result = await _create.Handle(new CreateFruitTypeByNameCommand(" Orange ", null), CancellationToken.None);
+        var result = await _createByName.Handle(new CreateFruitTypeByNameCommand(" Orange ", null), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
         var entity = _repository.Items.Single(f => f.Id == result.Value.Id);
@@ -138,7 +141,7 @@ public class FruitTypeCommandTests
     public async Task CreateByName_WhenInactiveNameIsAlreadyUsed_RejectsWithoutWriting()
     {
         Assert.That(_existing.Retire().IsSuccess, Is.True);
-        var result = await _create.Handle(new CreateFruitTypeByNameCommand(" Existing ", null), CancellationToken.None);
+        var result = await _createByName.Handle(new CreateFruitTypeByNameCommand(" Existing ", null), CancellationToken.None);
 
         Assert.That(result.IsFailure, Is.True);
         Assert.Multiple(() =>

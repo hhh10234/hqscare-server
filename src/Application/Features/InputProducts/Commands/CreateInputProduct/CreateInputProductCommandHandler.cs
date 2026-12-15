@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InputProducts.DTOs;
+using HQSCare.Application.Features.InputProducts.Common;
+using HQSCare.Application.Features.InputProducts.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -15,9 +16,9 @@ internal sealed class CreateInputProductCommandHandler(
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     TimeProvider clock)
-    : IRequestHandler<CreateInputProductCommand, Result<CreateInputProductResponseDto>>
+    : IRequestHandler<CreateInputProductCommand, Result<CreateInputProductResponse>>
 {
-    public async Task<Result<CreateInputProductResponseDto>> Handle(
+    public async Task<Result<CreateInputProductResponse>> Handle(
         CreateInputProductCommand request, CancellationToken cancellationToken)
     {
         // The entity normalizes the text (trim, blank optional value -> null), so the duplicate check compares the
@@ -39,7 +40,7 @@ internal sealed class CreateInputProductCommandHandler(
             product.ProductName, product.Manufacturer, ct: cancellationToken);
         if (match is not null)
         {
-            return Result.Failure<CreateInputProductResponseDto>(
+            return Result.Failure<CreateInputProductResponse>(
                 InputProductErrors.NameAlreadyExists(match.ProductName, match.Manufacturer));
         }
 
@@ -56,6 +57,6 @@ internal sealed class CreateInputProductCommandHandler(
             changedAt: clock.GetUtcNow());
         await repository.AddAsync(product, cancellationToken);
         await historyRepository.AddAsync(history, cancellationToken);
-        return Result.Success(new CreateInputProductResponseDto(product.Id));
+        return Result.Success(new CreateInputProductResponse(product.Id));
     }
 }

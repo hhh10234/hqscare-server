@@ -1,7 +1,8 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.Plants.Common;
+using HQSCare.Application.Features.Plants.Validation;
 
 namespace HQSCare.Application.Features.Plants.Commands.ReplacePlant;
 
@@ -56,4 +57,3 @@ public sealed class ReplacePlantCommandValidator : AbstractValidator<ReplacePlan
                 .WithMessage("Confirmed open tasks version must not exceed 64 characters.");
     }
 }
-

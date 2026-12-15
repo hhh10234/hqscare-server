@@ -4,8 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Auth.DTOs;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.Auth.Contracts;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -181,7 +182,7 @@ public class PasswordChangeGatePersistenceIntegrationTests
 
         var profileResponse = await _client.GetAsync("/api/account/me");
         Assert.That(profileResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
         Assert.That(profile, Is.Not.Null);
         Assert.That(profile!.MustChangePassword, Is.True);
         var updateResponse = await _client.PutAsJsonAsync("/api/account/me", new
@@ -222,7 +223,7 @@ public class PasswordChangeGatePersistenceIntegrationTests
 
         var getResponse = await _client.GetAsync("/api/account/me");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var profile = await getResponse.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var profile = await getResponse.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
         Assert.That(profile, Is.Not.Null);
 
         // Act: Attempt to update profile while gated
@@ -259,7 +260,7 @@ public class PasswordChangeGatePersistenceIntegrationTests
 
         // Assert: 200 OK, mustChangePassword = true
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var profile = await response.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var profile = await response.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(profile, Is.Not.Null);
@@ -380,14 +381,14 @@ public class PasswordChangeGatePersistenceIntegrationTests
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(JsonOptions);
         Assert.That(authData, Is.Not.Null);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authData!.AccessToken);
 
         var meResponse = await _client.GetAsync("/api/account/me");
         Assert.That(meResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var profile = await meResponse.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var profile = await meResponse.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(profile, Is.Not.Null);

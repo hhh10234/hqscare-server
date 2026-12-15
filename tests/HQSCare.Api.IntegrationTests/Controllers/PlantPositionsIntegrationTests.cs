@@ -6,14 +6,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
-using HQSCare.Application.Features.Orchards;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -378,7 +377,7 @@ public class PlantPositionsIntegrationTests
         observedClient.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
 
         // 2. Correct coordinates inside zone [105.71, 10.01] to [105.75, 10.05]
-        var newCoords = new PositionCoordinatesDto(105.725, 10.025);
+        var newCoords = new PositionCoordinates(105.725, 10.025);
         var patchReq = new CorrectPlantPositionCoordinatesRequest(newCoords, position.RowVersion);
 
         var patchResp = await observedClient.PatchAsJsonAsync(
@@ -427,7 +426,7 @@ public class PlantPositionsIntegrationTests
 
         var staleRowVersion = Convert.ToBase64String(new byte[] { 8, 7, 6, 5, 4, 3, 2, 1 });
         var patchReq = new CorrectPlantPositionCoordinatesRequest(
-            new PositionCoordinatesDto(105.725, 10.025), staleRowVersion);
+            new PositionCoordinates(105.725, 10.025), staleRowVersion);
 
         var patchResp = await client.PatchAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/{position.Id}",
@@ -581,7 +580,7 @@ public class PlantPositionsIntegrationTests
         var existingPos = configAppend.Positions[0];
         var patchResp = await client.PatchAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/{existingPos.Id}",
-            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinatesDto(105.725, 10.025), existingPos.RowVersion));
+            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinates(105.725, 10.025), existingPos.RowVersion));
         Assert.That(patchResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var patchResult = await patchResp.Content.ReadFromJsonAsync<PlantPositionResponse>(JsonOptions);
         Assert.That(patchResult!.HasPlant, Is.True);
@@ -766,7 +765,7 @@ public class PlantPositionsIntegrationTests
 
         var patchResp = await client.PatchAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/{existingPosId}",
-            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinatesDto(105.731, 10.031), Convert.ToBase64String(rowVersion)));
+            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinates(105.731, 10.031), Convert.ToBase64String(rowVersion)));
         Assert.That(patchResp.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         var patchCode = await ReadErrorCodeAsync(patchResp);
         Assert.That(patchCode, Is.EqualTo(PlantPositionErrors.ResourceBudgetExceeded.Code));
@@ -903,7 +902,7 @@ public class PlantPositionsIntegrationTests
         // 3. Correct position coordinates via PATCH
         var patchResp = await client.PatchAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/{pos.Id}",
-            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinatesDto(105.725, 10.025), pos.RowVersion));
+            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinates(105.725, 10.025), pos.RowVersion));
         Assert.That(patchResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // 4. Configure Append 1 using Token T1 -> 409 LayoutStale (coordinates changed)
@@ -932,13 +931,13 @@ public class PlantPositionsIntegrationTests
         // First PATCH: succeeds and increments RowVersion
         var patch1 = await client.PatchAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/{pos.Id}",
-            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinatesDto(105.725, 10.025), pos.RowVersion));
+            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinates(105.725, 10.025), pos.RowVersion));
         Assert.That(patch1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // Second concurrent PATCH using the old RowVersion -> 409 ConcurrencyConflict
         var patch2 = await client.PatchAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/{pos.Id}",
-            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinatesDto(105.728, 10.028), pos.RowVersion));
+            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinates(105.728, 10.028), pos.RowVersion));
         Assert.That(patch2.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         var errorCode = await ReadErrorCodeAsync(patch2);
         Assert.That(errorCode, Is.EqualTo(PlantPositionErrors.ConcurrencyConflict.Code));
@@ -1064,7 +1063,7 @@ public class PlantPositionsIntegrationTests
 
             var patchForeignRowResp = await patchClientA.PatchAsJsonAsync(
                 $"/api/orchards/{orchardA.Id}/zones/{zoneA.Id}/rows/{rowB.Id}/positions/{posBId}",
-                new CorrectPlantPositionCoordinatesRequest(new PositionCoordinatesDto(105.725, 10.025), posBRowVersion));
+                new CorrectPlantPositionCoordinatesRequest(new PositionCoordinates(105.725, 10.025), posBRowVersion));
 
             Assert.That(patchForeignRowResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
             var patchRowCode = await ReadErrorCodeAsync(patchForeignRowResp);
@@ -1899,7 +1898,7 @@ public class PlantPositionsIntegrationTests
 
         var patchResp = await unauthClient.PatchAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/{Guid.NewGuid()}",
-            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinatesDto(105.5, 10.5), Convert.ToBase64String(new byte[8])));
+            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinates(105.5, 10.5), Convert.ToBase64String(new byte[8])));
         Assert.That(patchResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
@@ -1923,7 +1922,7 @@ public class PlantPositionsIntegrationTests
         // PATCH with invalid RowVersion (not 8 bytes base64)
         var patchResp = await client.PatchAsJsonAsync(
             $"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{row.Id}/positions/{Guid.NewGuid()}",
-            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinatesDto(105.5, 10.5), "invalid-row-version"));
+            new CorrectPlantPositionCoordinatesRequest(new PositionCoordinates(105.5, 10.5), "invalid-row-version"));
         Assert.That(patchResp.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
@@ -1931,13 +1930,13 @@ public class PlantPositionsIntegrationTests
     public void SerializationMeasurement_AcrossAllResponsesWithG17Coordinates_MeasuresActualPayloadBytes()
     {
         // 1. GET Response: 2000 positions with G17 coordinates
-        var getPositions = new List<PlantPositionListItemDto>(2000);
-        var baseCoordinate = new PositionCoordinatesDto(105.123456789012345, 10.123456789012345);
+        var getPositions = new List<PlantPositionListItemResponse>(2000);
+        var baseCoordinate = new PositionCoordinates(105.123456789012345, 10.123456789012345);
         var dummyRowVersion = Convert.ToBase64String([1, 2, 3, 4, 5, 6, 7, 8]);
 
         for (int i = 1; i <= 2000; i++)
         {
-            getPositions.Add(new PlantPositionListItemDto(
+            getPositions.Add(new PlantPositionListItemResponse(
                 Guid.NewGuid(),
                 i,
                 baseCoordinate,
@@ -1949,10 +1948,10 @@ public class PlantPositionsIntegrationTests
         var getBytes = JsonSerializer.SerializeToUtf8Bytes(getResponse, JsonOptions);
 
         // 2. Preview Response: 2000 candidate positions with G17 coordinates and bounding box
-        var previewPositions = new List<PositionPreviewDto>(2000);
+        var previewPositions = new List<PositionPreviewResponse>(2000);
         for (int i = 1; i <= 2000; i++)
         {
-            previewPositions.Add(new PositionPreviewDto(
+            previewPositions.Add(new PositionPreviewResponse(
                 i,
                 baseCoordinate,
                 (double)i,
@@ -1960,7 +1959,7 @@ public class PlantPositionsIntegrationTests
                 Guid.NewGuid()));
         }
 
-        var bbox = new PlantPositionBoundingBoxDto(105.1, 10.1, 105.9, 10.9);
+        var bbox = new PlantPositionBoundingBoxResponse(105.1, 10.1, 105.9, 10.9);
         var previewResponse = new PlantPositionPreviewResponse(
             "Generate",
             2000,
@@ -1974,10 +1973,10 @@ public class PlantPositionsIntegrationTests
         var previewBytes = JsonSerializer.SerializeToUtf8Bytes(previewResponse, JsonOptions);
 
         // 3. Configure Response: 2000 total state positions
-        var totalStatePositions = new List<PlantPositionTotalStateDto>(2000);
+        var totalStatePositions = new List<PlantPositionTotalStateResponse>(2000);
         for (int i = 1; i <= 2000; i++)
         {
-            totalStatePositions.Add(new PlantPositionTotalStateDto(
+            totalStatePositions.Add(new PlantPositionTotalStateResponse(
                 Guid.NewGuid(),
                 i,
                 baseCoordinate,

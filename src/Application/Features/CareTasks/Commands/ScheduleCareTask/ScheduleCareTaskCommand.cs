@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Common;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -17,5 +18,5 @@ public sealed record ScheduleCareTaskCommand(
     IReadOnlyList<Guid>? SpecificPlantIds,
     string? WorkInstructions,
     string? Notes,
-    IReadOnlyList<PlannedResourceInputDto>? PlannedResources)
-    : ICommand<Result<CreateCareTaskResponseDto>>, IRoutineCareTaskScheduleInput;
+    IReadOnlyList<PlannedResourceInput>? PlannedResources)
+    : ICommand<Result<CreateCareTaskResponse>>, IRoutineCareTaskScheduleInput;

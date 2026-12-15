@@ -1,4 +1,3 @@
-using HQSCare.Application.Common.Interfaces;
 using HQSCare.Infrastructure.Persistence.Repositories;
 using HQSCare.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,11 +13,11 @@ public class CoordinationDocumentAndEmailTests
     [TestCase(" +1")]
     [TestCase("\ttext")]
     public void Csv_UntrustedFormula_IsQuotedAndNeutralized(string value) =>
-        Assert.That(InputCoordinationExportQueries.Escape(value), Does.StartWith("\"'"));
+        Assert.That(InputCoordinationQueries.Escape(value), Does.StartWith("\"'"));
 
     [Test]
     public void Csv_QuotesAndCommas_AreEscaped() =>
-        Assert.That(InputCoordinationExportQueries.Escape("a,\"b\""), Is.EqualTo("\"a,\"\"b\"\"\""));
+        Assert.That(InputCoordinationQueries.Escape("a,\"b\""), Is.EqualTo("\"a,\"\"b\"\"\""));
 
     [Test]
     public void DocumentSignature_DisguisedExecutable_IsRejected() =>

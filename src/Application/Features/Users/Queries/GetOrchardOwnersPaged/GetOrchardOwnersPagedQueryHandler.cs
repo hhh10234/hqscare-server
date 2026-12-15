@@ -1,14 +1,14 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.Users.Queries.GetOrchardOwnersPaged;
 
 internal sealed class GetOrchardOwnersPagedQueryHandler(IUserQueries userQueries)
-    : IRequestHandler<GetOrchardOwnersPagedQuery, Result<PaginatedList<OrchardOwnerDto>>>
+    : IRequestHandler<GetOrchardOwnersPagedQuery, Result<PaginatedList<OrchardOwnerResponse>>>
 {
-    public async Task<Result<PaginatedList<OrchardOwnerDto>>> Handle(
+    public async Task<Result<PaginatedList<OrchardOwnerResponse>>> Handle(
         GetOrchardOwnersPagedQuery request,
         CancellationToken cancellationToken)
     {

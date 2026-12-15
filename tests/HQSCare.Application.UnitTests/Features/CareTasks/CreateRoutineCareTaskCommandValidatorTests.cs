@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CareTasks.Commands.CreateRoutineCareTask;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
 
@@ -338,9 +338,9 @@ public class CreateRoutineCareTaskCommandValidatorTests
             Notes: null,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = Guid.Empty, PlannedQuantity = 0m },
-                new PlannedResourceInputDto { InventoryItemId = itemId, PlannedQuantity = 10m },
-                new PlannedResourceInputDto { InventoryItemId = itemId, PlannedQuantity = 5m }
+                new PlannedResourceInput { InventoryItemId = Guid.Empty, PlannedQuantity = 0m },
+                new PlannedResourceInput { InventoryItemId = itemId, PlannedQuantity = 10m },
+                new PlannedResourceInput { InventoryItemId = itemId, PlannedQuantity = 5m }
             ]);
 
         var result = _validator.TestValidate(command);
@@ -366,7 +366,7 @@ public class CreateRoutineCareTaskCommandValidatorTests
             Notes: null,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 1.12345m }
+                new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 1.12345m }
             ]);
 
         var result = _validator.TestValidate(command);
@@ -392,7 +392,7 @@ public class CreateRoutineCareTaskCommandValidatorTests
             Notes: null,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 100_000_000_000_000m }
+                new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 100_000_000_000_000m }
             ]);
 
         var result = _validator.TestValidate(command);
@@ -418,7 +418,7 @@ public class CreateRoutineCareTaskCommandValidatorTests
             Notes: null,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 99_999_999_999_999.9999m }
+                new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 99_999_999_999_999.9999m }
             ]);
 
         var result = _validator.TestValidate(command);

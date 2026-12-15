@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.CareTasks.Commands.RescheduleCareTask;
@@ -9,4 +9,4 @@ public sealed record RescheduleCareTaskCommand(
     DateOnly NewExecutionDate,
     string? Reason,
     string RowVersion
-) : ICommand<Result<RescheduleCareTaskResponseDto>>;
+) : ICommand<Result<RescheduleCareTaskResponse>>;

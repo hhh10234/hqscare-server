@@ -4,9 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.MemberOrchards.DTOs;
-using HQSCare.Application.Features.Auth.DTOs;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Contracts;
+using HQSCare.Application.Features.Auth.Contracts;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -106,7 +106,7 @@ public class CreateOrchardOwnerIntegrationTests
             .Select(o => new { o.Id, o.OrchardName, o.Address, o.ApproximateArea, o.ContactInformation, o.RowVersion })
             .ToListAsync();
         const int pageSize = 100;
-        var actual = new List<MemberOrchardDto>();
+        var actual = new List<MemberOrchardResponse>();
         var pages = (int)Math.Ceiling(expected.Count / (double)pageSize);
         for (var page = 1; page <= pages; page++)
         {
@@ -115,7 +115,7 @@ public class CreateOrchardOwnerIntegrationTests
             using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             Assert.That(payload.RootElement.GetProperty("items").EnumerateArray()
                 .All(item => !item.TryGetProperty("orchardCode", out _)), Is.True);
-            var body = payload.RootElement.Deserialize<PaginatedList<MemberOrchardDto>>(_jsonOptions);
+            var body = payload.RootElement.Deserialize<PaginatedList<MemberOrchardResponse>>(_jsonOptions);
             Assert.That(body, Is.Not.Null);
             Assert.Multiple(() =>
             {
@@ -195,7 +195,7 @@ public class CreateOrchardOwnerIntegrationTests
         using var response = await _client.PostAsJsonAsync("/api/orchard-owners",
             CreatePayload($"owner_{suffix}", $"{suffix}@example.com", UniquePhone()));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await response.Content.ReadFromJsonAsync<CreateOrchardOwnerResponseDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<CreateOrchardOwnerResponse>(_jsonOptions);
         Assert.That(dto, Is.Not.Null);
         Assert.That(dto!.OrchardId, Is.Null);
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/orchard-owners/{dto.Id}"));
@@ -214,7 +214,7 @@ public class CreateOrchardOwnerIntegrationTests
         Assert.That(history.ChangedBy, Is.EqualTo(actor.Id));
         using var login = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = dto.Username, Password = "StrongPassword123!" });
         Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var auth = await login.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var auth = await login.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(auth!.MustChangePassword, Is.True);
         using var register = await _client.PostAsJsonAsync("/api/member-orchards-register",
             new RegisterMemberOrchardCommand("New Orchard", "Address", null, null, dto.Id));

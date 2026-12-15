@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using NetTopologySuite.Geometries;
 
 namespace HQSCare.Application.Features.Orchards.Common;
@@ -8,7 +8,7 @@ public static class GeoJsonPolygonParser
     public const int SridWgs84 = 4326;
     private static readonly GeometryFactory Factory = new(new PrecisionModel(), SridWgs84);
 
-    public static bool TryParse(GeoJsonPolygonDto? dto, out Polygon polygon)
+    public static bool TryParse(GeoJsonPolygon? dto, out Polygon polygon)
     {
         if (TryParsePolygon(dto, out var poly, out _) && poly != null)
         {
@@ -20,7 +20,7 @@ public static class GeoJsonPolygonParser
         return false;
     }
 
-    public static bool TryParsePolygon(GeoJsonPolygonDto? dto, out Polygon? polygon, out string? error)
+    public static bool TryParsePolygon(GeoJsonPolygon? dto, out Polygon? polygon, out string? error)
     {
         polygon = null;
         error = null;
@@ -134,14 +134,14 @@ public static class GeoJsonPolygonParser
         }
     }
 
-    public static GeoJsonPolygonDto? ToGeoJson(Polygon? polygon) => FromPolygon(polygon);
+    public static GeoJsonPolygon? ToGeoJson(Polygon? polygon) => FromPolygon(polygon);
 
-    public static bool IsValidGeoJson(GeoJsonPolygonDto? dto)
+    public static bool IsValidGeoJson(GeoJsonPolygon? dto)
     {
         return TryParsePolygon(dto, out var polygon, out _) && polygon != null && polygon.IsValid && !polygon.IsEmpty;
     }
 
-    public static GeoJsonPolygonDto? FromPolygon(Polygon? polygon)
+    public static GeoJsonPolygon? FromPolygon(Polygon? polygon)
     {
         if (polygon == null || polygon.IsEmpty)
         {
@@ -158,7 +158,7 @@ public static class GeoJsonPolygonParser
             coordinates[i + 1] = ToCoordinatesArray(polygon.GetInteriorRingN(i).Coordinates);
         }
 
-        return new GeoJsonPolygonDto
+        return new GeoJsonPolygon
         {
             Type = "Polygon",
             Coordinates = coordinates

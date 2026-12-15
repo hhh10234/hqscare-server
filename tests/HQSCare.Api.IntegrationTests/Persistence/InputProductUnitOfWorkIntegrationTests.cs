@@ -100,6 +100,39 @@ public class InputProductUnitOfWorkIntegrationTests
     }
 
     [Test]
+    public async Task SaveChanges_WhenPrimaryKeyConflicts_UsesGenericUniqueErrorAndCanSaveAgain()
+    {
+        var originalName = Unique("Original product");
+        var productId = await SeedProductAsync(originalName, null);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var duplicate = InputProduct.Create(Unique("Duplicate key"), "Pesticide", "Bottle 1 L", null, null, null);
+        var entry = db.Entry(duplicate);
+        entry.Property(product => product.Id).CurrentValue = productId;
+        db.InputProducts.Add(duplicate);
+
+        var failedSave = await unitOfWork.SaveChangesAsync(CancellationToken.None);
+        Assert.That(failedSave.Error, Is.EqualTo(CommonErrors.UniqueConstraintViolation));
+
+        entry.State = EntityState.Detached;
+        var nextProduct = InputProduct.Create(Unique("Next save"), "Pesticide", "Bottle 1 L", null, null, null);
+        db.InputProducts.Add(nextProduct);
+        var nextSave = await unitOfWork.SaveChangesAsync(CancellationToken.None);
+
+        using var readScope = _factory.Services.CreateScope();
+        var read = readScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var original = await read.InputProducts.AsNoTracking().SingleAsync(product => product.Id == productId);
+        var nextExists = await read.InputProducts.AsNoTracking().AnyAsync(product => product.Id == nextProduct.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(nextSave.IsSuccess, Is.True);
+            Assert.That(original.ProductName, Is.EqualTo(originalName));
+            Assert.That(nextExists, Is.True);
+        });
+    }
+
+    [Test]
     public async Task SaveChanges_WhenInsertReferencesMissingProduct_StillThrows()
     {
         using var scope = _factory.Services.CreateScope();

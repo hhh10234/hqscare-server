@@ -1,32 +1,31 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
-using HQSCare.Domain.Repositories;
 using MediatR;
 
 namespace HQSCare.Application.Features.Findings.Queries.GetFindingById;
 
 internal sealed class GetFindingByIdQueryHandler(
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IFindingQueries findingQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetFindingByIdQuery, Result<FindingDetailDto>>
+    : IRequestHandler<GetFindingByIdQuery, Result<FindingDetailResponse>>
 {
-    public async Task<Result<FindingDetailDto>> Handle(
+    public async Task<Result<FindingDetailResponse>> Handle(
         GetFindingByIdQuery request,
         CancellationToken cancellationToken)
     {
-        var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, cancellationToken))
         {
-            return Result.Failure<FindingDetailDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<FindingDetailResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
-        var detail = await findingQueries.GetByIdAsync(orchard.Id, request.FindingId, cancellationToken);
+        var detail = await findingQueries.GetByIdAsync(request.OrchardId, request.FindingId, cancellationToken);
         if (detail is null)
         {
-            return Result.Failure<FindingDetailDto>(FindingErrors.NotFound(request.FindingId));
+            return Result.Failure<FindingDetailResponse>(FindingErrors.NotFound(request.FindingId));
         }
 
         return Result.Success(detail);

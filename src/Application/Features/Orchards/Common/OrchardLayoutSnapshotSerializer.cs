@@ -1,15 +1,15 @@
 using System.IO.Compression;
 using System.Text.Json;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 
 namespace HQSCare.Application.Features.Orchards.Common;
 
 public sealed record OrchardLayoutSnapshotPayload(
-    GeoJsonPolygonDto? Boundary,
+    GeoJsonPolygon? Boundary,
     double? BoundaryAreaSquareMeters,
-    IReadOnlyList<VersionedZoneDetailDto> Zones);
+    IReadOnlyList<VersionedZoneDetailResponse> Zones);
 
 public static class OrchardLayoutSnapshotSerializer
 {

@@ -1,5 +1,5 @@
 using HQSCare.Application.Features.Plants;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -114,21 +114,21 @@ public sealed class FakePlantRepository : IPlantRepository
 
 public sealed class FakePlantQueries : IPlantQueries
 {
-    public Dictionary<Guid, List<PlantOpenTaskDto>> OpenTasksByPlantId { get; } = [];
+    public Dictionary<Guid, List<PlantOpenTaskResponse>> OpenTasksByPlantId { get; } = [];
     public Dictionary<Guid, MasterDataStatus> VarietyStatuses { get; } = [];
-    public Dictionary<(Guid OwnerId, Guid PlantId), PlantDetailDto> Details { get; } = [];
-    public Dictionary<(Guid OwnerId, Guid PositionId), PlantPositionHistoryDto> PositionHistories { get; } = [];
+    public Dictionary<(Guid OwnerId, Guid PlantId), PlantDetailResponse> Details { get; } = [];
+    public Dictionary<(Guid OwnerId, Guid PositionId), PlantPositionHistoryResponse> PositionHistories { get; } = [];
 
     public int CallCount { get; private set; }
 
-    public Task<PlantOpenTasksSnapshotDto> GetOpenTasksSnapshotAsync(Guid plantId, CancellationToken ct = default)
+    public Task<PlantOpenTasksSnapshotResponse> GetOpenTasksSnapshotAsync(Guid plantId, CancellationToken ct = default)
     {
         CallCount++;
-        List<PlantOpenTaskDto> tasks = OpenTasksByPlantId.TryGetValue(plantId, out var list) ? list : [];
+        List<PlantOpenTaskResponse> tasks = OpenTasksByPlantId.TryGetValue(plantId, out var list) ? list : [];
         var version = tasks.Count == 0
             ? null
             : Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(string.Join(",", tasks.Select(t => t.Id).Order()))));
-        return Task.FromResult(new PlantOpenTasksSnapshotDto(tasks.Count, version, tasks.Take(100).ToList()));
+        return Task.FromResult(new PlantOpenTasksSnapshotResponse(tasks.Count, version, tasks.Take(100).ToList()));
     }
 
     public Task<MasterDataStatus?> GetVarietyStatusAsync(Guid varietyId, CancellationToken ct = default)
@@ -137,12 +137,12 @@ public sealed class FakePlantQueries : IPlantQueries
         return Task.FromResult(status);
     }
 
-    public Task<PlantDetailDto?> GetDetailAsync(Guid ownerId, Guid plantId, CancellationToken ct = default)
+    public Task<PlantDetailResponse?> GetDetailAsync(Guid ownerId, Guid plantId, CancellationToken ct = default)
     {
         return Task.FromResult(Details.GetValueOrDefault((ownerId, plantId)));
     }
 
-    public Task<PlantPositionHistoryDto?> GetPositionHistoryAsync(Guid ownerId, Guid positionId, CancellationToken ct = default)
+    public Task<PlantPositionHistoryResponse?> GetPositionHistoryAsync(Guid ownerId, Guid positionId, CancellationToken ct = default)
     {
         return Task.FromResult(PositionHistories.GetValueOrDefault((ownerId, positionId)));
     }
@@ -150,9 +150,9 @@ public sealed class FakePlantQueries : IPlantQueries
     public long? CandidatePositionCountResponse { get; set; }
     public long? TotalPositionCountResponse { get; set; }
     public int TotalPositionsCount { get; set; }
-    public List<RowCandidatePositionsProjectionDto> RowCandidatePositions { get; } = [];
-    public List<PlantPositionSummaryDto> PositionsInOrchard { get; } = [];
-    public List<PositionPlantClassificationDto> PositionClassifications { get; } = [];
+    public List<RowCandidatePositionsProjectionResponse> RowCandidatePositions { get; } = [];
+    public List<PlantPositionSummaryResponse> PositionsInOrchard { get; } = [];
+    public List<PositionPlantClassificationResponse> PositionClassifications { get; } = [];
 
     public Task<long> GetCandidatePositionCountByRowIdAsync(Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default)
     {
@@ -164,26 +164,26 @@ public sealed class FakePlantQueries : IPlantQueries
         return Task.FromResult(TotalPositionCountResponse ?? (long)TotalPositionsCount);
     }
 
-    public Task<IReadOnlyList<RowCandidatePositionsProjectionDto>> GetRowCandidatePositionsProjectionAsync(
+    public Task<IReadOnlyList<RowCandidatePositionsProjectionResponse>> GetRowCandidatePositionsProjectionAsync(
         Guid orchardId, Guid zoneId, Guid rowId, int limit = 501, CancellationToken ct = default)
     {
-        IReadOnlyList<RowCandidatePositionsProjectionDto> result = RowCandidatePositions.Take(limit).ToList();
+        IReadOnlyList<RowCandidatePositionsProjectionResponse> result = RowCandidatePositions.Take(limit).ToList();
         return Task.FromResult(result);
     }
 
-    public Task<IReadOnlyList<PlantPositionSummaryDto>> GetPositionsInOrchardAsync(
+    public Task<IReadOnlyList<PlantPositionSummaryResponse>> GetPositionsInOrchardAsync(
         Guid orchardId, IReadOnlyList<Guid> positionIds, CancellationToken ct = default)
     {
-        IReadOnlyList<PlantPositionSummaryDto> result = PositionsInOrchard
+        IReadOnlyList<PlantPositionSummaryResponse> result = PositionsInOrchard
             .Where(p => positionIds.Contains(p.Id))
             .ToList();
         return Task.FromResult(result);
     }
 
-    public Task<IReadOnlyList<PositionPlantClassificationDto>> GetPositionClassificationAsync(
+    public Task<IReadOnlyList<PositionPlantClassificationResponse>> GetPositionClassificationAsync(
         Guid orchardId, IReadOnlyList<Guid> positionIds, CancellationToken ct = default)
     {
-        IReadOnlyList<PositionPlantClassificationDto> result = PositionClassifications
+        IReadOnlyList<PositionPlantClassificationResponse> result = PositionClassifications
             .Where(p => positionIds.Contains(p.PositionId))
             .ToList();
         return Task.FromResult(result);

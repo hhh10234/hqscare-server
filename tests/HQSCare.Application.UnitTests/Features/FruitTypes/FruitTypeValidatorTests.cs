@@ -7,6 +7,7 @@ using HQSCare.Application.Features.FruitTypes.Queries.GetFruitTypeById;
 using HQSCare.Application.Features.FruitTypes.Queries.GetFruitTypesPaged;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.FruitTypes.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.FruitTypes;
 

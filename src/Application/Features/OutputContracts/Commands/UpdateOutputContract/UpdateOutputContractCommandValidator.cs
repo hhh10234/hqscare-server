@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.OutputContracts.Validation;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.UpdateOutputContract;
 
@@ -25,19 +26,10 @@ public sealed class UpdateOutputContractCommandValidator : AbstractValidator<Upd
         RuleForEach(x => x.Items).ChildRules(item =>
         {
             item.RuleFor(x => x.Id).Must(id => id is null || id != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.FruitTypeId).Must(id => id.HasValue && id.Value != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
-            item.RuleFor(x => x.UnitId).Must(id => id.HasValue && id.Value != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
-            item.RuleFor(x => x.VarietyId).Must(id => id is null || id != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.QualityCriteria).NotEmpty().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
-            item.RuleFor(x => x.QualityCriteria).MaximumLength(1000).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.Grade).MaximumLength(100).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.RequiredQuantity).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
-            item.RuleFor(x => x.RequiredQuantity).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
-                .WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.AgreedUnitPrice).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
-            item.RuleFor(x => x.AgreedUnitPrice).Must(p => p is null || p >= 0 && p <= 9_999_999_999_999_999.99m && decimal.Round(p.Value, 2) == p)
-                .WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.DeliveryDeadline).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
+            OutputContractItemRules.Register(item,
+                x => x.FruitTypeId, x => x.UnitId, x => x.VarietyId,
+                x => x.QualityCriteria, x => x.Grade, x => x.RequiredQuantity,
+                x => x.AgreedUnitPrice, x => x.DeliveryDeadline);
             // Existing items may keep a past deadline; a changed one is checked by the handler.
             item.RuleFor(x => x.DeliveryDeadline).Must(d => d is null || d >= clock.GetVietnamToday())
                 .When(x => x.Id is null)

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.WorkerPortal.Common;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -20,15 +22,15 @@ internal sealed class CreateRejoinRequestCommandHandler(
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
     IWorkerPortalRateLimiter? rateLimiter = null)
-    : IRequestHandler<CreateRejoinRequestCommand, Result<WorkerRecoveryReceiptDto>>
+    : IRequestHandler<CreateRejoinRequestCommand, Result<WorkerRecoveryReceiptResponse>>
 {
-    public async Task<Result<WorkerRecoveryReceiptDto>> Handle(
+    public async Task<Result<WorkerRecoveryReceiptResponse>> Handle(
         CreateRejoinRequestCommand request,
         CancellationToken cancellationToken)
     {
         if (currentUser.ActorContext is not WorkerJoinActorContext joinActor)
         {
-            return Result.Failure<WorkerRecoveryReceiptDto>(WorkerPortalErrors.CredentialRejected);
+            return Result.Failure<WorkerRecoveryReceiptResponse>(WorkerPortalErrors.CredentialRejected);
         }
 
         var utcNow = timeProvider.GetUtcNow();
@@ -37,14 +39,14 @@ internal sealed class CreateRejoinRequestCommandHandler(
         var preState = await securityRepository.GetTaskSecurityStateAsync(joinActor.TaskId, cancellationToken);
         var preTask = await careTaskRepository.GetByIdAsync(joinActor.TaskId, cancellationToken);
 
-        if (!IsBootstrapCredentialValid(preSession, preTask, preState, preRoot, joinActor, utcNow))
+        if (!WorkerInvitationCredentialPolicy.IsBootstrapCredentialValid(preSession, preTask, preState, preRoot, joinActor, utcNow))
         {
-            return Result.Failure<WorkerRecoveryReceiptDto>(WorkerPortalErrors.CredentialRejected);
+            return Result.Failure<WorkerRecoveryReceiptResponse>(WorkerPortalErrors.CredentialRejected);
         }
 
         if (request.TaskId != joinActor.TaskId)
         {
-            return Result.Failure<WorkerRecoveryReceiptDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<WorkerRecoveryReceiptResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         if (rateLimiter is not null)
@@ -56,7 +58,7 @@ internal sealed class CreateRejoinRequestCommandHandler(
                 cancellationToken);
             if (rl.IsFailure)
             {
-                return Result.Failure<WorkerRecoveryReceiptDto>(rl.Error);
+                return Result.Failure<WorkerRecoveryReceiptResponse>(rl.Error);
             }
         }
 
@@ -73,9 +75,9 @@ internal sealed class CreateRejoinRequestCommandHandler(
                 var state = await securityRepository.GetTaskSecurityStateAsync(joinActor.TaskId, ct);
                 var task = await careTaskRepository.GetByIdAsync(joinActor.TaskId, ct);
 
-                if (!IsBootstrapCredentialValid(bootstrapSession, task, state, root, joinActor, now))
+                if (!WorkerInvitationCredentialPolicy.IsBootstrapCredentialValid(bootstrapSession, task, state, root, joinActor, now))
                 {
-                    return Result.Failure<WorkerRecoveryReceiptDto>(WorkerPortalErrors.CredentialRejected);
+                    return Result.Failure<WorkerRecoveryReceiptResponse>(WorkerPortalErrors.CredentialRejected);
                 }
 
                 if (bootstrapSession!.AttemptMode is not null)
@@ -84,7 +86,7 @@ internal sealed class CreateRejoinRequestCommandHandler(
                         || !string.Equals(bootstrapSession.CanonicalName, trimmedName, StringComparison.Ordinal)
                         || !string.Equals(bootstrapSession.CanonicalPhoneNumber, trimmedPhone, StringComparison.Ordinal))
                     {
-                        return Result.Failure<WorkerRecoveryReceiptDto>(WorkerPortalErrors.JoinIntentMismatch);
+                        return Result.Failure<WorkerRecoveryReceiptResponse>(WorkerPortalErrors.JoinIntentMismatch);
                     }
 
                     if (bootstrapSession.OutcomeKind == WorkerOutcomeKind.RecoveryPending
@@ -98,7 +100,7 @@ internal sealed class CreateRejoinRequestCommandHandler(
                             || existingReq.State is WorkerRejoinRequestState.Invalidated or WorkerRejoinRequestState.Expired
                             || now >= existingReq.ExpiresAt)
                         {
-                            return Result.Failure<WorkerRecoveryReceiptDto>(WorkerPortalErrors.CredentialRejected);
+                            return Result.Failure<WorkerRecoveryReceiptResponse>(WorkerPortalErrors.CredentialRejected);
                         }
 
                         var recSessionId = existingReq.RecoverySessionId ?? existingReq.Id;
@@ -113,7 +115,7 @@ internal sealed class CreateRejoinRequestCommandHandler(
                             existingReq.CreatedAt,
                             existingReq.ExpiresAt);
 
-                        return Result.Success(new WorkerRecoveryReceiptDto(
+                        return Result.Success(new WorkerRecoveryReceiptResponse(
                             existingReq.Id,
                             existingReq.State.ToString(),
                             materialized.AccessToken,
@@ -145,7 +147,7 @@ internal sealed class CreateRejoinRequestCommandHandler(
                         ct);
                     if (activePublicCount >= 2)
                     {
-                        return Result.Failure<WorkerRecoveryReceiptDto>(new WorkerPortalRateLimitRejectedError(60));
+                        return Result.Failure<WorkerRecoveryReceiptResponse>(new WorkerPortalRateLimitRejectedError(60));
                     }
 
                     seatClass = WorkerSeatClass.Public;
@@ -212,7 +214,7 @@ internal sealed class CreateRejoinRequestCommandHandler(
 
                 await changeHistoryRepository.AddAsync(audit, ct);
 
-                return Result.Success(new WorkerRecoveryReceiptDto(
+                return Result.Success(new WorkerRecoveryReceiptResponse(
                     rejoinRequestId,
                     nameof(WorkerRejoinRequestState.Pending),
                     issuedRecovery.AccessToken,
@@ -221,38 +223,5 @@ internal sealed class CreateRejoinRequestCommandHandler(
                     $"/api/worker-portal/tasks/{task.Id}/rejoin-requests/{rejoinRequestId}"));
             },
             cancellationToken);
-    }
-
-    private static bool IsBootstrapCredentialValid(
-        WorkerPortalSession? session,
-        CareTask? task,
-        WorkerTaskSecurityState? state,
-        WorkerSecurityRoot root,
-        WorkerJoinActorContext actor,
-        DateTimeOffset now)
-    {
-        if (session is null
-            || session.Purpose != WorkerPortalPurpose.WorkerJoin
-            || session.CareTaskId != actor.TaskId
-            || session.InvitationGeneration != actor.Generation
-            || !string.Equals(session.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        if (session.State is WorkerSessionState.Revoked or WorkerSessionState.Invalidated or WorkerSessionState.Expired
-            || (session.State == WorkerSessionState.Active && now >= session.ExpiresAt))
-        {
-            return false;
-        }
-
-        return task is not null
-            && task.IsInvitationActive
-            && task.ExecutionMethod == CareTaskExecutionMethod.Worker
-            && task.Status is CareTaskStatus.Scheduled or CareTaskStatus.InProgress
-            && state is not null
-            && !state.IsClosed
-            && state.InvitationGeneration == actor.Generation
-            && string.Equals(state.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal);
     }
 }

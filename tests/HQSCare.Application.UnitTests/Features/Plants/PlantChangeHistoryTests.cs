@@ -1,8 +1,8 @@
 using System.Text.Json;
-using HQSCare.Application.Features.Plants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.UnitTests.Features.Plants;
 

@@ -1,8 +1,8 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.CreateVarietyLifecycle;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using NUnit.Framework;
+using HQSCare.Application.Features.VarietyLifecycles.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.VarietyLifecycles;
 

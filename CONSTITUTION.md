@@ -25,6 +25,7 @@
 ## ĐIỀU 2 — DỮ LIỆU
 
 - Business entity dùng soft delete (`DeletedAt`). Hard delete chỉ cho log và dữ liệu tạm.
+- **Ngoại lệ reset môi trường local:** Được xóa toàn bộ database SQL Server cục bộ và dựng lại từ các migration đã có để chuẩn bị test/demo khi chủ môi trường xác nhận database chỉ chứa dữ liệu thử hoặc giả lập và yêu cầu reset. Trước khi xóa, người thực hiện phải đối chiếu đúng máy chủ, instance và tên database với kết nối thực tế của ứng dụng, ghi nhận phạm vi mất dữ liệu và lựa chọn sao lưu hoặc không sao lưu của chủ môi trường. Ghi lại đích, thời điểm, người thực hiện và kết quả ở ngoài database bị xóa; không ghi secret. Không áp dụng cho staging, production, bản sao chứa dữ liệu thật hoặc database dùng chung chưa được các bên sử dụng đồng ý. Ngoại lệ chỉ dành cho việc dựng lại môi trường, không cho phép thêm chức năng hard delete vào ứng dụng, sửa migration đã commit hay xóa dữ liệu của dịch vụ khác.
 - Mọi thao tác CREATE/UPDATE/DELETE ghi audit: ai, làm gì, lúc nào, từ IP nào.
 - Migration đã commit là bất biến. Sai thì tạo migration mới.
 

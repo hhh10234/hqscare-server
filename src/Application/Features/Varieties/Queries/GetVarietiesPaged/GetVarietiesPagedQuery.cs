@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -11,4 +11,4 @@ public sealed record GetVarietiesPagedQuery(
     int PageSize = 20,
     string? SearchTerm = null,
     MasterDataStatus? Status = null,
-    Guid? FruitTypeId = null) : IQuery<Result<PaginatedList<VarietyDto>>>;
+    Guid? FruitTypeId = null) : IQuery<Result<PaginatedList<VarietyResponse>>>, IPaginatedQuery;

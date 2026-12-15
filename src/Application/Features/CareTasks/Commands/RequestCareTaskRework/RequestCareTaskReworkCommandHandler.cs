@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -20,15 +20,15 @@ internal sealed class RequestCareTaskReworkCommandHandler(
     IClientIpProvider clientIpProvider,
     IWorkerSecurityRepository? workerSecurityRepository = null,
     IWorkerPortalCoordinator? workerPortalCoordinator = null)
-    : IRequestHandler<RequestCareTaskReworkCommand, Result<CareTaskActionResponseDto>>
+    : IRequestHandler<RequestCareTaskReworkCommand, Result<CareTaskActionResponse>>
 {
-    public async Task<Result<CareTaskActionResponseDto>> Handle(
+    public async Task<Result<CareTaskActionResponse>> Handle(
         RequestCareTaskReworkCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskActionResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (workerSecurityRepository is not null
@@ -44,7 +44,7 @@ internal sealed class RequestCareTaskReworkCommandHandler(
         return await ExecuteReworkAsync(request, originalRowVersion, cancellationToken);
     }
 
-    private async Task<Result<CareTaskActionResponseDto>> ExecuteReworkAsync(
+    private async Task<Result<CareTaskActionResponse>> ExecuteReworkAsync(
         RequestCareTaskReworkCommand request,
         byte[] originalRowVersion,
         CancellationToken cancellationToken)
@@ -52,27 +52,27 @@ internal sealed class RequestCareTaskReworkCommandHandler(
         var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
         if (orchard is null || !orchard.OwnerId.HasValue || orchard.OwnerId.Value != currentUser.Id)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchardOwnerId = orchard.OwnerId.Value;
 
         if (!task.RowVersion.SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskActionResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         var now = timeProvider.GetUtcNow();
         var reworkResult = task.RequestRework(currentUser.Id, orchardOwnerId, request.ReworkReason, now);
         if (reworkResult.IsFailure)
         {
-            return Result.Failure<CareTaskActionResponseDto>(reworkResult.Error);
+            return Result.Failure<CareTaskActionResponse>(reworkResult.Error);
         }
 
         var history = ChangeHistory.Create(
@@ -109,7 +109,7 @@ internal sealed class RequestCareTaskReworkCommandHandler(
             }
         }
 
-        return Result.Success(new CareTaskActionResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
+        return Result.Success(new CareTaskActionResponse(() => RowVersionHelper.ToBase64(task.RowVersion))
         {
             Id = task.Id,
             Status = task.Status.ToString(),

@@ -8,9 +8,8 @@ using FluentValidation.TestHelper;
 #if NAME_KEY_DROP
 using HQSCare.Application.Common.Interfaces;
 #endif
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Commands.CreateZone;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 #if NAME_KEY_DROP
@@ -22,6 +21,7 @@ using HQSCare.Domain.Repositories;
 #endif
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -30,7 +30,7 @@ public class CreateZoneTests
 {
     private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
 
-    private static GeoJsonPolygonDto CreateValidZoneDto() =>
+    private static GeoJsonPolygon CreateValidZoneDto() =>
         new(
             "Polygon",
             [
@@ -96,7 +96,7 @@ public class CreateZoneTests
     public void Validator_WhenSelfIntersectingPolygon_ShouldFailWithZonePolygonInvalid()
     {
         var validator = new CreateZoneCommandValidator();
-        var selfIntersecting = new GeoJsonPolygonDto(
+        var selfIntersecting = new GeoJsonPolygon(
             "Polygon",
             [
                 [
@@ -120,7 +120,7 @@ public class CreateZoneTests
     public void Validator_WhenTypeNotExactPolygon_ShouldFailWithZonePolygonInvalid(string type)
     {
         var validator = new CreateZoneCommandValidator();
-        var invalidType = new GeoJsonPolygonDto(
+        var invalidType = new GeoJsonPolygon(
             type,
             [
                 [
@@ -143,7 +143,7 @@ public class CreateZoneTests
     public void Validator_WhenZonePolygonInvalid_ShouldFailWithZonePolygonInvalid()
     {
         var validator = new CreateZoneCommandValidator();
-        var invalidPolygon = new GeoJsonPolygonDto("NotPolygon", []);
+        var invalidPolygon = new GeoJsonPolygon("NotPolygon", []);
         var command = new CreateZoneCommand(Guid.NewGuid(), "Khu A", invalidPolygon);
 
         var result = validator.TestValidate(command);

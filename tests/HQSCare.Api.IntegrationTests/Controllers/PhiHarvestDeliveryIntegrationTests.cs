@@ -42,6 +42,477 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         await _factory.DisposeAsync();
     }
 
+    private const string InspectionCorrectionReason = "Corrected the quality control recount";
+
+    [TestCase(0, "Compliant", null)]
+    [TestCase(0, "Violation", "DeliveryLot.PhiViolation")]
+    [TestCase(0, "InsufficientEvidence", "DeliveryLot.PhiEvidenceInsufficient")]
+    [TestCase(4, "Compliant", null)]
+    [TestCase(4, "Violation", "DeliveryLot.PhiViolation")]
+    [TestCase(4, "InsufficientEvidence", "DeliveryLot.PhiEvidenceInsufficient")]
+    public async Task PhiCorrection_IncreasingAcceptedQuantityHonorsTheDecisionAtHarvest(
+        int initiallyAccepted, string decision, string? errorCode)
+    {
+        var (owner, ownerId) = await LoginAsync(Roles.OrchardOwner);
+        var (representative, inspectorId) = await LoginAsync(Roles.CooperativeRepresentative);
+        var fixture = await SeedAsync(ownerId);
+        var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-5);
+        await SeedHistoryAsync(fixture, ownerId, inspectorId, harvestDate, [(harvestDate.AddDays(-7), 7)]);
+        var harvest = await RecordAsync(owner, fixture.Harvest, harvestDate);
+        var delivery = await SeedLegacyDeliveryAsync(fixture, harvest.Id);
+        using (var original = await ReadAsync(representative, DeliveryUrl(delivery.Id)))
+        {
+            AssertAssessment(original.RootElement, "Compliant", harvestDate, harvestDate);
+        }
+
+        if (initiallyAccepted > 0)
+        {
+            delivery = await RecordInspectionAsync(representative, delivery, initiallyAccepted);
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var season = await db.CropSeasons.SingleAsync(s => s.Id == fixture.Harvest.SeasonId);
+            if (decision == "Violation")
+            {
+                await PhiHarvestTestData.SeedApplicationAsync(db, season, ownerId, inspectorId, harvestDate.AddDays(-2), 7);
+            }
+            else if (decision == "InsufficientEvidence")
+            {
+                await PhiHarvestTestData.SeedApplicationAsync(db, season, ownerId, inspectorId, harvestDate.AddDays(-2), null);
+            }
+        }
+
+        if (initiallyAccepted == 0)
+        {
+            if (errorCode is not null)
+            {
+                using var initialPositive = await InspectAsync(representative, delivery, 1m, 9m);
+                await AssertProblemAsync(initialPositive, HttpStatusCode.Conflict, errorCode);
+                await AssertUnchangedAsync(delivery);
+            }
+
+            delivery = await RecordInspectionAsync(representative, delivery, 0m);
+        }
+
+        using var detail = await ReadAsync(representative, DeliveryUrl(delivery.Id));
+        var safeDate = decision switch
+        {
+            "Violation" => harvestDate.AddDays(5),
+            "Compliant" => harvestDate,
+            _ => (DateOnly?)null
+        };
+        AssertAssessment(detail.RootElement, decision, harvestDate, safeDate);
+        var before = await ReadInspectionStateAsync(fixture, delivery.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(before.Lot.AcceptedQuantity, Is.EqualTo(initiallyAccepted));
+            Assert.That(before.Lot.Token, Is.EqualTo(delivery.Token));
+            Assert.That(before.Lot.InspectedBy, Is.EqualTo(inspectorId));
+        });
+        using var response = await CorrectInspectionAsync(representative, delivery, 6m, 4m);
+        var after = await ReadInspectionStateAsync(fixture, delivery.Id);
+        await TestContext.Out.WriteLineAsync(
+            $"HTTP correction={(int)response.StatusCode}, PHI GET={decision}, linked harvest={harvestDate:yyyy-MM-dd}; " +
+            $"SQL accepted={before.Lot.AcceptedQuantity}->{after.Lot.AcceptedQuantity}, " +
+            $"total accepted={before.TotalAccepted}->{after.TotalAccepted}, token changed={before.Lot.Token != after.Lot.Token}, " +
+            $"change histories={before.HistoryCount}->{after.HistoryCount}, notifications={before.NotificationCount}->{after.NotificationCount}.");
+
+        if (errorCode is null)
+        {
+            await AssertCorrectionCommittedAsync(response, representative, fixture, delivery, before, after, 6m, 4m, inspectorId, ownerId);
+        }
+        else
+        {
+            await AssertProblemAsync(response, HttpStatusCode.Conflict, errorCode);
+            Assert.That(after, Is.EqualTo(before));
+        }
+    }
+
+    [Test]
+    public async Task PhiCorrection_HeldLegacyAcceptanceCanBeReducedOrEditedWithoutIncreasing()
+    {
+        var (owner, ownerId) = await LoginAsync(Roles.OrchardOwner);
+        var (representative, inspectorId) = await LoginAsync(Roles.CooperativeRepresentative);
+        var fixture = await SeedAsync(ownerId);
+        var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-5);
+        await SeedHistoryAsync(fixture, ownerId, inspectorId, harvestDate, [(harvestDate.AddDays(-7), 7)]);
+        var harvest = await RecordAsync(owner, fixture.Harvest, harvestDate);
+        var delivery = await SeedLegacyDeliveryAsync(fixture, harvest.Id);
+        delivery = await RecordInspectionAsync(representative, delivery, 4m);
+        await SeedHistoryAsync(fixture, ownerId, inspectorId, harvestDate, [(harvestDate.AddDays(-2), 7)]);
+        using var held = await ReadAsync(representative, DeliveryUrl(delivery.Id));
+        AssertAssessment(held.RootElement, "Violation", harvestDate, harvestDate.AddDays(5));
+
+        foreach (var accepted in new[] { 4m, 2m, 0m })
+        {
+            var before = await ReadInspectionStateAsync(fixture, delivery.Id);
+            using var result = await CorrectInspectionAsync(representative, delivery, accepted, 10m - accepted,
+                qualityResult: $"Recount accepted {accepted.ToString(CultureInfo.InvariantCulture)}", grade: "Grade B");
+            var after = await ReadInspectionStateAsync(fixture, delivery.Id);
+            await AssertCorrectionCommittedAsync(result, representative, fixture, delivery, before, after, accepted, 10m - accepted, inspectorId, ownerId);
+            delivery = delivery with { Token = after.Lot.Token };
+        }
+
+        var latest = await ReadInspectionStateAsync(fixture, delivery.Id);
+        using var noOp = await CorrectInspectionAsync(representative, delivery, 0m, 10m,
+            qualityResult: " Recount accepted 0 ", grade: " Grade B ");
+        await AssertProblemAsync(noOp, HttpStatusCode.BadRequest, "DeliveryLot.NoChanges");
+        Assert.That(await ReadInspectionStateAsync(fixture, delivery.Id), Is.EqualTo(latest));
+    }
+
+    [Test]
+    public async Task PhiCorrection_ValidatesAuthorizationContractTokenStateAndPayloadBeforePhi()
+    {
+        var (owner, ownerId) = await LoginAsync(Roles.OrchardOwner);
+        var (representative, _) = await LoginAsync(Roles.CooperativeRepresentative);
+        var fixture = await SeedAsync(ownerId);
+        var delivery = await SeedLegacyDeliveryAsync(fixture, null);
+        using var held = await ReadAsync(representative, DeliveryUrl(delivery.Id));
+        AssertAssessment(held.RootElement, "InsufficientEvidence", null, null);
+        var delivered = await ReadInspectionStateAsync(fixture, delivery.Id);
+
+        using var anonymous = _factory.CreateClient();
+        using var unauthorized = await CorrectInspectionAsync(anonymous, delivery, 6m, 4m);
+        Assert.That(unauthorized.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        using var forbidden = await CorrectInspectionAsync(owner, delivery, 6m, 4m);
+        Assert.That(forbidden.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var missing = await CorrectInspectionAsync(representative, delivery with { Id = Guid.NewGuid() }, 6m, 4m);
+        await AssertProblemAsync(missing, HttpStatusCode.NotFound, "DeliveryLot.NotFound");
+        using var wrongState = await CorrectInspectionAsync(representative, delivery, 6m, 3m);
+        await AssertProblemAsync(wrongState, HttpStatusCode.Conflict, "DeliveryLot.NotInspected");
+        Assert.That(await ReadInspectionStateAsync(fixture, delivery.Id), Is.EqualTo(delivered));
+
+        var inspected = await RecordInspectionAsync(representative, delivery, 0m);
+        var before = await ReadInspectionStateAsync(fixture, delivery.Id);
+        using var badShape = await CorrectInspectionAsync(representative, delivery, 6m, 4m, reason: " ");
+        await AssertProblemAsync(badShape, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        using var validation = JsonDocument.Parse(await badShape.Content.ReadAsStringAsync());
+        Assert.That(validation.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Select(error => error.GetProperty("code").GetString()), Does.Contain("DeliveryLot.Reason.Required"));
+        using var stale = await CorrectInspectionAsync(representative, delivery, 6m, 3m);
+        await AssertProblemAsync(stale, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+        using var invalidMass = await CorrectInspectionAsync(representative, inspected, 6m, 3m);
+        await AssertProblemAsync(invalidMass, HttpStatusCode.BadRequest, "DeliveryLot.MassConservationViolation");
+        using var missingRejectionReason = await CorrectInspectionAsync(representative, inspected, 6m, 4m, rejectionReason: null);
+        await AssertProblemAsync(missingRejectionReason, HttpStatusCode.BadRequest, "DeliveryLot.RejectionReasonRequired");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var contract = await db.OutputContracts.Include(c => c.ContractItems).SingleAsync(c => c.Id == fixture.ContractId);
+            var itemId = contract.ContractItems.Single().Id;
+            var closedContract = contract.CloseShort(HarvestRecordTestData.VietnamToday(), "Buyer declined the lot",
+                new Dictionary<Guid, decimal> { [itemId] = 0m }, new Dictionary<Guid, decimal> { [itemId] = 0m },
+                false, null, TimeProvider.System.GetUtcNow());
+            Assert.That(closedContract.IsSuccess, Is.True, closedContract.Error?.Description);
+            await db.SaveChangesAsync();
+        }
+
+        using var closed = await CorrectInspectionAsync(representative, delivery, 6m, 4m);
+        await AssertProblemAsync(closed, HttpStatusCode.Conflict, OutputContract.NotOpenError(OutputContractStatus.ClosedShort).Code);
+        Assert.That(await ReadInspectionStateAsync(fixture, delivery.Id), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task PhiCorrection_TwoRepresentativesUsingTheSameTokenCommitExactlyOneIncrease()
+    {
+        var (owner, ownerId) = await LoginAsync(Roles.OrchardOwner);
+        var (first, firstId) = await LoginAsync(Roles.CooperativeRepresentative);
+        var (second, secondId) = await LoginAsync(Roles.CooperativeRepresentative);
+        var (fixture, delivery) = await SeedCompliantInspectionAsync(owner, ownerId, first, firstId);
+        var before = await ReadInspectionStateAsync(fixture, delivery.Id);
+
+        var results = await Task.WhenAll(
+            CorrectInspectionAsync(first, delivery, 6m, 4m),
+            CorrectInspectionAsync(second, delivery, 7m, 3m));
+        using var firstResult = results[0];
+        using var secondResult = results[1];
+        var firstWon = firstResult.StatusCode == HttpStatusCode.OK;
+        var accepted = firstWon ? 6m : 7m;
+        var after = await ReadInspectionStateAsync(fixture, delivery.Id);
+        await AssertCorrectionCommittedAsync(firstWon ? firstResult : secondResult, first, fixture, delivery, before, after,
+            accepted, 10m - accepted, firstWon ? firstId : secondId, ownerId);
+        await AssertProblemAsync(firstWon ? secondResult : firstResult, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+    }
+
+    [Test]
+    public async Task PhiCorrection_WaitsForPendingEvidenceAndLeavesThePositiveInspectionIntact()
+    {
+        var (owner, ownerId) = await LoginAsync(Roles.OrchardOwner);
+        var (representative, inspectorId) = await LoginAsync(Roles.CooperativeRepresentative);
+        var fixture = await SeedAsync(ownerId);
+        var delivery = await SeedLegacyDeliveryAsync(fixture, null);
+        var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-5);
+        await SeedHistoryAsync(fixture, ownerId, inspectorId, harvestDate, [(harvestDate.AddDays(-7), 7)]);
+        var collection = new
+        {
+            date = harvestDate,
+            sourceReference = "Original collection sheet",
+            sourceContent = "The dated sheet identifies the lot and its actual harvest date.",
+            reason = "Missing original harvest record"
+        };
+        var evidenceUrl = $"/api/crop-seasons/{fixture.Harvest.SeasonId}/phi-evidence";
+        using var created = await owner.PostAsJsonAsync(evidenceUrl,
+            new { kind = "HarvestSubstitute", deliveryLotId = delivery.Id, content = collection });
+        var evidenceId = (await ReadCreatedEvidenceAsync(created)).GetProperty("id").GetGuid();
+        var documentUrl = $"{evidenceUrl}/{evidenceId}";
+        using var verified = await ReviewEvidenceAsync(representative, documentUrl, 1);
+        Assert.That(verified.StatusCode, Is.EqualTo(HttpStatusCode.OK), await verified.Content.ReadAsStringAsync());
+        var evidenceToken = (await verified.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rowVersion").GetString();
+        delivery = await RecordInspectionAsync(representative, delivery, 4m);
+        var before = await ReadInspectionStateAsync(fixture, delivery.Id);
+        await AssertCorrectionCommitsBeforeInspectionAsync(owner, representative, documentUrl, new
+        {
+            rowVersion = evidenceToken,
+            content = collection with { sourceReference = "Corrected collection sheet", reason = "Corrected the source reference" }
+        }, delivery, ct => CorrectInspectionAsync(representative, delivery, 6m, 4m, ct: ct));
+        using var held = await ReadAsync(representative, DeliveryUrl(delivery.Id));
+        AssertAssessment(held.RootElement, "InsufficientEvidence", null, null);
+        Assert.That(await ReadInspectionStateAsync(fixture, delivery.Id), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task PhiCorrection_FailedCommitAfterWritingLotAuditAndNotificationCanBeRetried()
+    {
+        var (owner, ownerId) = await LoginAsync(Roles.OrchardOwner);
+        var (representative, inspectorId) = await LoginAsync(Roles.CooperativeRepresentative);
+        var (fixture, delivery) = await SeedCompliantInspectionAsync(owner, ownerId, representative, inspectorId);
+        var before = await ReadInspectionStateAsync(fixture, delivery.Id);
+        var interceptor = _factory.PublicationInterceptor;
+        interceptor.Reset();
+        var staged = false;
+        interceptor.OnTransactionCommittingAsync = _ =>
+        {
+            lock (interceptor.ExecutedCommands)
+            {
+                staged = ContainsWrite("UPDATE", "[DeliveryLots]") &&
+                    ContainsWrite("INSERT", "[ChangeHistories]") &&
+                    ContainsWrite("INSERT", "[Notifications]");
+            }
+
+            if (staged)
+            {
+                throw new InvalidOperationException("Injected commit failure after inspection correction writes.");
+            }
+
+            return Task.CompletedTask;
+        };
+
+        try
+        {
+            using var failed = await CorrectInspectionAsync(representative, delivery, 6m, 4m);
+            Assert.That(staged, Is.True, "The commit hook must observe all three SQL writes.");
+            await AssertProblemAsync(failed, HttpStatusCode.InternalServerError, "Common.UnexpectedError");
+        }
+        finally
+        {
+            interceptor.Reset();
+        }
+
+        Assert.That(await ReadInspectionStateAsync(fixture, delivery.Id), Is.EqualTo(before));
+        using var retry = await CorrectInspectionAsync(representative, delivery, 6m, 4m);
+        var after = await ReadInspectionStateAsync(fixture, delivery.Id);
+        await AssertCorrectionCommittedAsync(retry, representative, fixture, delivery, before, after, 6m, 4m, inspectorId, ownerId);
+
+        bool ContainsWrite(string verb, string table) => interceptor.ExecutedCommands.Any(command =>
+            command.Contains($"{verb} {table}", StringComparison.OrdinalIgnoreCase) ||
+            command.Contains($"{verb} INTO {table}", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<(Fixture Fixture, LegacyDelivery Delivery)> SeedCompliantInspectionAsync(
+        HttpClient owner, Guid ownerId, HttpClient representative, Guid inspectorId)
+    {
+        var fixture = await SeedAsync(ownerId);
+        var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-5);
+        await SeedHistoryAsync(fixture, ownerId, inspectorId, harvestDate, [(harvestDate.AddDays(-7), 7)]);
+        var harvest = await RecordAsync(owner, fixture.Harvest, harvestDate);
+        var delivery = await SeedLegacyDeliveryAsync(fixture, harvest.Id);
+        return (fixture, await RecordInspectionAsync(representative, delivery, 4m));
+    }
+
+    private static async Task<LegacyDelivery> RecordInspectionAsync(HttpClient representative, LegacyDelivery delivery, decimal accepted)
+    {
+        using var response = await InspectAsync(representative, delivery, accepted, 10m - accepted);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
+        var receipt = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return delivery with { Token = receipt.GetProperty("rowVersion").GetString()! };
+    }
+
+    private static Task<HttpResponseMessage> CorrectInspectionAsync(HttpClient representative, LegacyDelivery delivery,
+        decimal accepted, decimal rejected, string reason = InspectionCorrectionReason, string qualityResult = "Inspection recount",
+        string? grade = null, string? rejectionReason = "Recount disposition", CancellationToken ct = default) =>
+        representative.PostAsJsonAsync($"{DeliveryUrl(delivery.Id)}/inspection-corrections", new
+        {
+            rowVersion = delivery.Token,
+            acceptedQuantity = accepted,
+            rejectedQuantity = rejected,
+            reason,
+            qualityResult,
+            grade,
+            rejectionReason
+        }, ct);
+
+    private async Task<InspectionState> ReadInspectionStateAsync(Fixture fixture, Guid deliveryId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var lot = await db.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == deliveryId);
+        var total = await db.DeliveryLots.Where(l => l.SupplyRequestItemId == fixture.SupplyId && l.Status == DeliveryLotStatus.Inspected)
+            .SumAsync(l => l.AcceptedQuantity) ?? 0m;
+        var histories = await db.ChangeHistories.AsNoTracking().Where(h => h.EntityId == deliveryId).OrderBy(h => h.Id)
+            .Select(h => new { h.Id, h.Action, h.ChangedFields, h.OldValues, h.NewValues, h.Reason, h.ChangedBy, h.ChangedAt })
+            .ToListAsync();
+        var notifications = await db.Notifications.AsNoTracking().Where(n => n.ReferenceRecordId == deliveryId).OrderBy(n => n.Id)
+            .Select(n => new { n.Id, n.UserId, n.EventType, n.Content, n.CreatedAt }).ToListAsync();
+        return new InspectionState(new InspectionLot(lot.Status, lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult,
+            lot.Grade, lot.RejectionReason, lot.InspectedBy, lot.InspectedAt, Convert.ToBase64String(lot.RowVersion)), total,
+            histories.Count, JsonSerializer.Serialize(histories), notifications.Count, JsonSerializer.Serialize(notifications));
+    }
+
+    private async Task AssertCorrectionCommittedAsync(HttpResponseMessage response, HttpClient representative, Fixture fixture, LegacyDelivery delivery,
+        InspectionState before, InspectionState after, decimal accepted, decimal rejected, Guid actorId, Guid ownerId)
+    {
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
+        var receipt = await response.Content.ReadFromJsonAsync<JsonElement>();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var correction = await db.ChangeHistories.AsNoTracking().Where(h => h.EntityId == delivery.Id && h.Reason == InspectionCorrectionReason)
+            .OrderByDescending(h => h.ChangedAt).FirstAsync();
+        var notification = await db.Notifications.AsNoTracking().Where(n => n.ReferenceRecordId == delivery.Id &&
+            n.EventType == "DeliveryInspectionCorrected").OrderByDescending(n => n.CreatedAt).FirstAsync();
+        using var oldValues = JsonDocument.Parse(correction.OldValues!);
+        using var newValues = JsonDocument.Parse(correction.NewValues!);
+        var itemId = await db.SupplyRequestItems.Where(item => item.Id == fixture.SupplyId)
+            .Select(item => item.ContractItemId).SingleAsync();
+        using var summary = await ReadAsync(representative, $"/api/output-contracts/{fixture.ContractId}/fulfillment/summary?itemId={itemId}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(receipt.GetProperty("id").GetGuid(), Is.EqualTo(delivery.Id));
+            Assert.That(receipt.GetProperty("acceptedQuantity").GetDecimal(), Is.EqualTo(accepted));
+            Assert.That(receipt.GetProperty("rejectedQuantity").GetDecimal(), Is.EqualTo(rejected));
+            Assert.That(receipt.GetProperty("rowVersion").GetString(), Is.EqualTo(after.Lot.Token));
+            Assert.That(after.Lot.Token, Is.Not.EqualTo(before.Lot.Token));
+            Assert.That(after.Lot.Status, Is.EqualTo(DeliveryLotStatus.Inspected));
+            Assert.That(after.Lot.AcceptedQuantity, Is.EqualTo(accepted));
+            Assert.That(after.Lot.RejectedQuantity, Is.EqualTo(rejected));
+            Assert.That(after.Lot.InspectedBy, Is.EqualTo(actorId));
+            Assert.That(after.Lot.InspectedAt, Is.EqualTo(correction.ChangedAt));
+            Assert.That(after.TotalAccepted, Is.EqualTo(before.TotalAccepted - before.Lot.AcceptedQuantity + accepted));
+            Assert.That(summary.RootElement.GetProperty("items")[0].GetProperty("totalAccepted").GetDecimal(), Is.EqualTo(after.TotalAccepted));
+            Assert.That(after.HistoryCount, Is.EqualTo(before.HistoryCount + 1));
+            Assert.That(after.NotificationCount, Is.EqualTo(before.NotificationCount + 1));
+            Assert.That(correction.ChangedBy, Is.EqualTo(actorId));
+            Assert.That(correction.Reason, Is.EqualTo(InspectionCorrectionReason));
+            Assert.That(oldValues.RootElement.GetProperty("AcceptedQuantity").GetDecimal(), Is.EqualTo(before.Lot.AcceptedQuantity));
+            Assert.That(newValues.RootElement.GetProperty("AcceptedQuantity").GetDecimal(), Is.EqualTo(accepted));
+            Assert.That(newValues.RootElement.GetProperty("RejectedQuantity").GetDecimal(), Is.EqualTo(rejected));
+            Assert.That(notification.UserId, Is.EqualTo(ownerId));
+            Assert.That(notification.CreatedAt, Is.EqualTo(correction.ChangedAt));
+        });
+    }
+
+    private sealed record InspectionLot(DeliveryLotStatus Status, decimal? AcceptedQuantity, decimal? RejectedQuantity,
+        string? QualityResult, string? Grade, string? RejectionReason, Guid? InspectedBy, DateTimeOffset? InspectedAt, string Token);
+
+    private sealed record InspectionState(InspectionLot Lot, decimal TotalAccepted, int HistoryCount, string Histories,
+        int NotificationCount, string Notifications);
+
+    [Test]
+    public async Task UpdateDeliveredQuantity_WithVerifiedPhiViolation_RejectsOnlyIncrease()
+    {
+        var (owner, ownerId) = await LoginAsync(Roles.OrchardOwner);
+        var (_, verifierId) = await LoginAsync(Roles.CooperativeRepresentative);
+        var fixture = await SeedAsync(ownerId);
+        var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-5);
+        var safeDate = harvestDate.AddDays(1);
+        await SeedHistoryAsync(fixture, ownerId, verifierId, safeDate, [(safeDate.AddDays(-7), 7)]);
+        var harvest = await RecordAsync(owner, fixture.Harvest, harvestDate);
+        AssertAssessment(harvest.Json, "Violation", harvestDate, safeDate);
+
+        var delivery = await SeedLegacyDeliveryAsync(fixture, harvest.Id);
+        using var detail = await ReadAsync(owner, DeliveryUrl(delivery.Id));
+        AssertAssessment(detail.RootElement, "Violation", harvestDate, safeDate);
+
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var before = await ReadStateAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(before.Status, Is.EqualTo(DeliveryLotStatus.Delivered));
+            Assert.That(before.HarvestId, Is.EqualTo(harvest.Id));
+            Assert.That(before.Quantity, Is.EqualTo(10m));
+            Assert.That(before.Token, Is.EqualTo(delivery.Token));
+        });
+
+        using var increased = await UpdateAsync(before.Token, before.Quantity + 1m, "Different unloading point");
+        await AssertProblemAsync(increased, HttpStatusCode.Conflict, "DeliveryLot.PhiViolation");
+        Assert.That(await ReadStateAsync(), Is.EqualTo(before));
+
+        const string updatedInformation = "Confirmed unloading point";
+        using var held = await UpdateAsync(before.Token, before.Quantity, updatedInformation);
+        Assert.That(held.StatusCode, Is.EqualTo(HttpStatusCode.OK), await held.Content.ReadAsStringAsync(ct));
+        var heldBody = await held.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var afterHold = await ReadStateAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterHold.Status, Is.EqualTo(before.Status));
+            Assert.That(afterHold.HarvestId, Is.EqualTo(before.HarvestId));
+            Assert.That(afterHold.Date, Is.EqualTo(before.Date));
+            Assert.That(afterHold.Trip, Is.EqualTo(before.Trip));
+            Assert.That(afterHold.Quantity, Is.EqualTo(before.Quantity));
+            Assert.That(afterHold.Information, Is.EqualTo(updatedInformation));
+            Assert.That(afterHold.Token, Is.Not.EqualTo(before.Token));
+            Assert.That(afterHold.Token, Is.EqualTo(heldBody.GetProperty("rowVersion").GetString()));
+            Assert.That(afterHold.Histories, Is.EqualTo(before.Histories + 1));
+            Assert.That(afterHold.Jobs, Is.EqualTo(before.Jobs + 1));
+        });
+
+        using var reduced = await UpdateAsync(afterHold.Token, before.Quantity - 1m, updatedInformation);
+        Assert.That(reduced.StatusCode, Is.EqualTo(HttpStatusCode.OK), await reduced.Content.ReadAsStringAsync(ct));
+        var reducedBody = await reduced.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var afterReduction = await ReadStateAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterReduction.Status, Is.EqualTo(before.Status));
+            Assert.That(afterReduction.HarvestId, Is.EqualTo(before.HarvestId));
+            Assert.That(afterReduction.Date, Is.EqualTo(before.Date));
+            Assert.That(afterReduction.Trip, Is.EqualTo(before.Trip));
+            Assert.That(afterReduction.Quantity, Is.EqualTo(before.Quantity - 1m));
+            Assert.That(afterReduction.Information, Is.EqualTo(updatedInformation));
+            Assert.That(afterReduction.Token, Is.Not.EqualTo(afterHold.Token));
+            Assert.That(afterReduction.Token, Is.EqualTo(reducedBody.GetProperty("rowVersion").GetString()));
+            Assert.That(afterReduction.Histories, Is.EqualTo(afterHold.Histories + 1));
+            Assert.That(afterReduction.Jobs, Is.EqualTo(afterHold.Jobs + 1));
+        });
+
+        Task<HttpResponseMessage> UpdateAsync(string token, decimal quantity, string information) =>
+            owner.PutAsJsonAsync(DeliveryUrl(delivery.Id), new
+            {
+                rowVersion = token,
+                reason = "Corrected delivery records",
+                deliveryDate = before.Date,
+                deliveredQuantity = quantity,
+                deliveryInformation = information,
+                deliveryTripReference = before.Trip,
+                confirmAboveAllocation = true
+            }, ct);
+
+        async Task<(DeliveryLotStatus Status, Guid? HarvestId, decimal Quantity, DateOnly Date, string Information,
+            string? Trip, string Token, int Histories, int Jobs)> ReadStateAsync()
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var lot = await db.DeliveryLots.AsNoTracking().SingleAsync(item => item.Id == delivery.Id, ct);
+            var histories = await db.ChangeHistories.AsNoTracking()
+                .CountAsync(history => history.EntityId == delivery.Id && history.Action == "Update", ct);
+            var jobs = await db.Database.SqlQuery<int>(
+                $"SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={delivery.Id} AND EventKind='DeliveryChanged'").SingleAsync(ct);
+            return (lot.Status, lot.HarvestRecordId, lot.DeliveredQuantity, lot.DeliveryDate, lot.DeliveryInformation,
+                lot.DeliveryTripReference, Convert.ToBase64String(lot.RowVersion), histories, jobs);
+        }
+    }
+
     [Test]
     public async Task Phi1_BoundaryAllowsDeliveryAndPartialAcceptance_WhileEarlierHarvestRemainsHeld()
     {
@@ -487,7 +958,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
     }
 
     private async Task AssertCorrectionCommitsBeforeInspectionAsync(HttpClient owner, HttpClient representative,
-        string documentUrl, object correction, LegacyDelivery delivery)
+        string documentUrl, object correction, LegacyDelivery delivery, Func<CancellationToken, Task<HttpResponseMessage>>? inspect = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CurrentContext.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(12));
@@ -519,7 +990,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
                 return Task.CompletedTask;
             };
 
-            inspectionTask = InspectAsync(representative, delivery, 5m, 5m);
+            inspectionTask = inspect is null ? InspectAsync(representative, delivery, 5m, 5m) : inspect(timeout.Token);
             var inspectorSession = await inspecting.Task.WaitAsync(timeout.Token);
             Assert.That(inspectorSession, Is.Not.EqualTo(writerSession));
 

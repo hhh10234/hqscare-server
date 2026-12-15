@@ -1,6 +1,6 @@
-using HQSCare.Application.Features.OrchardMap;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Application.UnitTests.Features.OrchardMap;
 

@@ -65,15 +65,17 @@ public class DeliveryLotChangesIntegrationTests
 
     private void As(string token) => _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-    private Task<HttpResponseMessage> CreateLotAsync(Seed s, decimal quantity, bool confirm = false, string? trip = null) =>
+    private Task<HttpResponseMessage> CreateLotAsync(Seed s, decimal quantity, bool confirm = false, string? trip = null,
+        DateOnly? deliveryDate = null, string? lotCode = null, Guid? supplementaryRequestId = null) =>
         _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", new
         {
-            lotCode = $"LOT-{Guid.NewGuid():N}",
+            lotCode = lotCode ?? $"LOT-{Guid.NewGuid():N}",
             supplyRequestItemId = s.SupplyId,
             cropSeasonId = s.SeasonId,
             zoneId = s.ZoneId,
             harvestRecordId = s.HarvestId,
-            deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
+            supplementaryRequestId,
+            deliveryDate = deliveryDate ?? HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
             deliveredQuantity = quantity,
             deliveryInformation = "Collection point",
             deliveryTripReference = trip,
@@ -94,17 +96,159 @@ public class DeliveryLotChangesIntegrationTests
     }
 
     private Task<HttpResponseMessage> UpdateAsync(Guid id, string rowVersion, decimal quantity, string? reason = "Scale error",
-        bool confirm = false, string information = "Collection point", string? trip = "TRIP-1") =>
+        bool confirm = false, string information = "Collection point", string? trip = "TRIP-1", DateOnly? deliveryDate = null) =>
         _client.PutAsJsonAsync($"/api/delivery-lots/{id}", new
         {
             rowVersion,
             reason,
-            deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
+            deliveryDate = deliveryDate ?? HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
             deliveredQuantity = quantity,
             deliveryInformation = information,
             deliveryTripReference = trip,
             confirmAboveAllocation = confirm
         });
+
+    [Test]
+    public async Task Rf26_CreateLot_WithDeliveryBeforeAttachedHarvest_LeavesNoLot()
+    {
+        var seeded = await SeedAsync();
+        As(seeded.OwnerToken);
+        var deliveryDate = HarvestRecordTestData.VietnamToday().AddDays(-2);
+        var lotCode = $"LOT-{Guid.NewGuid():N}";
+        using var rejected = await CreateLotAsync(seeded, 6m, deliveryDate: deliveryDate, lotCode: lotCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var created = await db.DeliveryLots.AsNoTracking().AnyAsync(lot => lot.LotCode == lotCode);
+        Assert.That(created, Is.False, "The rejected date must not persist a delivery lot.");
+        await AssertProblemAsync(rejected, HttpStatusCode.Conflict, "DeliveryLot.PhiEvidenceInsufficient");
+    }
+
+    [Test]
+    public async Task Rf26_UpdateLot_WithDeliveryBeforeAttachedHarvest_LeavesStateAndVersionUntouched()
+    {
+        var seeded = await SeedAsync();
+        As(seeded.OwnerToken);
+        var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-1);
+        using var created = await CreateLotAsync(seeded, 6m, trip: "TRIP-1", deliveryDate: harvestDate);
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var (id, rowVersion) = await ReadLotAsync(created);
+        using var rejected = await UpdateAsync(id, rowVersion, 6m, deliveryDate: harvestDate.AddDays(-1));
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var stored = await db.DeliveryLots.AsNoTracking().SingleAsync(lot => lot.Id == id);
+        var audit = await db.ChangeHistories.AsNoTracking().AnyAsync(history => history.EntityId == id && history.Action == "Update");
+        var notified = await db.Database.SqlQuery<int>(
+            $"SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={id} AND EventKind='DeliveryChanged'").SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored.DeliveryDate, Is.EqualTo(harvestDate));
+            Assert.That(stored.DeliveredQuantity, Is.EqualTo(6m));
+            Assert.That(stored.RowVersion, Is.EqualTo(Convert.FromBase64String(rowVersion)));
+            Assert.That(audit, Is.False);
+            Assert.That(notified, Is.Zero);
+        });
+        await AssertProblemAsync(rejected, HttpStatusCode.Conflict, "DeliveryLot.PhiEvidenceInsufficient");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Rf27_UpdateLot_WithNoHarvestProof_OnlyRechecksWhenIncreasing(bool increases)
+    {
+        var seeded = await SeedAsync();
+        As(seeded.OwnerToken);
+        using var created = await CreateLotAsync(seeded, 6m, trip: "TRIP-1");
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var (id, _) = await ReadLotAsync(created);
+        byte[] token;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var lot = await db.DeliveryLots.SingleAsync(item => item.Id == id);
+            // Simulate a historical unattached lot with no verified substitute on the integration database.
+            db.Entry(lot).Property(item => item.HarvestRecordId).CurrentValue = null;
+            await db.SaveChangesAsync();
+            token = lot.RowVersion;
+        }
+
+        using var result = await UpdateAsync(id, Convert.ToBase64String(token), increases ? 7m : 5m);
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifiedDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var stored = await verifiedDb.DeliveryLots.AsNoTracking().SingleAsync(item => item.Id == id);
+        var updates = await verifiedDb.ChangeHistories.AsNoTracking()
+            .CountAsync(history => history.EntityId == id && history.Action == "Update");
+        var events = await verifiedDb.Database.SqlQuery<int>(
+            $"SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={id} AND EventKind='DeliveryChanged'").SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored.DeliveredQuantity, Is.EqualTo(increases ? 6m : 5m));
+            Assert.That(stored.RowVersion.SequenceEqual(token), Is.EqualTo(increases));
+            Assert.That(updates, Is.EqualTo(increases ? 0 : 1));
+            Assert.That(events, Is.EqualTo(increases ? 0 : 1));
+        });
+        if (increases)
+        {
+            await AssertProblemAsync(result, HttpStatusCode.Conflict, "DeliveryLot.PhiEvidenceInsufficient");
+        }
+        else
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+    }
+
+    [TestCase(-1, true)]
+    [TestCase(0, true)]
+    [TestCase(1, true)]
+    [TestCase(-1, false)]
+    public async Task Rf27_UpdateSupplementaryLot_AppliesDeadlineOnlyToIncrease(int daysFromDeadline, bool increases)
+    {
+        var seeded = await SeedAsync();
+        As(seeded.OwnerToken);
+        var today = HarvestRecordTestData.VietnamToday();
+        var request = SupplementaryRequest.Create(seeded.ItemId, seeded.OrchardId, 10m,
+            today.AddDays(-2), today, 0m, 100m, "Supplementary collection").Value;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.SupplementaryRequests.Add(request);
+            await db.SaveChangesAsync();
+        }
+
+        using var created = await CreateLotAsync(seeded, 6m, trip: "TRIP-1", supplementaryRequestId: request.Id);
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
+        var (id, token) = await ReadLotAsync(created);
+        if (daysFromDeadline != 0)
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var storedRequest = await db.SupplementaryRequests.SingleAsync(item => item.Id == request.Id);
+            db.Entry(storedRequest).Property(item => item.DeliveryDeadline).CurrentValue = today.AddDays(daysFromDeadline);
+            await db.SaveChangesAsync();
+        }
+
+        var proposed = increases ? 7m : 5m;
+        using var result = await UpdateAsync(id, token, proposed);
+        var rejected = daysFromDeadline < 0 && increases;
+        if (rejected)
+        {
+            await AssertProblemAsync(result, HttpStatusCode.BadRequest, "DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota");
+        }
+        else
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.OK), await result.Content.ReadAsStringAsync());
+        }
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifiedDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var stored = await verifiedDb.DeliveryLots.AsNoTracking().SingleAsync(item => item.Id == id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored.SupplementaryRequestId, Is.EqualTo(request.Id));
+            Assert.That(stored.DeliveredQuantity, Is.EqualTo(rejected ? 6m : proposed));
+            Assert.That(stored.RowVersion.SequenceEqual(Convert.FromBase64String(token)), Is.EqualTo(rejected));
+        });
+    }
 
     [Test]
     public async Task AboveAllocation_RequiresConfirmation_AndTripReferenceRoundTrips()

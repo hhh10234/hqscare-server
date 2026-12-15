@@ -1,5 +1,5 @@
 using HQSCare.Application.Features.CareTasks.Commands.VerifyCareTask;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -167,7 +167,7 @@ public class VerifyCareTaskCommandHandlerTests
 
         _careTaskRepo.Tasks.Add(task);
 
-        var resourceInputs = new List<ResourceVerificationItemDto>
+        var resourceInputs = new List<ResourceVerificationItem>
         {
             new(tool.Id, ActualQuantityUsed: null, ReturnedQuantity: 3m, DamagedQuantity: 1m, LostQuantity: 0m) // 3 + 1 + 0 = 4 != 5
         };
@@ -230,7 +230,7 @@ public class VerifyCareTaskCommandHandlerTests
 
         _careTaskRepo.Tasks.Add(task);
 
-        var resourceInputs = new List<ResourceVerificationItemDto>
+        var resourceInputs = new List<ResourceVerificationItem>
         {
             new(tool.Id, ActualQuantityUsed: null, ReturnedQuantity: 4m, DamagedQuantity: 1m, LostQuantity: 0m)
         };
@@ -314,7 +314,7 @@ public class VerifyCareTaskCommandHandlerTests
 
         _careTaskRepo.Tasks.Add(task);
 
-        var resourceInputs = new List<ResourceVerificationItemDto>
+        var resourceInputs = new List<ResourceVerificationItem>
         {
             new(material.Id, ActualQuantityUsed: 12m, ReturnedQuantity: null, DamagedQuantity: null, LostQuantity: null)
         };

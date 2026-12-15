@@ -1,6 +1,6 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.OperationalExpenses.Validation;
 
 namespace HQSCare.Application.Features.OperationalExpenses.Commands.CreateOperationalExpense;
 

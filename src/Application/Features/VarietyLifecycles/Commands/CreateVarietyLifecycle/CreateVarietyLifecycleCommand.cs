@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Features.VarietyLifecycles.Common;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -20,4 +20,4 @@ public sealed record CreateVarietyLifecycleCommand(
     bool PublishImmediately = true,
     string? ApproverTechnicalTitle = null,
     string? ApproverCredentialRef = null,
-    string? ChangeSummary = null) : ICommand<Result<CreateVarietyLifecycleResponseDto>>, IProtocolProductMutationCommand;
+    string? ChangeSummary = null) : ICommand<Result<CreateVarietyLifecycleResponse>>, IProtocolProductMutationCommand;

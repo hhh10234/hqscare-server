@@ -76,11 +76,24 @@ jobs:
           SA_PASSWORD: ${{ env.MSSQL_SA_PASSWORD }}
         run: |
           sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=524288
+          CURRENT_SWAP_MB=$(awk '/SwapTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
+          if [ "$CURRENT_SWAP_MB" -lt 6144 ]; then
+            if ! (sudo fallocate -l 8G /ci-swapfile && sudo chmod 600 /ci-swapfile && sudo mkswap /ci-swapfile && sudo swapon /ci-swapfile); then
+              sudo rm -f /ci-swapfile
+              sudo dd if=/dev/zero of=/ci-swapfile bs=1M count=8192 status=none
+              sudo chmod 600 /ci-swapfile
+              sudo mkswap /ci-swapfile
+              sudo swapon /ci-swapfile
+            fi
+          fi
           TOTAL_MEM_MB=$(awk '/MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
-          MSSQL_MEM_MB=$(( TOTAL_MEM_MB * 40 / 100 ))
-          if [ "$MSSQL_MEM_MB" -lt 2560 ]; then MSSQL_MEM_MB=2560; fi
-          if [ "$MSSQL_MEM_MB" -gt 5120 ]; then MSSQL_MEM_MB=5120; fi
+          if [ "$TOTAL_MEM_MB" -le 8500 ]; then
+            MSSQL_MEM_MB=2048
+          else
+            MSSQL_MEM_MB=4096
+          fi
           echo "Host RAM: ${TOTAL_MEM_MB} MB -> MSSQL_MEMORY_LIMIT_MB=${MSSQL_MEM_MB} MB"
+          free -m
           docker run -d --name test-mssql --network host \
             -e "ACCEPT_EULA=Y" \
             -e "MSSQL_SA_PASSWORD=$SA_PASSWORD" \
@@ -246,7 +259,8 @@ jobs:
         if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
         shell: pwsh
         env:
-          DOTNET_GCConserveMemory: '5'
+          DOTNET_gcServer: '0'
+          DOTNET_GCConserveMemory: '3'
         run: |
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06-ci-api-integration-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

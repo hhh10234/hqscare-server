@@ -9190,7 +9190,8 @@ public class OpenApiErrorMappingIntegrityTests
                 [409] =
                 [
                     ("Common.ConcurrencyConflict", "errorCode"),
-                    ("HarvestRecord.MeasurementUnitInactive", "errorCode")
+                    ("HarvestRecord.MeasurementUnitInactive", "errorCode"),
+                    ("HarvestRecord.BelowDeliveredQuantity", "errorCode")
                 ],
                 [415] =
                 [
@@ -9318,12 +9319,14 @@ public class OpenApiErrorMappingIntegrityTests
                     ("MemberOrchard.OrchardId.Required", "validationErrorItem"), ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"),
                     ("DeliveryLot.CropSeasonVarietyMismatch", "errorCode"), ("DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota", "errorCode"),
                     ("DeliveryLot.OrchardNotEligibleForDelivery", "errorCode"), ("DeliveryLot.SupplementaryRequestMismatch", "errorCode"),
-                    ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode")],
+                    ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode"), ("DeliveryLot.HarvestUnitMismatch", "errorCode"),
+                    ("DeliveryLot.ExceedsHarvestRemaining", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode")],
+                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"),
+                    ("DeliveryLot.TermsReconfirmationRequired", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -9387,10 +9390,10 @@ public class OpenApiErrorMappingIntegrityTests
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
                     ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.Reason.Required", "validationErrorItem"),
                     ("DeliveryLot.Reason.TooLong", "validationErrorItem"), ("DeliveryLot.NoChanges", "errorCode"), ("DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota", "errorCode"),
-                    ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode")],
+                    ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode"), ("DeliveryLot.ExceedsHarvestRemaining", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("DeliveryLot.NotEditable", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.TermsReconfirmationRequired", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
         ["DeliveryLots_CorrectInspection"] = new ExpectedOperationSpec

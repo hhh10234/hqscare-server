@@ -15882,7 +15882,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.AllocationExceededConfirmationRequired` (location: `errorCode`): The delivery exceeds the orchard allocation and must be confirmed. Conditions: The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.\n- `DeliveryLot.CropSeasonVarietyMismatch` (location: `errorCode`): The crop season fruit or variety does not match the contract item. Conditions: Trusted crop season variety fruit or specified variety differs from the contract item.\n- `DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota` (location: `errorCode`): The supplementary delivery quota or deadline has been exceeded. Conditions: Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed.\n- `DeliveryLot.Field.InvalidValue` (location: `validationErrorItem`): Delivery input exceeds its valid bounds. Conditions: Quantity precision/range, identifier or text length is invalid.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.\n- `DeliveryLot.OrchardNotEligibleForDelivery` (location: `errorCode`): Orchard is not eligible for delivery for this contract item. Conditions: Member orchard has neither an active contract allocation nor an open supplementary request for the requested item.\n- `DeliveryLot.SupplementaryRequestMismatch` (location: `errorCode`): Supplementary request does not match orchard, contract item, or is not in Open status. Conditions: SupplementaryRequestId is supplied but does not match MemberOrchardId, ContractItemId, or is not Open.\n- `MemberOrchard.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.AllocationExceededConfirmationRequired` (location: `errorCode`): The delivery exceeds the orchard allocation and must be confirmed. Conditions: The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.\n- `DeliveryLot.CropSeasonVarietyMismatch` (location: `errorCode`): The crop season fruit or variety does not match the contract item. Conditions: Trusted crop season variety fruit or specified variety differs from the contract item.\n- `DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota` (location: `errorCode`): The supplementary delivery quota or deadline has been exceeded. Conditions: Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed.\n- `DeliveryLot.ExceedsHarvestRemaining` (location: `errorCode`): The lot exceeds what is left of its harvest record. Conditions: Kilograms of the non-cancelled lots of the harvest record in any contract, plus this lot, exceed the harvested total (MSG-100).\n- `DeliveryLot.Field.InvalidValue` (location: `validationErrorItem`): Delivery input exceeds its valid bounds. Conditions: Quantity precision/range, identifier or text length is invalid.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.\n- `DeliveryLot.HarvestUnitMismatch` (location: `errorCode`): The item is not measured by mass, so the lot cannot be compared with the harvest. Conditions: Creating a lot for an item whose unit code is not KG, TA or TAN (MSG-101).\n- `DeliveryLot.OrchardNotEligibleForDelivery` (location: `errorCode`): Orchard is not eligible for delivery for this contract item. Conditions: Member orchard has neither an active contract allocation nor an open supplementary request for the requested item.\n- `DeliveryLot.SupplementaryRequestMismatch` (location: `errorCode`): Supplementary request does not match orchard, contract item, or is not in Open status. Conditions: SupplementaryRequestId is supplied but does not match MemberOrchardId, ContractItemId, or is not Open.\n- `MemberOrchard.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15940,6 +15940,12 @@
                 "conditions": "Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed."
               },
               {
+                "code": "DeliveryLot.ExceedsHarvestRemaining",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Kilograms of the non-cancelled lots of the harvest record in any contract, plus this lot, exceed the harvested total (MSG-100)."
+              },
+              {
                 "code": "DeliveryLot.Field.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
@@ -15950,6 +15956,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Required code, information, identifier, date or quantity is missing."
+              },
+              {
+                "code": "DeliveryLot.HarvestUnitMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Creating a lot for an item whose unit code is not KG, TA or TAN (MSG-101)."
               },
               {
                 "code": "DeliveryLot.OrchardNotEligibleForDelivery",
@@ -16043,7 +16055,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryLot.PhiEvidenceInsufficient` (location: `errorCode`): The lot lacks sufficient preharvest interval evidence. Conditions: The actual harvest date, applicable applications, verified coverage, or historical label basis cannot be established.\n- `DeliveryLot.PhiViolation` (location: `errorCode`): The lot was harvested before satisfying its preharvest interval. Conditions: At least one applicable actual application requires a later harvest date.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryLot.PhiEvidenceInsufficient` (location: `errorCode`): The lot lacks sufficient preharvest interval evidence. Conditions: The actual harvest date, applicable applications, verified coverage, or historical label basis cannot be established.\n- `DeliveryLot.PhiViolation` (location: `errorCode`): The lot was harvested before satisfying its preharvest interval. Conditions: At least one applicable actual application requires a later harvest date.\n- `DeliveryLot.TermsReconfirmationRequired` (location: `errorCode`): The orchard must reconfirm its commitment before delivering. Conditions: Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16069,6 +16081,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "At least one applicable actual application requires a later harvest date."
+              },
+              {
+                "code": "DeliveryLot.TermsReconfirmationRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98)."
               },
               {
                 "code": "OutputContract.ContractAlreadyCompleted",
@@ -16153,7 +16171,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.AllocationExceededConfirmationRequired` (location: `errorCode`): The delivery exceeds the orchard allocation and must be confirmed. Conditions: The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.\n- `DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota` (location: `errorCode`): The supplementary delivery quota or deadline has been exceeded. Conditions: Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed.\n- `DeliveryLot.Field.InvalidValue` (location: `validationErrorItem`): Delivery input exceeds its valid bounds. Conditions: Quantity precision/range, identifier or text length is invalid.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.\n- `DeliveryLot.NoChanges` (location: `errorCode`): The request does not change the delivery lot. Conditions: Every submitted value equals the current value of the lot.\n- `DeliveryLot.Reason.Required` (location: `validationErrorItem`): A reason is required to change a delivery lot. Conditions: Reason is missing, empty or whitespace when editing or cancelling a lot or correcting an inspection.\n- `DeliveryLot.Reason.TooLong` (location: `validationErrorItem`): The delivery lot change reason must not exceed 500 characters. Conditions: Reason exceeds 500 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.AllocationExceededConfirmationRequired` (location: `errorCode`): The delivery exceeds the orchard allocation and must be confirmed. Conditions: The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.\n- `DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota` (location: `errorCode`): The supplementary delivery quota or deadline has been exceeded. Conditions: Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed.\n- `DeliveryLot.ExceedsHarvestRemaining` (location: `errorCode`): The lot exceeds what is left of its harvest record. Conditions: Kilograms of the non-cancelled lots of the harvest record in any contract, plus this lot, exceed the harvested total (MSG-100).\n- `DeliveryLot.Field.InvalidValue` (location: `validationErrorItem`): Delivery input exceeds its valid bounds. Conditions: Quantity precision/range, identifier or text length is invalid.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.\n- `DeliveryLot.NoChanges` (location: `errorCode`): The request does not change the delivery lot. Conditions: Every submitted value equals the current value of the lot.\n- `DeliveryLot.Reason.Required` (location: `validationErrorItem`): A reason is required to change a delivery lot. Conditions: Reason is missing, empty or whitespace when editing or cancelling a lot or correcting an inspection.\n- `DeliveryLot.Reason.TooLong` (location: `validationErrorItem`): The delivery lot change reason must not exceed 500 characters. Conditions: Reason exceeds 500 characters.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16203,6 +16221,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed."
+              },
+              {
+                "code": "DeliveryLot.ExceedsHarvestRemaining",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Kilograms of the non-cancelled lots of the harvest record in any contract, plus this lot, exceed the harvested total (MSG-100)."
               },
               {
                 "code": "DeliveryLot.Field.InvalidValue",
@@ -16302,7 +16326,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryLot.NotEditable` (location: `errorCode`): The delivery lot can no longer be edited or cancelled. Conditions: The lot is not in Delivered status (already inspected or cancelled).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryLot.NotEditable` (location: `errorCode`): The delivery lot can no longer be edited or cancelled. Conditions: The lot is not in Delivered status (already inspected or cancelled).\n- `DeliveryLot.TermsReconfirmationRequired` (location: `errorCode`): The orchard must reconfirm its commitment before delivering. Conditions: Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16322,6 +16346,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The lot is not in Delivered status (already inspected or cancelled)."
+              },
+              {
+                "code": "DeliveryLot.TermsReconfirmationRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98)."
               },
               {
                 "code": "OutputContract.ContractAlreadyCompleted",
@@ -23715,7 +23745,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `HarvestRecord.MeasurementUnitInactive` (location: `errorCode`): Measurement unit is inactive. Conditions: The measurement unit is inactive and cannot replace the unit of the harvest record.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `HarvestRecord.BelowDeliveredQuantity` (location: `errorCode`): The corrected harvest is smaller than what its delivery lots already use. Conditions: The corrected total in kg is below what the non-cancelled delivery lots of the harvest record already use.\n- `HarvestRecord.MeasurementUnitInactive` (location: `errorCode`): Measurement unit is inactive. Conditions: The measurement unit is inactive and cannot replace the unit of the harvest record.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23729,6 +23759,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "HarvestRecord.BelowDeliveredQuantity",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The corrected total in kg is below what the non-cancelled delivery lots of the harvest record already use."
               },
               {
                 "code": "HarvestRecord.MeasurementUnitInactive",
@@ -73641,6 +73677,14 @@
           "phiAssessment": {
             "$ref": "#/components/schemas/PhiAssessmentDto"
           },
+          "deliveredQuantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "remainingQuantityKg": {
+            "type": "number",
+            "format": "double"
+          },
           "hasPhiWarning": {
             "type": "boolean"
           },
@@ -88230,6 +88274,33 @@
         "conditions": "The lot is still awaiting inspection or has been cancelled.",
         "distinctions": "First inspection uses the inspect endpoint; corrections require an existing result."
       },
+      "DeliveryLot.TermsReconfirmationRequired": {
+        "code": "DeliveryLot.TermsReconfirmationRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The orchard must reconfirm its commitment before delivering.",
+        "conditions": "Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98).",
+        "distinctions": "Lowering the quantity, changing the date or delivery information and cancelling stay allowed; orchards without a commitment are not checked."
+      },
+      "DeliveryLot.HarvestUnitMismatch": {
+        "code": "DeliveryLot.HarvestUnitMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The item is not measured by mass, so the lot cannot be compared with the harvest.",
+        "conditions": "Creating a lot for an item whose unit code is not KG, TA or TAN (MSG-101).",
+        "distinctions": "Harvest records are always kept in kilograms; existing lots of such items are left unchecked when edited."
+      },
+      "DeliveryLot.ExceedsHarvestRemaining": {
+        "code": "DeliveryLot.ExceedsHarvestRemaining",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The lot exceeds what is left of its harvest record.",
+        "conditions": "Kilograms of the non-cancelled lots of the harvest record in any contract, plus this lot, exceed the harvested total (MSG-100).",
+        "distinctions": "Inspected lots count their delivered quantity; an edited lot is not counted against itself; cancelling a lot frees its share."
+      },
       "DeliveryLot.NotFound": {
         "code": "DeliveryLot.NotFound",
         "layer": "Domain",
@@ -88742,6 +88813,15 @@
         "description": "Measurement unit is inactive.",
         "conditions": "Recording a harvest with an inactive measurement unit, or correcting a harvest record to a different inactive unit.",
         "distinctions": "Distinct from HarvestRecord.InvalidMassUnit (unit code is not KG, TA or TAN); keeping the unit already on the record is allowed."
+      },
+      "HarvestRecord.BelowDeliveredQuantity": {
+        "code": "HarvestRecord.BelowDeliveredQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The corrected harvest is smaller than what its delivery lots already use.",
+        "conditions": "Correcting a harvest record to a total in kg below the kilograms of its non-cancelled delivery lots (GBR-134, MSG-102).",
+        "distinctions": "Checked after the new total is computed; cancel or lower the lots first."
       },
       "HarvestRecord.NotFound": {
         "code": "HarvestRecord.NotFound",

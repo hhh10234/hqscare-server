@@ -62,11 +62,13 @@ public class OpenApiErrorCatalogIntegrityTests
             // Cooperative VietGAP Protocol Governance (+55 net codes: +14 Domain net [-1 CrossOrchardInventoryItem, +15 new] + 41 Application net [-1 DefaultInventoryItemIdInvalid, +42 new]),
             // VietGAP PHI #99 (+8 Domain codes, +4 evidence validation codes, +1 protocol compliance period validation code),
             // mandatory care scheduling #99 (+1 Domain duplicate-occurrence conflict)
-            // and FE-02 wave 1 terms reconfirmation (+2 Domain: OutputCommitment.TermsChanged, OutputCommitment.NoReconfirmationNeeded).
+            // FE-02 wave 1 terms reconfirmation (+2 Domain: OutputCommitment.TermsChanged, OutputCommitment.NoReconfirmationNeeded)
+            // and FE-02 wave 1 harvest-bound delivery (+4 Domain: DeliveryLot.TermsReconfirmationRequired, DeliveryLot.HarvestUnitMismatch,
+            // DeliveryLot.ExceedsHarvestRemaining, HarvestRecord.BelowDeliveredQuantity).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2), "Merged error catalog must contain 1305 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2), "Non-G6, non-staging error catalog must contain 1294 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1 + 2), "Non-G6, non-staging Domain layer must declare 521 error codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4), "Merged error catalog must contain 1309 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4), "Non-G6, non-staging error catalog must contain 1298 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1 + 2 + 4), "Non-G6, non-staging Domain layer must declare 525 error codes.");
             Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2 + 39 + 41 + 5), "Application layer must declare 761 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
@@ -247,7 +249,11 @@ public class OpenApiErrorCatalogIntegrityTests
             (ContractAllocationErrors.BelowDeliveredQuantity(Guid.Empty, Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.RequiredBelowAccepted(Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.InUse, ErrorType.Conflict, 409),
-            (OutputContractErrors.NoChanges, ErrorType.Validation, 400)
+            (OutputContractErrors.NoChanges, ErrorType.Validation, 400),
+            (DeliveryLotErrors.TermsReconfirmationRequired, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.HarvestUnitMismatch, ErrorType.Validation, 400),
+            (DeliveryLotErrors.ExceedsHarvestRemaining, ErrorType.Validation, 400),
+            (HarvestRecordErrors.BelowDeliveredQuantity, ErrorType.Conflict, 409)
         ];
         foreach (var item in expected)
         {

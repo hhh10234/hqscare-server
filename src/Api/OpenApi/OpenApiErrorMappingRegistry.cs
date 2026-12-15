@@ -95,11 +95,12 @@ public sealed partial class OpenApiErrorMappingRegistry
                 DeliveryLotValidationCodes.FieldRequired, DeliveryLotValidationCodes.FieldInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.CropSeasonVarietyMismatchCode,
                 DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.OrchardNotEligibleForDeliveryCode,
-                DeliveryLotErrors.SupplementaryRequestMismatchCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode);
+                DeliveryLotErrors.SupplementaryRequestMismatchCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode,
+                DeliveryLotErrors.HarvestUnitMismatchCode, DeliveryLotErrors.ExceedsHarvestRemainingCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
-                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
+                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryLotErrors.TermsReconfirmationRequiredCode);
         });
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.UpdateAsync), "DeliveryLots_Update", mapping =>
         {
@@ -108,10 +109,11 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired,
                 DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NoChangesCode,
-                DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode);
+                DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode,
+                DeliveryLotErrors.ExceedsHarvestRemainingCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotEditableCode, OutputContractErrors.ContractAlreadyCompletedCode,
-                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code, DeliveryLotErrors.TermsReconfirmationRequiredCode);
         });
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.CancelAsync), "DeliveryLots_Cancel", mapping =>
         {
@@ -2278,6 +2280,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     HarvestRecordErrors.MeasurementUnitInactiveCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The measurement unit is inactive and cannot replace the unit of the harvest record.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    HarvestRecordErrors.BelowDeliveredQuantityCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The corrected total in kg is below what the non-cancelled delivery lots of the harvest record already use.");
             });
 
         ForAction<CropSeasonResultsController>(

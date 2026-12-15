@@ -52,11 +52,11 @@ public class Fe02NegativePathIntegrationTests
         var (representativeToken, _, _, _, representativeId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, owner, prefix);
+        var (orchard, zone, variety, season, _, _) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, owner, prefix);
         var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
         var suffix = Guid.NewGuid().ToString("N");
         var contract = OutputContract.Create($"NC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
-        var item = contract.AddItem(variety.FruitTypeId, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
+        var item = contract.AddItem(variety.FruitTypeId, (await PhiHarvestTestData.KgUnitAsync(db)).Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
         var request = OrchardSupplyRequest.Create(contract.Id, $"NR-{suffix}").Value;
         var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10)).Value;
         request.Publish(day);
@@ -107,7 +107,7 @@ public class Fe02NegativePathIntegrationTests
     {
         lotCode, supplyRequestItemId = s.SupplyItemId, cropSeasonId = seasonId ?? s.SeasonId, zoneId = zoneId ?? s.ZoneId,
         deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
-        deliveredQuantity = quantity, deliveryInformation = "Collection point", harvestRecordId = harvestId,
+        deliveredQuantity = quantity, deliveryInformation = "Collection point", harvestRecordId = harvestId ?? Guid.NewGuid(),
         confirmAboveAllocation = true,
     };
 
@@ -137,7 +137,8 @@ public class Fe02NegativePathIntegrationTests
     {
         var s = await SeedAsync("NOALLOC");
         UseToken(s.OwnerToken);
-        var response = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", LotBody(s, $"LOT-{Guid.NewGuid():N}", 5m));
+        var response = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots",
+            LotBody(s, $"LOT-{Guid.NewGuid():N}", 5m, harvestId: await SeedDeliverableHarvestAsync(s)));
         await AssertErrorAsync(response, HttpStatusCode.BadRequest, "DeliveryLot.OrchardNotEligibleForDelivery");
         Assert.That(await CountLotsAsync(s.OrchardId), Is.Zero);
     }

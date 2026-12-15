@@ -13,7 +13,8 @@ internal sealed class CommitmentQueries(ApplicationDbContext db) : ICommitmentQu
 {
     private static readonly Expression<Func<OutputCommitment, OutputCommitmentDetailDto>> _projection = c =>
         new OutputCommitmentDetailDto(c.Id, c.MemberOrchardId, c.SupplyRequestItemId, c.CommittedQuantity,
-            c.CommitmentDate, c.CommittedAt, c.Notes, c.DeletedAt, c.RowVersion);
+            c.CommitmentDate, c.CommittedAt, c.Notes, c.DeletedAt, c.RowVersion, c.AcceptedTermsVersion, c.SupplyRequestItem!.TermsVersion,
+            c.DeletedAt == null && c.AcceptedTermsVersion < c.SupplyRequestItem.TermsVersion, c.AcceptedQualityCriteria, c.AcceptedMemberPurchasePrice);
 
     public async Task<Result<OutputCommitmentDetailDto>> GetDetailAsync(Guid orchardId, Guid id, Guid actorId, CancellationToken ct)
     {

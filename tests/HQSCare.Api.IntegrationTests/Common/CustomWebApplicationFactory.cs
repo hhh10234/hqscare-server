@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Security.Cryptography;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Security;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -32,6 +34,11 @@ public class CustomWebApplicationFactory(
     bool enableReminderJobs = false)
     : WebApplicationFactory<Program>
 {
+    static CustomWebApplicationFactory()
+    {
+        Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
+    }
+
 #if NAME_KEY_DROP
     internal const string IntegrationDatabaseName = "HQSCareDropRuntime_IntegrationTests";
 #elif NAME_KEY_ENFORCE
@@ -128,6 +135,11 @@ public class CustomWebApplicationFactory(
 
         builder.ConfigureAppConfiguration((_, config) =>
         {
+            foreach (var jsonSource in config.Sources.OfType<JsonConfigurationSource>())
+            {
+                jsonSource.ReloadOnChange = false;
+            }
+
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["WorkerJwt:Issuer"] = "HQSCare.WorkerPortal",
@@ -270,6 +282,56 @@ public class CustomWebApplicationFactory(
                 });
             }
         });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            ReleaseRetainedHostGraph(this);
+        }
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        ReleaseRetainedHostGraph(this);
+        GC.SuppressFinalize(this);
+    }
+
+    private static void ReleaseRetainedHostGraph(WebApplicationFactory<Program> factory)
+    {
+        const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var baseType = typeof(WebApplicationFactory<Program>);
+
+        if (baseType.GetField("_derivedFactories", Flags)?.GetValue(factory) is System.Collections.IList derivedList)
+        {
+            foreach (var item in derivedList)
+            {
+                if (item is WebApplicationFactory<Program> derived)
+                {
+                    ReleaseRetainedHostGraph(derived);
+                }
+            }
+
+            derivedList.Clear();
+        }
+
+        if (baseType.GetField("_clients", Flags)?.GetValue(factory) is System.Collections.IList clientsList)
+        {
+            clientsList.Clear();
+        }
+
+        baseType.GetField("_server", Flags)?.SetValue(factory, null);
+        baseType.GetField("_host", Flags)?.SetValue(factory, null);
+        baseType.GetField("_configuration", Flags)?.SetValue(factory, null);
+
+        if (factory is CustomWebApplicationFactory custom)
+        {
+            custom.OnVerifyAndConsumeCodeHook = null;
+            custom.OnBeforeActivateCodeHook = null;
+        }
     }
 
     private sealed class HookablePasswordResetCodeService(

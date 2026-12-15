@@ -23,6 +23,7 @@ jobs:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
       DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
       DOTNET_NOLOGO: 'true'
+      DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE: 'false'
 
     steps:
       - name: Checkout repository
@@ -74,9 +75,16 @@ jobs:
         env:
           SA_PASSWORD: ${{ env.MSSQL_SA_PASSWORD }}
         run: |
+          sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=524288
+          TOTAL_MEM_MB=$(awk '/MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
+          MSSQL_MEM_MB=$(( TOTAL_MEM_MB * 40 / 100 ))
+          if [ "$MSSQL_MEM_MB" -lt 2560 ]; then MSSQL_MEM_MB=2560; fi
+          if [ "$MSSQL_MEM_MB" -gt 5120 ]; then MSSQL_MEM_MB=5120; fi
+          echo "Host RAM: ${TOTAL_MEM_MB} MB -> MSSQL_MEMORY_LIMIT_MB=${MSSQL_MEM_MB} MB"
           docker run -d --name test-mssql --network host \
             -e "ACCEPT_EULA=Y" \
             -e "MSSQL_SA_PASSWORD=$SA_PASSWORD" \
+            -e "MSSQL_MEMORY_LIMIT_MB=$MSSQL_MEM_MB" \
             -e "MSSQL_CERT_PATH=/var/opt/mssql/tls/mssql.cer" \
             -e "MSSQL_KEY_PATH=/var/opt/mssql/tls/mssql.key" \
             -e "MSSQL_TLS_ENFORCE=1" \
@@ -237,6 +245,8 @@ jobs:
         id: run-api-integration-tests
         if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
         shell: pwsh
+        env:
+          DOTNET_GCConserveMemory: '5'
         run: |
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06-ci-api-integration-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

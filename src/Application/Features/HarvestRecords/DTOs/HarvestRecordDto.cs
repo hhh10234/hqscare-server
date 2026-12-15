@@ -20,6 +20,10 @@ public sealed record HarvestRecordDto(
     IReadOnlyList<HarvestRecordGradeQuantityDto> GradeQuantities)
 {
     public PhiAssessmentDto PhiAssessment { get; init; } = PhiAssessmentPresentation.Unavailable;
+
+    // AMENDMENT-v0.6 §5: kilograms used by non-cancelled delivery lots in any contract, and what is left for new lots.
+    public decimal DeliveredQuantityKg { get; init; }
+    public decimal RemainingQuantityKg => Math.Max(TotalHarvestedQuantityKg - DeliveredQuantityKg, 0m);
     public bool HasPhiWarning => !PhiAssessment.PermitsDelivery;
     public string? PhiWarningDetails => PhiAssessmentPresentation.WarningDetails(PhiAssessment);
 }

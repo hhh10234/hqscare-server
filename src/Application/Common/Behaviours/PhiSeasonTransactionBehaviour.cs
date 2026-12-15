@@ -41,12 +41,12 @@ internal sealed class PhiSeasonTransactionBehaviour<TRequest, TResponse>(
         }
 
         Guid seasonId;
-        if (request is IInspectionMutationCommand inspection)
+        if (request is IDeliveryLotSeasonMutationCommand lotMutation)
         {
-            var season = await inspections.ResolveCropSeasonAsync(inspection.DeliveryLotId, cancellationToken);
+            var season = await inspections.ResolveCropSeasonAsync(lotMutation.DeliveryLotId, cancellationToken);
             if (!season.HasValue)
             {
-                return failureFactory.Create(DeliveryLotErrors.NotFound(inspection.DeliveryLotId));
+                return failureFactory.Create(DeliveryLotErrors.NotFound(lotMutation.DeliveryLotId));
             }
 
             seasonId = season.Value;

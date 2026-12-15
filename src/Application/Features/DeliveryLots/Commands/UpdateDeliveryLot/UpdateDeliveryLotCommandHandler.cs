@@ -6,6 +6,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
+using HQSCare.Domain.ValueObjects;
 using MediatR;
 
 namespace HQSCare.Application.Features.DeliveryLots.Commands.UpdateDeliveryLot;
@@ -36,6 +37,12 @@ internal sealed class UpdateDeliveryLotCommandHandler(IDeliveryMutationContext c
             return Result.Failure<DeliveryLotMutationDto>(DeliveryLotErrors.NotEditable);
         }
         var quantity = command.DeliveredQuantity!.Value;
+        var raises = quantity > lot.DeliveredQuantity;
+        // F5: while the commitment awaits reconfirmation only a raise is blocked; lowering, re-dating and cancelling stay open.
+        if (raises && source.AwaitingReconfirmation)
+        {
+            return Result.Failure<DeliveryLotMutationDto>(DeliveryLotErrors.TermsReconfirmationRequired);
+        }
         if (source.Supplementary is not null)
         {
             if (source.SupplementaryDeliveredByOthers + quantity > source.Supplementary.AdditionalQuantity)
@@ -49,6 +56,15 @@ internal sealed class UpdateDeliveryLotCommandHandler(IDeliveryMutationContext c
             if (allocationCheck.IsFailure)
             {
                 return Result.Failure<DeliveryLotMutationDto>(allocationCheck.Error);
+            }
+        }
+        // GBR-133: a raised lot must still fit its harvest; lots of items not measured by mass (pre-v0.6) are not checked.
+        if (raises && source.HarvestTotalKg is { } harvestTotal && HarvestMassUnit.GetConversionFactor(source.ItemUnitCode) is not null)
+        {
+            var withinHarvest = DeliveryLot.CheckHarvestRemaining(harvestTotal, source.ItemUnitCode, quantity, source.HarvestUsedKgByOthers);
+            if (withinHarvest.IsFailure)
+            {
+                return Result.Failure<DeliveryLotMutationDto>(withinHarvest.Error);
             }
         }
         var before = new { lot.DeliveredQuantity, lot.DeliveryDate, lot.DeliveryInformation, lot.DeliveryTripReference };

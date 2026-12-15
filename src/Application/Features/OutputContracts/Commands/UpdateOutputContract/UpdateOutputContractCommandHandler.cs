@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
@@ -93,8 +92,9 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
         var changes = amended.Value;
         if (changes.ChangedItemIds.Count > 0)
         {
+            var requestCodes = await amendments.GetVisibleRequestCodesAsync(changes.ChangedItemIds, ct);
             await amendments.StageAmendedRecipientsAsync(contract.Id, changes.ChangedItemIds, actor.Id, now,
-                Message(contract, changes, reason), ct);
+                ContractAmendedMessage.Create(changes.ChangedItemIds.Count, requestCodes), ct);
         }
         return Result.Success(OutputContractClosure.ToDetail(contract, []));
     }
@@ -105,12 +105,4 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
         Items = contract.ContractItems.OrderBy(i => i.Id).Select(i => new { i.Id, i.FruitTypeId, i.VarietyId, i.UnitId, i.QualityCriteria,
             i.Grade, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline })
     });
-
-    // MSG-81-style text for orchard owners; English per ADR-015, the frontend localizes by event type.
-    private static string Message(OutputContract contract, ContractAmendmentChanges changes, string reason)
-    {
-        var text = string.Create(CultureInfo.InvariantCulture,
-            $"Output contract {contract.ContractCode} has been amended ({changes.ChangedItemIds.Count} item(s) you supply changed). Reason: {reason}");
-        return text.Length <= Notification.MaxContentLength ? text : text[..Notification.MaxContentLength];
-    }
 }

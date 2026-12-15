@@ -54,6 +54,16 @@ public sealed class FakeHarvestRecordRepository : IHarvestRecordRepository
         typeof(HarvestRecord).GetProperty(nameof(HarvestRecord.RowVersion))!.SetValue(record, rowVersion);
 }
 
+internal sealed class FakeHarvestUsageQueries : IHarvestUsageQueries
+{
+    public decimal UsedKg { get; set; }
+
+    public Task<decimal> GetUsedKgAsync(Guid harvestRecordId, Guid? excludingLotId, CancellationToken ct) => Task.FromResult(UsedKg);
+
+    public Task<IReadOnlyDictionary<Guid, decimal>> GetUsedKgAsync(IReadOnlyCollection<Guid> harvestRecordIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(harvestRecordIds.ToDictionary(id => id, _ => UsedKg));
+}
+
 internal sealed class FakePhiComplianceQueries : IPhiComplianceQueries
 {
     public Task<PhiAssessmentDto> AssessAsync(

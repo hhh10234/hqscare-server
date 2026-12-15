@@ -32,6 +32,11 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
         {
             return Result.Failure<CreatedDeliveryLotDto>(OutputContract.NotOpenError(source.Contract.Status));
         }
+        // D4: an orchard delivers only under terms it has accepted.
+        if (source.AwaitingReconfirmation)
+        {
+            return Result.Failure<CreatedDeliveryLotDto>(DeliveryLotErrors.TermsReconfirmationRequired);
+        }
         if (source.Season.Variety!.FruitTypeId != source.ContractItem.FruitTypeId ||
             source.ContractItem.VarietyId.HasValue && source.Season.VarietyId != source.ContractItem.VarietyId)
         {
@@ -63,6 +68,15 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
             return Result.Failure<CreatedDeliveryLotDto>(created.Error);
         }
         var lot = created.Value;
+        if (source.Harvest is not null)
+        {
+            var withinHarvest = DeliveryLot.CheckHarvestRemaining(source.Harvest.TotalHarvestedQuantity, source.ItemUnitCode, lot.DeliveredQuantity,
+                source.HarvestUsedKg);
+            if (withinHarvest.IsFailure)
+            {
+                return Result.Failure<CreatedDeliveryLotDto>(withinHarvest.Error);
+            }
+        }
         var assessment = await phiComplianceQueries.AssessAsync(
             lot.CropSeasonId, lot.ZoneId, lot.HarvestRecordId, null, source.Harvest?.HarvestDate, ct);
         if (!assessment.PermitsDelivery)

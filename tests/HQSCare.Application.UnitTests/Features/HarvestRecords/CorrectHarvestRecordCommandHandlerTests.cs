@@ -33,6 +33,7 @@ public class CorrectHarvestRecordCommandHandlerTests
     private FakeHarvestGradeRepository _gradeRepository = null!;
     private FakeHarvestRecordRepository _recordRepository = null!;
     private FakeChangeHistoryRepository _historyRepository = null!;
+    private FakeHarvestUsageQueries _harvestUsage = null!;
 
     private MemberOrchard _orchard = null!;
     private Zone _zone = null!;
@@ -76,6 +77,7 @@ public class CorrectHarvestRecordCommandHandlerTests
         _gradeRepository = new FakeHarvestGradeRepository();
         _recordRepository = new FakeHarvestRecordRepository();
         _historyRepository = new FakeChangeHistoryRepository();
+        _harvestUsage = new FakeHarvestUsageQueries();
 
         _orchard = MemberOrchard.Create("Main Orchard", "Ben Tre", ownerId: _ownerId);
         _orchardRepository.Orchards.Add(_orchard);
@@ -143,7 +145,8 @@ public class CorrectHarvestRecordCommandHandlerTests
             currentUser ?? _currentUser,
             _clientIpProvider,
             _clock,
-            new FakePhiComplianceQueries());
+            new FakePhiComplianceQueries(),
+            _harvestUsage);
 
     private CorrectHarvestRecordCommand ValidCommand() =>
         new(
@@ -526,6 +529,24 @@ public class CorrectHarvestRecordCommandHandlerTests
             Assert.That(result.Error.Code, Is.EqualTo(UnitErrors.NotFoundCode));
         });
         AssertNothingChanged();
+    }
+
+    // GBR-134: the corrected total (520 kg) may equal but not fall below what delivery lots already use.
+    [TestCase(520, true)]
+    [TestCase(520.0001, false)]
+    public async Task Handle_TotalAgainstDeliveredKg_RejectsOnlyBelow(decimal usedKg, bool succeeds)
+    {
+        _harvestUsage.UsedKg = usedKg;
+
+        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.EqualTo(succeeds));
+            Assert.That(result.IsSuccess ? null : result.Error.Code, Is.EqualTo(succeeds ? null : HarvestRecordErrors.BelowDeliveredQuantityCode));
+            Assert.That(_historyRepository.Histories, Has.Count.EqualTo(succeeds ? 1 : 0));
+            Assert.That(_recordRepository.TrackCorrectionCallCount, Is.EqualTo(succeeds ? 1 : 0));
+        });
     }
 
     [Test]

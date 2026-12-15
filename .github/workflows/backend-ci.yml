@@ -75,12 +75,14 @@ jobs:
         env:
           SA_PASSWORD: ${{ env.MSSQL_SA_PASSWORD }}
         run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost 2>/dev/null || true
+          df -h /
           sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=524288
           CURRENT_SWAP_MB=$(awk '/SwapTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
-          if [ "$CURRENT_SWAP_MB" -lt 6144 ]; then
-            if ! (sudo fallocate -l 8G /ci-swapfile && sudo chmod 600 /ci-swapfile && sudo mkswap /ci-swapfile && sudo swapon /ci-swapfile); then
+          if [ "$CURRENT_SWAP_MB" -lt 4096 ]; then
+            if ! (sudo fallocate -l 4G /ci-swapfile && sudo chmod 600 /ci-swapfile && sudo mkswap /ci-swapfile && sudo swapon /ci-swapfile); then
               sudo rm -f /ci-swapfile
-              sudo dd if=/dev/zero of=/ci-swapfile bs=1M count=8192 status=none
+              sudo dd if=/dev/zero of=/ci-swapfile bs=1M count=4096 status=none
               sudo chmod 600 /ci-swapfile
               sudo mkswap /ci-swapfile
               sudo swapon /ci-swapfile

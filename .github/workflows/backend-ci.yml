@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-and-test:
     name: Build and Test (.NET 10)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     env:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
@@ -36,6 +36,7 @@ jobs:
 
       - name: Generate Ephemeral TLS Certificate for SQL Server
         run: |
+          sudo rm -rf /tmp/mssql-cert
           mkdir -p /tmp/mssql-cert
           openssl req -x509 -nodes -newkey rsa:2048 -subj '/CN=localhost' \
             -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
@@ -69,6 +70,7 @@ jobs:
 
       - name: Start Ephemeral Redis Container
         run: |
+          docker rm -f test-redis 2>/dev/null || true
           docker run -d --name test-redis --network host redis:7-alpine
 
       - name: Start Ephemeral SQL Server 2025 Container with TLS Pinning
@@ -96,6 +98,7 @@ jobs:
           fi
           echo "Host RAM: ${TOTAL_MEM_MB} MB -> MSSQL_MEMORY_LIMIT_MB=${MSSQL_MEM_MB} MB"
           free -m
+          docker rm -f test-mssql 2>/dev/null || true
           docker run -d --name test-mssql --network host \
             -e "ACCEPT_EULA=Y" \
             -e "MSSQL_SA_PASSWORD=$SA_PASSWORD" \

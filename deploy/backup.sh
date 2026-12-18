@@ -6,7 +6,18 @@ set -euo pipefail
 # Stops Git Bash on Windows (local trial runs) from rewriting container paths such as /var/...; no effect on Linux.
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")"
-set -a; . ./.env; set +a
+while IFS='=' read -r key val || [ -n "$key" ]; do
+  case "$key" in
+    ''|'#'*) continue ;;
+    SA_PASSWORD|BACKUP_REMOTE|BACKUP_RETENTION_DAYS|BACKUP_DIR)
+      val="${val%$'\r'}"
+      if [[ "$val" =~ ^\"(.*)\"$ ]] || [[ "$val" =~ ^\'(.*)\'$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      printf -v "$key" '%s' "$val"
+      ;;
+  esac
+done < ./.env
 
 BACKUP_DIR=${BACKUP_DIR:-../../backups}
 FILE="HQSCare_$(date -u +%Y%m%dT%H%M%SZ).bak"

@@ -63,8 +63,21 @@ services:
       Smtp__Password: ${SMTP_PASSWORD:-}
       Smtp__SenderEmail: ${SMTP_SENDER_EMAIL:?SMTP_SENDER_EMAIL is required}
       Smtp__SenderName: ${SMTP_SENDER_NAME:-HQSCare}
+      AzureBlobStorage__ServiceUri: ${AZURE_BLOB_SERVICE_URI:-}
+      AzureBlobStorage__ContainerName: ${AZURE_PHOTO_CONTAINER:-care-photos}
+      AzureStorageTelemetry__SubscriptionId: ${AZURE_SUBSCRIPTION_ID:-}
+      AzureStorageTelemetry__ResourceGroupName: ${AZURE_RESOURCE_GROUP:-}
+      AzureStorageTelemetry__StorageAccountName: ${AZURE_STORAGE_ACCOUNT:-}
+      StorageTelemetryWriter__Enabled: ${AZURE_TELEMETRY_ENABLED:-false}
+      StorageTelemetryWriter__ExclusiveWriterConfirmed: ${AZURE_TELEMETRY_ENABLED:-false}
+      ContractStorage__ServiceUri: ${AZURE_BLOB_SERVICE_URI:-}
+      ContractStorage__Container: ${AZURE_CONTRACT_CONTAINER:-contract-documents}
+      ContractStorage__OwnedPrefix: ${AZURE_CONTRACT_PREFIX:-contracts/}
+      ContractStorage__CredentialMode: ${AZURE_CREDENTIAL_MODE:-AzureCli}
+      ContractStorage__MaintenanceEnabled: ${AZURE_CONTRACT_MAINTENANCE_ENABLED:-false}
     volumes:
       - apilogs:/app/logs
+      - azure_cli:/home/app/.azure
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -108,5 +121,6 @@ volumes:
   sqldata:
   redisdata:
   apilogs:
+  azure_cli:
   caddy_data:
   caddy_config:

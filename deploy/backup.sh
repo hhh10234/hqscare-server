@@ -29,7 +29,12 @@ docker compose exec -T sqlserver rm -f "$CONTAINER_PATH"
 gzip "$BACKUP_DIR/$FILE"
 
 if [ -n "${BACKUP_REMOTE:-}" ]; then
-  rclone copy "$BACKUP_DIR/$FILE.gz" "$BACKUP_REMOTE"
+  remote_name="${BACKUP_REMOTE%%:*}:"
+  if rclone listremotes 2>/dev/null | grep -Fxq "$remote_name"; then
+    rclone copy "$BACKUP_DIR/$FILE.gz" "$BACKUP_REMOTE"
+  else
+    echo "rclone remote '$remote_name' is not configured: the backup stays on this server only ($BACKUP_DIR/$FILE.gz)." >&2
+  fi
 else
   echo "BACKUP_REMOTE is empty: the backup stays on this server only." >&2
 fi

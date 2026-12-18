@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
@@ -10,22 +10,22 @@ namespace HQSCare.Application.Features.Orchards.Queries.GetPlantingRows;
 internal sealed class GetPlantingRowsQueryHandler(
     IOrchardQueries orchardQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetPlantingRowsQuery, Result<PaginatedList<PlantingRowDto>>>
+    : IRequestHandler<GetPlantingRowsQuery, Result<PaginatedList<PlantingRowResponse>>>
 {
-    public async Task<Result<PaginatedList<PlantingRowDto>>> Handle(
+    public async Task<Result<PaginatedList<PlantingRowResponse>>> Handle(
         GetPlantingRowsQuery request,
         CancellationToken ct)
     {
         var belongsToOwner = await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, ct);
         if (!belongsToOwner)
         {
-            return Result.Failure<PaginatedList<PlantingRowDto>>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<PaginatedList<PlantingRowResponse>>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var zoneBelongsToOrchard = await orchardQueries.ZoneBelongsToOrchardAsync(request.OrchardId, request.ZoneId, ct);
         if (!zoneBelongsToOrchard)
         {
-            return Result.Failure<PaginatedList<PlantingRowDto>>(ZoneErrors.NotFound(request.ZoneId));
+            return Result.Failure<PaginatedList<PlantingRowResponse>>(ZoneErrors.NotFound(request.ZoneId));
         }
 
         var result = await orchardQueries.GetPlantingRowsPagedAsync(

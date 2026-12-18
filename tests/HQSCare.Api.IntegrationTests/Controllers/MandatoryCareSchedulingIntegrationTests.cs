@@ -9,9 +9,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.CropSeasons.Commands.CloseCropSeason;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -369,7 +369,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         var stock = await SeedStockAsync(fixture.OrchardId);
         var scheduleInput = ScheduleRequest(fixture, executionDate, token) with
         {
-            PlannedResources = [new PlannedResourceInputDto { InventoryItemId = stock.Id, PlannedQuantity = 5m }]
+            PlannedResources = [new PlannedResourceInput { InventoryItemId = stock.Id, PlannedQuantity = 5m }]
         };
         Assert.That(await ReadReservedQuantityAsync(stock.Id), Is.Zero);
         var baselineHistory = await CountTaskUpdatesAsync(taskId);
@@ -395,7 +395,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         Assert.That(await ReadReservedQuantityAsync(stock.Id), Is.EqualTo(5m));
 
         using var cancelled = await owner.PostAsJsonAsync($"{TaskPath}/{taskId}/cancel",
-            new CancelCareTaskRequestDto { CancellationReason = "Field unavailable", RowVersion = winner.GetProperty("rowVersion").GetString()! });
+            new CancelCareTaskRequest { CancellationReason = "Field unavailable", RowVersion = winner.GetProperty("rowVersion").GetString()! });
         Assert.That(cancelled.StatusCode, Is.EqualTo(HttpStatusCode.OK), await cancelled.Content.ReadAsStringAsync());
         Assert.That(await ReadReservedQuantityAsync(stock.Id), Is.Zero);
         using var created = await owner.PostAsJsonAsync(TaskPath, RoutineRequest(fixture, stageId, expectedId, executionDate));
@@ -443,7 +443,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         using var start = await owner.PostAsJsonAsync($"{TaskPath}/{taskId}/start", new { rowVersion = scheduled.GetProperty("rowVersion").GetString() });
         await ReadResponseAsync(start, HttpStatusCode.OK);
         var completion = await SeedCompletionAsync(taskId);
-        var verifyInput = new VerifyCareTaskRequestDto(null, fixture.Today, null, completion.Token);
+        var verifyInput = new VerifyCareTaskRequest(null, fixture.Today, null, completion.Token);
         using var verified = await owner.PostAsJsonAsync($"{TaskPath}/{taskId}/verify", verifyInput);
         await ReadResponseAsync(verified, HttpStatusCode.OK);
         await AssertProblemAsync(await owner.PostAsJsonAsync($"{TaskPath}/{taskId}/verify", verifyInput), HttpStatusCode.Conflict);
@@ -508,7 +508,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         using var arranged = await owner.PutAsJsonAsync($"{TaskPath}/{generatedId}/schedule",
             ScheduleRequest(fixture, originalDate, generated.GetProperty("rowVersion").GetString()!));
         var arrangement = await ReadResponseAsync(arranged, HttpStatusCode.OK);
-        using var cancelled = await owner.PostAsJsonAsync($"{TaskPath}/{generatedId}/cancel", new CancelCareTaskRequestDto
+        using var cancelled = await owner.PostAsJsonAsync($"{TaskPath}/{generatedId}/cancel", new CancelCareTaskRequest
         {
             CancellationReason = "Field unavailable",
             RowVersion = arrangement.GetProperty("rowVersion").GetString()!
@@ -523,7 +523,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         await ReadResponseAsync(start, HttpStatusCode.OK);
         var completion = await SeedCompletionAsync(replacementId);
         using var verified = await owner.PostAsJsonAsync($"{TaskPath}/{replacementId}/verify",
-            new VerifyCareTaskRequestDto(null, fixture.Today, null, completion.Token));
+            new VerifyCareTaskRequest(null, fixture.Today, null, completion.Token));
         await ReadResponseAsync(verified, HttpStatusCode.OK);
 
         var tasks = (await ReadTasksAsync(fixture.SeasonId)).Where(task => task.ExpectedCareId == expectedId).ToArray();
@@ -597,7 +597,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         var applied = await ApplyPlanAsync(owner, fixture);
         var stageId = applied.GetProperty("activeStage").GetProperty("stageId").GetGuid();
         var url = $"{SeasonPath}/{fixture.SeasonId}/stages/{stageId}/reviews";
-        var transition = new ReviewStageRequestDto
+        var transition = new ReviewStageRequest
         {
             ReviewDate = fixture.Today,
             FieldObservations = "Trees are healthy.",
@@ -847,7 +847,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         using var start = await owner.PostAsJsonAsync($"{TaskPath}/{taskId}/start", new { rowVersion = scheduled.GetProperty("rowVersion").GetString() });
         await ReadResponseAsync(start, HttpStatusCode.OK);
         var complete = await SeedCompletionAsync(taskId);
-        var verify = new VerifyCareTaskRequestDto(null, fixture.Today, null, complete.Token);
+        var verify = new VerifyCareTaskRequest(null, fixture.Today, null, complete.Token);
         var beforeAudit = await CountTaskUpdatesAsync(taskId);
 
         var fault = new PendingInsertFault(expectedId, taskId);
@@ -930,7 +930,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
             advisory.Id, nextMandatory.Id, today, Convert.ToBase64String(season.RowVersion));
     }
 
-    private static ApplySeasonalCarePlanRequestDto ApplyRequest(SeasonFixture fixture, string rowVersion) => new()
+    private static ApplySeasonalCarePlanRequest ApplyRequest(SeasonFixture fixture, string rowVersion) => new()
     {
         RowVersion = rowVersion,
         OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1113,7 +1113,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
     private static string IsoDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
 
-    private static ReviewStageRequestDto TransitionRequest(DateOnly date, string token) => new()
+    private static ReviewStageRequest TransitionRequest(DateOnly date, string token) => new()
     {
         ReviewDate = date,
         FieldObservations = "Trees are healthy.",
@@ -1245,7 +1245,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
     }
 
     private sealed record ScheduleInput(string RowVersion, DateOnly ExecutionDate, string TargetScope, Guid TargetZoneId,
-        string ExecutionMethod, PlannedResourceInputDto[] PlannedResources);
+        string ExecutionMethod, PlannedResourceInput[] PlannedResources);
 
     private sealed record SeasonFixture(
         Guid SeasonId, Guid OwnerId, Guid OrchardId, Guid ZoneId, Guid MandatoryOneTimeId, Guid MandatoryRecurringId,

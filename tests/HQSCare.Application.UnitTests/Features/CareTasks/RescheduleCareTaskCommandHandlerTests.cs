@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.CareTasks.Commands.RescheduleCareTask;
+using HQSCare.Application.Features.CareTasks.Common;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -108,7 +110,18 @@ public class RescheduleCareTaskCommandHandlerTests
             _historyRepo,
             _currentUser,
             _timeProvider,
-            _clientIpProvider);
+            _clientIpProvider,
+            new FakeCropSeasonRepository(),
+            new UnexpectedStageLocks(),
+            new RoutineCareTaskScheduling(_careTaskRepo, new FakeZoneRepository(), new FakePlantingRowRepository(),
+                new FakePlantRepository(), new FakeInventoryItemRepository(), _historyRepo, _currentUser, _timeProvider,
+                _clientIpProvider, null, null));
+
+    private sealed class UnexpectedStageLocks : IStageLockTransactionManager
+    {
+        public Task<IStageLockTransactionScope> BeginStageLockAsync(Guid cropSeasonStageId, CancellationToken ct = default)
+            => throw new InvalidOperationException("These unit test cases have no linked ExpectedCare.");
+    }
 
     [Test]
     public async Task WhenRowVersionIsStale_ShouldReturnConcurrencyConflict()

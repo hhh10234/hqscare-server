@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -10,6 +10,6 @@ public sealed record UpdateCareTaskDetailsCommand(
     string? WorkInstructions,
     string? Notes,
     CareTaskExecutionMethod ExecutionMethod,
-    IReadOnlyList<PlannedResourceInputDto>? PlannedResources,
+    IReadOnlyList<PlannedResourceInput>? PlannedResources,
     string RowVersion
-) : ICommand<Result<UpdateCareTaskDetailsResponseDto>>;
+) : ICommand<Result<UpdateCareTaskDetailsResponse>>;

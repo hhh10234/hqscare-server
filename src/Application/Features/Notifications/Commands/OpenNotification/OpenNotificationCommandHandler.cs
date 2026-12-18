@@ -1,6 +1,7 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Dashboards;
 using HQSCare.Application.Features.Dashboards.Common;
-using HQSCare.Application.Features.Notifications.DTOs;
+using HQSCare.Application.Features.Notifications.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Errors;
@@ -13,19 +14,19 @@ internal sealed class OpenNotificationCommandHandler(
     INotificationRepository notificationRepository,
     IRecordDetailQueries recordDetailQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<OpenNotificationCommand, Result<OpenNotificationResultDto>>
+    : IRequestHandler<OpenNotificationCommand, Result<OpenNotificationResultResponse>>
 {
     public const string TargetAvailable = "Available";
     public const string TargetUnavailable = "Unavailable";
     public const string TargetUnsupportedType = "UnsupportedType";
 
-    public async Task<Result<OpenNotificationResultDto>> Handle(
+    public async Task<Result<OpenNotificationResultResponse>> Handle(
         OpenNotificationCommand request, CancellationToken cancellationToken)
     {
         var notification = await notificationRepository.GetByIdAsync(request.NotificationId, cancellationToken);
         if (notification is null || notification.UserId != currentUser.Id)
         {
-            return Result.Failure<OpenNotificationResultDto>(NotificationErrors.NotFound(request.NotificationId));
+            return Result.Failure<OpenNotificationResultResponse>(NotificationErrors.NotFound(request.NotificationId));
         }
 
         if (!notification.IsRead)
@@ -35,7 +36,7 @@ internal sealed class OpenNotificationCommandHandler(
 
         if (string.IsNullOrWhiteSpace(notification.ReferenceRecordType) || notification.ReferenceRecordId is null)
         {
-            return Result.Success(new OpenNotificationResultDto(
+            return Result.Success(new OpenNotificationResultResponse(
                 notification.Id,
                 notification.IsRead,
                 TargetUnavailable,
@@ -44,7 +45,7 @@ internal sealed class OpenNotificationCommandHandler(
 
         if (!RecordTypeWhitelist.IsAllowed(notification.ReferenceRecordType))
         {
-            return Result.Success(new OpenNotificationResultDto(
+            return Result.Success(new OpenNotificationResultResponse(
                 notification.Id,
                 notification.IsRead,
                 TargetUnsupportedType,
@@ -63,7 +64,7 @@ internal sealed class OpenNotificationCommandHandler(
 
         var availability = targetDetail is not null ? TargetAvailable : TargetUnavailable;
 
-        return Result.Success(new OpenNotificationResultDto(
+        return Result.Success(new OpenNotificationResultResponse(
             notification.Id,
             notification.IsRead,
             availability,

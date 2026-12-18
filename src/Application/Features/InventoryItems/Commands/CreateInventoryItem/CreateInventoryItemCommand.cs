@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -12,4 +12,4 @@ public sealed record CreateInventoryItemCommand(
     Guid StockUnitId,
     Guid? InputProductId,
     Guid? PurchasePackageUnitId,
-    decimal? ConversionFactor) : ICommand<Result<CreateInventoryItemResponseDto>>;
+    decimal? ConversionFactor) : ICommand<Result<CreateInventoryItemResponse>>;

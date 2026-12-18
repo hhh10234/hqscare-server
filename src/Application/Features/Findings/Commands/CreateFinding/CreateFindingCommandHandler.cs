@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Findings.DTOs;
-using HQSCare.Application.Features.Inspections;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -10,6 +9,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Inspections.Common;
 
 namespace HQSCare.Application.Features.Findings.Commands.CreateFinding;
 
@@ -24,9 +24,9 @@ internal sealed class CreateFindingCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider)
-    : IRequestHandler<CreateFindingCommand, Result<FindingDetailDto>>
+    : IRequestHandler<CreateFindingCommand, Result<FindingDetailResponse>>
 {
-    public async Task<Result<FindingDetailDto>> Handle(
+    public async Task<Result<FindingDetailResponse>> Handle(
         CreateFindingCommand request,
         CancellationToken cancellationToken)
     {
@@ -35,12 +35,12 @@ internal sealed class CreateFindingCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<FindingDetailDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<FindingDetailResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         if (!WireEnumParser.TryParseExact<InspectionScope>(request.AffectedScope, out var affectedScope))
         {
-            return Result.Failure<FindingDetailDto>(FindingErrors.InvalidScope);
+            return Result.Failure<FindingDetailResponse>(FindingErrors.InvalidScope);
         }
 
         Zone? affectedZone = null;
@@ -57,7 +57,7 @@ internal sealed class CreateFindingCommandHandler(
                 affectedZone = await zoneRepository.GetByIdAsync(request.AffectedZoneId!.Value, cancellationToken);
                 if (affectedZone is null || affectedZone.MemberOrchardId != orchard.Id)
                 {
-                    return Result.Failure<FindingDetailDto>(ZoneErrors.NotFound(request.AffectedZoneId.Value));
+                    return Result.Failure<FindingDetailResponse>(ZoneErrors.NotFound(request.AffectedZoneId.Value));
                 }
 
                 ancestorZoneName = affectedZone.ZoneName;
@@ -68,7 +68,7 @@ internal sealed class CreateFindingCommandHandler(
                 affectedRowZone = affectedRow is not null ? await zoneRepository.GetByIdAsync(affectedRow.ZoneId, cancellationToken) : null;
                 if (affectedRow is null || affectedRowZone is null || affectedRowZone.MemberOrchardId != orchard.Id)
                 {
-                    return Result.Failure<FindingDetailDto>(PlantingRowErrors.NotFound(request.AffectedRowId.Value));
+                    return Result.Failure<FindingDetailResponse>(PlantingRowErrors.NotFound(request.AffectedRowId.Value));
                 }
 
                 ancestorZoneName = affectedRowZone.ZoneName;
@@ -81,7 +81,7 @@ internal sealed class CreateFindingCommandHandler(
                 var plantZone = affectedPlant?.PlantPosition?.PlantingRow?.Zone;
                 if (affectedPlant is null || plantZone is null || plantZone.MemberOrchardId != orchard.Id)
                 {
-                    return Result.Failure<FindingDetailDto>(PlantErrors.NotFound(request.AffectedPlantId.Value));
+                    return Result.Failure<FindingDetailResponse>(PlantErrors.NotFound(request.AffectedPlantId.Value));
                 }
 
                 ancestorZoneName = plantZone.ZoneName;
@@ -98,7 +98,7 @@ internal sealed class CreateFindingCommandHandler(
             linkedInspection = await inspectionResultRepository.GetByIdAsync(request.InspectionResultId.Value, cancellationToken);
             if (linkedInspection is null || linkedInspection.MemberOrchardId != orchard.Id)
             {
-                return Result.Failure<FindingDetailDto>(InspectionResultErrors.NotFound(request.InspectionResultId.Value));
+                return Result.Failure<FindingDetailResponse>(InspectionResultErrors.NotFound(request.InspectionResultId.Value));
             }
         }
 
@@ -123,7 +123,7 @@ internal sealed class CreateFindingCommandHandler(
 
         if (findingResult.IsFailure)
         {
-            return Result.Failure<FindingDetailDto>(findingResult.Error);
+            return Result.Failure<FindingDetailResponse>(findingResult.Error);
         }
 
         var finding = findingResult.Value;
@@ -149,7 +149,7 @@ internal sealed class CreateFindingCommandHandler(
             clientIpProvider.ClientIp);
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new FindingDetailDto(() => RowVersionHelper.ToBase64(finding.RowVersion))
+        return Result.Success(new FindingDetailResponse(() => RowVersionHelper.ToBase64(finding.RowVersion))
         {
             Id = finding.Id,
             MemberOrchardId = finding.MemberOrchardId,

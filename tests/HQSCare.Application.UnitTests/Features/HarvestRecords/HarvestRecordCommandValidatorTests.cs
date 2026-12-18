@@ -1,9 +1,9 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.HarvestRecords.Commands.CorrectHarvestRecord;
 using HQSCare.Application.Features.HarvestRecords.Commands.RecordHarvest;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.HarvestRecords.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.HarvestRecords;
 
@@ -41,6 +41,33 @@ public class HarvestRecordCommandValidatorTests
             [new HarvestGradeQuantityInput(Guid.NewGuid(), 3m)],
             "Re-weighed at the warehouse",
             new byte[8]);
+
+    [Test]
+    public void RecordAndCorrect_WhenMixedGradeLinesInvalid_PreserveOrderedIndexedFailures()
+    {
+        var duplicateId = Guid.NewGuid();
+        HarvestGradeQuantityInput?[] gradeLines =
+        [
+            new(duplicateId, null), null, new(duplicateId, 1m), new(Guid.Empty, 1m),
+        ];
+
+        (string, string, string)[] expected =
+        [
+            ("GradeQuantities[1]", HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired, "Harvest grade identifier is required."),
+            ("GradeQuantities[0]", HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate, "Each harvest grade can appear in only one grade line."),
+            ("GradeQuantities[2]", HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate, "Each harvest grade can appear in only one grade line."),
+            ("GradeQuantities[0].QuantityKg", HarvestRecordValidationCodes.GradeQuantitiesQuantityKgRequired, "Grade quantity in kilograms is required."),
+            ("GradeQuantities[3].HarvestGradeId", HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired, "Harvest grade identifier is required."),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_recordValidator.Validate(ValidRecord() with { GradeQuantities = gradeLines }).Errors
+                .Select(e => (e.PropertyName, e.ErrorCode, e.ErrorMessage)), Is.EqualTo(expected));
+            Assert.That(_correctValidator.Validate(ValidCorrect() with { GradeQuantities = gradeLines }).Errors
+                .Select(e => (e.PropertyName, e.ErrorCode, e.ErrorMessage)), Is.EqualTo(expected));
+        });
+    }
 
     [Test]
     public void Record_ValidCommand_HasNoErrors()

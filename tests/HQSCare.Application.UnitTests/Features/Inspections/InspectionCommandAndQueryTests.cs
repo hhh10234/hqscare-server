@@ -3,7 +3,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Inspections;
 using HQSCare.Application.Features.Inspections.Commands.CreateInspection;
-using HQSCare.Application.Features.Inspections.DTOs;
+using HQSCare.Application.Features.Inspections.Contracts;
 using HQSCare.Application.Features.Inspections.Queries.GetInspectionById;
 using HQSCare.Application.Features.Inspections.Queries.GetInspectionsPaged;
 using HQSCare.Application.UnitTests.Common;
@@ -13,6 +13,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Inspections.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Inspections;
 
@@ -349,7 +350,7 @@ public sealed class InspectionCommandAndQueryTests
     {
         for (var i = 0; i < 15; i++)
         {
-            _inspectionQueries.Items.Add(new InspectionSummaryDto
+            _inspectionQueries.Items.Add(new InspectionSummaryResponse
             {
                 Id = Guid.NewGuid(),
                 InspectionDate = TodayInVietnam.AddDays(-i),
@@ -363,7 +364,7 @@ public sealed class InspectionCommandAndQueryTests
             });
         }
 
-        var handler = new GetInspectionsPagedQueryHandler(_orchardRepo, _inspectionQueries, _currentUser);
+        var handler = new GetInspectionsPagedQueryHandler(new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, _inspectionQueries, _currentUser);
         var query = new GetInspectionsPagedQuery(
             _primaryOrchard.Id,
             1,
@@ -415,10 +416,10 @@ public sealed class InspectionCommandAndQueryTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(pageZero.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageNumberInvalid), Is.True);
-            Assert.That(pageNegative.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageNumberInvalid), Is.True);
-            Assert.That(sizeZero.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageSizeInvalid), Is.True);
-            Assert.That(sizeTooLarge.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageSizeInvalid), Is.True);
+            Assert.That(pageZero.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageNumberOutOfRange), Is.True);
+            Assert.That(pageNegative.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageNumberOutOfRange), Is.True);
+            Assert.That(sizeZero.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageSizeOutOfRange), Is.True);
+            Assert.That(sizeTooLarge.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageSizeOutOfRange), Is.True);
             Assert.That(offsetOverflow.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageNumberOutOfRange), Is.True);
             Assert.That(invertedDates.Errors.Any(e => e.ErrorCode == InspectionValidationCodes.DateRangeInvalid), Is.True);
         });
@@ -428,7 +429,7 @@ public sealed class InspectionCommandAndQueryTests
     public async Task UT_INS_017_GetInspectionById_OwnedInspection_ReturnsHydratedDetailDto()
     {
         var inspectionId = Guid.NewGuid();
-        var detail = new InspectionDetailDto
+        var detail = new InspectionDetailResponse
         {
             Id = inspectionId,
             MemberOrchardId = _primaryOrchard.Id,
@@ -443,7 +444,7 @@ public sealed class InspectionCommandAndQueryTests
         };
         _inspectionQueries.Details[(_primaryOrchard.Id, inspectionId)] = detail;
 
-        var handler = new GetInspectionByIdQueryHandler(_orchardRepo, _inspectionQueries, _currentUser);
+        var handler = new GetInspectionByIdQueryHandler(new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, _inspectionQueries, _currentUser);
         var result = await handler.Handle(new GetInspectionByIdQuery(_primaryOrchard.Id, inspectionId), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -460,7 +461,7 @@ public sealed class InspectionCommandAndQueryTests
     [Test]
     public async Task UT_INS_018_GetInspectionById_MissingOrForeignInspection_ReturnsInspectionNotFound()
     {
-        var handler = new GetInspectionByIdQueryHandler(_orchardRepo, _inspectionQueries, _currentUser);
+        var handler = new GetInspectionByIdQueryHandler(new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, _inspectionQueries, _currentUser);
         var result = await handler.Handle(new GetInspectionByIdQuery(_primaryOrchard.Id, Guid.NewGuid()), CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -691,8 +692,8 @@ public sealed class InspectionCommandAndQueryTests
 
     private sealed class FakeInspectionQueries : IInspectionQueries
     {
-        public List<InspectionSummaryDto> Items { get; } = [];
-        public Dictionary<(Guid OrchardId, Guid InspectionId), InspectionDetailDto> Details { get; } = [];
+        public List<InspectionSummaryResponse> Items { get; } = [];
+        public Dictionary<(Guid OrchardId, Guid InspectionId), InspectionDetailResponse> Details { get; } = [];
 
         public Guid LastOrchardId { get; private set; }
         public int LastPageNumber { get; private set; }
@@ -703,7 +704,7 @@ public sealed class InspectionCommandAndQueryTests
         public DateOnly? LastToDate { get; private set; }
         public int GetByIdCallCount { get; private set; }
 
-        public Task<PaginatedList<InspectionSummaryDto>> GetPagedAsync(
+        public Task<PaginatedList<InspectionSummaryResponse>> GetPagedAsync(
             Guid orchardId,
             int pageNumber,
             int pageSize,
@@ -722,10 +723,10 @@ public sealed class InspectionCommandAndQueryTests
             LastToDate = toDate;
 
             var pageItems = Items.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
-            return Task.FromResult(new PaginatedList<InspectionSummaryDto>(pageItems, Items.Count, pageNumber, pageSize));
+            return Task.FromResult(new PaginatedList<InspectionSummaryResponse>(pageItems, Items.Count, pageNumber, pageSize));
         }
 
-        public Task<InspectionDetailDto?> GetByIdAsync(
+        public Task<InspectionDetailResponse?> GetByIdAsync(
             Guid orchardId,
             Guid inspectionId,
             CancellationToken ct = default)

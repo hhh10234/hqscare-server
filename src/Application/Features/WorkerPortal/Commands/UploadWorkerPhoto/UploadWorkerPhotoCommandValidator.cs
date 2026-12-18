@@ -1,5 +1,6 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.Features.WorkerPortal.Commands.UploadWorkerPhoto;
 

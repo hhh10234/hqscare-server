@@ -1,12 +1,13 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.Features.Plants.Commands.RegisterPlants;
 
@@ -19,9 +20,9 @@ internal sealed class RegisterPlantsCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<RegisterPlantsCommand, Result<RegisterPlantsResponseDto>>
+    : IRequestHandler<RegisterPlantsCommand, Result<RegisterPlantsResponse>>
 {
-    public async Task<Result<RegisterPlantsResponseDto>> Handle(
+    public async Task<Result<RegisterPlantsResponse>> Handle(
         RegisterPlantsCommand request,
         CancellationToken cancellationToken)
     {
@@ -31,12 +32,12 @@ internal sealed class RegisterPlantsCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<RegisterPlantsResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<RegisterPlantsResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         if (orchard.Status != OrchardStatus.Active)
         {
-            return Result.Failure<RegisterPlantsResponseDto>(MemberOrchardErrors.OrchardInactive);
+            return Result.Failure<RegisterPlantsResponse>(MemberOrchardErrors.OrchardInactive);
         }
 
         // 2. Hierarchy Check (Mode Specific)
@@ -51,7 +52,7 @@ internal sealed class RegisterPlantsCommandHandler(
             {
                 var foundIds = positionSummaries.Select(p => p.Id).ToHashSet();
                 var missingId = request.PositionIds!.First(id => !foundIds.Contains(id));
-                return Result.Failure<RegisterPlantsResponseDto>(PlantPositionErrors.NotFound(missingId));
+                return Result.Failure<RegisterPlantsResponse>(PlantPositionErrors.NotFound(missingId));
             }
         }
         else if (request.Mode == RegisterPlantsRegistrationMode.AllEmptyInRow)
@@ -63,7 +64,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
             if (!zoneVertexCount.HasValue)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(PlantingRowErrors.NotFound(request.RowId!.Value));
+                return Result.Failure<RegisterPlantsResponse>(PlantingRowErrors.NotFound(request.RowId!.Value));
             }
 
             var rowExistsInZone = await plantingRowRepository.ExistsInZoneAsync(
@@ -73,7 +74,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
             if (!rowExistsInZone)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(PlantingRowErrors.NotFound(request.RowId!.Value));
+                return Result.Failure<RegisterPlantsResponse>(PlantingRowErrors.NotFound(request.RowId!.Value));
             }
         }
 
@@ -81,12 +82,12 @@ internal sealed class RegisterPlantsCommandHandler(
         var varietyStatus = await plantQueries.GetVarietyStatusAsync(request.VarietyId, cancellationToken);
         if (varietyStatus is null)
         {
-            return Result.Failure<RegisterPlantsResponseDto>(VarietyErrors.NotFound(request.VarietyId));
+            return Result.Failure<RegisterPlantsResponse>(VarietyErrors.NotFound(request.VarietyId));
         }
 
         if (varietyStatus == MasterDataStatus.Inactive)
         {
-            return Result.Failure<RegisterPlantsResponseDto>(VarietyErrors.Inactive);
+            return Result.Failure<RegisterPlantsResponse>(VarietyErrors.Inactive);
         }
 
         var initialStatus = request.InitialStatus ?? PlantLifecycleStatus.Active;
@@ -106,7 +107,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
             if (totalPositions == 0)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(PlantErrors.RowHasNoPositions);
+                return Result.Failure<RegisterPlantsResponse>(PlantErrors.RowHasNoPositions);
             }
 
             var candidateCount = await plantQueries.GetCandidatePositionCountByRowIdAsync(
@@ -117,12 +118,12 @@ internal sealed class RegisterPlantsCommandHandler(
 
             if (candidateCount > 500)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(PlantErrors.BatchSizeExceeded);
+                return Result.Failure<RegisterPlantsResponse>(PlantErrors.BatchSizeExceeded);
             }
 
             if (candidateCount == 0)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(
+                return Result.Failure<RegisterPlantsResponse>(
                     AllPositionsOccupiedError.ForAllEmpty(request.RowId!.Value, (int)totalPositions));
             }
 
@@ -136,12 +137,12 @@ internal sealed class RegisterPlantsCommandHandler(
 
             if (candidates.Count > 500)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(PlantErrors.BatchSizeExceeded);
+                return Result.Failure<RegisterPlantsResponse>(PlantErrors.BatchSizeExceeded);
             }
 
             if (candidates.Count == 0)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(
+                return Result.Failure<RegisterPlantsResponse>(
                     AllPositionsOccupiedError.ForAllEmpty(request.RowId!.Value, (int)totalPositions));
             }
 
@@ -154,7 +155,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
             if (requiresReplacementIds.Count > 0)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(
+                return Result.Failure<RegisterPlantsResponse>(
                     new PositionRequiresReplacementError(requiresReplacementIds));
             }
 
@@ -171,7 +172,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
                 if (plantResult.IsFailure)
                 {
-                    return Result.Failure<RegisterPlantsResponseDto>(plantResult.Error);
+                    return Result.Failure<RegisterPlantsResponse>(plantResult.Error);
                 }
 
                 var plant = plantResult.Value;
@@ -184,7 +185,7 @@ internal sealed class RegisterPlantsCommandHandler(
                 registeredPositionIds.Add(posId);
             }
 
-            return Result.Success(new RegisterPlantsResponseDto(
+            return Result.Success(new RegisterPlantsResponse(
                 RegisteredCount: registeredPositionIds.Count,
                 RegisteredPlantIds: registeredPlantIds,
                 RegisteredPositionIds: registeredPositionIds,
@@ -208,7 +209,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
             if (requiresReplacementIds.Count > 0)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(
+                return Result.Failure<RegisterPlantsResponse>(
                     new PositionRequiresReplacementError(requiresReplacementIds));
             }
 
@@ -218,7 +219,7 @@ internal sealed class RegisterPlantsCommandHandler(
             // All occupied check
             if (unoccupiedPositions.Count == 0)
             {
-                return Result.Failure<RegisterPlantsResponseDto>(
+                return Result.Failure<RegisterPlantsResponse>(
                     AllPositionsOccupiedError.ForSelected(occupiedPositions.Select(c => c.PositionId).ToList()));
             }
 
@@ -238,7 +239,7 @@ internal sealed class RegisterPlantsCommandHandler(
                     request.Notes,
                     classifications);
 
-                return Result.Failure<RegisterPlantsResponseDto>(
+                return Result.Failure<RegisterPlantsResponse>(
                     new OccupiedPositionsConfirmationRequiredError(
                         occupiedPositionIds: occupiedPositions.Select(p => p.PositionId).ToList(),
                         remainingEmptyCount: unoccupiedPositions.Count,
@@ -263,7 +264,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
                 if (!string.Equals(request.ConfirmationSnapshotToken, expectedToken, StringComparison.Ordinal))
                 {
-                    return Result.Failure<RegisterPlantsResponseDto>(new StaleConfirmationSnapshotError());
+                    return Result.Failure<RegisterPlantsResponse>(new StaleConfirmationSnapshotError());
                 }
             }
 
@@ -280,7 +281,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
                 if (plantResult.IsFailure)
                 {
-                    return Result.Failure<RegisterPlantsResponseDto>(plantResult.Error);
+                    return Result.Failure<RegisterPlantsResponse>(plantResult.Error);
                 }
 
                 var plant = plantResult.Value;
@@ -295,7 +296,7 @@ internal sealed class RegisterPlantsCommandHandler(
 
             var skippedOccupiedPositionIds = occupiedPositions.Select(p => p.PositionId).ToList();
 
-            return Result.Success(new RegisterPlantsResponseDto(
+            return Result.Success(new RegisterPlantsResponse(
                 RegisteredCount: registeredPositionIds.Count,
                 RegisteredPlantIds: registeredPlantIds,
                 RegisteredPositionIds: registeredPositionIds,

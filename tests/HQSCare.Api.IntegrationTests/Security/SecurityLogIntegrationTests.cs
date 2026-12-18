@@ -5,7 +5,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Api.IntegrationTests.Controllers;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
@@ -125,7 +125,7 @@ public class SecurityLogIntegrationTests
 
         // Assert HTTP response
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var authData = await response.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.That(authData, Is.Not.Null);
         Assert.That(authData!.AccessToken, Is.Not.Null.And.Not.Empty);
 
@@ -225,7 +225,7 @@ public class SecurityLogIntegrationTests
 
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.That(authData, Is.Not.Null);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/orchard-owners?pageNumber=1&pageSize=10");

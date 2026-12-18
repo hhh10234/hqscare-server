@@ -1,4 +1,4 @@
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Options;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

@@ -3,7 +3,7 @@ using HQSCare.Application.Common.Validation;
 
 namespace HQSCare.Application.Features.CareTasks.Queries.GetCareTasksPaged;
 
-public sealed class GetCareTasksPagedQueryValidator : AbstractValidator<GetCareTasksPagedQuery>
+public sealed class GetCareTasksPagedQueryValidator : PaginatedQueryValidator<GetCareTasksPagedQuery>
 {
     public GetCareTasksPagedQueryValidator()
     {
@@ -11,22 +11,6 @@ public sealed class GetCareTasksPagedQueryValidator : AbstractValidator<GetCareT
             .NotEmpty()
             .WithErrorCode(CareTaskValidationCodes.MemberOrchardIdRequired)
             .WithMessage("Member orchard identifier is required.");
-
-        RuleFor(x => x.PageNumber)
-            .GreaterThanOrEqualTo(1)
-            .WithErrorCode(CareTaskValidationCodes.PageNumberOutOfRange)
-            .WithMessage("Page number must be at least 1.");
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100)
-            .WithErrorCode(CareTaskValidationCodes.PageSizeOutOfRange)
-            .WithMessage("Page size must be between 1 and 100.");
-
-        RuleFor(x => x.PageNumber)
-            .Must((query, number) => ((long)number - 1) * query.PageSize <= int.MaxValue)
-            .WithErrorCode(CareTaskValidationCodes.PageNumberOutOfRange)
-            .WithMessage("Page offset exceeds the supported range.")
-            .When(x => x.PageNumber >= 1 && x.PageSize >= 1);
 
         RuleFor(x => x.Status)
             .IsInEnum()

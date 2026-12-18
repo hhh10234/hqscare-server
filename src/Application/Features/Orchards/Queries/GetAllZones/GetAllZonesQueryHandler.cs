@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
@@ -9,9 +9,9 @@ internal sealed class GetAllZonesQueryHandler(
     IOrchardQueries orchardQueries,
     IZoneMapPayloadBudgetGuard payloadBudgetGuard,
     ICurrentUser currentUser)
-    : IRequestHandler<GetAllZonesQuery, Result<ZoneMapListDto>>
+    : IRequestHandler<GetAllZonesQuery, Result<ZoneMapListResponse>>
 {
-    public async Task<Result<ZoneMapListDto>> Handle(
+    public async Task<Result<ZoneMapListResponse>> Handle(
         GetAllZonesQuery request,
         CancellationToken ct)
     {
@@ -24,7 +24,7 @@ internal sealed class GetAllZonesQueryHandler(
         var budgetResult = payloadBudgetGuard.EnsureWithinBudget(queryResult.Value, ct);
         if (budgetResult.IsFailure)
         {
-            return Result.Failure<ZoneMapListDto>(budgetResult.Error);
+            return Result.Failure<ZoneMapListResponse>(budgetResult.Error);
         }
 
         return queryResult;

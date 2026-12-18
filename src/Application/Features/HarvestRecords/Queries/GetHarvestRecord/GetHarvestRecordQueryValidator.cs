@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.HarvestRecords.Validation;
 
 namespace HQSCare.Application.Features.HarvestRecords.Queries.GetHarvestRecord;
 

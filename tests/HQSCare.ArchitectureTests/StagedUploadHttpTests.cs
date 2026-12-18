@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using HQSCare.Api.Controllers;
-using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authentication;

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Common;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -18,9 +19,9 @@ internal sealed class CreateInventoryItemCommandHandler(
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     TimeProvider clock)
-    : IRequestHandler<CreateInventoryItemCommand, Result<CreateInventoryItemResponseDto>>
+    : IRequestHandler<CreateInventoryItemCommand, Result<CreateInventoryItemResponse>>
 {
-    public async Task<Result<CreateInventoryItemResponseDto>> Handle(
+    public async Task<Result<CreateInventoryItemResponse>> Handle(
         CreateInventoryItemCommand request, CancellationToken cancellationToken)
     {
         var itemType = request.ItemType ?? throw new InvalidOperationException("Item type is required.");
@@ -29,7 +30,7 @@ internal sealed class CreateInventoryItemCommandHandler(
         var orchard = await orchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<CreateInventoryItemResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<CreateInventoryItemResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         // Tools are tracked by type and quantity only and are not part of the shared product catalog (GBR-82).
@@ -38,14 +39,14 @@ internal sealed class CreateInventoryItemCommandHandler(
                 || request.PurchasePackageUnitId.HasValue
                 || (request.ConversionFactor.HasValue && request.ConversionFactor.Value != 1.0m)))
         {
-            return Result.Failure<CreateInventoryItemResponseDto>(InventoryItemErrors.InvalidItemType);
+            return Result.Failure<CreateInventoryItemResponse>(InventoryItemErrors.InvalidItemType);
         }
 
         var unitCheck = await InventoryItemReferenceRules.CheckStockUnitAsync(
             unitRepository, request.StockUnitId, cancellationToken);
         if (unitCheck.IsFailure)
         {
-            return Result.Failure<CreateInventoryItemResponseDto>(unitCheck.Error);
+            return Result.Failure<CreateInventoryItemResponse>(unitCheck.Error);
         }
 
         if (request.PurchasePackageUnitId.HasValue)
@@ -54,7 +55,7 @@ internal sealed class CreateInventoryItemCommandHandler(
                 unitRepository, request.PurchasePackageUnitId.Value, cancellationToken);
             if (packageUnitCheck.IsFailure)
             {
-                return Result.Failure<CreateInventoryItemResponseDto>(packageUnitCheck.Error);
+                return Result.Failure<CreateInventoryItemResponse>(packageUnitCheck.Error);
             }
         }
 
@@ -65,7 +66,7 @@ internal sealed class CreateInventoryItemCommandHandler(
                 cancellationToken);
             if (productCheck.IsFailure)
             {
-                return Result.Failure<CreateInventoryItemResponseDto>(productCheck.Error);
+                return Result.Failure<CreateInventoryItemResponse>(productCheck.Error);
             }
         }
 
@@ -76,7 +77,7 @@ internal sealed class CreateInventoryItemCommandHandler(
                 request.InputProductId, purchasePackageUnitId: request.PurchasePackageUnitId);
         if (created.IsFailure)
         {
-            return Result.Failure<CreateInventoryItemResponseDto>(created.Error);
+            return Result.Failure<CreateInventoryItemResponse>(created.Error);
         }
 
         var item = created.Value;
@@ -84,7 +85,7 @@ internal sealed class CreateInventoryItemCommandHandler(
             itemRepository, orchard.Id, item.ItemName, excludedItemId: null, cancellationToken);
         if (nameCheck.IsFailure)
         {
-            return Result.Failure<CreateInventoryItemResponseDto>(nameCheck.Error);
+            return Result.Failure<CreateInventoryItemResponse>(nameCheck.Error);
         }
         var history = ChangeHistory.Create(
             entityType: nameof(InventoryItem),
@@ -99,6 +100,6 @@ internal sealed class CreateInventoryItemCommandHandler(
             changedAt: clock.GetUtcNow());
         await itemRepository.AddAsync(item, cancellationToken);
         await historyRepository.AddAsync(history, cancellationToken);
-        return Result.Success(new CreateInventoryItemResponseDto(item.Id));
+        return Result.Success(new CreateInventoryItemResponse(item.Id));
     }
 }

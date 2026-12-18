@@ -1,10 +1,10 @@
 using System.Globalization;
 using HQSCare.Api.Errors;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Plants;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using Microsoft.AspNetCore.Mvc;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Api.Extensions;
 

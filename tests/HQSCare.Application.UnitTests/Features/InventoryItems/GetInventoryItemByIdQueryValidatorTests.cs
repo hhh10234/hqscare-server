@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItemById;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.InventoryItems;
 

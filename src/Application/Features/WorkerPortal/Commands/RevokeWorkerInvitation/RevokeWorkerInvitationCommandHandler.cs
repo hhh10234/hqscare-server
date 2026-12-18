@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -20,15 +20,15 @@ internal sealed class RevokeWorkerInvitationCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider)
-    : IRequestHandler<RevokeWorkerInvitationCommand, Result<RevokeWorkerInvitationResponseDto>>
+    : IRequestHandler<RevokeWorkerInvitationCommand, Result<RevokeWorkerInvitationResponse>>
 {
-    public async Task<Result<RevokeWorkerInvitationResponseDto>> Handle(
+    public async Task<Result<RevokeWorkerInvitationResponse>> Handle(
         RevokeWorkerInvitationCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<RevokeWorkerInvitationResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<RevokeWorkerInvitationResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         return await coordinator.ExecuteAsync(
@@ -38,18 +38,18 @@ internal sealed class RevokeWorkerInvitationCommandHandler(
                 var task = await careTaskRepository.GetForUpdateAsync(request.TaskId, originalRowVersion, ct);
                 if (task is null)
                 {
-                    return Result.Failure<RevokeWorkerInvitationResponseDto>(CareTaskErrors.NotFound(request.TaskId));
+                    return Result.Failure<RevokeWorkerInvitationResponse>(CareTaskErrors.NotFound(request.TaskId));
                 }
 
                 var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, ct);
                 if (orchard is null || orchard.OwnerId != currentUser.Id)
                 {
-                    return Result.Failure<RevokeWorkerInvitationResponseDto>(CareTaskErrors.NotFound(request.TaskId));
+                    return Result.Failure<RevokeWorkerInvitationResponse>(CareTaskErrors.NotFound(request.TaskId));
                 }
 
                 if (!task.RowVersion.SequenceEqual(originalRowVersion))
                 {
-                    return Result.Failure<RevokeWorkerInvitationResponseDto>(CommonErrors.ConcurrencyConflict);
+                    return Result.Failure<RevokeWorkerInvitationResponse>(CommonErrors.ConcurrencyConflict);
                 }
 
                 var utcNow = timeProvider.GetUtcNow();
@@ -85,7 +85,7 @@ internal sealed class RevokeWorkerInvitationCommandHandler(
                     await changeHistoryRepository.AddAsync(history, ct);
                 }
 
-                return Result.Success(new RevokeWorkerInvitationResponseDto(
+                return Result.Success(new RevokeWorkerInvitationResponse(
                     task.Id,
                     invitationActive: false,
                     () => RowVersionHelper.ToBase64(task.RowVersion)));

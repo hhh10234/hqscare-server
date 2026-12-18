@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.CareTasks.Commands.CompleteCareTask;
+using HQSCare.Application.Features.CareTasks.Common;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;

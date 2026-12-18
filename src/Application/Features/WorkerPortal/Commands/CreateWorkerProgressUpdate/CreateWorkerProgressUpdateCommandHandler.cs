@@ -1,14 +1,16 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.Features.WorkerPortal.Commands.CreateWorkerProgressUpdate;
 
@@ -20,33 +22,33 @@ internal sealed class CreateWorkerProgressUpdateCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider)
-    : IRequestHandler<CreateWorkerProgressUpdateCommand, Result<WorkerProgressUpdateResponseDto>>
+    : IRequestHandler<CreateWorkerProgressUpdateCommand, Result<WorkerProgressUpdateResponse>>
 {
     private static readonly string[] _startedAndProgressChangedFields = ["Status", "StartedAt", "ProgressUpdates"];
     private static readonly string[] _progressOnlyChangedFields = ["ProgressUpdates"];
-    public async Task<Result<WorkerProgressUpdateResponseDto>> Handle(
+    public async Task<Result<WorkerProgressUpdateResponse>> Handle(
         CreateWorkerProgressUpdateCommand request,
         CancellationToken cancellationToken)
     {
         if (currentUser.ActorContext is not WorkerTaskActorContext workerActor)
         {
-            return Result.Failure<WorkerProgressUpdateResponseDto>(WorkerPortalErrors.CredentialRejected);
+            return Result.Failure<WorkerProgressUpdateResponse>(WorkerPortalErrors.CredentialRejected);
         }
 
         if (workerActor.TaskId != request.TaskId)
         {
-            return Result.Failure<WorkerProgressUpdateResponseDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<WorkerProgressUpdateResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var expectedRowVersion))
         {
-            return Result.Failure<WorkerProgressUpdateResponseDto>(
+            return Result.Failure<WorkerProgressUpdateResponse>(
                 Error.Validation(CareTaskValidationCodes.RowVersionInvalidFormat, "Row version format is invalid."));
         }
 
         if (!TryParseIssueFlag(request.IssueFlag, out var issueFlag))
         {
-            return Result.Failure<WorkerProgressUpdateResponseDto>(
+            return Result.Failure<WorkerProgressUpdateResponse>(
                 Error.Validation(WorkerPortalValidationCodes.IssueFlagInvalid, "Issue flag is invalid."));
         }
 
@@ -74,30 +76,30 @@ internal sealed class CreateWorkerProgressUpdateCommandHandler(
                     || session.State != WorkerSessionState.Active
                     || session.ExpiresAt <= now)
                 {
-                    return Result.Failure<WorkerProgressUpdateResponseDto>(WorkerPortalErrors.CredentialRejected);
+                    return Result.Failure<WorkerProgressUpdateResponse>(WorkerPortalErrors.CredentialRejected);
                 }
 
                 var task = await careTaskRepository.GetForUpdateAsync(request.TaskId, expectedRowVersion, ct);
                 if (task is null)
                 {
-                    return Result.Failure<WorkerProgressUpdateResponseDto>(CareTaskErrors.NotFound(request.TaskId));
+                    return Result.Failure<WorkerProgressUpdateResponse>(CareTaskErrors.NotFound(request.TaskId));
                 }
 
                 if (task.ExecutionMethod != CareTaskExecutionMethod.Worker)
                 {
-                    return Result.Failure<WorkerProgressUpdateResponseDto>(WorkerPortalErrors.CredentialRejected);
+                    return Result.Failure<WorkerProgressUpdateResponse>(WorkerPortalErrors.CredentialRejected);
                 }
 
                 if (!task.RowVersion.AsSpan().SequenceEqual(expectedRowVersion))
                 {
-                    return Result.Failure<WorkerProgressUpdateResponseDto>(CommonErrors.ConcurrencyConflict);
+                    return Result.Failure<WorkerProgressUpdateResponse>(CommonErrors.ConcurrencyConflict);
                 }
 
                 var previousStatus = task.Status;
                 var progressResult = task.AddProgress(workerActor.WorkerId, now, trimmedNote, issueFlag);
                 if (progressResult.IsFailure)
                 {
-                    return Result.Failure<WorkerProgressUpdateResponseDto>(progressResult.Error);
+                    return Result.Failure<WorkerProgressUpdateResponse>(progressResult.Error);
                 }
 
                 var progress = progressResult.Value;
@@ -129,7 +131,7 @@ internal sealed class CreateWorkerProgressUpdateCommandHandler(
                         clientIp: clientIpProvider.ClientIp),
                     ct);
 
-                return Result.Success(new WorkerProgressUpdateResponseDto(
+                return Result.Success(new WorkerProgressUpdateResponse(
                     progress.Id,
                     task.Id,
                     progress.Note,

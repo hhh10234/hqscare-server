@@ -83,7 +83,7 @@ public class OpenApiProfileSchemaTransformerTests
             {
                 Schemas = new Dictionary<string, IOpenApiSchema>
                 {
-                    ["UserProfileDto"] = profile
+                    ["UserProfileResponse"] = profile
                 }
             }
         };

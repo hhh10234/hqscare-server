@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using NetTopologySuite.Geometries;
 
 namespace HQSCare.Application.Features.Orchards.Common;
@@ -8,7 +8,7 @@ public static class GeoJsonLineStringParser
     public const int SridWgs84 = 4326;
     private static readonly GeometryFactory Factory = new(new PrecisionModel(), SridWgs84);
 
-    public static bool TryParse(GeoJsonLineStringDto? dto, out LineString lineString)
+    public static bool TryParse(GeoJsonLineString? dto, out LineString lineString)
     {
         if (TryParseLineString(dto, out var line, out _) && line != null)
         {
@@ -20,7 +20,7 @@ public static class GeoJsonLineStringParser
         return false;
     }
 
-    public static bool TryParseLineString(GeoJsonLineStringDto? dto, out LineString? lineString, out string? error)
+    public static bool TryParseLineString(GeoJsonLineString? dto, out LineString? lineString, out string? error)
     {
         lineString = null;
         error = null;
@@ -91,14 +91,14 @@ public static class GeoJsonLineStringParser
         }
     }
 
-    public static GeoJsonLineStringDto? ToGeoJson(LineString? lineString) => FromLineString(lineString);
+    public static GeoJsonLineString? ToGeoJson(LineString? lineString) => FromLineString(lineString);
 
-    public static bool IsValidGeoJson(GeoJsonLineStringDto? dto)
+    public static bool IsValidGeoJson(GeoJsonLineString? dto)
     {
         return TryParseLineString(dto, out var line, out _) && line != null && line.IsValid && !line.IsEmpty;
     }
 
-    public static GeoJsonLineStringDto? FromLineString(LineString? lineString)
+    public static GeoJsonLineString? FromLineString(LineString? lineString)
     {
         if (lineString == null || lineString.IsEmpty)
         {
@@ -112,7 +112,7 @@ public static class GeoJsonLineStringParser
             coordinates[i] = [coord.X, coord.Y];
         }
 
-        return new GeoJsonLineStringDto
+        return new GeoJsonLineString
         {
             Type = "LineString",
             Coordinates = coordinates

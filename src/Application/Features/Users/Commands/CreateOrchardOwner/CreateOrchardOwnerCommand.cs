@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 
@@ -10,7 +10,7 @@ public sealed record CreateOrchardOwnerCommand(
     string Email,
     string FullName,
     string PhoneNumber,
-    string InitialPassword) : ICommand<Result<CreateOrchardOwnerResponseDto>>
+    string InitialPassword) : ICommand<Result<CreateOrchardOwnerResponse>>
 {
     public string Username { get; init; } = string.IsNullOrWhiteSpace(Username) ? string.Empty : User.NormalizeUsername(Username);
     public string Email { get; init; } = string.IsNullOrWhiteSpace(Email) ? string.Empty : User.NormalizeEmail(Email);

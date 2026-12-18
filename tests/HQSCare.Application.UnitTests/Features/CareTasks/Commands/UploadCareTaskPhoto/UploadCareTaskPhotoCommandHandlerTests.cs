@@ -431,10 +431,15 @@ public class UploadCareTaskPhotoCommandHandlerTests
         });
     }
 
-    [Test]
-    public async Task Handle_WhenIdempotentReplayMatchesHash_ShouldReturnExistingAttachmentWithoutDecodingOrUploading()
+    [TestCase(false, 0, 0)]
+    [TestCase(true, 32, 16)]
+    public async Task Handle_WhenIdempotentReplayMatchesHash_ShouldReturnExistingAttachmentWithoutDecodingOrUploading(
+        bool publiclyVisible, int expectedWidth, int expectedHeight)
     {
-        var payload = CreateJpegPayload(4096);
+        var payload = CreatePngPayload(4096);
+        "IHDR"u8.CopyTo(payload.AsSpan(12));
+        payload[19] = 32;
+        payload[23] = 16;
         var sha256Hex = ComputeSha256Hex(payload);
         var uploadedAt = _now.AddMinutes(-5);
         var existingAttachment = Attachment.Create(
@@ -443,8 +448,8 @@ public class UploadCareTaskPhotoCommandHandlerTests
             FileType.Photo,
             DocumentKind.CompletionPhoto,
             $"care-tasks/{_task.Id:N}/attempt/existing.jpg",
-            "existing.jpg",
-            "image/jpeg",
+            "existing.png",
+            "image/png",
             payload.Length,
             _ownerId,
             ActorType.User,
@@ -455,7 +460,7 @@ public class UploadCareTaskPhotoCommandHandlerTests
             new UploadLeaseResult(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), existingAttachment.FileUrl, IsReplayPending: true, _now.AddMinutes(25)));
         _leaseService.NextVerifyReplayResult = Result.Success(existingAttachment.Id);
 
-        var streamSource = new FakePhotoUploadStreamSource(payload, "existing.jpg", "image/jpeg");
+        var streamSource = new FakePhotoUploadStreamSource(payload, "existing.png", "image/png", publiclyVisible);
         var handler = CreateHandler();
 
         var result = await handler.Handle(
@@ -468,9 +473,11 @@ public class UploadCareTaskPhotoCommandHandlerTests
             Assert.That(result.Value.IsIdempotentReplay, Is.True);
             Assert.That(result.Value.Attachment.Id, Is.EqualTo(existingAttachment.Id));
             Assert.That(result.Value.Attachment.TaskId, Is.EqualTo(_task.Id));
-            Assert.That(result.Value.Attachment.FileName, Is.EqualTo("existing.jpg"));
+            Assert.That(result.Value.Attachment.FileName, Is.EqualTo("existing.png"));
             Assert.That(result.Value.Attachment.FileSize, Is.EqualTo(payload.Length));
-            Assert.That(result.Value.Attachment.ContentType, Is.EqualTo("image/jpeg"));
+            Assert.That(result.Value.Attachment.ContentType, Is.EqualTo("image/png"));
+            Assert.That(result.Value.Attachment.Width, Is.EqualTo(expectedWidth));
+            Assert.That(result.Value.Attachment.Height, Is.EqualTo(expectedHeight));
             Assert.That(result.Value.Attachment.UploadedAt, Is.EqualTo(uploadedAt));
 
             Assert.That(_leaseService.VerifyIdempotentReplayCallCount, Is.EqualTo(1));
@@ -689,7 +696,8 @@ public class UploadCareTaskPhotoCommandHandlerTests
 
     private sealed class FakeTransientDbException(string message) : DbException(message);
 
-    private sealed class FakePhotoUploadStreamSource(byte[] payload, string fileName, string contentType) : IPhotoUploadStreamSource
+    private sealed class FakePhotoUploadStreamSource(
+        byte[] payload, string fileName, string contentType, bool publiclyVisible = false) : IPhotoUploadStreamSource
     {
         public int ReadPrefixCallCount { get; private set; }
         public int BufferAndHashCallCount { get; private set; }
@@ -707,7 +715,7 @@ public class UploadCareTaskPhotoCommandHandlerTests
         {
             ct.ThrowIfCancellationRequested();
             BufferAndHashCallCount++;
-            var ms = new MemoryStream(payload, writable: false);
+            var ms = new MemoryStream(payload, 0, payload.Length, writable: false, publiclyVisible);
             var buffered = new BufferedPhotoStream(ms, payload.LongLength, ComputeSha256Hex(payload), fileName, contentType);
             LastBufferedStream = buffered;
             return Task.FromResult(Result.Success(buffered));

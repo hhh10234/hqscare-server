@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.MemberOrchards.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -43,11 +43,11 @@ public class MemberOrchardListIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
-    private async Task<PaginatedList<MemberOrchardDetailDto>> GetPageAsync(string query)
+    private async Task<PaginatedList<MemberOrchardDetailResponse>> GetPageAsync(string query)
     {
         using var response = await _client.GetAsync($"{Route}?{query}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page = await response.Content.ReadFromJsonAsync<PaginatedList<MemberOrchardDetailDto>>(JsonOptions);
+        var page = await response.Content.ReadFromJsonAsync<PaginatedList<MemberOrchardDetailResponse>>(JsonOptions);
         Assert.That(page, Is.Not.Null);
         return page!;
     }

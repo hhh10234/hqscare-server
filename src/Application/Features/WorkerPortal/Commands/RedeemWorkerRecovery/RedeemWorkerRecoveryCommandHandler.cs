@@ -1,6 +1,8 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.WorkerPortal.Common;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -122,7 +124,7 @@ internal sealed class RedeemWorkerRecoveryCommandHandler(
 
                     return Result.Success(new RedeemWorkerRecoveryResult(
                         IsReplay: true,
-                        new WorkerJoinSessionDto(
+                        new WorkerJoinSessionResponse(
                             task.Id,
                             redeemedSession.WorkerId.Value,
                             redeemedSession.CareTaskWorkerId.Value,
@@ -226,7 +228,7 @@ internal sealed class RedeemWorkerRecoveryCommandHandler(
 
                 return Result.Success(new RedeemWorkerRecoveryResult(
                     IsReplay: false,
-                    new WorkerJoinSessionDto(
+                    new WorkerJoinSessionResponse(
                         task.Id,
                         selectedWorker.Id,
                         participant.Id,
@@ -260,13 +262,6 @@ internal sealed class RedeemWorkerRecoveryCommandHandler(
             return false;
         }
 
-        return task is not null
-            && task.IsInvitationActive
-            && task.ExecutionMethod == CareTaskExecutionMethod.Worker
-            && task.Status is CareTaskStatus.Scheduled or CareTaskStatus.InProgress
-            && state is not null
-            && !state.IsClosed
-            && state.InvitationGeneration == actor.Generation
-            && string.Equals(state.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal);
+        return WorkerInvitationCredentialPolicy.IsInvitationAvailable(task, state, actor.Generation, root.RestoreEpoch);
     }
 }

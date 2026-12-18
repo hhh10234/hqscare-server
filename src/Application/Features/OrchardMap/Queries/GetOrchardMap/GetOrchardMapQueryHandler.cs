@@ -1,9 +1,10 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Application.Features.OrchardMap.Queries.GetOrchardMap;
 
@@ -11,24 +12,24 @@ internal sealed class GetOrchardMapQueryHandler(
     IOrchardMapQueries orchardMapQueries,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<GetOrchardMapQuery, Result<OrchardMapDto>>
+    : IRequestHandler<GetOrchardMapQuery, Result<OrchardMapResponse>>
 {
     private static readonly OrchardMapLayer[] _allLayers =
         [OrchardMapLayer.Boundary, OrchardMapLayer.Zones, OrchardMapLayer.Rows, OrchardMapLayer.Positions];
 
-    public async Task<Result<OrchardMapDto>> Handle(GetOrchardMapQuery request, CancellationToken cancellationToken)
+    public async Task<Result<OrchardMapResponse>> Handle(GetOrchardMapQuery request, CancellationToken cancellationToken)
     {
         // The orchard is always the caller's own; no request value can select another orchard (GBR-04).
         var header = await orchardMapQueries.GetOrchardByOwnerIdAsync(currentUser.Id, cancellationToken);
         if (header is null)
         {
-            return Result.Failure<OrchardMapDto>(MemberOrchardErrors.NotFoundForOwner);
+            return Result.Failure<OrchardMapResponse>(MemberOrchardErrors.NotFoundForOwner);
         }
 
         // Without a boundary no Zone can exist yet, so the map reports "no spatial data" instead of querying the layers.
         if (header.Boundary is null)
         {
-            return Result.Success(new OrchardMapDto(
+            return Result.Success(new OrchardMapResponse(
                 header.OrchardId,
                 header.OrchardName,
                 header.Status,
@@ -59,7 +60,7 @@ internal sealed class GetOrchardMapQueryHandler(
             timeProvider.GetVietnamToday(),
             cancellationToken);
 
-        return Result.Success(new OrchardMapDto(
+        return Result.Success(new OrchardMapResponse(
             header.OrchardId,
             header.OrchardName,
             header.Status,

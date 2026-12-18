@@ -2,13 +2,12 @@ using System.Security.Cryptography;
 using System.Text;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.WorkerPortal;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Features.WorkerPortal.Commands.BootstrapWorker;
 using HQSCare.Application.Features.WorkerPortal.Commands.CreateRejoinRequest;
 using HQSCare.Application.Features.WorkerPortal.Commands.JoinWorkerTask;
 using HQSCare.Application.Features.WorkerPortal.Commands.RedeemWorkerRecovery;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Application.Features.WorkerPortal.Queries.PollWorkerRecovery;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
@@ -19,6 +18,8 @@ using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.WorkerPortal.Common;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.WorkerPortal;
 
@@ -151,7 +152,7 @@ public sealed class WorkerBootstrapJoinRecoveryTests
 
         var result = await handler.Handle(new BootstrapWorkerCommand(_rawInvitationToken), CancellationToken.None);
         Assert.That(result.IsSuccess, Is.True);
-        WorkerBootstrapResponseDto dto = result.Value;
+        WorkerBootstrapResponse dto = result.Value;
 
         Assert.Multiple(() =>
         {
@@ -469,6 +470,46 @@ public sealed class WorkerBootstrapJoinRecoveryTests
 
             Assert.That(wrongReq.IsFailure && wrongReq.Error.Code == WorkerPortalErrors.RequestNotFound.Code, Is.True);
             Assert.That(foreignTask.IsFailure && foreignTask.Error.Code == CareTaskErrors.NotFoundCode, Is.True);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task RedeemWorkerRecovery_AtCredentialExpiry_RejectsActiveAndConsumedSessions(bool consumeBeforeExpiry)
+    {
+        var worker = Worker.Create(_orchardId, "Rejoin Worker", "0909888777", _now).Value;
+        _workerRepo.Workers.Add(worker);
+        var request = SeedPendingRejoinRequest(_taskA.Id, WorkerSeatClass.Public, "Rejoin Worker", "0909888777");
+        var sid = SeedRecoverySession(_taskA.Id, request.Id);
+        request.Approve(worker.Id, Guid.NewGuid(), _now);
+        _currentUser.SetContext(ActorContext.WorkerRecovery(sid, request.Id, _taskA.Id, 1));
+        var handler = new RedeemWorkerRecoveryCommandHandler(
+            _careTaskRepo, _workerRepo, _securityRepo, _historyRepo, _tokenIssuer, _coordinator,
+            _currentUser, _timeProvider, _clientIpProvider);
+        var command = new RedeemWorkerRecoveryCommand(_taskA.Id, request.Id);
+
+        if (consumeBeforeExpiry)
+        {
+            _timeProvider.Advance(TimeSpan.FromMinutes(15).Subtract(TimeSpan.FromTicks(1)));
+            Assert.That((await handler.Handle(command, CancellationToken.None)).IsSuccess, Is.True);
+            _timeProvider.Advance(TimeSpan.FromTicks(1));
+        }
+        else
+        {
+            _timeProvider.Advance(TimeSpan.FromMinutes(15));
+        }
+
+        var sessions = _securityRepo.Sessions.Count;
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(WorkerPortalErrors.CredentialRejected.Code));
+            Assert.That(_securityRepo.Sessions, Has.Count.EqualTo(sessions));
+            Assert.That(request.State, Is.EqualTo(consumeBeforeExpiry
+                ? WorkerRejoinRequestState.Redeemed
+                : WorkerRejoinRequestState.Approved));
         });
     }
 

@@ -5,8 +5,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Auth.DTOs;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -59,7 +59,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var initialGet = await _client.GetAsync("/api/account/me");
-        var initialProfile = await initialGet.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var initialProfile = await initialGet.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
         Assert.That(initialProfile, Is.Not.Null);
 
         // Request 1: Updates FullName successfully
@@ -111,7 +111,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         using var client = factory.CreateClient();
         var (token, _, _, _, userId) = await client.CreateAndLoginUserAsync(factory, Roles.CooperativeRepresentative);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var before = await client.GetFromJsonAsync<UserProfileDto>("/api/account/me", JsonOptions);
+        var before = await client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", JsonOptions);
         Assert.That(before, Is.Not.Null);
 
         interceptor.BeforeProfileSave = async context =>
@@ -154,7 +154,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         using var client = factory.CreateClient();
         var (token, _, _, _, userId) = await client.CreateAndLoginUserAsync(factory, Roles.CooperativeRepresentative);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var before = await client.GetFromJsonAsync<UserProfileDto>("/api/account/me", JsonOptions);
+        var before = await client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", JsonOptions);
         Assert.That(before, Is.Not.Null);
         interceptor.BeforeProfileSave = context =>
         {
@@ -194,7 +194,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         var (token, _, _, _, userId) = await client.CreateAndLoginUserAsync(factory, Roles.CooperativeRepresentative);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         capture.Commands.Clear();
-        var profile = await client.GetFromJsonAsync<UserProfileDto>("/api/account/me", JsonOptions);
+        var profile = await client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", JsonOptions);
         Assert.That(profile, Is.Not.Null);
         Assert.That(profile!.Id, Is.EqualTo(userId));
         var userQueries = capture.Commands.Where(c => c.Contains("[Users]", StringComparison.Ordinal)).ToList();
@@ -219,7 +219,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var initialGet = await _client.GetAsync("/api/account/me");
-        var initialProfile = await initialGet.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var initialProfile = await initialGet.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
         Assert.That(initialProfile, Is.Not.Null);
 
         // Act: Send identical values (no-op)
@@ -234,7 +234,7 @@ public class ProfileUpdatePersistenceIntegrationTests
 
         // Assert: RowVersion in DB remains exactly the same
         var afterGet = await _client.GetAsync("/api/account/me");
-        var afterProfile = await afterGet.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var afterProfile = await afterGet.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(afterProfile, Is.Not.Null);
@@ -292,7 +292,7 @@ public class ProfileUpdatePersistenceIntegrationTests
 
         // Login
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(JsonOptions);
         Assert.That(authData, Is.Not.Null);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authData!.AccessToken);
 
@@ -301,7 +301,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var responseBody = await response.Content.ReadAsStringAsync();
-        var profile = JsonSerializer.Deserialize<UserProfileDto>(responseBody, JsonOptions);
+        var profile = JsonSerializer.Deserialize<UserProfileResponse>(responseBody, JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -329,7 +329,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         // Act as User A
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenA);
         var getProfileA = await _client.GetAsync("/api/account/me");
-        var profileA = await getProfileA.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var profileA = await getProfileA.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
 
         Assert.That(profileA, Is.Not.Null);
         Assert.That(profileA!.Id, Is.EqualTo(userIdA));
@@ -347,7 +347,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         // Act as User B
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenB);
         var getProfileB = await _client.GetAsync("/api/account/me");
-        var profileB = await getProfileB.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var profileB = await getProfileB.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -363,7 +363,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         var (token, _, _, _, actorId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var (_, _, _, _, targetId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var before = await _client.GetFromJsonAsync<UserProfileDto>($"/api/account/me?userId={targetId}&targetUserId={targetId}", JsonOptions);
+        var before = await _client.GetFromJsonAsync<UserProfileResponse>($"/api/account/me?userId={targetId}&targetUserId={targetId}", JsonOptions);
         Assert.That(before!.Id, Is.EqualTo(actorId));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -387,7 +387,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await response.Content.ReadAsStringAsync(), Is.Empty);
-        var after = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", JsonOptions);
+        var after = await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", JsonOptions);
         var targetAfter = await db.Users.AsNoTracking().SingleAsync(u => u.Id == targetId);
         Assert.Multiple(() =>
         {
@@ -425,7 +425,7 @@ public class ProfileUpdatePersistenceIntegrationTests
         Assert.That(staleNoOp.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         var normalizedNoOp = await _client.PutAsJsonAsync("/api/account/me", new { FullName = $"  {after.FullName}  ", PhoneNumber = "  ", after.RowVersion });
         Assert.That(normalizedNoOp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var final = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", JsonOptions);
+        var final = await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", JsonOptions);
         Assert.That(final!.RowVersion, Is.EqualTo(after.RowVersion));
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == actorId), Is.EqualTo(1));
     }
@@ -440,16 +440,16 @@ public class ProfileUpdatePersistenceIntegrationTests
         var actorId = await TestAuthHelpers.SeedUserAsync(_factory, $"phone_{unique}", $"phone_{unique}@example.test", password, fullName: "Phone Actor", role: Roles.OrchardOwner, phoneNumber: ownPhone);
         await TestAuthHelpers.SeedUserAsync(_factory, $"other_{unique}", $"other_{unique}@example.test", password, fullName: "Other Phone Owner", role: Roles.OrchardOwner, phoneNumber: otherPhone);
         var login = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = $"phone_{unique}", Password = password });
-        var auth = await login.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var auth = await login.Content.ReadFromJsonAsync<AuthResponse>(JsonOptions);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
-        var before = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", JsonOptions);
+        var before = await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", JsonOptions);
         var rejected = await _client.PutAsJsonAsync("/api/account/me", new { FullName = "Rejected Duplicate Phone", PhoneNumber = otherPhone, before!.RowVersion });
         Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         using var problem = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync());
         Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.PhoneNumberAlreadyExists"));
         var accepted = await _client.PutAsJsonAsync("/api/account/me", new { FullName = "  Phone Actor Renamed  ", PhoneNumber = $"  {ownPhone}  ", before.RowVersion });
         Assert.That(accepted.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var after = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", JsonOptions);
+        var after = await _client.GetFromJsonAsync<UserProfileResponse>("/api/account/me", JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(after!.PhoneNumber, Is.EqualTo(ownPhone));

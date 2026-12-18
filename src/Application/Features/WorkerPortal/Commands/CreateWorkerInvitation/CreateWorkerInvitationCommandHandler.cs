@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -78,7 +78,7 @@ internal sealed class CreateWorkerInvitationCommandHandler(
                         return Result.Failure<CreateWorkerInvitationResult>(WorkerPortalErrors.SecurityStateUnavailable);
                     }
 
-                    var existingDto = new WorkerInvitationResponseDto(
+                    var existingDto = new WorkerInvitationResponse(
                         task.Id,
                         invitationProtector.BuildInvitationUrl(existingRawToken),
                         state.InvitationGeneration,
@@ -136,7 +136,7 @@ internal sealed class CreateWorkerInvitationCommandHandler(
 
                 await changeHistoryRepository.AddAsync(history, ct);
 
-                var createdDto = new WorkerInvitationResponseDto(
+                var createdDto = new WorkerInvitationResponse(
                     task.Id,
                     invitationProtector.BuildInvitationUrl(rawToken),
                     nextGeneration,

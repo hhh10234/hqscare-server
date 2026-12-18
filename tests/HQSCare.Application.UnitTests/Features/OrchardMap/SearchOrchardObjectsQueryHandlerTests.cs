@@ -1,19 +1,20 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OrchardMap;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Application.Features.OrchardMap.Queries.SearchOrchardObjects;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Application.UnitTests.Features.OrchardMap;
 
 [TestFixture]
 public class SearchOrchardObjectsQueryHandlerTests
 {
-    private static readonly GeoJsonPolygonDto _boundary = new(
+    private static readonly GeoJsonPolygon _boundary = new(
         "Polygon",
         [[[106.0, 10.0], [106.5, 10.0], [106.5, 10.5], [106.0, 10.5], [106.0, 10.0]]]);
 
@@ -40,10 +41,10 @@ public class SearchOrchardObjectsQueryHandlerTests
         return TestHandlerFactory.Create<SearchOrchardObjectsQueryHandler>(provider);
     }
 
-    private void SeedOwnOrchard(GeoJsonPolygonDto? boundary)
+    private void SeedOwnOrchard(GeoJsonPolygon? boundary)
     {
         _orchardMapQueries.OrchardsByOwnerId[_ownerId] =
-            new OrchardMapHeaderDto(_orchardId, "Green Valley Orchard", OrchardStatus.Active, boundary);
+            new OrchardMapHeaderResponse(_orchardId, "Green Valley Orchard", OrchardStatus.Active, boundary);
     }
 
     private static SearchOrchardObjectsQuery BySearchTerm(string? searchTerm) => new(searchTerm, null, null, null, null, null);
@@ -65,7 +66,7 @@ public class SearchOrchardObjectsQueryHandlerTests
     public async Task Handle_UsesCurrentUserIdToFindOrchard()
     {
         _orchardMapQueries.OrchardsByOwnerId[Guid.NewGuid()] =
-            new OrchardMapHeaderDto(Guid.NewGuid(), "Other Owner Orchard", OrchardStatus.Active, _boundary);
+            new OrchardMapHeaderResponse(Guid.NewGuid(), "Other Owner Orchard", OrchardStatus.Active, _boundary);
 
         var result = await CreateHandler().Handle(BySearchTerm("ROW"), CancellationToken.None);
 
@@ -247,12 +248,12 @@ public class SearchOrchardObjectsQueryHandlerTests
     public async Task Handle_ReturnsItemsAndTruncatedTypesFromQueries()
     {
         SeedOwnOrchard(_boundary);
-        var zone = new MapSearchZoneDto(Guid.NewGuid(), "North Zone", _boundary);
-        var row = new MapSearchRowDto(
-            Guid.NewGuid(), zone.Id, zone.ZoneName, "First Row", new GeoJsonLineStringDto("LineString", [[106.1, 10.1], [106.2, 10.2]]));
-        var position = new MapSearchPositionDto(
-            Guid.NewGuid(), zone.Id, zone.ZoneName, row.Id, row.RowName, 1, new GeoJsonPointDto("Point", [106.15, 10.15]), null);
-        var plant = new MapSearchPlantDto(
+        var zone = new MapSearchZoneResponse(Guid.NewGuid(), "North Zone", _boundary);
+        var row = new MapSearchRowResponse(
+            Guid.NewGuid(), zone.Id, zone.ZoneName, "First Row", new GeoJsonLineString("LineString", [[106.1, 10.1], [106.2, 10.2]]));
+        var position = new MapSearchPositionResponse(
+            Guid.NewGuid(), zone.Id, zone.ZoneName, row.Id, row.RowName, 1, new GeoJsonPoint("Point", [106.15, 10.15]), null);
+        var plant = new MapSearchPlantResponse(
             Guid.NewGuid(),
             zone.Id,
             zone.ZoneName,
@@ -266,7 +267,7 @@ public class SearchOrchardObjectsQueryHandlerTests
             new DateOnly(2026, 1, 10),
             new DateOnly(2026, 9, 1),
             position.Location);
-        _orchardMapQueries.SearchResult = new MapSearchItemsDto([zone], [row], [position], [plant], [OrchardObjectType.Plant]);
+        _orchardMapQueries.SearchResult = new MapSearchItemsResponse([zone], [row], [position], [plant], [OrchardObjectType.Plant]);
 
         var result = await CreateHandler().Handle(BySearchTerm("A"), CancellationToken.None);
 

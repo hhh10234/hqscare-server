@@ -1,6 +1,5 @@
-using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Orchards.Commands.CreateZone;
@@ -8,4 +7,4 @@ namespace HQSCare.Application.Features.Orchards.Commands.CreateZone;
 public sealed record CreateZoneCommand(
     Guid OrchardId,
     string ZoneName,
-    GeoJsonPolygonDto ZonePolygon) : ICommand<Result<ZoneDto>>, ISpatialCommand;
+    GeoJsonPolygon ZonePolygon) : ICommand<Result<ZoneResponse>>, ISpatialCommand;

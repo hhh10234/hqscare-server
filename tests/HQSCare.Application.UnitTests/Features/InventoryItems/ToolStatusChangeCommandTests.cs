@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordToolStatusChange;
+using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;

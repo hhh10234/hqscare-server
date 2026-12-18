@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -198,7 +198,7 @@ public sealed class OutputContractAttachmentsIntegrationTests
         var paths = doc.RootElement.GetProperty("paths");
         var list = paths.GetProperty("/api/output-contracts/{id}/attachments").GetProperty("get");
         var download = paths.GetProperty("/api/output-contracts/{id}/attachments/{attachmentId}/content").GetProperty("get");
-        var dto = doc.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("AttachmentMetadataDto");
+        var dto = doc.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("AttachmentMetadataResponse");
 
         Assert.Multiple(() =>
         {

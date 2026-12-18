@@ -1,8 +1,8 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.Queries.GetOrchardMap;
 using NUnit.Framework;
+using HQSCare.Application.Features.OrchardMap.Common;
+using HQSCare.Application.Features.OrchardMap.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.OrchardMap;
 
@@ -137,4 +137,3 @@ public class GetOrchardMapQueryValidatorTests
         result.ShouldNotHaveAnyValidationErrors();
     }
 }
-

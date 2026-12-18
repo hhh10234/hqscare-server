@@ -1,8 +1,8 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.HarvestGrades.Commands.CreateHarvestGrade;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.HarvestGrades.Validation;
 
 namespace HQSCare.Application.Features.HarvestGrades.Commands.UpdateHarvestGrade;
 

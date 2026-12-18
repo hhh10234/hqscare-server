@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -18,9 +18,9 @@ internal sealed class CreateOrchardLayoutVersionCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<CreateOrchardLayoutVersionCommand, Result<OrchardLayoutVersionSummaryDto>>
+    : IRequestHandler<CreateOrchardLayoutVersionCommand, Result<OrchardLayoutVersionSummaryResponse>>
 {
-    public async Task<Result<OrchardLayoutVersionSummaryDto>> Handle(
+    public async Task<Result<OrchardLayoutVersionSummaryResponse>> Handle(
         CreateOrchardLayoutVersionCommand request,
         CancellationToken ct)
     {
@@ -29,13 +29,13 @@ internal sealed class CreateOrchardLayoutVersionCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsNoTrackingAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<OrchardLayoutVersionSummaryDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<OrchardLayoutVersionSummaryResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var manualCount = await layoutVersionRepository.CountManualVersionsAsync(orchard.Id, ct);
         if (manualCount >= OrchardLayoutVersion.MaxManualVersionsPerOrchard)
         {
-            return Result.Failure<OrchardLayoutVersionSummaryDto>(OrchardLayoutVersionErrors.MaxManualVersionsExceeded);
+            return Result.Failure<OrchardLayoutVersionSummaryResponse>(OrchardLayoutVersionErrors.MaxManualVersionsExceeded);
         }
 
         string? cropSeasonName = null;
@@ -44,7 +44,7 @@ internal sealed class CreateOrchardLayoutVersionCommandHandler(
             var season = await cropSeasonRepository.GetWithZoneByIdAsNoTrackingAsync(request.CropSeasonId.Value, ct);
             if (season is null || season.Zone?.MemberOrchardId != orchard.Id)
             {
-                return Result.Failure<OrchardLayoutVersionSummaryDto>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
+                return Result.Failure<OrchardLayoutVersionSummaryResponse>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
             }
 
             cropSeasonName = season.SeasonName;
@@ -64,7 +64,7 @@ internal sealed class CreateOrchardLayoutVersionCommandHandler(
 
         if (captureResult.IsFailure)
         {
-            return Result.Failure<OrchardLayoutVersionSummaryDto>(captureResult.Error);
+            return Result.Failure<OrchardLayoutVersionSummaryResponse>(captureResult.Error);
         }
 
         var version = captureResult.Value;
@@ -92,7 +92,7 @@ internal sealed class CreateOrchardLayoutVersionCommandHandler(
                 changedAt: now),
             ct);
 
-        return Result.Success(new OrchardLayoutVersionSummaryDto(
+        return Result.Success(new OrchardLayoutVersionSummaryResponse(
             version.Id,
             version.MemberOrchardId,
             version.VersionNumber,

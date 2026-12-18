@@ -622,6 +622,58 @@ public class HarvestRecordsValidationAccessIntegrationTests
     }
 
     [Test]
+    public async Task InvalidCreateAndCorrection_PreserveOrderedErrorsForBothDuplicateGradeLines()
+    {
+        var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
+            _factory, _client, _disposables, Roles.OrchardOwner);
+        var seeded = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
+        using var saved = await HarvestRecordTestData.PostAsync(client, seeded.SeasonId, HarvestRecordTestData.RecordBody(seeded));
+        Assert.That(saved.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var recordId = await HarvestRecordTestData.ReadCreatedIdAsync(saved);
+        var before = await HarvestRecordTestData.CountWritesAsync(_factory, seeded.SeasonId, ownerId);
+
+        var invalidBody = new
+        {
+            gradeQuantities = new[] { new { harvestGradeId = seeded.GradeAId }, new { harvestGradeId = seeded.GradeAId } }
+        };
+
+        using var create = await HarvestRecordTestData.PostAsync(client, seeded.SeasonId, invalidBody);
+        using var update = await HarvestRecordTestData.PutAsync(client, seeded.SeasonId, recordId, invalidBody);
+        using var createProblem = await AssertProblemAsync(create, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        using var updateProblem = await AssertProblemAsync(update, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+
+        (string Field, string Code)[] common =
+        [
+            ("measurementUnitId", "HarvestRecord.MeasurementUnitId.Required"),
+            ("enteredQuantity", "HarvestRecord.EnteredQuantity.Required"),
+            ("gradeQuantities[0]", "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate"),
+            ("gradeQuantities[1]", "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate"),
+            ("gradeQuantities[0].quantityKg", "HarvestRecord.GradeQuantitiesQuantityKg.Required"),
+            ("gradeQuantities[1].quantityKg", "HarvestRecord.GradeQuantitiesQuantityKg.Required")
+        ];
+        (string Field, string Code)[] createExpected = [("harvestDate", "HarvestRecord.HarvestDate.Required"), .. common];
+        (string Field, string Code)[] updateExpected =
+        [
+            .. common,
+            ("correctionReason", "HarvestRecord.CorrectionReason.Required"),
+            ("rowVersion", "HarvestRecord.RowVersion.Required")
+        ];
+        var after = await HarvestRecordTestData.CountWritesAsync(_factory, seeded.SeasonId, ownerId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadErrors(createProblem), Is.EqualTo(createExpected));
+            Assert.That(ReadErrors(updateProblem), Is.EqualTo(updateExpected));
+            Assert.That(after, Is.EqualTo(before));
+        });
+
+        static (string? Field, string? Code)[] ReadErrors(JsonDocument document) =>
+            document.RootElement.GetProperty("validationErrors").EnumerateArray()
+                .Select(error => (error.GetProperty("field").GetString(), error.GetProperty("code").GetString()))
+                .ToArray();
+    }
+
+    [Test]
     public async Task Create_GradeLineWithoutQuantity_Returns400()
     {
         var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(

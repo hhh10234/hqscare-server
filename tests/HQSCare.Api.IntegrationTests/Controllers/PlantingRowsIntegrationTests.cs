@@ -5,12 +5,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -89,10 +88,10 @@ public class PlantingRowsIntegrationTests
     private static Point CreateNtsPoint(double x, double y) =>
         GeometryFactory.CreatePoint(new Coordinate(x, y));
 
-    private static GeoJsonLineStringDto CreateGeoJsonLineString(double x1, double y1, double x2, double y2) =>
+    private static GeoJsonLineString CreateGeoJsonLineString(double x1, double y1, double x2, double y2) =>
         new("LineString", [[x1, y1], [x2, y2]]);
 
-    private static GeoJsonPolygonDto CreateGeoJsonPolygon(double minX, double minY, double maxX, double maxY) =>
+    private static GeoJsonPolygon CreateGeoJsonPolygon(double minX, double minY, double maxX, double maxY) =>
         new("Polygon",
         [
             [
@@ -162,7 +161,7 @@ public class PlantingRowsIntegrationTests
 
         // Act
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows?pageNumber=1&pageSize=10");
-        var pagedList = await response.Content.ReadFromJsonAsync<PaginatedList<PlantingRowDto>>(JsonOptions);
+        var pagedList = await response.Content.ReadFromJsonAsync<PaginatedList<PlantingRowResponse>>(JsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -199,7 +198,7 @@ public class PlantingRowsIntegrationTests
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}");
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.That(payload.RootElement.TryGetProperty("rowCode", out _), Is.False);
-        var dto = payload.RootElement.Deserialize<PlantingRowDto>(JsonOptions);
+        var dto = payload.RootElement.Deserialize<PlantingRowResponse>(JsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -247,7 +246,7 @@ public class PlantingRowsIntegrationTests
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows", request);
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.That(payload.RootElement.TryGetProperty("rowCode", out _), Is.False);
-        var resultDto = payload.RootElement.Deserialize<PlantingRowDto>(JsonOptions);
+        var resultDto = payload.RootElement.Deserialize<PlantingRowResponse>(JsonOptions);
         var location = response.Headers.Location?.ToString();
 
         using var scope = _factory.Services.CreateScope();
@@ -391,14 +390,14 @@ public class PlantingRowsIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}");
-        var initialDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowDto>(JsonOptions);
+        var initialDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowResponse>(JsonOptions);
 
         var updatedLine = CreateGeoJsonLineString(105.72, 10.03, 105.74, 10.03);
         var request = new UpdatePlantingRowRequest("Hàng Đã Đổi Tên", updatedLine, initialDto!.RowVersion);
 
         // Act 1: First update
         var response = await client.PutAsJsonAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}", request);
-        var updatedDto = await response.Content.ReadFromJsonAsync<UpdatePlantingRowResponseDto>(JsonOptions);
+        var updatedDto = await response.Content.ReadFromJsonAsync<UpdatePlantingRowResponse>(JsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -423,7 +422,7 @@ public class PlantingRowsIntegrationTests
         // Act 2: Consecutive update using the new post-commit RowVersion (proving post-commit token reuse)
         var secondRequest = new UpdatePlantingRowRequest("Hàng Đổi Lần 2", updatedLine, updatedDto!.RowVersion);
         var secondResponse = await client.PutAsJsonAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}", secondRequest);
-        var secondUpdatedDto = await secondResponse.Content.ReadFromJsonAsync<UpdatePlantingRowResponseDto>(JsonOptions);
+        var secondUpdatedDto = await secondResponse.Content.ReadFromJsonAsync<UpdatePlantingRowResponse>(JsonOptions);
 
         // Assert 2
         Assert.Multiple(() =>
@@ -454,7 +453,7 @@ public class PlantingRowsIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}");
-        var initialDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowDto>(JsonOptions);
+        var initialDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowResponse>(JsonOptions);
 
         var outsideLine = CreateGeoJsonLineString(105.76, 10.02, 105.78, 10.04);
         var request = new UpdatePlantingRowRequest("Hàng Ngoài Vùng", outsideLine, initialDto!.RowVersion);
@@ -545,7 +544,7 @@ public class PlantingRowsIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}");
-        var initialDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowDto>(JsonOptions);
+        var initialDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowResponse>(JsonOptions);
 
         // Update line to stay along lat 10.020000
         var lineDto = CreateGeoJsonLineString(105.720000, 10.020000, 105.730000, 10.020000);
@@ -553,7 +552,7 @@ public class PlantingRowsIntegrationTests
 
         // Act
         var response = await client.PutAsJsonAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}", request);
-        var updatedDto = await response.Content.ReadFromJsonAsync<UpdatePlantingRowResponseDto>(JsonOptions);
+        var updatedDto = await response.Content.ReadFromJsonAsync<UpdatePlantingRowResponse>(JsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -621,7 +620,7 @@ public class PlantingRowsIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}");
-        var rowDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowDto>(JsonOptions);
+        var rowDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(rowDto!.RowVersion);
 
         // Act
@@ -757,7 +756,7 @@ public class PlantingRowsIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}");
-        var rowDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowDto>(JsonOptions);
+        var rowDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(rowDto!.RowVersion);
 
         // Act
@@ -811,7 +810,7 @@ public class PlantingRowsIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}/rows/{rowId}");
-        var rowDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowDto>(JsonOptions);
+        var rowDto = await getResponse.Content.ReadFromJsonAsync<PlantingRowResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(rowDto!.RowVersion);
 
         // Act

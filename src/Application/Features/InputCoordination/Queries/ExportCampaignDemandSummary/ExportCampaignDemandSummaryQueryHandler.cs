@@ -1,12 +1,12 @@
-using HQSCare.Application.Features.InputCoordination.DTOs;
+using HQSCare.Application.Features.InputCoordination.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.InputCoordination.Queries.ExportCampaignDemandSummary;
 
-internal sealed class ExportCampaignDemandSummaryQueryHandler(IInputCoordinationExports exports)
-    : IRequestHandler<ExportCampaignDemandSummaryQuery, Result<CampaignExportDto>>
+internal sealed class ExportCampaignDemandSummaryQueryHandler(IInputCoordinationQueries exports)
+    : IRequestHandler<ExportCampaignDemandSummaryQuery, Result<CampaignExportResponse>>
 {
-    public async Task<Result<CampaignExportDto>> Handle(ExportCampaignDemandSummaryQuery request, CancellationToken ct) =>
+    public async Task<Result<CampaignExportResponse>> Handle(ExportCampaignDemandSummaryQuery request, CancellationToken ct) =>
         await exports.ExportDemandSummaryAsync(request.CampaignId, ct);
 }

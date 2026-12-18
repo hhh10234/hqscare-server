@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItemsPaged;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -33,7 +33,7 @@ public class GetInventoryItemsPagedQueryHandlerTests
     }
 
     private GetInventoryItemsPagedQueryHandler CreateHandler() =>
-        new(_orchardRepository, _inventoryItemQueries, _currentUser);
+        new(new FakeOrchardQueries { OwnershipOrchards = _orchardRepository.Orchards }, _inventoryItemQueries, _currentUser);
 
     [Test]
     public async Task WhenOrchardNotFound_ShouldReturnOrchardNotFound()
@@ -74,7 +74,7 @@ public class GetInventoryItemsPagedQueryHandlerTests
     [Test]
     public async Task WhenValid_ShouldReturnPagedList()
     {
-        var items = new List<InventoryItemDto>
+        var items = new List<InventoryItemResponse>
         {
             new(
                 Guid.NewGuid(),
@@ -100,7 +100,7 @@ public class GetInventoryItemsPagedQueryHandlerTests
                 InventoryItemStatus.Active,
                 [1, 2, 3, 4, 5, 6, 7, 8])
         };
-        _inventoryItemQueries.ItemsPagedResponse = new PaginatedList<InventoryItemDto>(items, 1, 1, 20);
+        _inventoryItemQueries.ItemsPagedResponse = new PaginatedList<InventoryItemResponse>(items, 1, 1, 20);
 
         var handler = CreateHandler();
         var query = new GetInventoryItemsPagedQuery(_orchard.Id, 1, 20);

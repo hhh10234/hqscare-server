@@ -1,5 +1,5 @@
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using NUnit.Framework;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards.Common;
@@ -10,7 +10,7 @@ public class GeoJsonPolygonParserTests
     [Test]
     public void TryParsePolygon_WhenValidPolygon_ShouldReturnTrueAndPolygon()
     {
-        var dto = new GeoJsonPolygonDto(
+        var dto = new GeoJsonPolygon(
             "Polygon",
             [
                 [
@@ -49,7 +49,7 @@ public class GeoJsonPolygonParserTests
     [Test]
     public void TryParsePolygon_WhenSelfIntersectingPolygon_ShouldReturnFalse()
     {
-        var dto = new GeoJsonPolygonDto(
+        var dto = new GeoJsonPolygon(
             "Polygon",
             [
                 [
@@ -74,7 +74,7 @@ public class GeoJsonPolygonParserTests
     [Test]
     public void IsValidGeoJson_WhenSelfIntersectingPolygon_ShouldReturnFalse()
     {
-        var dto = new GeoJsonPolygonDto(
+        var dto = new GeoJsonPolygon(
             "Polygon",
             [
                 [
@@ -96,7 +96,7 @@ public class GeoJsonPolygonParserTests
     [TestCase("POLYGON")]
     public void IsValidGeoJson_WhenTypeNotExactPolygon_ShouldReturnFalse(string type)
     {
-        var dto = new GeoJsonPolygonDto(
+        var dto = new GeoJsonPolygon(
             type,
             [
                 [
@@ -116,7 +116,7 @@ public class GeoJsonPolygonParserTests
     [Test]
     public void TryParsePolygon_WhenTypeNotPolygon_ShouldReturnFalse()
     {
-        var dto = new GeoJsonPolygonDto("MultiPolygon", []);
+        var dto = new GeoJsonPolygon("MultiPolygon", []);
         var success = GeoJsonPolygonParser.TryParsePolygon(dto, out var polygon, out var error);
 
         Assert.Multiple(() =>
@@ -130,7 +130,7 @@ public class GeoJsonPolygonParserTests
     [Test]
     public void TryParsePolygon_WhenRingNotClosed_ShouldReturnFalse()
     {
-        var dto = new GeoJsonPolygonDto(
+        var dto = new GeoJsonPolygon(
             "Polygon",
             [
                 [
@@ -155,7 +155,7 @@ public class GeoJsonPolygonParserTests
     [Test]
     public void TryParsePolygon_WhenCoordsOutOfRange_ShouldReturnFalse()
     {
-        var dto = new GeoJsonPolygonDto(
+        var dto = new GeoJsonPolygon(
             "Polygon",
             [
                 [
@@ -180,7 +180,7 @@ public class GeoJsonPolygonParserTests
     [Test]
     public void ToGeoJson_WhenValidPolygon_ShouldSerializeCorrectly()
     {
-        var dto = new GeoJsonPolygonDto(
+        var dto = new GeoJsonPolygon(
             "Polygon",
             [
                 [

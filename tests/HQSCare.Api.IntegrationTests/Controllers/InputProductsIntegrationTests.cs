@@ -3,11 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.InputProducts.Commands.CreateInputProduct;
-using HQSCare.Application.Features.InputProducts.DTOs;
+using HQSCare.Application.Features.InputProducts.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -58,21 +57,21 @@ public class InputProductsIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
-    private async Task<InputProductDto> CreateAsync(CreateInputProductCommand command)
+    private async Task<InputProductResponse> CreateAsync(CreateInputProductCommand command)
     {
         using var response = await _client.PostAsJsonAsync(Route, command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateInputProductResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<CreateInputProductResponse>();
         Assert.That(created, Is.Not.Null);
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"{Route}/{created!.Id}"));
         return await GetAsync(created.Id);
     }
 
-    private async Task<InputProductDto> GetAsync(Guid id)
+    private async Task<InputProductResponse> GetAsync(Guid id)
     {
         using var response = await _client.GetAsync($"{Route}/{id}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<InputProductDto>(JsonOptions);
+        var detail = await response.Content.ReadFromJsonAsync<InputProductResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
         return detail;
@@ -112,7 +111,7 @@ public class InputProductsIntegrationTests
 
         using var response = await _client.PostAsJsonAsync(Route, command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateInputProductResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<CreateInputProductResponse>();
         Assert.That(created, Is.Not.Null);
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"{Route}/{created!.Id}"));
 
@@ -181,7 +180,7 @@ public class InputProductsIntegrationTests
 
         using var response = await _client.PostAsJsonAsync(Route, secondCommand);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var second = await response.Content.ReadFromJsonAsync<CreateInputProductResponseDto>();
+        var second = await response.Content.ReadFromJsonAsync<CreateInputProductResponse>();
         Assert.That(second, Is.Not.Null);
         Assert.That(second!.Id, Is.Not.EqualTo(first.Id));
     }
@@ -365,7 +364,7 @@ public class InputProductsIntegrationTests
         using var pageResponse = await _client.GetAsync(
             $"{Route}?category={uniqueCategory}&pageSize=2&pageNumber=1");
         Assert.That(pageResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page = await pageResponse.Content.ReadFromJsonAsync<PaginatedList<InputProductDto>>(JsonOptions);
+        var page = await pageResponse.Content.ReadFromJsonAsync<PaginatedList<InputProductResponse>>(JsonOptions);
         Assert.That(page, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -377,7 +376,7 @@ public class InputProductsIntegrationTests
         using var inactiveResponse = await _client.GetAsync(
             $"{Route}?category={uniqueCategory}&status=Inactive");
         Assert.That(inactiveResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var inactivePage = await inactiveResponse.Content.ReadFromJsonAsync<PaginatedList<InputProductDto>>(JsonOptions);
+        var inactivePage = await inactiveResponse.Content.ReadFromJsonAsync<PaginatedList<InputProductResponse>>(JsonOptions);
         Assert.That(inactivePage, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -388,7 +387,7 @@ public class InputProductsIntegrationTests
         using var searchResponse = await _client.GetAsync(
             $"{Route}?searchTerm={mfgMarker}");
         Assert.That(searchResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var searchPage = await searchResponse.Content.ReadFromJsonAsync<PaginatedList<InputProductDto>>(JsonOptions);
+        var searchPage = await searchResponse.Content.ReadFromJsonAsync<PaginatedList<InputProductResponse>>(JsonOptions);
         Assert.That(searchPage, Is.Not.Null);
         Assert.That(searchPage!.Items.Any(p => p.Id == first.Id), Is.True);
         Assert.That(searchPage.Items.Any(p => p.Id == second.Id), Is.False);
@@ -590,6 +589,43 @@ public class InputProductsIntegrationTests
             "InputProduct.PurchasePackage.Required"
         ];
         Assert.That(codes, Is.EquivalentTo(expectedCodes));
+    }
+
+    [Test]
+    public async Task InvalidInput_OnCreateAndUpdate_PreservesOrderedValidationErrors()
+    {
+        await AuthenticateAsync();
+        var invalidBody = new { preHarvestIntervalDays = -1, reEntryIntervalHours = -1 };
+        using var create = await _client.PostAsJsonAsync(Route, invalidBody);
+        using var update = await _client.PutAsJsonAsync($"{Route}/{Guid.NewGuid()}", invalidBody);
+        await AssertProblemAsync(create, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        await AssertProblemAsync(update, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+
+        (string Field, string Code)[] common =
+        [
+            ("productName", "InputProduct.ProductName.Required"),
+            ("category", "InputProduct.Category.Required"),
+            ("purchasePackage", "InputProduct.PurchasePackage.Required"),
+            ("preHarvestIntervalDays", "InputProduct.PreHarvestIntervalDays.Negative"),
+            ("reEntryIntervalHours", "InputProduct.ReEntryIntervalHours.Negative")
+        ];
+        (string Field, string Code)[] expectedUpdate = [("rowVersion", "InputProduct.RowVersion.Required"), .. common];
+        var createErrors = await ReadErrorsAsync(create);
+        var updateErrors = await ReadErrorsAsync(update);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(createErrors, Is.EqualTo(common));
+            Assert.That(updateErrors, Is.EqualTo(expectedUpdate));
+        });
+
+        static async Task<(string? Field, string? Code)[]> ReadErrorsAsync(HttpResponseMessage response)
+        {
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return json.RootElement.GetProperty("validationErrors").EnumerateArray()
+                .Select(error => (error.GetProperty("field").GetString(), error.GetProperty("code").GetString()))
+                .ToArray();
+        }
     }
 
     [TestCase("create")]

@@ -1,6 +1,5 @@
-using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Orchards.Commands.CorrectPlantPositionCoordinates;
@@ -10,5 +9,5 @@ public sealed record CorrectPlantPositionCoordinatesCommand(
     Guid ZoneId,
     Guid RowId,
     Guid PositionId,
-    PositionCoordinatesDto Coordinates,
+    PositionCoordinates Coordinates,
     string RowVersion) : ICommand<Result<PlantPositionResponse>>, ISpatialCommand;

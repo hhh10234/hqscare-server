@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -9,6 +9,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.CareTasks.Common;
 
 namespace HQSCare.Application.Features.CareTasks.Commands.VerifyCareTask;
 
@@ -23,15 +24,15 @@ internal sealed class VerifyCareTaskCommandHandler(
     IWorkerSecurityRepository? workerSecurityRepository = null,
     IWorkerPortalCoordinator? workerPortalCoordinator = null,
     PendingCareTaskMaterializer? pendingCareTaskMaterializer = null)
-    : IRequestHandler<VerifyCareTaskCommand, Result<CareTaskActionResponseDto>>
+    : IRequestHandler<VerifyCareTaskCommand, Result<CareTaskActionResponse>>
 {
-    public async Task<Result<CareTaskActionResponseDto>> Handle(
+    public async Task<Result<CareTaskActionResponse>> Handle(
         VerifyCareTaskCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskActionResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (workerSecurityRepository is not null
@@ -47,7 +48,7 @@ internal sealed class VerifyCareTaskCommandHandler(
         return await ExecuteVerifyAsync(request, originalRowVersion, cancellationToken);
     }
 
-    private async Task<Result<CareTaskActionResponseDto>> ExecuteVerifyAsync(
+    private async Task<Result<CareTaskActionResponse>> ExecuteVerifyAsync(
         VerifyCareTaskCommand request,
         byte[] originalRowVersion,
         CancellationToken cancellationToken)
@@ -55,20 +56,20 @@ internal sealed class VerifyCareTaskCommandHandler(
         var task = await careTaskRepository.GetForVerificationAsync(request.Id, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
         if (orchard is null || !orchard.OwnerId.HasValue || orchard.OwnerId.Value != currentUser.Id)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchardOwnerId = orchard.OwnerId.Value;
 
         if (!task.RowVersion.SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskActionResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         List<TaskResourceVerificationInput>? domainInputs = null;
@@ -131,7 +132,7 @@ internal sealed class VerifyCareTaskCommandHandler(
 
         if (verifyResult.IsFailure)
         {
-            return Result.Failure<CareTaskActionResponseDto>(verifyResult.Error);
+            return Result.Failure<CareTaskActionResponse>(verifyResult.Error);
         }
 
         if (task.ExpectedCare is { } expectedCare
@@ -150,7 +151,7 @@ internal sealed class VerifyCareTaskCommandHandler(
                     stage, [expectedCare], now, cancellationToken);
                 if (pending.IsFailure)
                 {
-                    return Result.Failure<CareTaskActionResponseDto>(pending.Error);
+                    return Result.Failure<CareTaskActionResponse>(pending.Error);
                 }
             }
         }
@@ -240,7 +241,7 @@ internal sealed class VerifyCareTaskCommandHandler(
             }
         }
 
-        return Result.Success(new CareTaskActionResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
+        return Result.Success(new CareTaskActionResponse(() => RowVersionHelper.ToBase64(task.RowVersion))
         {
             Id = task.Id,
             Status = task.Status.ToString(),

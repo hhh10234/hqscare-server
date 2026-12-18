@@ -9,6 +9,8 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.Allocations.Common;
+using HQSCare.Application.Features.Allocations.Contracts;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -66,10 +68,10 @@ public class DeliveryLotsIntegrationTests
         var commitmentToken = commitment.RootElement.GetProperty("items")[0].GetProperty("rowVersion").GetString();
         var (allocationActorToken, _, _, _, allocationActorId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", allocationActorToken);
-        var pairs = new[] { new HQSCare.Application.Features.Allocations.AllocationPair(supplyId, orchardId, 5m) };
+        var pairs = new[] { new AllocationPair(supplyId, orchardId, 5m) };
         var previewResponse = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/allocations/preview", new { pairs });
         Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var preview = await previewResponse.Content.ReadFromJsonAsync<HQSCare.Application.Features.Allocations.AllocationPreviewDto>();
+        var preview = await previewResponse.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
         Assert.That(preview, Is.Not.Null);
         var allocationResponse = await _client.PutAsJsonAsync($"/api/output-contracts/{contractId}/allocations",
             new { pairs, preview!.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });

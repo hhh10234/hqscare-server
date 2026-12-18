@@ -1,29 +1,28 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Findings.DTOs;
-using HQSCare.Application.Features.Inspections;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
-using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Inspections.Common;
 
 namespace HQSCare.Application.Features.Findings.Queries.GetFindingsPaged;
 
 internal sealed class GetFindingsPagedQueryHandler(
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IFindingQueries findingQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetFindingsPagedQuery, Result<PaginatedList<FindingSummaryDto>>>
+    : IRequestHandler<GetFindingsPagedQuery, Result<PaginatedList<FindingSummaryResponse>>>
 {
-    public async Task<Result<PaginatedList<FindingSummaryDto>>> Handle(
+    public async Task<Result<PaginatedList<FindingSummaryResponse>>> Handle(
         GetFindingsPagedQuery request,
         CancellationToken cancellationToken)
     {
-        var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, cancellationToken))
         {
-            return Result.Failure<PaginatedList<FindingSummaryDto>>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<PaginatedList<FindingSummaryResponse>>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         List<FindingStatus>? statuses = null;
@@ -39,7 +38,7 @@ internal sealed class GetFindingsPagedQueryHandler(
         }
 
         var page = await findingQueries.GetPagedAsync(
-            orchard.Id,
+            request.OrchardId,
             request.PageNumber,
             request.PageSize,
             statuses,

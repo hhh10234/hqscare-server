@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Plants.Validation;
 
 namespace HQSCare.Application.Features.Plants.Queries.GetPlantPositionHistory;
 

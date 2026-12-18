@@ -752,8 +752,8 @@ public class OperationalExpensesValidationAccessIntegrationTests
         var schema201 = content201.GetProperty("schema");
         Assert.Multiple(() =>
         {
-            Assert.That(schema201.TryGetProperty("$ref", out var refProp) && refProp.GetString()!.EndsWith("CreateOperationalExpenseResponseDto", StringComparison.Ordinal),
-                Is.True, "Response 201 schema must reference CreateOperationalExpenseResponseDto.");
+            Assert.That(schema201.TryGetProperty("$ref", out var refProp) && refProp.GetString()!.EndsWith("CreateOperationalExpenseResponse", StringComparison.Ordinal),
+                Is.True, "Response 201 schema must reference CreateOperationalExpenseResponse.");
             Assert.That(postResponses.TryGetProperty("409", out _), Is.True, "POST must declare 409 response.");
             Assert.That(postResponses.TryGetProperty("415", out _), Is.True, "POST must declare 415 response.");
         });
@@ -769,7 +769,7 @@ public class OperationalExpensesValidationAccessIntegrationTests
             .ToList();
         Assert.That(categoryEnumValues, Is.EquivalentTo(ExpectedExpenseCategories));
 
-        var dtoSchema = schemas.GetProperty("OperationalExpenseDto");
+        var dtoSchema = schemas.GetProperty("OperationalExpenseResponse");
         var dtoProperties = dtoSchema.GetProperty("properties").EnumerateObject()
             .Select(p => p.Name)
             .ToList();

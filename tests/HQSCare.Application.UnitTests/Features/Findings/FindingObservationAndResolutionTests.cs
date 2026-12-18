@@ -1,4 +1,3 @@
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Findings.Commands.AddFindingObservation;
 using HQSCare.Application.Features.Findings.Commands.ResolveFinding;
 using HQSCare.Application.UnitTests.Common;
@@ -8,6 +7,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Findings.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Findings;
 

@@ -4,7 +4,7 @@ using System.Text.Json;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.HarvestGrades.DTOs;
+using HQSCare.Application.Features.HarvestGrades.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -103,7 +103,7 @@ public class HarvestGradesSafetyIntegrationTests
         var seeded = await HarvestGradeTestData.SeedOrchardAsync(_factory, ownerId);
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(_factory, seeded.OrchardId, seeded.VarietyId, "Initial Grade", 1);
 
-        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         var v1 = Convert.ToBase64String(initialDto.RowVersion);
 
@@ -155,7 +155,7 @@ public class HarvestGradesSafetyIntegrationTests
         var seeded = await HarvestGradeTestData.SeedOrchardAsync(_factory, ownerId);
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(_factory, seeded.OrchardId, seeded.VarietyId, "Grade Stale Retire", 1);
 
-        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         var v1 = Convert.ToBase64String(initialDto.RowVersion);
 
@@ -201,7 +201,7 @@ public class HarvestGradesSafetyIntegrationTests
         var seeded = await HarvestGradeTestData.SeedOrchardAsync(_factory, ownerId);
         var gradeId = await HarvestGradeTestData.SeedGradeAsync(_factory, seeded.OrchardId, seeded.VarietyId, "Grade Stale Delete", 1);
 
-        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(
+        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(
             client, HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId));
         var v1 = Convert.ToBase64String(initialDto.RowVersion);
 
@@ -501,4 +501,3 @@ public class HarvestGradesSafetyIntegrationTests
         public string ClientIp => clientIp;
     }
 }
-

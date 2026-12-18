@@ -1,12 +1,13 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
-using HQSCare.Application.Features.CropSeasons;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.CareTasks.Common;
+using HQSCare.Application.Features.CropSeasons.Common;
 
 namespace HQSCare.Application.Features.CareTasks.Commands.CreateRoutineCareTask;
 
@@ -25,22 +26,22 @@ internal sealed class CreateRoutineCareTaskCommandHandler(
     IStageLockTransactionManager stageLockTransactionManager,
     PhiScheduleEvidence? phiEvidence = null,
     IPhiDecisionAudit? phiAudit = null)
-    : IRequestHandler<CreateRoutineCareTaskCommand, Result<CreateCareTaskResponseDto>>
+    : IRequestHandler<CreateRoutineCareTaskCommand, Result<CreateCareTaskResponse>>
 {
-    public async Task<Result<CreateCareTaskResponseDto>> Handle(
+    public async Task<Result<CreateCareTaskResponse>> Handle(
         CreateRoutineCareTaskCommand request,
         CancellationToken cancellationToken)
     {
         var initialSeason = await cropSeasonRepository.GetWithZoneByIdAsNoTrackingAsync(request.CropSeasonId, cancellationToken);
         if (initialSeason is null || initialSeason.Zone is null)
         {
-            return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<CreateCareTaskResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         var memberOrchard = await memberOrchardRepository.GetByIdAsync(initialSeason.Zone.MemberOrchardId, cancellationToken);
         if (memberOrchard is null || memberOrchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<CreateCareTaskResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         var stageLock = await stageLockTransactionManager.BeginStageAndSeasonLockAsync(
@@ -64,7 +65,7 @@ internal sealed class CreateRoutineCareTaskCommandHandler(
         }
     }
 
-    private async Task<Result<CreateCareTaskResponseDto>> ExecuteLockedAsync(
+    private async Task<Result<CreateCareTaskResponse>> ExecuteLockedAsync(
         CreateRoutineCareTaskCommand request,
         MemberOrchard memberOrchard,
         CancellationToken cancellationToken)
@@ -73,29 +74,29 @@ internal sealed class CreateRoutineCareTaskCommandHandler(
             request.CropSeasonId, request.CropSeasonStageId, request.ExpectedCareId, cancellationToken);
         if (season is null || season.Zone is null)
         {
-            return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<CreateCareTaskResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         if (season.Zone.MemberOrchardId != memberOrchard.Id
             || (season.Zone.MemberOrchard?.OwnerId ?? memberOrchard.OwnerId) != currentUser.Id)
         {
-            return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<CreateCareTaskResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         if (season.Status != CropSeasonStatus.Active)
         {
-            return Result.Failure<CreateCareTaskResponseDto>(CareTaskErrors.CropSeasonNotActive);
+            return Result.Failure<CreateCareTaskResponse>(CareTaskErrors.CropSeasonNotActive);
         }
 
         var stage = season.Stages.FirstOrDefault(s => s.Id == request.CropSeasonStageId);
         if (stage is null)
         {
-            return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.StageNotFound);
+            return Result.Failure<CreateCareTaskResponse>(CropSeasonErrors.StageNotFound);
         }
 
         if (stage.Status != CropSeasonStageStatus.Active)
         {
-            return Result.Failure<CreateCareTaskResponseDto>(CareTaskErrors.CrossOrchardTarget);
+            return Result.Failure<CreateCareTaskResponse>(CareTaskErrors.CrossOrchardTarget);
         }
 
         ExpectedCare? expectedCare = null;
@@ -107,17 +108,17 @@ internal sealed class CreateRoutineCareTaskCommandHandler(
                 var inOtherStage = season.Stages.SelectMany(s => s.ExpectedCares).Any(ec => ec.Id == request.ExpectedCareId.Value);
                 if (inOtherStage)
                 {
-                    return Result.Failure<CreateCareTaskResponseDto>(CareTaskErrors.CrossOrchardTarget);
+                    return Result.Failure<CreateCareTaskResponse>(CareTaskErrors.CrossOrchardTarget);
                 }
 
-                return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.CareActionNotFound);
+                return Result.Failure<CreateCareTaskResponse>(CropSeasonErrors.CareActionNotFound);
             }
         }
 
         if (expectedCare is not null && await careTaskRepository.HasPlanGeneratedTaskForOccurrenceAsync(
             expectedCare.Id, expectedCare.OccurrenceNumber, includeCancelled: false, cancellationToken))
         {
-            return Result.Failure<CreateCareTaskResponseDto>(CareTaskErrors.ExpectedCareTaskAlreadyExists);
+            return Result.Failure<CreateCareTaskResponse>(CareTaskErrors.ExpectedCareTaskAlreadyExists);
         }
 
         var scheduling = new RoutineCareTaskScheduling(careTaskRepository, zoneRepository, plantingRowRepository,

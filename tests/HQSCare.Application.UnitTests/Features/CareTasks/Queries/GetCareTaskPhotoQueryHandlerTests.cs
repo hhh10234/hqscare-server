@@ -2,6 +2,7 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTaskPhoto;
+using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -82,7 +83,7 @@ public sealed class GetCareTaskPhotoQueryHandlerTests
     private GetCareTaskPhotoQueryHandler CreateHandler() =>
         new(
             _careTaskRepo,
-            _orchardRepo,
+            new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards },
             _attachmentRepo,
             _fileStorage,
             _currentUser,

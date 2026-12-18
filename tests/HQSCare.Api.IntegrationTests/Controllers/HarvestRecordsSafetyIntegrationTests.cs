@@ -3,7 +3,7 @@ using System.Text.Json;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.HarvestRecords.DTOs;
+using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -85,7 +85,7 @@ public class HarvestRecordsSafetyIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
         var rv1 = Convert.ToBase64String(initialDto.RowVersion);
 
@@ -105,6 +105,10 @@ public class HarvestRecordsSafetyIntegrationTests
 
         using var put1Res = await HarvestRecordTestData.PutAsync(client, s.SeasonId, id, put1Body);
         Assert.That(put1Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var winningDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
+            client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
+        Assert.That(winningDto.RowVersion, Is.Not.EqualTo(initialDto.RowVersion));
 
         var put2Body = new
         {
@@ -130,13 +134,18 @@ public class HarvestRecordsSafetyIntegrationTests
             var lineA = record!.GradeQuantities.First(g => g.HarvestGradeId == s.GradeAId);
             Assert.That(lineA.Quantity, Is.EqualTo(310m));
             Assert.That(record.CorrectionReason, Is.EqualTo("First"));
+            Assert.That(record.RowVersion, Is.EqualTo(winningDto.RowVersion));
 
             Assert.That(history, Has.Count.EqualTo(2));
             Assert.That(history[0].Action, Is.EqualTo("Create"));
             Assert.That(history[1].Action, Is.EqualTo("Update"));
             Assert.That(history[1].Reason, Is.EqualTo("First"));
-            Assert.That(history[1].NewValues, Does.Contain("310"));
-            Assert.That(history[1].NewValues, Does.Not.Contain("320"));
+            using var auditSnapshot = JsonDocument.Parse(history[1].NewValues!);
+            var auditGradeQuantities = auditSnapshot.RootElement.GetProperty("GradeQuantities")
+                .EnumerateArray()
+                .Select(line => (line.GetProperty("HarvestGradeId").GetGuid(), line.GetProperty("Quantity").GetDecimal()))
+                .ToArray();
+            Assert.That(auditGradeQuantities, Is.EquivalentTo(((Guid, decimal)[])[(s.GradeAId, 310m), (s.GradeBId, 170m)]));
         });
     }
 
@@ -156,7 +165,7 @@ public class HarvestRecordsSafetyIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         var put0Body = new
@@ -175,7 +184,7 @@ public class HarvestRecordsSafetyIntegrationTests
         using var put0Res = await HarvestRecordTestData.PutAsync(client, s.SeasonId, id, put0Body);
         Assert.That(put0Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var dto2 = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var dto2 = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
         var rv2 = Convert.ToBase64String(dto2.RowVersion);
 
@@ -220,7 +229,7 @@ public class HarvestRecordsSafetyIntegrationTests
             Assert.That(lineA.Quantity, Is.EqualTo(320m));
         });
 
-        var dtoAfterPut1 = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var dtoAfterPut1 = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
         var rvAfterPut1 = Convert.ToBase64String(dtoAfterPut1.RowVersion);
         Assert.That(rvAfterPut1, Is.Not.EqualTo(rv2));
@@ -242,7 +251,7 @@ public class HarvestRecordsSafetyIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         var gradeCId = await HarvestRecordTestData.SeedGradeAsync(_factory, s.OrchardId, s.VarietyId, "Grade C", 3);
@@ -309,7 +318,7 @@ public class HarvestRecordsSafetyIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         _factory.PublicationInterceptor.Reset();
@@ -382,7 +391,7 @@ public class HarvestRecordsSafetyIntegrationTests
             _factory.PublicationInterceptor.Reset();
         }
 
-        var currentDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var currentDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
         var retryPutBody = new
         {
@@ -544,7 +553,7 @@ public class HarvestRecordsSafetyIntegrationTests
 
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(postResponse);
 
-        var createdDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var createdDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             testClient, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         var putBody = new

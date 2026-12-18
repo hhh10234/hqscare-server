@@ -1,42 +1,43 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.OutputContracts.Common;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.CancelOutputContract;
 
-internal sealed class CancelOutputContractCommandHandler(IOutputContractRepository contracts, IOutputContractCompletionReads reads,
+internal sealed class CancelOutputContractCommandHandler(IOutputContractRepository contracts, IOutputContractQueries reads,
     IOutputContractClosureStore store, IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
-    : IRequestHandler<CancelOutputContractCommand, Result<OutputContractDetailDto>>
+    : IRequestHandler<CancelOutputContractCommand, Result<OutputContractDetailResponse>>
 {
-    public async Task<Result<OutputContractDetailDto>> Handle(CancelOutputContractCommand command, CancellationToken ct)
+    public async Task<Result<OutputContractDetailResponse>> Handle(CancelOutputContractCommand command, CancellationToken ct)
     {
         // Runs inside the contract-scoped lock (ContractTransactionBehaviour); state is re-checked after the lock.
         var contract = await contracts.GetWithDetailsByIdAsync(command.Id, ct);
         if (contract is null)
         {
-            return Result.Failure<OutputContractDetailDto>(OutputContractErrors.NotFound(command.Id));
+            return Result.Failure<OutputContractDetailResponse>(OutputContractErrors.NotFound(command.Id));
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<OutputContractDetailDto>(OutputContract.NotOpenError(contract.Status));
+            return Result.Failure<OutputContractDetailResponse>(OutputContract.NotOpenError(contract.Status));
         }
         if (!contract.RowVersion.SequenceEqual(command.RowVersion))
         {
-            return Result.Failure<OutputContractDetailDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<OutputContractDetailResponse>(CommonErrors.ConcurrencyConflict);
         }
 
-        var state = await reads.GetStateAsync(contract.Id, ct);
+        var state = await reads.GetCompletionStateAsync(contract.Id, ct);
         var now = clock.GetUtcNow();
         var cancelled = contract.Cancel(command.Reason!, state.HasDeliveryLots, now);
         if (cancelled.IsFailure)
         {
-            return Result.Failure<OutputContractDetailDto>(cancelled.Error);
+            return Result.Failure<OutputContractDetailResponse>(cancelled.Error);
         }
 
         await histories.AddAsync(ChangeHistory.Create("OutputContract", contract.Id, "Update", "Status,ClosureReason,ClosedAt",

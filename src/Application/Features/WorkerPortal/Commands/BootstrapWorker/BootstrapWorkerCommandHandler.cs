@@ -1,12 +1,13 @@
 using System.Security.Cryptography;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.WorkerPortal.Common;
 
 namespace HQSCare.Application.Features.WorkerPortal.Commands.BootstrapWorker;
 
@@ -18,16 +19,16 @@ internal sealed class BootstrapWorkerCommandHandler(
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
     IWorkerPortalRateLimiter? rateLimiter = null)
-    : IRequestHandler<BootstrapWorkerCommand, Result<WorkerBootstrapResponseDto>>
+    : IRequestHandler<BootstrapWorkerCommand, Result<WorkerBootstrapResponse>>
 {
-    public async Task<Result<WorkerBootstrapResponseDto>> Handle(
+    public async Task<Result<WorkerBootstrapResponse>> Handle(
         BootstrapWorkerCommand request,
         CancellationToken cancellationToken)
     {
         var shapeResult = WorkerInvitationCapabilityEvaluator.EvaluateTokenShape(request.InvitationToken);
         if (shapeResult.IsFailure)
         {
-            return Result.Failure<WorkerBootstrapResponseDto>(WorkerPortalErrors.InvitationRejected);
+            return Result.Failure<WorkerBootstrapResponse>(WorkerPortalErrors.InvitationRejected);
         }
 
         var tokenHash = invitationProtector.HashToken(request.InvitationToken!);
@@ -37,7 +38,7 @@ internal sealed class BootstrapWorkerCommandHandler(
             || preTask.ExecutionMethod != CareTaskExecutionMethod.Worker
             || preTask.Status is not (CareTaskStatus.Scheduled or CareTaskStatus.InProgress))
         {
-            return Result.Failure<WorkerBootstrapResponseDto>(WorkerPortalErrors.InvitationRejected);
+            return Result.Failure<WorkerBootstrapResponse>(WorkerPortalErrors.InvitationRejected);
         }
 
         var preRoot = await securityRepository.GetSecurityRootAsync(cancellationToken);
@@ -46,7 +47,7 @@ internal sealed class BootstrapWorkerCommandHandler(
             || preState.IsClosed
             || !string.Equals(preState.RestoreEpoch, preRoot.RestoreEpoch, StringComparison.Ordinal))
         {
-            return Result.Failure<WorkerBootstrapResponseDto>(WorkerPortalErrors.InvitationRejected);
+            return Result.Failure<WorkerBootstrapResponse>(WorkerPortalErrors.InvitationRejected);
         }
 
         if (rateLimiter is not null)
@@ -57,7 +58,7 @@ internal sealed class BootstrapWorkerCommandHandler(
                 cancellationToken);
             if (rateLimitResult.IsFailure)
             {
-                return Result.Failure<WorkerBootstrapResponseDto>(rateLimitResult.Error);
+                return Result.Failure<WorkerBootstrapResponse>(rateLimitResult.Error);
             }
         }
 
@@ -72,7 +73,7 @@ internal sealed class BootstrapWorkerCommandHandler(
                     || task.ExecutionMethod != CareTaskExecutionMethod.Worker
                     || task.Status is not (CareTaskStatus.Scheduled or CareTaskStatus.InProgress))
                 {
-                    return Result.Failure<WorkerBootstrapResponseDto>(WorkerPortalErrors.InvitationRejected);
+                    return Result.Failure<WorkerBootstrapResponse>(WorkerPortalErrors.InvitationRejected);
                 }
 
                 var root = await securityRepository.GetSecurityRootAsync(ct);
@@ -81,7 +82,7 @@ internal sealed class BootstrapWorkerCommandHandler(
                     || state.IsClosed
                     || !string.Equals(state.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal))
                 {
-                    return Result.Failure<WorkerBootstrapResponseDto>(WorkerPortalErrors.InvitationRejected);
+                    return Result.Failure<WorkerBootstrapResponse>(WorkerPortalErrors.InvitationRejected);
                 }
 
                 var utcNow = timeProvider.GetUtcNow();
@@ -106,7 +107,7 @@ internal sealed class BootstrapWorkerCommandHandler(
 
                 await securityRepository.AddSessionAsync(session, ct);
 
-                return Result.Success(new WorkerBootstrapResponseDto(
+                return Result.Success(new WorkerBootstrapResponse(
                     issued.AccessToken,
                     "Bearer",
                     issued.ExpiresAt,

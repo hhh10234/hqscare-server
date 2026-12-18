@@ -1,7 +1,7 @@
 using FluentValidation;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
 

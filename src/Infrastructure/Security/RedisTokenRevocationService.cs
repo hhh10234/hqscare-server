@@ -1,6 +1,6 @@
 using System.Globalization;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Options;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 

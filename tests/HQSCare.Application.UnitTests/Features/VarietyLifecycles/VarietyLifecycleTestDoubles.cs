@@ -1,8 +1,8 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Varieties;
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Application.Features.VarietyLifecycles;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -188,22 +188,22 @@ public sealed class FakeLifecycleNotificationRepository : INotificationRepositor
 
 public sealed class FakeVarietyQueries : IVarietyQueries
 {
-    public Dictionary<Guid, VarietyDto> Varieties { get; } = [];
+    public Dictionary<Guid, VarietyResponse> Varieties { get; } = [];
 
-    public Task<VarietyDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    public Task<VarietyResponse?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return Task.FromResult(Varieties.GetValueOrDefault(id));
     }
 
-    public Task<PaginatedList<VarietyDto>> GetPagedListAsync(
+    public Task<PaginatedList<VarietyResponse>> GetPagedListAsync(
         int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
         CancellationToken ct = default)
     {
         var items = Varieties.Values.ToList();
-        return Task.FromResult(new PaginatedList<VarietyDto>(items, items.Count, pageNumber, pageSize));
+        return Task.FromResult(new PaginatedList<VarietyResponse>(items, items.Count, pageNumber, pageSize));
     }
 
-    public Task<PaginatedList<VarietyNameOptionDto>> GetNameOptionsAsync(
+    public Task<PaginatedList<VarietyNameOptionResponse>> GetNameOptionsAsync(
         int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
         CancellationToken ct) => throw new NotSupportedException();
 }
@@ -281,41 +281,41 @@ public sealed class FakeInventoryItemRepository : IInventoryItemRepository
 
 public sealed class FakeVarietyLifecycleQueries : IVarietyLifecycleQueries
 {
-    public VarietyLifecycleDetailDto? DetailByIdResult { get; set; }
-    public VarietyLifecycleDetailDto? CurrentByVarietyResult { get; set; }
-    public PaginatedList<VarietyLifecycleSummaryDto>? PagedSummaryResult { get; set; }
-    public IReadOnlyList<VarietyLifecycleVersionDto>? VersionsResult { get; set; }
-    public PaginatedList<ProtocolExceptionItemDto>? ExceptionsResult { get; set; }
+    public VarietyLifecycleDetailResponse? DetailByIdResult { get; set; }
+    public VarietyLifecycleDetailResponse? CurrentByVarietyResult { get; set; }
+    public PaginatedList<VarietyLifecycleSummaryResponse>? PagedSummaryResult { get; set; }
+    public IReadOnlyList<VarietyLifecycleVersionResponse>? VersionsResult { get; set; }
+    public PaginatedList<ProtocolExceptionItemResponse>? ExceptionsResult { get; set; }
 
-    public Task<VarietyLifecycleDetailDto?> GetDetailByIdAsync(
+    public Task<VarietyLifecycleDetailResponse?> GetDetailByIdAsync(
         Guid actorUserId, bool isCooperativeRepresentative, Guid id, Guid? orchardId = null, CancellationToken ct = default)
     {
         return Task.FromResult(DetailByIdResult);
     }
 
-    public Task<VarietyLifecycleDetailDto?> GetCurrentByVarietyAsync(
+    public Task<VarietyLifecycleDetailResponse?> GetCurrentByVarietyAsync(
         Guid actorUserId, bool isCooperativeRepresentative, Guid varietyId, Guid? orchardId = null, CancellationToken ct = default)
     {
         return Task.FromResult(CurrentByVarietyResult);
     }
 
-    public Task<PaginatedList<VarietyLifecycleSummaryDto>> GetPagedSummaryAsync(
+    public Task<PaginatedList<VarietyLifecycleSummaryResponse>> GetPagedSummaryAsync(
         Guid actorUserId, bool isCooperativeRepresentative, Guid? varietyId, ProtocolLifecycleStatus? status,
         int pageNumber, int pageSize, CancellationToken ct = default)
     {
-        return Task.FromResult(PagedSummaryResult ?? new PaginatedList<VarietyLifecycleSummaryDto>([], 0, pageNumber, pageSize));
+        return Task.FromResult(PagedSummaryResult ?? new PaginatedList<VarietyLifecycleSummaryResponse>([], 0, pageNumber, pageSize));
     }
 
-    public Task<IReadOnlyList<VarietyLifecycleVersionDto>?> GetVersionsByLifecycleIdAsync(
+    public Task<IReadOnlyList<VarietyLifecycleVersionResponse>?> GetVersionsByLifecycleIdAsync(
         Guid actorUserId, bool isCooperativeRepresentative, Guid id, CancellationToken ct = default)
     {
         return Task.FromResult(VersionsResult);
     }
 
-    public Task<PaginatedList<ProtocolExceptionItemDto>> GetProtocolExceptionsPagedAsync(
+    public Task<PaginatedList<ProtocolExceptionItemResponse>> GetProtocolExceptionsPagedAsync(
         CarePlanAdjustmentApprovalStatus? approvalStatus, Guid? varietyId, Guid? memberOrchardId,
         int pageNumber, int pageSize, CancellationToken ct = default)
     {
-        return Task.FromResult(ExceptionsResult ?? new PaginatedList<ProtocolExceptionItemDto>([], 0, pageNumber, pageSize));
+        return Task.FromResult(ExceptionsResult ?? new PaginatedList<ProtocolExceptionItemResponse>([], 0, pageNumber, pageSize));
     }
 }

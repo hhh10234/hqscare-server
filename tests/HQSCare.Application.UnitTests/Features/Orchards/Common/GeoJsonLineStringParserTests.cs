@@ -1,5 +1,5 @@
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -13,7 +13,7 @@ public class GeoJsonLineStringParserTests
     [Test]
     public void TryParseLineString_WhenValidLineString_ShouldReturnTrueAndLineString()
     {
-        var dto = new GeoJsonLineStringDto(
+        var dto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72, 10.02],
@@ -50,7 +50,7 @@ public class GeoJsonLineStringParserTests
     [TestCase("")]
     public void TryParseLineString_WhenInvalidType_ShouldReturnFalse(string type)
     {
-        var dto = new GeoJsonLineStringDto(
+        var dto = new GeoJsonLineString(
             type,
             [
                 [105.72, 10.02],
@@ -70,7 +70,7 @@ public class GeoJsonLineStringParserTests
     [Test]
     public void TryParseLineString_WhenFewerThanTwoPoints_ShouldReturnFalse()
     {
-        var dto = new GeoJsonLineStringDto(
+        var dto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72, 10.02]
@@ -92,7 +92,7 @@ public class GeoJsonLineStringParserTests
     [TestCase(105.0, 90.1)]
     public void TryParseLineString_WhenCoordinatesOutOfRange_ShouldReturnFalse(double lon, double lat)
     {
-        var dto = new GeoJsonLineStringDto(
+        var dto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72, 10.02],
@@ -135,7 +135,7 @@ public class GeoJsonLineStringParserTests
     [Test]
     public void IsValidGeoJson_WhenValid_ShouldReturnTrue()
     {
-        var dto = new GeoJsonLineStringDto(
+        var dto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72, 10.02],
@@ -148,7 +148,7 @@ public class GeoJsonLineStringParserTests
     [Test]
     public void IsValidGeoJson_WhenInvalid_ShouldReturnFalse()
     {
-        var dto = new GeoJsonLineStringDto("Invalid", []);
+        var dto = new GeoJsonLineString("Invalid", []);
         Assert.That(GeoJsonLineStringParser.IsValidGeoJson(dto), Is.False);
     }
 }

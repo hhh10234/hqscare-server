@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Findings.Commands.UploadFindingPhoto;
@@ -12,5 +12,5 @@ public sealed record UploadFindingPhotoCommand(
     string? IdempotencyKey = null) : ICommand<Result<UploadFindingPhotoResult>>;
 
 public sealed record UploadFindingPhotoResult(
-    FindingPhotoAttachmentDto Attachment,
+    FindingPhotoAttachmentResponse Attachment,
     bool IsIdempotentReplay);

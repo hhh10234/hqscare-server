@@ -1,7 +1,7 @@
 using System.Data.Common;
 using HQSCare.Application.Common.Helpers;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -198,7 +198,7 @@ internal sealed class UploadFindingPhotoCommandHandler(
         }
 
         var finalized = finalizeResult.Value;
-        var dto = new FindingPhotoAttachmentDto(
+        var dto = new FindingPhotoAttachmentResponse(
             finalized.AttachmentId,
             finding.Id,
             normalizedFileName,
@@ -385,7 +385,7 @@ internal sealed class UploadFindingPhotoCommandHandler(
         }
 
         var (width, height) = PhotoBinaryHeaderHelper.TryReadImageDimensionsFromHeader(buffered.Content, existing.ContentType);
-        var dto = new FindingPhotoAttachmentDto(
+        var dto = new FindingPhotoAttachmentResponse(
             existing.Id,
             findingId,
             existing.FileName,

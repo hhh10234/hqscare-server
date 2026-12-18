@@ -1,13 +1,14 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.Features.Plants.Commands.UpdatePlantInformation;
 
@@ -19,31 +20,31 @@ internal sealed class UpdatePlantInformationCommandHandler(
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
     TimeProvider timeProvider)
-    : IRequestHandler<UpdatePlantInformationCommand, Result<PlantInformationDto>>
+    : IRequestHandler<UpdatePlantInformationCommand, Result<PlantInformationResponse>>
 {
-    public async Task<Result<PlantInformationDto>> Handle(UpdatePlantInformationCommand request, CancellationToken cancellationToken)
+    public async Task<Result<PlantInformationResponse>> Handle(UpdatePlantInformationCommand request, CancellationToken cancellationToken)
     {
         var plant = await plantRepository.GetByIdAsync(request.Id, cancellationToken);
         var orchard = await orchardRepository.GetByPlantIdAsync(request.Id, cancellationToken);
         if (plant is null || orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<PlantInformationDto>(PlantErrors.NotFound(request.Id));
+            return Result.Failure<PlantInformationResponse>(PlantErrors.NotFound(request.Id));
         }
 
         if (orchard.Status == OrchardStatus.Inactive)
         {
-            return Result.Failure<PlantInformationDto>(MemberOrchardErrors.OrchardInactive);
+            return Result.Failure<PlantInformationResponse>(MemberOrchardErrors.OrchardInactive);
         }
 
         if (plant.LifecycleStatus != PlantLifecycleStatus.Active)
         {
-            return Result.Failure<PlantInformationDto>(PlantErrors.CannotChangeTerminalPlant);
+            return Result.Failure<PlantInformationResponse>(PlantErrors.CannotChangeTerminalPlant);
         }
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalVersion)
             || !plant.RowVersion.AsSpan().SequenceEqual(originalVersion))
         {
-            return Result.Failure<PlantInformationDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<PlantInformationResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         var varietyId = request.VarietyId!.Value;
@@ -60,12 +61,12 @@ internal sealed class UpdatePlantInformationCommandHandler(
             var status = await queries.GetVarietyStatusAsync(varietyId, cancellationToken);
             if (status is null)
             {
-                return Result.Failure<PlantInformationDto>(VarietyErrors.NotFound(varietyId));
+                return Result.Failure<PlantInformationResponse>(VarietyErrors.NotFound(varietyId));
             }
 
             if (status != MasterDataStatus.Active)
             {
-                return Result.Failure<PlantInformationDto>(VarietyErrors.Inactive);
+                return Result.Failure<PlantInformationResponse>(VarietyErrors.Inactive);
             }
         }
 
@@ -89,7 +90,7 @@ internal sealed class UpdatePlantInformationCommandHandler(
         var updated = plant.UpdateInformation(varietyId, plantingDate, notes, timeProvider.GetVietnamToday(), predecessorDate);
         if (updated.IsFailure)
         {
-            return Result.Failure<PlantInformationDto>(updated.Error);
+            return Result.Failure<PlantInformationResponse>(updated.Error);
         }
 
         plantRepository.SetOriginalRowVersion(plant, originalVersion);
@@ -99,7 +100,7 @@ internal sealed class UpdatePlantInformationCommandHandler(
         return Result.Success(Snapshot(plant));
     }
 
-    private static PlantInformationDto Snapshot(Plant plant) => new(() => Convert.ToBase64String(plant.RowVersion))
+    private static PlantInformationResponse Snapshot(Plant plant) => new(() => Convert.ToBase64String(plant.RowVersion))
     {
         Id = plant.Id,
         PlantPositionId = plant.PlantPositionId,

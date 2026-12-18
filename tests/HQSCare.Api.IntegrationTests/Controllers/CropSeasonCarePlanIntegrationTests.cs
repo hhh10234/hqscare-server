@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -102,7 +102,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 5 days",
@@ -113,7 +113,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         var expectedNextDate = verifiedLocalDate.AddDays(5);
@@ -165,7 +165,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -176,7 +176,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -220,7 +220,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 3 days",
@@ -231,7 +231,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         var overdueDate = verifiedDate.AddDays(3);
@@ -259,7 +259,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.OneTimeActionId,
                 AdjustedRule = $"Reschedule milestone to {newOneTimeDate:yyyy-MM-dd}",
@@ -271,7 +271,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -315,7 +315,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.OneTimeActionId,
                 AdjustedRule = "Shift one-time date",
@@ -363,7 +363,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Use drip irrigation around canopy perimeter",
@@ -375,7 +375,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -403,7 +403,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenB);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seededA.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seededA.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -429,7 +429,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
         var missingSeasonResp = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{Guid.NewGuid()}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = env.RecurringActionId,
                 AdjustedRule = "Every 5 days",
@@ -445,7 +445,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
         var noPlanResp = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{env.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = env.RecurringActionId,
                 AdjustedRule = "Every 5 days",
@@ -483,7 +483,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 5 days",
@@ -508,7 +508,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.SecondStageActionId,
                 AdjustedRule = "Every 3 days",
@@ -534,7 +534,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var first = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 6 days",
@@ -544,12 +544,12 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var firstDto = await first.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var firstDto = await first.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(firstDto!.Status, Is.EqualTo("Pending"));
 
         var duplicate = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -574,7 +574,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var first = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 6 days",
@@ -584,12 +584,12 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var firstDto = await first.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var firstDto = await first.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(firstDto!.Status, Is.EqualTo("Applied"));
 
         var duplicate = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -614,7 +614,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var appliedResp = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 5 days",
@@ -624,11 +624,11 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(appliedResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var appliedDto = await appliedResp.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var appliedDto = await appliedResp.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
 
         var backdatedResp = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 3 days",
@@ -690,7 +690,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -751,7 +751,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -762,7 +762,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(dto!.Status, Is.EqualTo("Applied"));
 
         using (var verifyScope = _factory.Services.CreateScope())
@@ -822,7 +822,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -861,7 +861,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         client2.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var url = $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments";
-        var firstRequest = new AdjustCarePlanRequestDto
+        var firstRequest = new AdjustCarePlanRequest
         {
             CareActionId = seeded.RecurringActionId,
             AdjustedRule = "Every 5 days",
@@ -870,7 +870,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             NewCycleIntervalDays = 5,
             RowVersion = seeded.RowVersionBase64
         };
-        var secondRequest = new AdjustCarePlanRequestDto
+        var secondRequest = new AdjustCarePlanRequest
         {
             CareActionId = seeded.RecurringActionId,
             AdjustedRule = "Every 4 days",
@@ -921,7 +921,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
         var problem = await conflict.Content.ReadFromJsonAsync<JsonElement>(ct);
         Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ConcurrencyConflict"));
-        var winner = await success.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions, ct);
+        var winner = await success.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions, ct);
         Assert.That(winner, Is.Not.Null);
 
         using var verifyScope = localFactory.Services.CreateScope();
@@ -973,7 +973,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var adjustResp = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -986,7 +986,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
         var overviewResp = await _client.GetAsync($"/api/crop-seasons/{seeded.SeasonId}/care-plan");
         Assert.That(overviewResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var overview = await overviewResp.Content.ReadFromJsonAsync<SeasonalCarePlanDetailDto>(_carePlanJsonOptions);
+        var overview = await overviewResp.Content.ReadFromJsonAsync<SeasonalCarePlanDetailResponse>(_carePlanJsonOptions);
         Assert.That(overview, Is.Not.Null);
 
         var recurringItem = overview!.ExpectedCares.Single(e => e.CareActionId == seeded.RecurringActionId);
@@ -1016,7 +1016,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ok150Token);
         var ok150Resp = await _client.GetAsync($"/api/crop-seasons/{ok150SeasonId}/care-plan");
         Assert.That(ok150Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var ok150Overview = await ok150Resp.Content.ReadFromJsonAsync<SeasonalCarePlanDetailDto>(_carePlanJsonOptions);
+        var ok150Overview = await ok150Resp.Content.ReadFromJsonAsync<SeasonalCarePlanDetailResponse>(_carePlanJsonOptions);
         Assert.That(ok150Overview, Is.Not.Null);
         Assert.That(ok150Overview!.ExpectedCares, Has.Count.EqualTo(150));
 
@@ -1087,7 +1087,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var page1Resp = await _client.GetAsync($"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments?limit=20");
         Assert.That(page1Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page1 = await page1Resp.Content.ReadFromJsonAsync<PagedAdjustmentsDto>(_carePlanJsonOptions);
+        var page1 = await page1Resp.Content.ReadFromJsonAsync<PagedAdjustmentsResponse>(_carePlanJsonOptions);
         Assert.That(page1, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -1099,7 +1099,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var encodedCursor = Uri.EscapeDataString(page1!.NextCursor!);
         var page2Resp = await _client.GetAsync($"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments?limit=20&cursor={encodedCursor}");
         Assert.That(page2Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2 = await page2Resp.Content.ReadFromJsonAsync<PagedAdjustmentsDto>(_carePlanJsonOptions);
+        var page2 = await page2Resp.Content.ReadFromJsonAsync<PagedAdjustmentsResponse>(_carePlanJsonOptions);
         Assert.That(page2, Is.Not.Null);
 
         var combinedIds = page1.Items.Select(x => x.AdjustmentId).Concat(page2!.Items.Select(x => x.AdjustmentId)).ToList();
@@ -1118,7 +1118,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
     {
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{Guid.NewGuid()}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = Guid.NewGuid(),
                 AdjustedRule = "Every 5 days",
@@ -1146,7 +1146,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{Guid.NewGuid()}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = Guid.NewGuid(),
                 AdjustedRule = "Every 5 days",
@@ -1298,7 +1298,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.SecondStageActionId,
                 AdjustedRule = "Every 4 days",
@@ -1309,7 +1309,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             });
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(_carePlanJsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -1775,7 +1775,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = await loginResponse.Content.ReadFromJsonAsync<HQSCare.Application.Features.Auth.DTOs.AuthResponseDto>(TestJsonOptions.CaseInsensitive);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<HQSCare.Application.Features.Auth.Contracts.AuthResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(authData, Is.Not.Null);
         return (authData!.AccessToken, userId);
     }

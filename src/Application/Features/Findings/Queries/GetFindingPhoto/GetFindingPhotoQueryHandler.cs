@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -10,30 +11,29 @@ using Microsoft.Extensions.Logging;
 namespace HQSCare.Application.Features.Findings.Queries.GetFindingPhoto;
 
 internal sealed class GetFindingPhotoQueryHandler(
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IFindingRepository findingRepository,
     IAttachmentRepository attachmentRepository,
     IFileStorage fileStorage,
     ICurrentUser currentUser,
     ILogger<GetFindingPhotoQueryHandler> logger)
-    : IRequestHandler<GetFindingPhotoQuery, Result<FindingPhotoStreamDto>>
+    : IRequestHandler<GetFindingPhotoQuery, Result<FindingPhotoStreamResponse>>
 {
     private const string FindingEntityType = "Finding";
 
-    public async Task<Result<FindingPhotoStreamDto>> Handle(
+    public async Task<Result<FindingPhotoStreamResponse>> Handle(
         GetFindingPhotoQuery request,
         CancellationToken ct)
     {
-        var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, ct))
         {
-            return Result.Failure<FindingPhotoStreamDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<FindingPhotoStreamResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var finding = await findingRepository.GetByIdAsync(request.FindingId, ct);
-        if (finding is null || finding.MemberOrchardId != orchard.Id)
+        if (finding is null || finding.MemberOrchardId != request.OrchardId)
         {
-            return Result.Failure<FindingPhotoStreamDto>(FindingErrors.NotFound(request.FindingId));
+            return Result.Failure<FindingPhotoStreamResponse>(FindingErrors.NotFound(request.FindingId));
         }
 
         var attachment = await attachmentRepository.GetByIdAndEntityAsync(
@@ -50,7 +50,7 @@ internal sealed class GetFindingPhotoQueryHandler(
             attachment.DocumentKind != DocumentKind.FindingPhoto ||
             attachment.ActorType != ActorType.User)
         {
-            return Result.Failure<FindingPhotoStreamDto>(FindingErrors.PhotoNotFound(request.PhotoId));
+            return Result.Failure<FindingPhotoStreamResponse>(FindingErrors.PhotoNotFound(request.PhotoId));
         }
 
         Stream? stream = null;
@@ -71,7 +71,7 @@ internal sealed class GetFindingPhotoQueryHandler(
                         request.PhotoId);
                 }
 
-                return Result.Failure<FindingPhotoStreamDto>(FindingErrors.PhotoNotFound(request.PhotoId));
+                return Result.Failure<FindingPhotoStreamResponse>(FindingErrors.PhotoNotFound(request.PhotoId));
             }
             catch (IOException ex)
             {
@@ -84,12 +84,12 @@ internal sealed class GetFindingPhotoQueryHandler(
                         ex.GetType().Name);
                 }
 
-                return Result.Failure<FindingPhotoStreamDto>(StorageErrors.BlobUnavailable);
+                return Result.Failure<FindingPhotoStreamResponse>(StorageErrors.BlobUnavailable);
             }
 
             ct.ThrowIfCancellationRequested();
 
-            var dto = new FindingPhotoStreamDto(
+            var dto = new FindingPhotoStreamResponse(
                 stream,
                 attachment.ContentType,
                 attachment.FileName,

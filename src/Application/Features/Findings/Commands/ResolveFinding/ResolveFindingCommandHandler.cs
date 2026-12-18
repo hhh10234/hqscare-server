@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -19,9 +19,9 @@ internal sealed class ResolveFindingCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider)
-    : IRequestHandler<ResolveFindingCommand, Result<FindingDetailDto>>
+    : IRequestHandler<ResolveFindingCommand, Result<FindingDetailResponse>>
 {
-    public async Task<Result<FindingDetailDto>> Handle(
+    public async Task<Result<FindingDetailResponse>> Handle(
         ResolveFindingCommand request,
         CancellationToken cancellationToken)
     {
@@ -30,20 +30,20 @@ internal sealed class ResolveFindingCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<FindingDetailDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<FindingDetailResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var finding = await findingRepository.GetWithObservationsByIdAsync(request.FindingId, cancellationToken);
         if (finding is null || finding.MemberOrchardId != orchard.Id)
         {
-            return Result.Failure<FindingDetailDto>(FindingErrors.NotFound(request.FindingId));
+            return Result.Failure<FindingDetailResponse>(FindingErrors.NotFound(request.FindingId));
         }
 
         // SPEC §10.4: stale OCC token check strictly precedes terminal Resolved check.
         if (!RowVersionHelper.TryParse(request.RowVersion, out var expectedRowVersion) ||
             !finding.RowVersion.SequenceEqual(expectedRowVersion))
         {
-            return Result.Failure<FindingDetailDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<FindingDetailResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         var oldStatus = finding.Status.ToString();
@@ -54,7 +54,7 @@ internal sealed class ResolveFindingCommandHandler(
         var resolveResult = finding.Resolve(request.ResolvedDate!.Value, normalizedConcluding);
         if (resolveResult.IsFailure)
         {
-            return Result.Failure<FindingDetailDto>(resolveResult.Error);
+            return Result.Failure<FindingDetailResponse>(resolveResult.Error);
         }
 
         findingRepository.TouchRowVersion(finding, expectedRowVersion);
@@ -111,7 +111,7 @@ internal sealed class ResolveFindingCommandHandler(
             ? $"P-{position.PositionCode.ToString(CultureInfo.InvariantCulture)}"
             : null;
 
-        return Result.Success(new FindingDetailDto(() => RowVersionHelper.ToBase64(finding.RowVersion))
+        return Result.Success(new FindingDetailResponse(() => RowVersionHelper.ToBase64(finding.RowVersion))
         {
             Id = finding.Id,
             MemberOrchardId = finding.MemberOrchardId,

@@ -1,7 +1,7 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.HarvestRecords.Validation;
 
 namespace HQSCare.Application.Features.HarvestRecords.Commands.CorrectHarvestRecord;
 
@@ -19,46 +19,7 @@ internal sealed class CorrectHarvestRecordCommandValidator : AbstractValidator<C
             .WithErrorCode(HarvestRecordValidationCodes.IdRequired)
             .WithMessage("Harvest record identifier is required.");
 
-        RuleFor(x => x.MeasurementUnitId)
-            .Must(id => id.HasValue && id.Value != Guid.Empty)
-            .WithErrorCode(HarvestRecordValidationCodes.MeasurementUnitIdRequired)
-            .WithMessage("Measurement unit identifier is required.");
-
-        RuleFor(x => x.EnteredQuantity)
-            .NotNull()
-            .WithErrorCode(HarvestRecordValidationCodes.EnteredQuantityRequired)
-            .WithMessage("Entered quantity is required.");
-
-        RuleFor(x => x.GradeQuantities)
-            .Must(l => l is null || l.Count <= HarvestGrade.MaxGradesPerVariety)
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesTooMany)
-            .WithMessage($"No more than {HarvestGrade.MaxGradesPerVariety} grade lines are allowed.");
-
-        RuleForEach(x => x.GradeQuantities)
-            .NotNull()
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired)
-            .WithMessage("Harvest grade identifier is required.");
-
-        RuleForEach(x => x.GradeQuantities)
-            .Must((command, line) => line?.HarvestGradeId is not { } id || id == Guid.Empty || command.GradeQuantities!.Count(other => other?.HarvestGradeId == id) == 1)
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate)
-            .WithMessage("Each harvest grade can appear in only one grade line.");
-
-        RuleForEach(x => x.GradeQuantities)
-            .Where(line => line is not null)
-            .ChildRules(line =>
-            {
-                line.RuleFor(l => l!.HarvestGradeId)
-                    .Must(id => id.HasValue && id.Value != Guid.Empty)
-                    .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired)
-                    .WithMessage("Harvest grade identifier is required.");
-
-                line.RuleFor(l => l!.QuantityKg)
-                    .NotNull()
-                    .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesQuantityKgRequired)
-                    .WithMessage("Grade quantity in kilograms is required.");
-            })
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired);
+        HarvestRecordRules.AddQuantityRules(this, x => x.MeasurementUnitId, x => x.EnteredQuantity, x => x.GradeQuantities);
 
         RuleFor(x => x.CorrectionReason)
             .Must(v => !string.IsNullOrWhiteSpace(v))

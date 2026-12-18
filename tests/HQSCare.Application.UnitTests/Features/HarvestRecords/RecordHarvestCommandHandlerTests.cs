@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.HarvestRecords.Commands;
 using HQSCare.Application.Features.HarvestRecords.Commands.RecordHarvest;
+using HQSCare.Application.Features.HarvestRecords.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Application.UnitTests.Features.HarvestGrades;
 using HQSCare.Domain.Common;

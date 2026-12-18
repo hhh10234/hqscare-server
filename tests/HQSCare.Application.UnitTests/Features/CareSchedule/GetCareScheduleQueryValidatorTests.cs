@@ -2,6 +2,7 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CareSchedule.Queries.GetCareSchedule;
 using NUnit.Framework;
+using HQSCare.Application.Features.CareSchedule.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.CareSchedule;
 
@@ -65,7 +66,7 @@ public sealed class GetCareScheduleQueryValidatorTests
         var result = _validator.TestValidate(query);
 
         result.ShouldHaveValidationErrorFor(x => x.PageNumber)
-            .WithErrorCode(CommonValidationCodes.PageNumberInvalid);
+            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange);
     }
 
     [TestCase(0)]
@@ -81,7 +82,7 @@ public sealed class GetCareScheduleQueryValidatorTests
         var result = _validator.TestValidate(query);
 
         result.ShouldHaveValidationErrorFor(x => x.PageSize)
-            .WithErrorCode(CommonValidationCodes.PageSizeInvalid);
+            .WithErrorCode(CommonValidationCodes.PageSizeOutOfRange);
     }
 
     [Test]

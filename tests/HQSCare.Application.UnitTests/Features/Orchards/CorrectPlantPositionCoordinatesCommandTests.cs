@@ -1,12 +1,12 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Commands.CorrectPlantPositionCoordinates;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -43,7 +43,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var rowVersionBase64 = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            new PositionCoordinatesDto(105.5, 10.5), rowVersionBase64);
+            new PositionCoordinates(105.5, 10.5), rowVersionBase64);
 
         var result = validator.TestValidate(command);
         result.ShouldNotHaveAnyValidationErrors();
@@ -57,7 +57,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var rowVersionBase64 = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            new PositionCoordinatesDto(lon, 10.5), rowVersionBase64);
+            new PositionCoordinates(lon, 10.5), rowVersionBase64);
 
         var result = validator.TestValidate(command);
         result.ShouldHaveValidationErrorFor(x => x.Coordinates.Longitude)
@@ -70,7 +70,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var validator = new CorrectPlantPositionCoordinatesCommandValidator();
         var command = new CorrectPlantPositionCoordinatesCommand(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            new PositionCoordinatesDto(105.5, 10.5), "invalid-base64");
+            new PositionCoordinates(105.5, 10.5), "invalid-base64");
 
         var result = validator.TestValidate(command);
         result.ShouldHaveValidationErrorFor(x => x.RowVersion)
@@ -93,7 +93,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var rowVersionBase64 = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            new PositionCoordinatesDto(105.5, 10.5), rowVersionBase64);
+            new PositionCoordinates(105.5, 10.5), rowVersionBase64);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -131,7 +131,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var staleRowVersion = Convert.ToBase64String(new byte[] { 8, 7, 6, 5, 4, 3, 2, 1 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             orchard.Id, zone.Id, row.Id, position.Id,
-            new PositionCoordinatesDto(105.3, 10.3), staleRowVersion);
+            new PositionCoordinates(105.3, 10.3), staleRowVersion);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -170,7 +170,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         // Point (100.0, 5.0) is far outside zone (105..106, 10..11)
         var command = new CorrectPlantPositionCoordinatesCommand(
             orchard.Id, zone.Id, row.Id, position.Id,
-            new PositionCoordinatesDto(100.0, 5.0), validRowVersion);
+            new PositionCoordinates(100.0, 5.0), validRowVersion);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -208,7 +208,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var validRowVersion = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             orchard.Id, zone.Id, row.Id, position.Id,
-            new PositionCoordinatesDto(105.2, 10.2), validRowVersion);
+            new PositionCoordinates(105.2, 10.2), validRowVersion);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -248,7 +248,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var validRowVersion = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             orchard.Id, zone.Id, row.Id, position.Id,
-            new PositionCoordinatesDto(105.3, 10.3), validRowVersion);
+            new PositionCoordinates(105.3, 10.3), validRowVersion);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -297,7 +297,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var validRowVersion = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             orchard.Id, zone.Id, foreignRow.Id, position.Id,
-            new PositionCoordinatesDto(105.3, 10.3), validRowVersion);
+            new PositionCoordinates(105.3, 10.3), validRowVersion);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -344,7 +344,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var validRowVersion = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             orchard.Id, zone.Id, row.Id, position.Id,
-            new PositionCoordinatesDto(105.3, 10.3), validRowVersion);
+            new PositionCoordinates(105.3, 10.3), validRowVersion);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -390,7 +390,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var validRowVersion = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             orchard.Id, zone.Id, row.Id, position.Id,
-            new PositionCoordinatesDto(105.3, 10.3), validRowVersion);
+            new PositionCoordinates(105.3, 10.3), validRowVersion);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -426,7 +426,7 @@ public class CorrectPlantPositionCoordinatesCommandTests
         var validRowVersion = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var command = new CorrectPlantPositionCoordinatesCommand(
             orchard.Id, zone.Id, row.Id, position.Id,
-            new PositionCoordinatesDto(105.3, 10.3), validRowVersion);
+            new PositionCoordinates(105.3, 10.3), validRowVersion);
 
         Assert.ThrowsAsync<OperationCanceledException>(async () =>
             await handler.Handle(command, cts.Token));

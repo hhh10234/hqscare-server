@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Findings.Commands.CreateCorrectiveCareTask;
@@ -12,4 +12,4 @@ public sealed record CreateCorrectiveCareTaskCommand(
     string? WorkInstructions,
     string? Notes,
     string? FindingRowVersion,
-    IReadOnlyList<CorrectivePlannedResourceInput?>? PlannedResources) : ICommand<Result<CareTaskCreatedResponseDto>>;
+    IReadOnlyList<CorrectivePlannedResourceInput?>? PlannedResources) : ICommand<Result<CareTaskCreatedResponse>>;

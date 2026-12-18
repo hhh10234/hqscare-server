@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.CareTasks.Common;
 
 namespace HQSCare.Application.Features.CareTasks.Commands.ScheduleCareTask;
 

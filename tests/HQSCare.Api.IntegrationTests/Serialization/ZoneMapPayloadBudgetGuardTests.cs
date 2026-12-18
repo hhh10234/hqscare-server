@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
-using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Errors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Common;
 
 namespace HQSCare.Api.IntegrationTests.Serialization;
 
@@ -72,7 +73,7 @@ public sealed class ZoneMapPayloadBudgetGuardTests
         Assert.Multiple(() =>
         {
             Assert.That(mvcBytes, Has.Length.EqualTo(targetUtf8Bytes),
-                $"Synthetic ZoneMapListDto must serialize to exactly {targetUtf8Bytes} UTF-8 bytes through MVC ObjectResultExecutor.");
+                $"Synthetic ZoneMapListResponse must serialize to exactly {targetUtf8Bytes} UTF-8 bytes through MVC ObjectResultExecutor.");
             Assert.That(result.IsSuccess, Is.EqualTo(expectedSuccess));
             if (!expectedSuccess)
             {
@@ -212,17 +213,17 @@ public sealed class ZoneMapPayloadBudgetGuardTests
             Assert.That(syncStream.Length, Is.EqualTo(3));
             Assert.Throws<ArgumentNullException>(() => _guard.EnsureWithinBudget(null!));
             Assert.Throws<OperationCanceledException>(() =>
-                _guard.EnsureWithinBudget(new ZoneMapListDto([]), cts.Token));
+                _guard.EnsureWithinBudget(new ZoneMapListResponse([]), cts.Token));
         });
     }
 
-    private async Task<ZoneMapListDto> CreatePayloadWithExactMvcSerializedBytesAsync(
+    private async Task<ZoneMapListResponse> CreatePayloadWithExactMvcSerializedBytesAsync(
         int targetBytes,
         bool includeEscapedAndUnicodeContent)
     {
         var orchardId = Guid.Parse("11111111-2222-3333-4444-555555555555");
         var baseRing = CreateSyntheticRing(220);
-        var items = new List<ZoneDto>();
+        var items = new List<ZoneResponse>();
 
         var prefixName = includeEscapedAndUnicodeContent
             ? "Khu \"Bưởi Da Xanh\" \\ ĐBSCL \t\n\u0001 — Phân khu mẫu"
@@ -231,11 +232,11 @@ public sealed class ZoneMapPayloadBudgetGuardTests
         var zoneIdSeed = 1;
         while (true)
         {
-            var probeItems = new List<ZoneDto>(items)
+            var probeItems = new List<ZoneResponse>(items)
             {
                 CreateSyntheticZone(orchardId, zoneIdSeed, string.Empty, baseRing)
             };
-            var probeDto = new ZoneMapListDto(probeItems);
+            var probeDto = new ZoneMapListResponse(probeItems);
             var probeBytes = (await ExecuteObjectResultToBytesAsync(probeDto)).Length;
 
             if (targetBytes - probeBytes <= 30_000)
@@ -245,7 +246,7 @@ public sealed class ZoneMapPayloadBudgetGuardTests
                     "Probe payload must not exceed target byte count before padding.");
 
                 items.Add(CreateSyntheticZone(orchardId, zoneIdSeed, new string('A', padLength), baseRing));
-                return new ZoneMapListDto(items);
+                return new ZoneMapListResponse(items);
             }
 
             items.Add(CreateSyntheticZone(orchardId, zoneIdSeed, prefixName, baseRing));
@@ -253,7 +254,7 @@ public sealed class ZoneMapPayloadBudgetGuardTests
         }
     }
 
-    private static ZoneDto CreateSyntheticZone(
+    private static ZoneResponse CreateSyntheticZone(
         Guid orchardId,
         int index,
         string zoneName,
@@ -261,11 +262,11 @@ public sealed class ZoneMapPayloadBudgetGuardTests
     {
         var zoneId = Guid.Parse($"00000000-0000-0000-0000-{index:D12}");
         var code = $"ZN-{index:D6}";
-        return new ZoneDto(
+        return new ZoneResponse(
             zoneId,
             orchardId,
             zoneName,
-            new GeoJsonPolygonDto("Polygon", coordinates),
+            new GeoJsonPolygon("Polygon", coordinates),
             "AAAAAAAAB9E=");
     }
 
@@ -283,7 +284,7 @@ public sealed class ZoneMapPayloadBudgetGuardTests
         return [ring];
     }
 
-    private async Task<byte[]> ExecuteObjectResultToBytesAsync(ZoneMapListDto dto)
+    private async Task<byte[]> ExecuteObjectResultToBytesAsync(ZoneMapListResponse dto)
     {
         var httpContext = new DefaultHttpContext
         {

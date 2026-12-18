@@ -1,5 +1,5 @@
-using HQSCare.Application.Features.Allocations;
 using NUnit.Framework;
+using HQSCare.Application.Features.Allocations.Common;
 
 namespace HQSCare.Application.UnitTests.Features.Allocations;
 

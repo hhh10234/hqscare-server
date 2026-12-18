@@ -1,9 +1,10 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Plants.Commands.RegisterPlants;
+using HQSCare.Application.Features.Plants.Common;
 using HQSCare.Domain.Enums;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.Plants.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Plants;
 

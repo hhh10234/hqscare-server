@@ -1,6 +1,7 @@
-using HQSCare.Application.Features.CareSchedule.DTOs;
+using HQSCare.Application.Features.CareSchedule.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
+using HQSCare.Application.Common.Messaging;
 
 namespace HQSCare.Application.Features.CareSchedule.Queries.GetCareSchedule;
 
@@ -16,4 +17,4 @@ public sealed record GetCareScheduleQuery(
     string? OperationalState = null,
     int PageNumber = 1,
     int PageSize = 20)
-    : IRequest<Result<CareScheduleResponseDto>>;
+    : IRequest<Result<CareScheduleResponse>>, IPaginatedQuery;

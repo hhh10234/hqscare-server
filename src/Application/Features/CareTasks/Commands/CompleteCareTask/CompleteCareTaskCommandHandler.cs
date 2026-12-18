@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Common;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -23,52 +24,52 @@ internal sealed class CompleteCareTaskCommandHandler(
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
     IWorkerSecurityRepository? workerSecurityRepository = null)
-    : IRequestHandler<CompleteCareTaskCommand, Result<CareTaskActionResponseDto>>
+    : IRequestHandler<CompleteCareTaskCommand, Result<CareTaskActionResponse>>
 {
-    public async Task<Result<CareTaskActionResponseDto>> Handle(
+    public async Task<Result<CareTaskActionResponse>> Handle(
         CompleteCareTaskCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskActionResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
         if (orchard is null || !orchard.OwnerId.HasValue || orchard.OwnerId.Value != currentUser.Id)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var ownerId = orchard.OwnerId.Value;
 
         if (!task.RowVersion.SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskActionResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (task.Status != CareTaskStatus.InProgress)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.InvalidStatusTransition);
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.InvalidStatusTransition);
         }
 
         if (request.PhotoAttachmentIds is null ||
             request.PhotoAttachmentIds.Count == 0 ||
             request.PhotoAttachmentIds.Any(id => id == Guid.Empty))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.CompletionReportRequired);
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.CompletionReportRequired);
         }
 
         var distinctIds = request.PhotoAttachmentIds.Distinct().ToList();
         if (distinctIds.Count != request.PhotoAttachmentIds.Count)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.PhotoAttachment.InvalidAttachment);
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.PhotoAttachment.InvalidAttachment);
         }
 
         var historicPhotoIds = task.CompletionHistory
@@ -78,14 +79,14 @@ internal sealed class CompleteCareTaskCommandHandler(
 
         if (distinctIds.Any(historicPhotoIds.Contains))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.PhotoAttachment.ReusedHistoricPhoto);
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.PhotoAttachment.ReusedHistoricPhoto);
         }
 
         var attachments = await attachmentRepository.GetByIdsAndTaskIdAsync(distinctIds, task.Id, cancellationToken);
         if (attachments.Count != distinctIds.Count ||
             attachments.Any(a => !IsValidCompletionAttachment(a, task.Id, ownerId)))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.PhotoAttachment.InvalidAttachment);
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.PhotoAttachment.InvalidAttachment);
         }
 
         foreach (var attachment in attachments)
@@ -98,12 +99,12 @@ internal sealed class CompleteCareTaskCommandHandler(
             catch (Exception ex) when (ex is IOException or TimeoutException or HttpRequestException ||
                                        ex.InnerException is IOException or TimeoutException or HttpRequestException)
             {
-                return Result.Failure<CareTaskActionResponseDto>(StorageErrors.BlobUnavailable);
+                return Result.Failure<CareTaskActionResponse>(StorageErrors.BlobUnavailable);
             }
 
             if (!exists)
             {
-                return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.PhotoAttachment.InvalidAttachment);
+                return Result.Failure<CareTaskActionResponse>(CareTaskErrors.PhotoAttachment.InvalidAttachment);
             }
         }
 
@@ -111,7 +112,7 @@ internal sealed class CompleteCareTaskCommandHandler(
         var reportResult = task.ReportCompletion(now, distinctIds, request.CompletionNotes, actingWorkerId: null);
         if (reportResult.IsFailure)
         {
-            return Result.Failure<CareTaskActionResponseDto>(reportResult.Error);
+            return Result.Failure<CareTaskActionResponse>(reportResult.Error);
         }
 
         var history = ChangeHistory.Create(
@@ -151,7 +152,7 @@ internal sealed class CompleteCareTaskCommandHandler(
 
         photoCompletionContext.MarkPending(task.Id, ownerId, distinctIds);
 
-        return Result.Success(new CareTaskActionResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
+        return Result.Success(new CareTaskActionResponse(() => RowVersionHelper.ToBase64(task.RowVersion))
         {
             Id = task.Id,
             Status = task.Status.ToString(),

@@ -1,6 +1,4 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Orchards.Queries.PreviewPlantPositions;
 using HQSCare.Application.UnitTests.Common;
@@ -8,6 +6,7 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 

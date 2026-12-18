@@ -46,6 +46,37 @@ public class OutputContractAmendmentTests
         });
     }
 
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void Amend_WhenAnyAdditionIsInvalid_LeavesAggregateUnchanged(bool invalidPrice, bool invalidFirst)
+    {
+        var (contract, item) = NewContract();
+        var valid = Same(item) with { Id = null, Grade = "  New grade  " };
+        var invalid = invalidPrice
+            ? valid with { AgreedUnitPrice = -1m }
+            : valid with { RequiredQuantity = 0m };
+        var update = Same(item) with { RequiredQuantity = 120m };
+        ContractItemAmendment[] inputs = invalidFirst ? [update, invalid, valid] : [update, valid, invalid];
+        var expectedParamName = invalidPrice ? "agreedUnitPrice" : "requiredQuantity";
+
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => Amend(contract, inputs, buyer: "New Buyer"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception!.ParamName, Is.EqualTo(expectedParamName));
+            Assert.That(contract.ContractItems.Select(line => line.Id), Is.EqualTo(new[] { item.Id }));
+            Assert.That(contract.BuyerName, Is.EqualTo("Buyer"));
+            Assert.That(contract.ContractCode, Is.EqualTo("HD-AMEND"));
+            Assert.That(contract.SigningDate, Is.EqualTo(_day));
+            Assert.That(contract.ExpiryDate, Is.EqualTo(_day.AddMonths(2)));
+            Assert.That(contract.Notes, Is.EqualTo("Notes"));
+            Assert.That(item.RequiredQuantity, Is.EqualTo(100m));
+            Assert.That(contract.DomainEvents, Is.Empty);
+        });
+    }
+
     [Test]
     public void Amend_NothingChanged_FailsNoChanges_UnlessAppendixAttached()
     {

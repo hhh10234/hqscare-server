@@ -10,6 +10,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Events;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.Auth.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Auth;
 

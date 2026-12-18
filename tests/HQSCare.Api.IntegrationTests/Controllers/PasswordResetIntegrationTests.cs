@@ -10,7 +10,7 @@ using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Api.RateLimiting;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Security;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -433,7 +433,7 @@ public class PasswordResetIntegrationTests
         var newLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(newLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var newAuth = await newLoginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var newAuth = await newLoginResponse.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(newAuth, Is.Not.Null);
         Assert.That(newAuth!.AccessToken, Is.Not.Empty);
     }
@@ -1598,7 +1598,7 @@ public class PasswordResetIntegrationTests
             // Login to get access & refresh token for ChangePassword
             var loginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = "OldPassword123!" });
             Assert.That(loginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var authData = (await loginResp.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions))!;
+            var authData = (await loginResp.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions))!;
 
             // Request and wait for reset email
             await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });

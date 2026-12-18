@@ -7,7 +7,7 @@ using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Plants;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -1092,16 +1092,16 @@ public sealed class PlantsRegistrationIntegrationTests
 
     private sealed class BoundedOverflowTestPlantQueries(IPlantQueries inner, long simulatedCandidateCount) : IPlantQueries
     {
-        public Task<PlantOpenTasksSnapshotDto> GetOpenTasksSnapshotAsync(Guid plantId, CancellationToken ct = default) =>
+        public Task<PlantOpenTasksSnapshotResponse> GetOpenTasksSnapshotAsync(Guid plantId, CancellationToken ct = default) =>
             inner.GetOpenTasksSnapshotAsync(plantId, ct);
 
         public Task<MasterDataStatus?> GetVarietyStatusAsync(Guid varietyId, CancellationToken ct = default) =>
             inner.GetVarietyStatusAsync(varietyId, ct);
 
-        public Task<PlantDetailDto?> GetDetailAsync(Guid ownerId, Guid plantId, CancellationToken ct = default) =>
+        public Task<PlantDetailResponse?> GetDetailAsync(Guid ownerId, Guid plantId, CancellationToken ct = default) =>
             inner.GetDetailAsync(ownerId, plantId, ct);
 
-        public Task<PlantPositionHistoryDto?> GetPositionHistoryAsync(Guid ownerId, Guid positionId, CancellationToken ct = default) =>
+        public Task<PlantPositionHistoryResponse?> GetPositionHistoryAsync(Guid ownerId, Guid positionId, CancellationToken ct = default) =>
             inner.GetPositionHistoryAsync(ownerId, positionId, ct);
 
         public Task<long> GetCandidatePositionCountByRowIdAsync(Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default) =>
@@ -1110,15 +1110,15 @@ public sealed class PlantsRegistrationIntegrationTests
         public Task<long> GetTotalPositionCountByRowIdAsync(Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default) =>
             inner.GetTotalPositionCountByRowIdAsync(orchardId, zoneId, rowId, ct);
 
-        public Task<IReadOnlyList<RowCandidatePositionsProjectionDto>> GetRowCandidatePositionsProjectionAsync(
+        public Task<IReadOnlyList<RowCandidatePositionsProjectionResponse>> GetRowCandidatePositionsProjectionAsync(
             Guid orchardId, Guid zoneId, Guid rowId, int limit = 501, CancellationToken ct = default) =>
             inner.GetRowCandidatePositionsProjectionAsync(orchardId, zoneId, rowId, limit, ct);
 
-        public Task<IReadOnlyList<PlantPositionSummaryDto>> GetPositionsInOrchardAsync(
+        public Task<IReadOnlyList<PlantPositionSummaryResponse>> GetPositionsInOrchardAsync(
             Guid orchardId, IReadOnlyList<Guid> positionIds, CancellationToken ct = default) =>
             inner.GetPositionsInOrchardAsync(orchardId, positionIds, ct);
 
-        public Task<IReadOnlyList<PositionPlantClassificationDto>> GetPositionClassificationAsync(
+        public Task<IReadOnlyList<PositionPlantClassificationResponse>> GetPositionClassificationAsync(
             Guid orchardId, IReadOnlyList<Guid> positionIds, CancellationToken ct = default) =>
             inner.GetPositionClassificationAsync(orchardId, positionIds, ct);
     }

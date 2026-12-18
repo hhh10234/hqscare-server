@@ -1,4 +1,6 @@
+using HQSCare.Application.Common.Helpers;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
@@ -16,10 +18,8 @@ internal sealed class UploadWorkerPhotoCommandHandler(
     ILogger<UploadWorkerPhotoCommandHandler> logger)
     : IRequestHandler<UploadWorkerPhotoCommand, Result<UploadWorkerPhotoResult>>
 {
-    private const int PrefixLength = 12;
     private const long MinPhotoBytes = 1024L;
     private const long MaxPhotoBytes = 10L * 1024 * 1024;
-    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     public async Task<Result<UploadWorkerPhotoResult>> Handle(
         UploadWorkerPhotoCommand request,
@@ -51,13 +51,15 @@ internal sealed class UploadWorkerPhotoCommandHandler(
 
         await using var gatePermit = gateResult.Value;
 
-        var prefixResult = await request.FileSource.ReadPrefixAsync(PrefixLength, ct);
+        var prefixResult = await request.FileSource.ReadPrefixAsync(PhotoBinaryHeaderHelper.MagicPrefixBytes, ct);
         if (prefixResult.IsFailure)
         {
             return Result.Failure<UploadWorkerPhotoResult>(prefixResult.Error);
         }
 
-        if (!HasValidImageMagicHeader(prefixResult.Value))
+        var prefix = prefixResult.Value;
+        if (prefix.Length < PhotoBinaryHeaderHelper.MagicPrefixBytes ||
+            !PhotoBinaryHeaderHelper.HasValidImageMagicHeader(prefix))
         {
             return Result.Failure<UploadWorkerPhotoResult>(CareTaskErrors.PhotoAttachment.InvalidBinaryFormat);
         }
@@ -121,7 +123,7 @@ internal sealed class UploadWorkerPhotoCommandHandler(
         }
 
         var validated = validationResult.Value;
-        var safeFileName = NormalizeFileName(buffered.FileName);
+        var safeFileName = PhotoBinaryHeaderHelper.NormalizeFileName(buffered.FileName);
 
         try
         {
@@ -192,44 +194,4 @@ internal sealed class UploadWorkerPhotoCommandHandler(
         => ex is IOException or TimeoutException or HttpRequestException
            || ex.InnerException is IOException or TimeoutException or HttpRequestException;
 
-    private static bool HasValidImageMagicHeader(byte[] prefix)
-    {
-        if (prefix.Length < PrefixLength)
-        {
-            return false;
-        }
-
-        if (prefix[0] == 0xFF && prefix[1] == 0xD8 && prefix[2] == 0xFF)
-        {
-            return true;
-        }
-
-        if (prefix.AsSpan(0, PngSignature.Length).SequenceEqual(PngSignature))
-        {
-            return true;
-        }
-
-        // RIFF....WEBP
-        return prefix[0] == (byte)'R'
-               && prefix[1] == (byte)'I'
-               && prefix[2] == (byte)'F'
-               && prefix[3] == (byte)'F'
-               && prefix[8] == (byte)'W'
-               && prefix[9] == (byte)'E'
-               && prefix[10] == (byte)'B'
-               && prefix[11] == (byte)'P';
-    }
-
-    private static string NormalizeFileName(string rawFileName)
-    {
-        var stripped = Path.GetFileName(rawFileName?.Trim() ?? string.Empty);
-        if (string.IsNullOrWhiteSpace(stripped))
-        {
-            return "photo.bin";
-        }
-
-        return stripped.Length <= Attachment.MaxFileNameLength
-            ? stripped
-            : stripped[..Attachment.MaxFileNameLength];
-    }
 }

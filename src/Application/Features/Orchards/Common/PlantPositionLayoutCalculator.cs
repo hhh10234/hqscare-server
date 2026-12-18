@@ -1,9 +1,9 @@
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.LinearReferencing;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.Features.Orchards.Common;
 
@@ -24,7 +24,7 @@ public sealed record CalculatedCandidatePosition(
 public sealed record LayoutCalculationResult(
     IReadOnlyList<CalculatedCandidatePosition> Positions,
     IReadOnlyList<Guid> SurplusPositionIds,
-    PlantPositionBoundingBoxDto BoundingBox);
+    PlantPositionBoundingBoxResponse BoundingBox);
 
 public static class PlantPositionLayoutCalculator
 {
@@ -249,7 +249,7 @@ public static class PlantPositionLayoutCalculator
             }
         }
 
-        var boundingBox = new PlantPositionBoundingBoxDto(minX, minY, maxX, maxY);
+        var boundingBox = new PlantPositionBoundingBoxResponse(minX, minY, maxX, maxY);
         return Result.Success(new LayoutCalculationResult(candidates, surplusPositionIds, boundingBox));
     }
 
@@ -379,7 +379,7 @@ public static class PlantPositionLayoutCalculator
             }
         }
 
-        var boundingBox = new PlantPositionBoundingBoxDto(minX, minY, maxX, maxY);
+        var boundingBox = new PlantPositionBoundingBoxResponse(minX, minY, maxX, maxY);
         return Result.Success(new LayoutCalculationResult(candidates, [], boundingBox));
     }
 }

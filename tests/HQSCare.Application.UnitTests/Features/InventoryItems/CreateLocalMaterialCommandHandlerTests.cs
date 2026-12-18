@@ -1,4 +1,5 @@
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalMaterial;
+using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -41,14 +42,8 @@ public class CreateLocalMaterialCommandHandlerTests
     }
 
     private CreateLocalMaterialCommandHandler CreateHandler() =>
-        new(
-            _orchardRepository,
-            _unitRepository,
-            _itemRepository,
-            _historyRepository,
-            _currentUser,
-            _clientIpProvider,
-            TimeProvider.System);
+        new(new LocalInventoryItemCreation(_orchardRepository, _unitRepository, _itemRepository,
+            _historyRepository, _currentUser, _clientIpProvider, TimeProvider.System), _unitRepository);
 
     [Test]
     public async Task WhenOrchardNotFound_ShouldReturnOrchardNotFound()

@@ -3,16 +3,15 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitType;
-using HQSCare.Application.Features.FruitTypes.DTOs;
+using HQSCare.Application.Features.FruitTypes.Contracts;
 #if !NAME_KEY_DROP
 using HQSCare.Application.Features.Varieties;
 #endif
 using HQSCare.Application.Features.Varieties.Commands.CreateVariety;
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -459,7 +458,7 @@ public class VarietiesIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.That(payload.RootElement.GetProperty("items").EnumerateArray().All(i => !i.TryGetProperty("code", out _)), Is.True);
-        var page = payload.RootElement.Deserialize<PaginatedList<VarietyDto>>(JsonOptions);
+        var page = payload.RootElement.Deserialize<PaginatedList<VarietyResponse>>(JsonOptions);
         Assert.That(page, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -477,12 +476,12 @@ public class VarietiesIntegrationTests
         var command = new CreateFruitTypeCommand($"Fruit {Guid.NewGuid():N}", null);
         using var response = await _client.PostAsJsonAsync("/api/fruit-types", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateFruitTypeResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<CreateFruitTypeResponse>();
         Assert.That(created, Is.Not.Null);
         return (created!.Id, command.Name);
     }
 
-    private async Task<VarietyDto> CreateAsync(CreateVarietyCommand command)
+    private async Task<VarietyResponse> CreateAsync(CreateVarietyCommand command)
     {
         using var response = await _client.PostAsJsonAsync(Route, command);
         return await GetAsync(await ReadCreatedAsync(response));
@@ -491,25 +490,25 @@ public class VarietiesIntegrationTests
     private static async Task<Guid> ReadCreatedAsync(HttpResponseMessage response)
     {
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateVarietyResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<CreateVarietyResponse>();
         Assert.That(created, Is.Not.Null);
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"{Route}/{created!.Id}"));
         return created.Id;
     }
 
-    private async Task<VarietyDto> GetAsync(Guid id)
+    private async Task<VarietyResponse> GetAsync(Guid id)
     {
         using var response = await _client.GetAsync($"{Route}/{id}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.That(payload.RootElement.TryGetProperty("code", out _), Is.False);
-        var detail = payload.RootElement.Deserialize<VarietyDto>(JsonOptions);
+        var detail = payload.RootElement.Deserialize<VarietyResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
         return detail;
     }
 
-    private async Task<VarietyDto> SetStatusAsync(VarietyDto original, bool active)
+    private async Task<VarietyResponse> SetStatusAsync(VarietyResponse original, bool active)
     {
         using var response = await _client.PutAsJsonAsync($"{Route}/{original.Id}/status",
             new UpdateVarietyStatusRequest(active, original.RowVersion));

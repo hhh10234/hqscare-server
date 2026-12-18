@@ -10,13 +10,15 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Helpers;
+#endif
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -37,6 +39,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Api.IntegrationTests.ParityGaps;
 
@@ -201,7 +204,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     private static Point CreateNtsPoint(double x, double y) =>
         _geometryFactory.CreatePoint(new Coordinate(x, y));
 
-    private static GeoJsonPolygonDto CreateGeoJsonPolygon(double minX, double minY, double maxX, double maxY) =>
+    private static GeoJsonPolygon CreateGeoJsonPolygon(double minX, double minY, double maxX, double maxY) =>
         new(
             "Polygon",
             [
@@ -214,7 +217,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 ]
             ]);
 
-    private static GeoJsonPolygonDto CreateGeoJsonPolygonWithHole(
+    private static GeoJsonPolygon CreateGeoJsonPolygonWithHole(
         double minX,
         double minY,
         double maxX,
@@ -242,7 +245,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 ]
             ]);
 
-    private static GeoJsonLineStringDto CreateGeoJsonLineString(double x1, double y1, double x2, double y2) =>
+    private static GeoJsonLineString CreateGeoJsonLineString(double x1, double y1, double x2, double y2) =>
         new("LineString", [[x1, y1], [x2, y2]]);
 
     private HttpClient CreateAuthorizedClient(string token) =>
@@ -521,7 +524,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         using var response = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
-        var dto = await response.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -542,7 +545,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         using var response = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
-        var dto = await response.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -860,13 +863,13 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
-        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
         var boundaryWithHole = CreateGeoJsonPolygonWithHole(105.70, 10.00, 105.80, 10.10, 105.72, 10.02, 105.74, 10.04);
         var req = new ConfigureBoundaryRequest(boundaryWithHole, initialDto!.RowVersion);
 
         using var postRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/boundary", req);
-        var updatedDto = await postRes.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var updatedDto = await postRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -930,14 +933,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         }
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
-        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
         // Expand W/S/N and shrink E from 105.80 to 105.79 so Zone Alpha touches corrected E edge at 105.79.
         var correctedPoly = CreateGeoJsonPolygon(105.69, 9.99, 105.79, 10.12);
         using var postRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/boundary",
             new ConfigureBoundaryRequest(correctedPoly, initialDto!.RowVersion));
-        var updatedDto = await postRes.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var updatedDto = await postRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -969,7 +972,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
-        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
         using var postRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/boundary",
@@ -1006,7 +1009,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         }
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
-        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
         var rv = initialDto!.RowVersion;
 
         using var excludeRes = await ownerClient.PostAsJsonAsync(
@@ -1016,15 +1019,15 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         using var nullBoundaryRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/boundary",
-            new { Boundary = (GeoJsonPolygonDto?)null, RowVersion = rv });
+            new { Boundary = (GeoJsonPolygon?)null, RowVersion = rv });
         await AssertValidationProblemAsync(nullBoundaryRes, "boundary", MemberOrchardValidationCodes.BoundaryRequired);
 
-        GeoJsonPolygonDto[] invalidPolygons =
+        GeoJsonPolygon[] invalidPolygons =
         [
-            new GeoJsonPolygonDto("polygon", [[[105.70, 10.00], [105.80, 10.00], [105.80, 10.10], [105.70, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.80, 10.00], [105.80, 10.10], [105.70, 10.10]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.80, 10.10], [105.80, 10.00], [105.70, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[185.00, 10.00], [186.00, 10.00], [186.00, 10.10], [185.00, 10.10], [185.00, 10.00]]])
+            new GeoJsonPolygon("polygon", [[[105.70, 10.00], [105.80, 10.00], [105.80, 10.10], [105.70, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.80, 10.00], [105.80, 10.10], [105.70, 10.10]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.80, 10.10], [105.80, 10.00], [105.70, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[185.00, 10.00], [186.00, 10.00], [186.00, 10.10], [185.00, 10.10], [185.00, 10.00]]])
         ];
 
         foreach (var invalidPoly in invalidPolygons)
@@ -1054,7 +1057,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
-        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
         var staleRv = initialDto!.RowVersion;
 
         var validPoly = CreateGeoJsonPolygon(105.69, 9.99, 105.81, 10.11);
@@ -1062,7 +1065,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             $"/api/orchards/{orchardId}/boundary",
             new ConfigureBoundaryRequest(validPoly, staleRv));
         Assert.That(rotateRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var currentDto = await rotateRes.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions);
+        var currentDto = await rotateRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
         using var staleRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/boundary",
@@ -1110,7 +1113,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         var req = new CreateZoneRequest("North Mango Zone", zonePoly);
 
         using var response = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", req);
-        var dto = await response.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1181,7 +1184,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var response = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones",
             new CreateZoneRequest(paddedName100, CreateGeoJsonPolygon(105.73, 10.01, 105.75, 10.03)));
-        var dto = await response.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1241,14 +1244,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Encoding.UTF8,
             "application/json");
         using var omittedRes = await ownerClient.PostAsync($"/api/orchards/{orchardId}/zones", omittedContent);
-        var dto1 = await omittedRes.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var dto1 = await omittedRes.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
 
         using var nullContent = new StringContent(
             """{"zoneCode":null,"zoneName":"Auto Code Null","zonePolygon":{"type":"Polygon","coordinates":[[[105.74,10.01],[105.76,10.01],[105.76,10.03],[105.74,10.03],[105.74,10.01]]]}}""",
             Encoding.UTF8,
             "application/json");
         using var nullRes = await ownerClient.PostAsync($"/api/orchards/{orchardId}/zones", nullContent);
-        var dto2 = await nullRes.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var dto2 = await nullRes.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1304,10 +1307,10 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var longNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest(new string('N', 101), validPoly));
         await AssertValidationProblemAsync(longNameRes, "zoneName", ZoneValidationCodes.ZoneNameTooLong);
 
-        using var nullPolyRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new { ZoneCode = "ZN-01", ZoneName = "Valid", ZonePolygon = (GeoJsonPolygonDto?)null });
+        using var nullPolyRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new { ZoneCode = "ZN-01", ZoneName = "Valid", ZonePolygon = (GeoJsonPolygon?)null });
         await AssertValidationProblemAsync(nullPolyRes, "zonePolygon", ZoneValidationCodes.ZonePolygonRequired);
 
-        var bowtiePoly = new GeoJsonPolygonDto("Polygon", [[[105.71, 10.01], [105.73, 10.03], [105.73, 10.01], [105.71, 10.03], [105.71, 10.01]]]);
+        var bowtiePoly = new GeoJsonPolygon("Polygon", [[[105.71, 10.01], [105.73, 10.03], [105.73, 10.01], [105.71, 10.03], [105.71, 10.01]]]);
         using var bowtieRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest("Bowtie", bowtiePoly));
         await AssertValidationProblemAsync(bowtieRes, "zonePolygon", ZoneValidationCodes.ZonePolygonInvalidFormat);
 
@@ -1445,7 +1448,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             ZonePolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03),
         });
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var body = await created.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var body = await created.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
         var distinct = await db.Zones.SingleAsync(zone => zone.Id == body!.Id);
         var audit = await db.ChangeHistories.SingleAsync(history =>
             history.EntityType == nameof(Zone) && history.ChangedBy == ownerId && history.Action == "Create");
@@ -1561,9 +1564,9 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var p2Res = await observedClient.GetAsync($"/api/orchards/{orchardId}/zones?pageNumber=2&pageSize=2");
         using var p99Res = await observedClient.GetAsync($"/api/orchards/{orchardId}/zones?pageNumber=99&pageSize=10");
 
-        var p1 = await p1Res.Content.ReadFromJsonAsync<PaginatedList<ZoneDto>>(_jsonOptions);
-        var p2 = await p2Res.Content.ReadFromJsonAsync<PaginatedList<ZoneDto>>(_jsonOptions);
-        var p99 = await p99Res.Content.ReadFromJsonAsync<PaginatedList<ZoneDto>>(_jsonOptions);
+        var p1 = await p1Res.Content.ReadFromJsonAsync<PaginatedList<ZoneResponse>>(_jsonOptions);
+        var p2 = await p2Res.Content.ReadFromJsonAsync<PaginatedList<ZoneResponse>>(_jsonOptions);
+        var p99 = await p99Res.Content.ReadFromJsonAsync<PaginatedList<ZoneResponse>>(_jsonOptions);
 
         using var afterScope = _factory.Services.CreateScope();
         var afterDb = afterScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1645,7 +1648,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         observer.Reset();
 
         using var foundRes = await observedClient.GetAsync($"/api/orchards/{orchardId}/zones/{zoneId}");
-        var dto = await foundRes.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var dto = await foundRes.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
 
         using var missingRes = await observedClient.GetAsync($"/api/orchards/{orchardId}/zones/{Guid.NewGuid()}");
         await AssertProblemDetailsAsync(missingRes, HttpStatusCode.NotFound, ZoneErrors.NotFoundCode);
@@ -1680,10 +1683,10 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var client12 = CreateAuthorizedClient(observedFactory, token12);
 
         using var emptyNoBndRes = await noBndClient.GetAsync($"/api/orchards/{noBndOrchardId}/zones/all");
-        var emptyNoBnd = await emptyNoBndRes.Content.ReadFromJsonAsync<ZoneMapListDto>(_jsonOptions);
+        var emptyNoBnd = await emptyNoBndRes.Content.ReadFromJsonAsync<ZoneMapListResponse>(_jsonOptions);
 
         using var emptyWithBndRes = await client12.GetAsync($"/api/orchards/{orchard12Id}/zones/all");
-        var emptyWithBnd = await emptyWithBndRes.Content.ReadFromJsonAsync<ZoneMapListDto>(_jsonOptions);
+        var emptyWithBnd = await emptyWithBndRes.Content.ReadFromJsonAsync<ZoneMapListResponse>(_jsonOptions);
 
         using (var seedScope = _factory.Services.CreateScope())
         {
@@ -1699,7 +1702,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         observer.Reset();
         using var all12Res = await client12.GetAsync($"/api/orchards/{orchard12Id}/zones/all");
-        var all12Dto = await all12Res.Content.ReadFromJsonAsync<ZoneMapListDto>(_jsonOptions);
+        var all12Dto = await all12Res.Content.ReadFromJsonAsync<ZoneMapListResponse>(_jsonOptions);
 
         using var afterScope = _factory.Services.CreateScope();
         var afterDb = afterScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1745,7 +1748,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         observer.Reset();
 
         using var response = await observedClient.GetAsync($"/api/orchards/{orchardId}/zones/all");
-        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListResponse>(_jsonOptions);
 
         using var afterScope = _factory.Services.CreateScope();
         var afterDb = afterScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1796,7 +1799,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         using var ownerClient = CreateAuthorizedClient(token);
         using var response = await ownerClient.GetAsync($"/api/orchards/{orchardId}/zones/all");
-        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1886,7 +1889,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         var (token, orchardId, ownerId) = await SetupOwnerAndOrchardAsync(withBoundary: true);
         Guid zoneId;
         string initialRv;
-        GeoJsonPolygonDto oldPolyDto;
+        GeoJsonPolygon oldPolyDto;
 
         using (var seedScope = _factory.Services.CreateScope())
         {
@@ -1910,7 +1913,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var putRes = await ownerClient.PutAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}",
             new UpdateZoneRequest("Shifted Self Overlap", shiftedPoly, initialRv));
-        var updatedDto = await putRes.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var updatedDto = await putRes.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1996,7 +1999,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/zones/{zoneId}");
-        var initialDto = await getRes.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var initialDto = await getRes.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
         var staleRv = initialDto!.RowVersion;
         var validPoly = CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04);
 
@@ -2004,7 +2007,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             $"/api/orchards/{orchardId}/zones/{zoneId}",
             new UpdateZoneRequest("Rotated Name", validPoly, staleRv));
         Assert.That(rotateRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var currentDto = await rotateRes.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var currentDto = await rotateRes.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
         var currentRv = currentDto!.RowVersion;
 
         using var staleRes = await ownerClient.PutAsJsonAsync(
@@ -2037,7 +2040,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             new UpdateZoneRequest(new string('N', 101), validPoly, currentRv));
         await AssertValidationProblemAsync(longNameRes, "zoneName", ZoneValidationCodes.ZoneNameTooLong);
 
-        var bowtiePoly = new GeoJsonPolygonDto("Polygon", [[[105.71, 10.01], [105.74, 10.04], [105.74, 10.01], [105.71, 10.04], [105.71, 10.01]]]);
+        var bowtiePoly = new GeoJsonPolygon("Polygon", [[[105.71, 10.01], [105.74, 10.04], [105.74, 10.01], [105.71, 10.04], [105.71, 10.01]]]);
         using var bowtieRes = await ownerClient.PutAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}",
             new UpdateZoneRequest("Valid", bowtiePoly, currentRv));
@@ -2063,7 +2066,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/zones/{zoneId}");
-        var dto = await getRes.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var dto = await getRes.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions);
 
         using var delRes = await ownerClient.DeleteAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}?rowVersion={Uri.EscapeDataString(dto!.RowVersion)}");
@@ -2122,7 +2125,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using (var c2 = CreateAuthorizedClient(token2))
         {
             using var getRes = await c1.GetAsync($"/api/orchards/{orchard2Id}/zones/{zone2Id}");
-            var rv = (await getRes.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions))!.RowVersion;
+            var rv = (await getRes.Content.ReadFromJsonAsync<ZoneResponse>(_jsonOptions))!.RowVersion;
             var poly = CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04);
 
             var u1 = c1.PutAsJsonAsync($"/api/orchards/{orchard2Id}/zones/{zone2Id}", new UpdateZoneRequest("Stream 1", poly, rv));
@@ -2150,7 +2153,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using (var c2 = CreateAuthorizedClient(token3))
         {
             using var getBnd = await c1.GetAsync($"/api/orchards/{orchard3Id}/boundary");
-            var bndRv = (await getBnd.Content.ReadFromJsonAsync<BoundaryDto>(_jsonOptions))!.RowVersion;
+            var bndRv = (await getBnd.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions))!.RowVersion;
 
             var shrinkTask = c1.PostAsJsonAsync(
                 $"/api/orchards/{orchard3Id}/boundary",
@@ -2433,10 +2436,10 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var page99Res = await observedClient.GetAsync($"/api/orchards/{orchardId}/zones/{zoneAlphaId}/rows?pageNumber=99&pageSize=10");
         using var emptyZoneRes = await observedClient.GetAsync($"/api/orchards/{orchardId}/zones/{zoneBetaId}/rows");
 
-        var pDefault = await defaultRes.Content.ReadFromJsonAsync<PaginatedList<PlantingRowDto>>(_jsonOptions);
-        var p2 = await page2Res.Content.ReadFromJsonAsync<PaginatedList<PlantingRowDto>>(_jsonOptions);
-        var p99 = await page99Res.Content.ReadFromJsonAsync<PaginatedList<PlantingRowDto>>(_jsonOptions);
-        var pEmpty = await emptyZoneRes.Content.ReadFromJsonAsync<PaginatedList<PlantingRowDto>>(_jsonOptions);
+        var pDefault = await defaultRes.Content.ReadFromJsonAsync<PaginatedList<PlantingRowResponse>>(_jsonOptions);
+        var p2 = await page2Res.Content.ReadFromJsonAsync<PaginatedList<PlantingRowResponse>>(_jsonOptions);
+        var p99 = await page99Res.Content.ReadFromJsonAsync<PaginatedList<PlantingRowResponse>>(_jsonOptions);
+        var pEmpty = await emptyZoneRes.Content.ReadFromJsonAsync<PaginatedList<PlantingRowResponse>>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2525,7 +2528,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         observer.Reset();
 
         using var response = await observedClient.GetAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}");
-        var dto = await response.Content.ReadFromJsonAsync<PlantingRowDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<PlantingRowResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -2570,7 +2573,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         var req = new CreatePlantingRowRequest("  South Mango Row  ", lineDto);
 
         using var response = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", req);
-        var dto = await response.Content.ReadFromJsonAsync<PlantingRowDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<PlantingRowResponse>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2641,7 +2644,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var response = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows",
             new CreatePlantingRowRequest(paddedName100, CreateGeoJsonLineString(105.71, 10.03, 105.75, 10.03)));
-        var dto = await response.Content.ReadFromJsonAsync<PlantingRowDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<PlantingRowResponse>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2681,14 +2684,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var longNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest(new string('N', 101), validLine));
         await AssertValidationProblemAsync(longNameRes, "rowName", PlantingRowValidationCodes.RowNameTooLong);
 
-        using var nullLineRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new { RowCode = "ROW-1", RowName = "Row", RowLineGeometry = (GeoJsonLineStringDto?)null });
+        using var nullLineRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new { RowCode = "ROW-1", RowName = "Row", RowLineGeometry = (GeoJsonLineString?)null });
         await AssertValidationProblemAsync(nullLineRes, "rowLineGeometry", PlantingRowValidationCodes.RowLineGeometryRequired);
 
-        GeoJsonLineStringDto[] invalidLines =
+        GeoJsonLineString[] invalidLines =
         [
-            new GeoJsonLineStringDto("Point", [[105.72, 10.02], [105.74, 10.02]]),
-            new GeoJsonLineStringDto("LineString", [[105.72, 10.02]]),
-            new GeoJsonLineStringDto("LineString", [[185.0, 10.02], [105.74, 10.02]])
+            new GeoJsonLineString("Point", [[105.72, 10.02], [105.74, 10.02]]),
+            new GeoJsonLineString("LineString", [[105.72, 10.02]]),
+            new GeoJsonLineString("LineString", [[185.0, 10.02], [105.74, 10.02]])
         ];
 
         foreach (var invalidLine in invalidLines)
@@ -2781,7 +2784,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         var (token, orchardId, zoneId, _) = await SetupOwnerOrchardAndZoneAsync();
         Guid rowId;
         string rv1;
-        GeoJsonLineStringDto initialLineDto;
+        GeoJsonLineString initialLineDto;
 
         using (var seedScope = _factory.Services.CreateScope())
         {
@@ -2807,12 +2810,12 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         });
         using var content1 = new StringContent(rawJson1, Encoding.UTF8, "application/json");
         using var putRes1 = await ownerClient.PutAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", content1);
-        var dto1 = await putRes1.Content.ReadFromJsonAsync<UpdatePlantingRowResponseDto>(_jsonOptions);
+        var dto1 = await putRes1.Content.ReadFromJsonAsync<UpdatePlantingRowResponse>(_jsonOptions);
 
         using var putRes2 = await ownerClient.PutAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}",
             new UpdatePlantingRowRequest("Updated Row Two", CreateGeoJsonLineString(105.72, 10.04, 105.74, 10.04), dto1!.RowVersion));
-        var dto2 = await putRes2.Content.ReadFromJsonAsync<UpdatePlantingRowResponseDto>(_jsonOptions);
+        var dto2 = await putRes2.Content.ReadFromJsonAsync<UpdatePlantingRowResponse>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2887,10 +2890,10 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var realRes = await ownerClient.PutAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowRealId}",
             new UpdatePlantingRowRequest("Real Updated", CreateGeoJsonLineString(105.720000, 10.020000, 105.730000, 10.020000), rowRealRv));
-        var realDto = await realRes.Content.ReadFromJsonAsync<UpdatePlantingRowResponseDto>(_jsonOptions);
+        var realDto = await realRes.Content.ReadFromJsonAsync<UpdatePlantingRowResponse>(_jsonOptions);
 
         // Part B: Seam thresholds (2.0 excluded; 2.00004, 2.0001, 3.12345 -> 3.1234, 3.12355 -> 3.1236)
-        UpdatePlantingRowResponseDto? seamDto;
+        UpdatePlantingRowResponse? seamDto;
         try
         {
             GeodeticDistanceCalculator.ComputeRunnerSeam = (_, positions, _, _, _) =>
@@ -2913,7 +2916,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowSeamId}",
                 new UpdatePlantingRowRequest("Seam Updated", CreateGeoJsonLineString(105.720000, 10.030000, 105.730000, 10.030000), rowSeamRv));
             Assert.That(seamRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            seamDto = await seamRes.Content.ReadFromJsonAsync<UpdatePlantingRowResponseDto>(_jsonOptions);
+            seamDto = await seamRes.Content.ReadFromJsonAsync<UpdatePlantingRowResponse>(_jsonOptions);
         }
         finally
         {
@@ -2958,10 +2961,10 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var longNameRes = await ownerClient.PutAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", new UpdatePlantingRowRequest(new string('N', 101), validLine, rv));
         await AssertValidationProblemAsync(longNameRes, "rowName", PlantingRowValidationCodes.RowNameTooLong);
 
-        using var nullLineRes = await ownerClient.PutAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", new { RowName = "Valid", RowLineGeometry = (GeoJsonLineStringDto?)null, RowVersion = rv });
+        using var nullLineRes = await ownerClient.PutAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", new { RowName = "Valid", RowLineGeometry = (GeoJsonLineString?)null, RowVersion = rv });
         await AssertValidationProblemAsync(nullLineRes, "rowLineGeometry", PlantingRowValidationCodes.RowLineGeometryRequired);
 
-        using var invalidLineRes = await ownerClient.PutAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", new UpdatePlantingRowRequest("Valid", new GeoJsonLineStringDto("Point", [[105.72, 10.02], [105.74, 10.02]]), rv));
+        using var invalidLineRes = await ownerClient.PutAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", new UpdatePlantingRowRequest("Valid", new GeoJsonLineString("Point", [[105.72, 10.02], [105.74, 10.02]]), rv));
         await AssertValidationProblemAsync(invalidLineRes, "rowLineGeometry", PlantingRowValidationCodes.RowLineGeometryInvalidFormat);
 
         using var emptyRvRes = await ownerClient.PutAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", new UpdatePlantingRowRequest("Valid", validLine, string.Empty));
@@ -3070,12 +3073,12 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var createBRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows",
             new CreatePlantingRowRequest("Initial B", CreateGeoJsonLineString(105.72, 10.03, 105.74, 10.03)));
-        var createdB = await createBRes.Content.ReadFromJsonAsync<PlantingRowDto>(_jsonOptions);
+        var createdB = await createBRes.Content.ReadFromJsonAsync<PlantingRowResponse>(_jsonOptions);
 
         using var updateBRes = await ownerClient.PutAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{createdB!.Id}",
             new UpdatePlantingRowRequest("Updated B", CreateGeoJsonLineString(105.72, 10.04, 105.74, 10.04), createdB.RowVersion));
-        var updatedB = await updateBRes.Content.ReadFromJsonAsync<UpdatePlantingRowResponseDto>(_jsonOptions);
+        var updatedB = await updateBRes.Content.ReadFromJsonAsync<UpdatePlantingRowResponse>(_jsonOptions);
 
         using var delBRes = await ownerClient.DeleteAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{createdB.Id}?rowVersion={Uri.EscapeDataString(updatedB!.RowVersion)}");
@@ -3754,7 +3757,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Assert.Multiple(() =>
             {
                 Assert.That(getOp.GetProperty("operationId").GetString(), Is.EqualTo("OrchardMap_Search"));
-                Assert.That(okSchemaRef, Is.EqualTo("#/components/schemas/MapSearchResultDto"));
+                Assert.That(okSchemaRef, Is.EqualTo("#/components/schemas/MapSearchResultResponse"));
 
                 foreach (var (status, expectedCode) in _expectedSearch4xxOracle)
                 {

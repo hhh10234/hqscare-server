@@ -1,4 +1,4 @@
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Messaging;
 using HQSCare.Domain.Common;
 using NUnit.Framework;
 

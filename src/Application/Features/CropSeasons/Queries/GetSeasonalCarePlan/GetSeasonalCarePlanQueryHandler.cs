@@ -1,20 +1,21 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.Features.CropSeasons.Queries.GetSeasonalCarePlan;
 
 internal sealed class GetSeasonalCarePlanQueryHandler(
-    ISeasonalCarePlanQueries queries,
+    ICropSeasonQueries queries,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<GetSeasonalCarePlanQuery, Result<SeasonalCarePlanDetailDto>>
+    : IRequestHandler<GetSeasonalCarePlanQuery, Result<SeasonalCarePlanDetailResponse>>
 {
-    public async Task<Result<SeasonalCarePlanDetailDto>> Handle(
+    public async Task<Result<SeasonalCarePlanDetailResponse>> Handle(
         GetSeasonalCarePlanQuery request,
         CancellationToken cancellationToken)
     {
@@ -22,7 +23,7 @@ internal sealed class GetSeasonalCarePlanQueryHandler(
 
         if (request.CropSeasonId == Guid.Empty)
         {
-            return Result.Failure<SeasonalCarePlanDetailDto>(ValidationError.FromItems([
+            return Result.Failure<SeasonalCarePlanDetailResponse>(ValidationError.FromItems([
                 new ValidationErrorItem(
                     "cropSeasonId",
                     CropSeasonValidationCodes.IdRequired,
@@ -31,11 +32,11 @@ internal sealed class GetSeasonalCarePlanQueryHandler(
         }
 
         var todayVn = timeProvider.GetVietnamToday();
-        var result = await queries.GetOverviewAsync(
+        var result = await queries.GetCarePlanOverviewAsync(
             request.CropSeasonId,
             currentUser.Id,
             todayVn,
-            ISeasonalCarePlanQueries.OverviewExpectedCaresHardLimit,
+            ICropSeasonQueries.OverviewExpectedCaresHardLimit,
             cancellationToken);
 
         if (result.IsFailure)
@@ -44,9 +45,9 @@ internal sealed class GetSeasonalCarePlanQueryHandler(
         }
 
         var detail = result.Value;
-        if (detail.ExpectedCares.Count > ISeasonalCarePlanQueries.OverviewExpectedCaresHardLimit)
+        if (detail.ExpectedCares.Count > ICropSeasonQueries.OverviewExpectedCaresHardLimit)
         {
-            return Result.Failure<SeasonalCarePlanDetailDto>(CropSeasonErrors.CarePlanReadLimitExceeded);
+            return Result.Failure<SeasonalCarePlanDetailResponse>(CropSeasonErrors.CarePlanReadLimitExceeded);
         }
 
         var normalizedItems = detail.ExpectedCares

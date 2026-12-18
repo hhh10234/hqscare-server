@@ -2,7 +2,7 @@ using System.Data.Common;
 using System.Data.SqlTypes;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.Plants;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -52,14 +52,14 @@ public class PlantDetailQueriesIntegrationTests
         return await db.MemberOrchards.Where(o => o.Id == orchardId).Select(o => o.OwnerId!.Value).SingleAsync();
     }
 
-    private async Task<PlantDetailDto?> GetDetailAsync(Guid ownerId, Guid plantId)
+    private async Task<PlantDetailResponse?> GetDetailAsync(Guid ownerId, Guid plantId)
     {
         using var scope = _factory.Services.CreateScope();
         var queries = scope.ServiceProvider.GetRequiredService<IPlantQueries>();
         return await queries.GetDetailAsync(ownerId, plantId);
     }
 
-    private async Task<PlantPositionHistoryDto?> GetPositionHistoryAsync(Guid ownerId, Guid positionId)
+    private async Task<PlantPositionHistoryResponse?> GetPositionHistoryAsync(Guid ownerId, Guid positionId)
     {
         using var scope = _factory.Services.CreateScope();
         var queries = scope.ServiceProvider.GetRequiredService<IPlantQueries>();

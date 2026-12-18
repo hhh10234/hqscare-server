@@ -1,12 +1,13 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.HarvestRecords.DTOs;
+using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.HarvestRecords.Common;
 
 namespace HQSCare.Application.Features.HarvestRecords.Commands.RecordHarvest;
 
@@ -21,35 +22,35 @@ internal sealed class RecordHarvestCommandHandler(
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
     TimeProvider clock,
-    IPhiComplianceQueries phiComplianceQueries) : IRequestHandler<RecordHarvestCommand, Result<RecordHarvestResponseDto>>
+    IPhiComplianceQueries phiComplianceQueries) : IRequestHandler<RecordHarvestCommand, Result<RecordHarvestResponse>>
 {
-    public async Task<Result<RecordHarvestResponseDto>> Handle(
+    public async Task<Result<RecordHarvestResponse>> Handle(
         RecordHarvestCommand request,
         CancellationToken cancellationToken)
     {
         var season = await cropSeasonRepository.GetByIdAsync(request.CropSeasonId, cancellationToken);
         if (season is null)
         {
-            return Result.Failure<RecordHarvestResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<RecordHarvestResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         // Loading the zone resolves ownership and lets the tracked season expose its Zone to the domain grade checks.
         var zone = await zoneRepository.GetByIdWithoutRowsAsync(season.ZoneId, cancellationToken);
         if (zone is null)
         {
-            return Result.Failure<RecordHarvestResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<RecordHarvestResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         // Harvest data is private to the orchard owner (GBR-04); a foreign season must look like a missing one.
         var orchard = await orchardRepository.GetByIdAsync(zone.MemberOrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<RecordHarvestResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<RecordHarvestResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         if (season.Status != CropSeasonStatus.Active)
         {
-            return Result.Failure<RecordHarvestResponseDto>(HarvestRecordErrors.SeasonClosed);
+            return Result.Failure<RecordHarvestResponse>(HarvestRecordErrors.SeasonClosed);
         }
 
         var harvestDate = request.HarvestDate ?? throw new InvalidOperationException("Harvest date must be validated before the handler runs.");
@@ -59,12 +60,12 @@ internal sealed class RecordHarvestCommandHandler(
         var unit = await unitRepository.GetByIdAsync(unitId, cancellationToken);
         if (unit is null)
         {
-            return Result.Failure<RecordHarvestResponseDto>(UnitErrors.NotFound(unitId));
+            return Result.Failure<RecordHarvestResponse>(UnitErrors.NotFound(unitId));
         }
 
         if (unit.Status != MasterDataStatus.Active)
         {
-            return Result.Failure<RecordHarvestResponseDto>(HarvestRecordErrors.MeasurementUnitInactive);
+            return Result.Failure<RecordHarvestResponse>(HarvestRecordErrors.MeasurementUnitInactive);
         }
 
         var lines = request.GradeQuantities ?? [];
@@ -86,7 +87,7 @@ internal sealed class RecordHarvestCommandHandler(
 
             if (!gradeLookup.TryGetValue(gradeId, out var grade) || grade.MemberOrchardId != zone.MemberOrchardId)
             {
-                return Result.Failure<RecordHarvestResponseDto>(HarvestGradeErrors.NotFound(gradeId));
+                return Result.Failure<RecordHarvestResponse>(HarvestGradeErrors.NotFound(gradeId));
             }
 
             breakdowns.Add((grade, quantityKg));
@@ -105,7 +106,7 @@ internal sealed class RecordHarvestCommandHandler(
 
         if (createResult.IsFailure)
         {
-            return Result.Failure<RecordHarvestResponseDto>(createResult.Error);
+            return Result.Failure<RecordHarvestResponse>(createResult.Error);
         }
 
         var record = createResult.Value;
@@ -132,6 +133,6 @@ internal sealed class RecordHarvestCommandHandler(
 
         await historyRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new RecordHarvestResponseDto(record.Id, phiAssessment));
+        return Result.Success(new RecordHarvestResponse(record.Id, phiAssessment));
     }
 }

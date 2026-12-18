@@ -7,13 +7,15 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.BackgroundJobs;
+using HQSCare.Infrastructure.Options;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Security;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -474,7 +476,7 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var immediateResp = await client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 5 days",
@@ -484,13 +486,13 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(immediateResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var immediateDto = await immediateResp.Content.ReadFromJsonAsync<AdjustCarePlanResponseDto>(JsonOptions);
+        var immediateDto = await immediateResp.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(JsonOptions);
 
         clock.Advance(TimeSpan.FromSeconds(1));
 
         var deferredResp = await client.PostAsJsonAsync(
             $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequestDto
+            new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = "Every 4 days",
@@ -875,6 +877,117 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
         var redisOptions = scope.ServiceProvider.GetRequiredService<IOptions<RedisOptions>>();
         var lockKey = $"{redisOptions.Value.KeyPrefix}:{SeasonalCarePlanEffectiveAdjustmentProcessor.LockKeySuffix}";
         await multiplexer.GetDatabase().KeyDeleteAsync(lockKey);
+    }
+
+    [Test]
+    public async Task Rf30_CareDueStore_ProjectsOnlyAppliedDatedAdjustmentsWithoutChangingCandidateOrCursor()
+    {
+        var now = new DateTimeOffset(2027, 4, 11, 4, 0, 0, TimeSpan.Zero);
+        var clock = new FakeTimeProvider(now);
+        var today = clock.GetVietnamToday();
+        await using var factory = new CustomWebApplicationFactory(timeProvider: clock);
+        var ownerId = await SeedOwnerViaFactoryAsync(factory);
+        var seeded = await SeedSeasonWithCarePlanAsync(factory.Services, ownerId, today.AddDays(-6), today.AddDays(30), 7);
+        var dueDate = today.AddDays(1);
+        Guid appliedId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var season = await db.CropSeasons
+                .Include(item => item.BaselineLifecycle).ThenInclude(lifecycle => lifecycle!.Stages)
+                    .ThenInclude(stage => stage.SeasonalStages).ThenInclude(stage => stage.CareActions)
+                .Include(item => item.CarePlan).ThenInclude(plan => plan!.Adjustments)
+                .Include(item => item.Stages).ThenInclude(stage => stage.ExpectedCares)
+                .SingleAsync(item => item.Id == seeded.SeasonId);
+            var applied = season.AdjustCarePlan(seeded.OneTimeActionId, "Original", "Updated field date",
+                "Verified field schedule", today.AddDays(-1), today, now, newOneTimeDate: dueDate,
+                targetStageId: seeded.ActiveStageId, baselineLifecycle: season.BaselineLifecycle).Value;
+            var instructions = season.AdjustCarePlan(seeded.OneTimeActionId, "Original", "Updated instruction",
+                "Use the new hand tool", today, today, now, targetStageId: seeded.ActiveStageId,
+                baselineLifecycle: season.BaselineLifecycle).Value;
+            var pending = season.AdjustCarePlan(seeded.OneTimeActionId, "Updated", "Future schedule",
+                "Expected field access", today.AddDays(5), today, now, newOneTimeDate: today.AddDays(6),
+                targetStageId: seeded.ActiveStageId, baselineLifecycle: season.BaselineLifecycle).Value;
+            await db.AddRangeAsync(applied, instructions, pending);
+            await db.SaveChangesAsync();
+            appliedId = applied.Id;
+            Assert.That(applied.Status, Is.EqualTo(CarePlanAdjustmentStatus.Applied));
+            Assert.That(instructions.Status, Is.EqualTo(CarePlanAdjustmentStatus.Applied));
+            Assert.That(pending.Status, Is.EqualTo(CarePlanAdjustmentStatus.Pending));
+        }
+
+        using var readScope = factory.Services.CreateScope();
+        var dbRead = readScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await dbRead.Database.OpenConnectionAsync();
+        var connection = (SqlConnection)dbRead.Database.GetDbConnection();
+        connection.StatisticsEnabled = true;
+        var store = new EfCareDueReminderStore(dbRead, clock, Options.Create(new ReminderJobsOptions()));
+        var ct = TestContext.CurrentContext.CancellationToken;
+        Guid cursor = Guid.Empty;
+        for (var repeat = 0; repeat < 3; repeat++)
+        {
+            connection.ResetStatistics();
+            // Compare the snapshot query with the pre-RF-28 entity materialization on the same rows.
+            var adjustments = dbRead.CarePlanAdjustments.AsNoTracking()
+                .Where(item => item.SeasonalCarePlan != null && item.SeasonalCarePlan.CropSeasonId == seeded.SeasonId);
+            connection.ResetStatistics();
+            var legacyRows = await adjustments
+                .Select(item => new { Adjustment = item, item.SeasonalCarePlan!.CropSeasonId })
+                .ToListAsync(ct);
+            var legacyStats = connection.RetrieveStatistics();
+
+            connection.ResetStatistics();
+            var projected = await adjustments
+                .Where(item => item.Status == CarePlanAdjustmentStatus.Applied
+                    && item.NewOneTimeDate != null && item.AppliedAt != null)
+                .Select(item => new AppliedOneTimeAdjustmentSnapshot(
+                    item.Id, item.TargetCropSeasonStageId, item.CareActionId, true, item.NewOneTimeDate, item.AppliedAt))
+                .ToListAsync(ct);
+            var projectedStats = connection.RetrieveStatistics();
+
+            var legacyApplied = legacyRows.Where(row => row.Adjustment.Status == CarePlanAdjustmentStatus.Applied
+                && row.Adjustment.NewOneTimeDate != null && row.Adjustment.AppliedAt != null).Single().Adjustment;
+            var projection = projected.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(legacyRows, Has.Count.EqualTo(3));
+                Assert.That(projection.AdjustmentId, Is.EqualTo(legacyApplied.Id));
+                Assert.That(projection.TargetCropSeasonStageId, Is.EqualTo(legacyApplied.TargetCropSeasonStageId));
+                Assert.That(projection.CareActionId, Is.EqualTo(legacyApplied.CareActionId));
+                Assert.That(projection.NewOneTimeDate, Is.EqualTo(legacyApplied.NewOneTimeDate));
+                Assert.That(projection.AppliedAt, Is.EqualTo(legacyApplied.AppliedAt));
+                Assert.That((long)projectedStats["SelectRows"]!, Is.LessThan((long)legacyStats["SelectRows"]!));
+                Assert.That((long)projectedStats["BytesReceived"]!, Is.LessThan((long)legacyStats["BytesReceived"]!));
+                Assert.That(projectedStats["ServerRoundtrips"], Is.EqualTo(legacyStats["ServerRoundtrips"]));
+            });
+            await TestContext.Progress.WriteLineAsync($"RF28_COMPARISON repeat={repeat + 1} "
+                + $"old_bytes={legacyStats["BytesReceived"]} projected_bytes={projectedStats["BytesReceived"]} "
+                + $"old_rows={legacyStats["SelectRows"]} projected_rows={projectedStats["SelectRows"]} "
+                + $"old_roundtrips={legacyStats["ServerRoundtrips"]} projected_roundtrips={projectedStats["ServerRoundtrips"]}");
+
+            connection.ResetStatistics();
+            var batch = await store.GetCandidateBatchAsync(Guid.Empty, 100, ct);
+            var item = batch.Single(candidate => candidate.CropSeasonId == seeded.SeasonId
+                && candidate.Recurrence == CareActionRecurrence.OneTime);
+            var adjustment = item.Adjustments.Single();
+            cursor = item.ExpectedCareId;
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.ExpectedDate, Is.EqualTo(dueDate));
+                Assert.That(adjustment.AdjustmentId, Is.EqualTo(appliedId));
+                Assert.That(adjustment.TargetCropSeasonStageId, Is.EqualTo(seeded.ActiveStageId));
+                Assert.That(adjustment.CareActionId, Is.EqualTo(seeded.OneTimeActionId));
+                Assert.That(adjustment.NewOneTimeDate, Is.EqualTo(dueDate));
+                Assert.That(adjustment.AppliedAt, Is.EqualTo(now));
+                Assert.That(adjustment.IsApplied, Is.True);
+            });
+            var stats = connection.RetrieveStatistics();
+            await TestContext.Progress.WriteLineAsync($"RF28_REMINDER repeat={repeat + 1} bytes={stats["BytesReceived"]} rows={stats["SelectRows"]}"
+                + $" roundtrips={stats["ServerRoundtrips"]} adjustments={item.Adjustments.Count}");
+        }
+
+        Assert.That(await store.GetCandidateBatchAsync(cursor, 100, ct),
+            Has.None.Matches<CareDueReminderCandidate>(item => item.ExpectedCareId == cursor));
     }
 
     private static async Task<SeededJobSeason> SeedSeasonWithCarePlanAsync(

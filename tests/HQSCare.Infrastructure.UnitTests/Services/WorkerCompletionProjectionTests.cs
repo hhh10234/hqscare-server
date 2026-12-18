@@ -1,6 +1,6 @@
 using System.Text;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.Projection;
+using HQSCare.Application.Features.WorkerPortal.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -237,6 +237,40 @@ public sealed class WorkerCompletionProjectionTests
             Assert.That(unprovenWorker.IsFailure && unprovenWorker.Error.Code == WorkerPortalErrors.ProjectionUnavailable.Code, Is.True);
             Assert.That(unprovenOwner.IsFailure && unprovenOwner.Error.Code == WorkerPortalErrors.ProjectionUnavailable.Code, Is.True);
         });
+    }
+
+    [Test]
+    public void P0_SemanticDigest_WhenSourceIdsChange_OnlyDistinguishesTheProvenanceKind()
+    {
+        var datasetId = Guid.NewGuid();
+        var photoId = Guid.NewGuid();
+        var workerA = Guid.NewGuid();
+        var workerB = Guid.NewGuid();
+        var ownerA = Guid.NewGuid();
+        var ownerB = Guid.NewGuid();
+        var payload = new TaskCompletionPayload(TaskCompletionRecord.Restore(_now, null, null, [photoId]), []);
+        var record = CareTaskCompletionProjectionRecord.CreateCurrent(
+            datasetId, _now, null, 1, completionNotesIsNull: true, completionNotesChunkCount: 0,
+            reworkReasonIsNull: true, reworkReasonChunkCount: 0);
+        var sources = new[]
+        {
+            CareTaskCompletionProjectionPhoto.CreateWorkerPhoto(datasetId, -1, 0, photoId, workerA),
+            CareTaskCompletionProjectionPhoto.CreateWorkerPhoto(datasetId, -1, 0, photoId, workerB),
+            CareTaskCompletionProjectionPhoto.CreateOwnerPhoto(datasetId, -1, 0, photoId, ownerA),
+            CareTaskCompletionProjectionPhoto.CreateOwnerPhoto(datasetId, -1, 0, photoId, ownerB)
+        };
+        var results = sources.Select(photo => WorkerCompletionSemanticEquivalenceValidator.Verify(payload, [record], [photo], [])).ToArray();
+        Assert.That(results.Select(result => result.IsSuccess), Is.All.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sources.Select(photo => photo.SourceWorkerSessionId), Is.EqualTo((Guid?[])[workerA, workerB, null, null]));
+            Assert.That(sources.Select(photo => photo.SourceOwnerUserId), Is.EqualTo((Guid?[])[null, null, ownerA, ownerB]));
+            Assert.That(results[0].Value, Is.EqualTo(results[1].Value));
+            Assert.That(results[2].Value, Is.EqualTo(results[3].Value));
+            Assert.That(results[0].Value, Is.Not.EqualTo(results[2].Value));
+        });
+        TestContext.Out.WriteLine($"P0 digest worker={results[0].Value} owner={results[2].Value}");
     }
 
     [Test]

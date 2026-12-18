@@ -1,5 +1,6 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Auth.Validation;
 
 namespace HQSCare.Application.Features.Auth.Commands.ConfirmPasswordReset;
 

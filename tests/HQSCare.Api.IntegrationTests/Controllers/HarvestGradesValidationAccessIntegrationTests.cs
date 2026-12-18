@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.HarvestGrades.DTOs;
+using HQSCare.Application.Features.HarvestGrades.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
@@ -483,7 +483,7 @@ public class HarvestGradesValidationAccessIntegrationTests
             _factory, seeded.OrchardId, seeded.VarietyId, "Initial Grade", 1);
 
         var gradeUrl = HarvestGradeTestData.GradeUrl(seeded.OrchardId, seeded.VarietyId, gradeId);
-        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeDto>(client, gradeUrl);
+        var initialDto = await HarvestGradeTestData.GetAsync<HarvestGradeResponse>(client, gradeUrl);
         var rowVersionBase64 = Convert.ToBase64String(initialDto.RowVersion);
 
         // 1. Missing rowVersion

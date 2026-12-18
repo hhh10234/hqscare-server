@@ -1,9 +1,9 @@
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Features.OrchardMap;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Api.IntegrationTests.Persistence;
 
@@ -66,7 +67,7 @@ public class OrchardMapQueriesIntegrationTests
         return orchard.Id;
     }
 
-    private async Task<OrchardMapHeaderDto?> GetOrchardByOwnerIdAsync(Guid ownerId)
+    private async Task<OrchardMapHeaderResponse?> GetOrchardByOwnerIdAsync(Guid ownerId)
     {
         using var scope = _factory.Services.CreateScope();
         var queries = scope.ServiceProvider.GetRequiredService<IOrchardMapQueries>();
@@ -178,7 +179,7 @@ public class OrchardMapQueriesIntegrationTests
         return new SeededLayout(orchardId, zone.Id, row.Id, position.Id, plantId);
     }
 
-    private async Task<OrchardMapLayersDto> GetMapLayersAsync(
+    private async Task<OrchardMapLayersResponse> GetMapLayersAsync(
         Guid orchardId,
         IReadOnlyCollection<OrchardMapLayer> layers,
         MapBoundingBox? area = null)

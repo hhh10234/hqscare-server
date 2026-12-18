@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.InputProducts.DTOs;
+using HQSCare.Application.Features.InputProducts.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -16,4 +16,4 @@ public sealed record CreateInputProductCommand(
     VietGapPermittedStatus VietGapPermittedStatus = VietGapPermittedStatus.Permitted,
     int PreHarvestIntervalDays = 0,
     int ReEntryIntervalHours = 0,
-    string? UsageRestrictionNote = null) : ICommand<Result<CreateInputProductResponseDto>>;
+    string? UsageRestrictionNote = null) : ICommand<Result<CreateInputProductResponse>>;

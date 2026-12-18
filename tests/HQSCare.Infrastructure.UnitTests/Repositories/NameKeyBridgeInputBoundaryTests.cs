@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using FluentValidation;
 using HQSCare.Application;
-using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitType;
+using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitTypeByName;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;

@@ -4,14 +4,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentValidation;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordToolPurchase;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -25,6 +23,7 @@ using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -600,19 +599,19 @@ public class ToolPurchasesSafetyIntegrationTests
         return unit.Id;
     }
 
-    private static async Task<InventoryItemDto> CreateToolItemAsync(
+    private static async Task<InventoryItemResponse> CreateToolItemAsync(
         HttpClient client, Guid orchardId, Guid unitId, string name = "Test Pruning Tool")
     {
         var request = new CreateLocalToolRequest(name, unitId);
         using var response = await client.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/inventory-items/tools", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created!.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }

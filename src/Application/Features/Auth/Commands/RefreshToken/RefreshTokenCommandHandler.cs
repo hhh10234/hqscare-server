@@ -1,7 +1,7 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Logging;
-using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Common.Options;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
@@ -21,28 +21,28 @@ internal sealed class RefreshTokenCommandHandler(
     IClientIpProvider clientIpProvider,
     IOptions<TokenOptions> tokenOptions,
     ILogger<RefreshTokenCommandHandler> logger)
-    : IRequestHandler<RefreshTokenCommand, Result<AuthResponseDto>>
+    : IRequestHandler<RefreshTokenCommand, Result<AuthResponse>>
 {
-    public async Task<Result<AuthResponseDto>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
+    public async Task<Result<AuthResponse>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
     {
         var tokenHash = jwtTokenGenerator.HashRefreshToken(request.RefreshToken);
         var user = await userRepository.GetByRefreshTokenHashAsync(tokenHash, cancellationToken);
         if (user is null)
         {
-            return Result.Failure<AuthResponseDto>(AuthErrors.InvalidRefreshToken);
+            return Result.Failure<AuthResponse>(AuthErrors.InvalidRefreshToken);
         }
 
         var currentToken = user.RefreshTokens.FirstOrDefault(t => t.TokenHash == tokenHash);
         if (currentToken is null)
         {
-            return Result.Failure<AuthResponseDto>(AuthErrors.InvalidRefreshToken);
+            return Result.Failure<AuthResponse>(AuthErrors.InvalidRefreshToken);
         }
 
         var utcNow = timeProvider.GetUtcNow();
 
         if (await tokenRevocationService.IsRevokedAsync(user.Id, currentToken.CreatedAt, cancellationToken))
         {
-            return Result.Failure<AuthResponseDto>(AuthErrors.InvalidRefreshToken);
+            return Result.Failure<AuthResponse>(AuthErrors.InvalidRefreshToken);
         }
 
         // Reuse detection: if token is already revoked, this indicates possible token theft!
@@ -50,22 +50,22 @@ internal sealed class RefreshTokenCommandHandler(
         {
             SecurityLogMessages.RefreshTokenReused(logger, user.Id, clientIpProvider.ClientIp);
             await tokenRevocationService.RevokeAllAsync(user.Id, utcNow, cancellationToken);
-            return Result.Failure<AuthResponseDto>(AuthErrors.RefreshTokenReused);
+            return Result.Failure<AuthResponse>(AuthErrors.RefreshTokenReused);
         }
 
         if (await tokenRevocationService.IsSessionRevokedAsync(user.Id, currentToken.SessionId, cancellationToken))
         {
-            return Result.Failure<AuthResponseDto>(AuthErrors.InvalidRefreshToken);
+            return Result.Failure<AuthResponse>(AuthErrors.InvalidRefreshToken);
         }
 
         if (currentToken.IsExpired(utcNow))
         {
-            return Result.Failure<AuthResponseDto>(AuthErrors.InvalidRefreshToken);
+            return Result.Failure<AuthResponse>(AuthErrors.InvalidRefreshToken);
         }
 
         if (!user.IsActive)
         {
-            return Result.Failure<AuthResponseDto>(UserErrors.AccountLocked);
+            return Result.Failure<AuthResponse>(UserErrors.AccountLocked);
         }
 
         // Token rotation
@@ -90,7 +90,7 @@ internal sealed class RefreshTokenCommandHandler(
         var (accessToken, expiresAt) = jwtTokenGenerator.GenerateAccessToken(user, sessionId);
         var mustChange = await passwordChangeGateService.MustChangePasswordAsync(user.Id, cancellationToken);
 
-        return Result.Success(new AuthResponseDto(
+        return Result.Success(new AuthResponse(
             accessToken,
             newRawRefreshToken,
             expiresAt,

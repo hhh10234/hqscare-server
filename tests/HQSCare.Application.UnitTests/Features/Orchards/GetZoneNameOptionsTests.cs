@@ -1,11 +1,12 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetZoneNameOptions;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -17,10 +18,10 @@ public sealed class GetZoneNameOptionsTests
     {
         var orchardId = Guid.NewGuid();
         var actor = new FakeCurrentUser(Guid.NewGuid());
-        var zone = new ZoneNameOptionDto(Guid.NewGuid(), orchardId, "North Zone", new GeoJsonPolygonDto("Polygon", []), "token");
+        var zone = new ZoneNameOptionResponse(Guid.NewGuid(), orchardId, "North Zone", new GeoJsonPolygon("Polygon", []), "token");
         var queries = new FakeOrchardQueries
         {
-            ZoneNameOptionsResponse = new PaginatedList<ZoneNameOptionDto>([zone], 11, 2, 10)
+            ZoneNameOptionsResponse = new PaginatedList<ZoneNameOptionResponse>([zone], 11, 2, 10)
         };
         var handler = new GetZoneNameOptionsQueryHandler(queries, actor);
         using var cancellation = new CancellationTokenSource();

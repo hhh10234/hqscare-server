@@ -8,14 +8,16 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.DeliveryLots.Common;
+using HQSCare.Application.Features.DeliveryLots.Contracts;
 
 namespace HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
 
 internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext context, IDeliveryLotRepository lots,
     IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock, IPhiComplianceQueries phiComplianceQueries)
-    : IRequestHandler<CreateDeliveryLotCommand, Result<CreatedDeliveryLotDto>>
+    : IRequestHandler<CreateDeliveryLotCommand, Result<CreatedDeliveryLotResponse>>
 {
-    public async Task<Result<CreatedDeliveryLotDto>> Handle(CreateDeliveryLotCommand command, CancellationToken ct)
+    public async Task<Result<CreatedDeliveryLotResponse>> Handle(CreateDeliveryLotCommand command, CancellationToken ct)
     {
         if (context.LockedContractId is not Guid contractId)
         {
@@ -25,22 +27,22 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
             command.ZoneId, command.HarvestRecordId, command.SupplementaryRequestId, actor.Id, contractId, ct);
         if (loaded.IsFailure)
         {
-            return Result.Failure<CreatedDeliveryLotDto>(loaded.Error);
+            return Result.Failure<CreatedDeliveryLotResponse>(loaded.Error);
         }
         var source = loaded.Value;
         if (source.Contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<CreatedDeliveryLotDto>(OutputContract.NotOpenError(source.Contract.Status));
+            return Result.Failure<CreatedDeliveryLotResponse>(OutputContract.NotOpenError(source.Contract.Status));
         }
         if (source.Season.Variety!.FruitTypeId != source.ContractItem.FruitTypeId ||
             source.ContractItem.VarietyId.HasValue && source.Season.VarietyId != source.ContractItem.VarietyId)
         {
-            return Result.Failure<CreatedDeliveryLotDto>(DeliveryLotErrors.CropSeasonVarietyMismatch);
+            return Result.Failure<CreatedDeliveryLotResponse>(DeliveryLotErrors.CropSeasonVarietyMismatch);
         }
         if (source.Supplementary is not null && (source.Supplementary.DeliveryDeadline < clock.GetVietnamToday() ||
             source.SupplementaryDelivered + command.DeliveredQuantity!.Value > source.Supplementary.AdditionalQuantity))
         {
-            return Result.Failure<CreatedDeliveryLotDto>(DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuota);
+            return Result.Failure<CreatedDeliveryLotResponse>(DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuota);
         }
         // Supplementary lots have their own quota; eligibility (allocation > 0) is still enforced by the domain first.
         if (source.Supplementary is null && source.Allocation is { AllocatedQuantity: > 0 })
@@ -49,7 +51,7 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
                 command.ConfirmAboveAllocation);
             if (allocationCheck.IsFailure)
             {
-                return Result.Failure<CreatedDeliveryLotDto>(allocationCheck.Error);
+                return Result.Failure<CreatedDeliveryLotResponse>(allocationCheck.Error);
             }
         }
         var now = clock.GetUtcNow();
@@ -60,14 +62,19 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
             deliveryTripReference: command.DeliveryTripReference);
         if (created.IsFailure)
         {
-            return Result.Failure<CreatedDeliveryLotDto>(created.Error);
+            return Result.Failure<CreatedDeliveryLotResponse>(created.Error);
         }
         var lot = created.Value;
+        if (source.Harvest is { } harvest && harvest.HarvestDate > lot.DeliveryDate)
+        {
+            return Result.Failure<CreatedDeliveryLotResponse>(DeliveryLotErrors.PhiEvidenceInsufficient);
+        }
+
         var assessment = await phiComplianceQueries.AssessAsync(
             lot.CropSeasonId, lot.ZoneId, lot.HarvestRecordId, null, source.Harvest?.HarvestDate, ct);
         if (!assessment.PermitsDelivery)
         {
-            return Result.Failure<CreatedDeliveryLotDto>(DeliveryPhiPolicy.HoldError(assessment));
+            return Result.Failure<CreatedDeliveryLotResponse>(DeliveryPhiPolicy.HoldError(assessment));
         }
 
         await lots.AddAsync(lot, ct);
@@ -77,6 +84,6 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
                 lot.ZoneId, lot.HarvestRecordId, lot.SupplementaryRequestId, lot.DeliveryDate, lot.DeliveredQuantity, lot.DeliveryInformation, lot.DeliveryTripReference, lot.Status }),
             null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         await context.StageDeliveryRecipientsAsync(lot.Id, actor.Id, now, ct);
-        return Result.Success(new CreatedDeliveryLotDto(lot.Id, lot.LotCode, lot.DeliveredQuantity, () => lot.RowVersion));
+        return Result.Success(new CreatedDeliveryLotResponse(lot.Id, lot.LotCode, lot.DeliveredQuantity, () => lot.RowVersion));
     }
 }

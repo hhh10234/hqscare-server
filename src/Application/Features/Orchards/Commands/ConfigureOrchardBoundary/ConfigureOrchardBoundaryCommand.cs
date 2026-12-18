@@ -1,11 +1,10 @@
-using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Orchards.Commands.ConfigureOrchardBoundary;
 
 public sealed record ConfigureOrchardBoundaryCommand(
     Guid OrchardId,
-    GeoJsonPolygonDto Boundary,
-    string RowVersion) : ICommand<Result<BoundaryDto>>, ISpatialCommand;
+    GeoJsonPolygon Boundary,
+    string RowVersion) : ICommand<Result<BoundaryResponse>>, ISpatialCommand;

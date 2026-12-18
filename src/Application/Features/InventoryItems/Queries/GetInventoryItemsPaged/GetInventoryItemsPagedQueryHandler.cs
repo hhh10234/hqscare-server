@@ -1,27 +1,26 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
-using HQSCare.Domain.Repositories;
 using MediatR;
 
 namespace HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItemsPaged;
 
 internal sealed class GetInventoryItemsPagedQueryHandler(
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IInventoryItemQueries inventoryItemQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetInventoryItemsPagedQuery, Result<PaginatedList<InventoryItemDto>>>
+    : IRequestHandler<GetInventoryItemsPagedQuery, Result<PaginatedList<InventoryItemResponse>>>
 {
-    public async Task<Result<PaginatedList<InventoryItemDto>>> Handle(
+    public async Task<Result<PaginatedList<InventoryItemResponse>>> Handle(
         GetInventoryItemsPagedQuery request,
         CancellationToken ct)
     {
-        var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, ct))
         {
-            return Result.Failure<PaginatedList<InventoryItemDto>>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<PaginatedList<InventoryItemResponse>>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var result = await inventoryItemQueries.GetPagedAsync(

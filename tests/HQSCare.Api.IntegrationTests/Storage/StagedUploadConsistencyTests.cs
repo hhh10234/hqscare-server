@@ -1,7 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Interfaces;
+using HQSCare.Infrastructure.Storage;
+using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -47,6 +48,41 @@ public sealed class StagedUploadConsistencyTests
         var context = fresh.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var state = await context.Database.SqlQuery<string>($"SELECT Status AS Value FROM StagedUploads WHERE UploadedBy={actor}").SingleAsync();
         Assert.That(state, Is.EqualTo(cleanupWins ? "Deleting" : "Uploading"));
+    }
+
+    [TestCase(false, 0, HttpStatusCode.BadRequest)]
+    [TestCase(true, 0, HttpStatusCode.BadRequest)]
+    [TestCase(false, 1, HttpStatusCode.RequestEntityTooLarge)]
+    [TestCase(true, 1, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task Upload_MalformedSectionAndLargeEpilogue_PreservesEnvelopePrecedence(
+        bool declareLength, int extraBytes, HttpStatusCode expectedStatus)
+    {
+        var storage = new ControlledStorage();
+        await using var factory = new StorageFactory(storage);
+        using var client = factory.CreateClient();
+        var (token, _, _, _, actor) = await client.CreateAndLoginUserAsync(factory, Roles.CooperativeRepresentative);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var envelope = new byte[10_100_000 + extraBytes];
+        "--framing\r\nContent-Disposition: form-data; name=\"unknown\"\r\n\r\nx\r\n--framing--\r\n"u8.CopyTo(envelope);
+        using var body = declareLength
+            ? (HttpContent)new ByteArrayContent(envelope)
+            : new StreamContent(new NonSeekableUploadBody(envelope));
+        body.Headers.ContentType = MediaTypeHeaderValue.Parse("multipart/form-data; boundary=framing");
+        Assert.That(body.Headers.ContentLength, Is.EqualTo(declareLength ? envelope.LongLength : (long?)null));
+        using var response = await client.PostAsync("/api/contract-document-uploads", body);
+
+        Assert.That(response.StatusCode, Is.EqualTo(expectedStatus));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+        using var fresh = factory.Services.CreateScope();
+        var context = fresh.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var stored = await context.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM StagedUploads WHERE UploadedBy={actor}").ToListAsync();
+        Assert.That(stored, Is.Empty);
+    }
+
+    private sealed class NonSeekableUploadBody(byte[] contents) : MemoryStream(contents, writable: false)
+    {
+        public override bool CanSeek => false;
     }
 
     [Test]

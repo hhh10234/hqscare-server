@@ -1,11 +1,12 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Inspections;
 using HQSCare.Domain.Enums;
+using HQSCare.Application.Features.Inspections.Common;
+using HQSCare.Application.Features.Findings.Validation;
 
 namespace HQSCare.Application.Features.Findings.Queries.GetFindingsPaged;
 
-public sealed class GetFindingsPagedQueryValidator : AbstractValidator<GetFindingsPagedQuery>
+public sealed class GetFindingsPagedQueryValidator : PaginatedQueryValidator<GetFindingsPagedQuery>
 {
     public GetFindingsPagedQueryValidator()
     {
@@ -13,22 +14,6 @@ public sealed class GetFindingsPagedQueryValidator : AbstractValidator<GetFindin
             .NotEmpty()
             .WithErrorCode(CommonValidationCodes.OrchardIdInvalid)
             .WithMessage("Orchard identifier cannot be empty.");
-
-        RuleFor(x => x.PageNumber)
-            .GreaterThanOrEqualTo(1)
-            .WithErrorCode(CommonValidationCodes.PageNumberInvalid)
-            .WithMessage("Page number must be at least 1.");
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100)
-            .WithErrorCode(CommonValidationCodes.PageSizeInvalid)
-            .WithMessage("Page size must be between 1 and 100.");
-
-        RuleFor(x => x.PageNumber)
-            .Must((query, pageNumber) => ((long)pageNumber - 1) * query.PageSize <= int.MaxValue)
-            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange)
-            .WithMessage("Page offset exceeds the supported integer range.")
-            .When(x => x.PageNumber >= 1 && x.PageSize >= 1);
 
         RuleFor(x => x.Status)
             .Cascade(CascadeMode.Stop)

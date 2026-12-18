@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Units.Validation;
 
 namespace HQSCare.Application.Features.Units.Queries.GetUnitById;
 

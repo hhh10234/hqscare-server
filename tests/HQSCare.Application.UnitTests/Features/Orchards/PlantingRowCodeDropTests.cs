@@ -3,7 +3,7 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Commands.CreatePlantingRow;
 using HQSCare.Application.Features.Orchards.Commands.DeletePlantingRow;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -26,7 +26,7 @@ public sealed class PlantingRowCodeDropTests
     {
         var data = CreateOrchard();
         var handler = TestHandlerFactory.Create<CreatePlantingRowCommandHandler>(data.CreateServices());
-        var geometry = new GeoJsonLineStringDto(LineStringType, Coordinates());
+        var geometry = new GeoJsonLineString(LineStringType, Coordinates());
         var command = new CreatePlantingRowCommand(data.Orchard.Id, data.Zone.Id, RowName, geometry);
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -50,7 +50,7 @@ public sealed class PlantingRowCodeDropTests
     {
         var data = CreateOrchard();
         var handler = TestHandlerFactory.Create<CreatePlantingRowCommandHandler>(data.CreateServices());
-        var geometry = new GeoJsonLineStringDto(LineStringType, [[106.0, 10.02], [106.01, 10.04]]);
+        var geometry = new GeoJsonLineString(LineStringType, [[106.0, 10.02], [106.01, 10.04]]);
         var command = new CreatePlantingRowCommand(data.Orchard.Id, data.Zone.Id, RowName, geometry);
 
         var result = await handler.Handle(command, CancellationToken.None);

@@ -1,4 +1,5 @@
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalTool;
+using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -41,14 +42,8 @@ public class CreateLocalToolCommandHandlerTests
     }
 
     private CreateLocalToolCommandHandler CreateHandler() =>
-        new(
-            _orchardRepository,
-            _unitRepository,
-            _itemRepository,
-            _historyRepository,
-            _currentUser,
-            _clientIpProvider,
-            TimeProvider.System);
+        new(new LocalInventoryItemCreation(_orchardRepository, _unitRepository, _itemRepository,
+            _historyRepository, _currentUser, _clientIpProvider, TimeProvider.System));
 
     [Test]
     public async Task WhenOrchardNotFound_ShouldReturnOrchardNotFound()
@@ -115,6 +110,23 @@ public class CreateLocalToolCommandHandlerTests
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.StockUnitInactiveCode));
+        });
+    }
+
+    [Test]
+    public async Task WhenFactoryRejectsBlankName_ShouldReturnErrorWithoutWrites()
+    {
+        var handler = CreateHandler();
+        var command = new CreateLocalToolCommand(_orchard.Id, "   ", _unit.Id);
+
+        var result = await handler.Handle(command, TestContext.CurrentContext.CancellationToken);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.ItemNameRequired));
+            Assert.That(_itemRepository.Items, Is.Empty);
+            Assert.That(_historyRepository.Histories, Is.Empty);
         });
     }
 

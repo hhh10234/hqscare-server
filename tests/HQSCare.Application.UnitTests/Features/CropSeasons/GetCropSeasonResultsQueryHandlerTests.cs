@@ -1,9 +1,12 @@
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CropSeasons;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonResults;
+using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using HQSCare.Application.Features.SeasonProductionSummaries;
-using HQSCare.Application.Features.SeasonProductionSummaries.DTOs;
+using HQSCare.Application.Features.SeasonProductionSummaries.Contracts;
 using HQSCare.Application.UnitTests.Common;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using Microsoft.Extensions.Time.Testing;
@@ -34,7 +37,7 @@ public class GetCropSeasonResultsQueryHandlerTests
         _handler = new GetCropSeasonResultsQueryHandler(_seasonQueries, _resultQueries, _currentUser, _timeProvider);
     }
 
-    private CropSeasonProductionResultsDto CreateResults() =>
+    private CropSeasonProductionResultsResponse CreateResults() =>
         new(
             _cropSeasonId,
             "Season 2026",
@@ -48,9 +51,9 @@ public class GetCropSeasonResultsQueryHandlerTests
             new DateOnly(2026, 11, 28),
             IsProvisional: true,
             HasHarvest: false,
-            new CropSeasonYieldResultsDto(0, 0m, 0m, 0m, 0m, []),
-            new CropSeasonFinancialResultsDto(0m, 0, 0m, false, 0m, 0, false, 0m, false, 0m, 0m),
-            new ToolPurchaseSpendingDto(new DateOnly(2026, 1, 1), new DateOnly(2026, 11, 28), 0, 0m, false));
+            new CropSeasonYieldResultsResponse(0, 0m, 0m, 0m, 0m, []),
+            new CropSeasonFinancialResultsResponse(0m, 0, 0m, false, 0m, 0, false, 0m, false, 0m, 0m),
+            new ToolPurchaseSpendingResponse(new DateOnly(2026, 1, 1), new DateOnly(2026, 11, 28), 0, 0m, false));
 
     [Test]
     public async Task Handle_SeasonNotFound_ShouldReturnCropSeasonNotFound_AndNotReadResults()
@@ -130,26 +133,52 @@ public class GetCropSeasonResultsQueryHandlerTests
         public Task<bool> IsPublishedAsync(Guid cropSeasonId, CancellationToken ct = default) =>
             Task.FromResult(false);
 
-        public Task<SeasonProductionSummaryPreviewDto?> GetPreviewAsync(Guid cropSeasonId, CancellationToken ct = default) =>
-            Task.FromResult<SeasonProductionSummaryPreviewDto?>(null);
+        public Task<SeasonProductionSummaryPreviewResponse?> GetPreviewAsync(Guid cropSeasonId, CancellationToken ct = default) =>
+            Task.FromResult<SeasonProductionSummaryPreviewResponse?>(null);
 
-        public Task<SeasonProductionSummaryDto?> GetPublishedSummaryAsync(Guid cropSeasonId, CancellationToken ct = default) =>
-            Task.FromResult<SeasonProductionSummaryDto?>(null);
+        public Task<SeasonProductionSummaryResponse?> GetPublishedSummaryAsync(Guid cropSeasonId, CancellationToken ct = default) =>
+            Task.FromResult<SeasonProductionSummaryResponse?>(null);
     }
 
-    private sealed class FakeResultQueries : ICropSeasonResultQueries
+    private sealed class FakeResultQueries : ICropSeasonQueries
     {
-        public CropSeasonProductionResultsDto? Results { get; set; }
+        public CropSeasonProductionResultsResponse? Results { get; set; }
         public int CallCount { get; private set; }
         public DateOnly? LastAsOfDate { get; private set; }
         public Guid? LastCropSeasonId { get; private set; }
 
-        public Task<CropSeasonProductionResultsDto?> GetResultsAsync(Guid cropSeasonId, DateOnly asOfDate, CancellationToken ct = default)
+        public Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<PaginatedList<CropSeasonSummaryResponse>> GetPagedAsync(GetCropSeasonsPagedQuery query, Guid ownerId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> HasActivePlantsInZoneAsync(Guid zoneId, Guid varietyId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Guid?> GetOrchardOwnerIdByZoneAsync(Guid zoneId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> GetSeasonIdsBelongingToZoneAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<CropSeasonComparisonResponse?> CompareSeasonsAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<CropSeasonProductionResultsResponse?> GetResultsAsync(Guid cropSeasonId, DateOnly asOfDate, CancellationToken ct = default)
         {
             CallCount++;
             LastCropSeasonId = cropSeasonId;
             LastAsOfDate = asOfDate;
             return Task.FromResult(Results);
         }
+
+        public Task<Result<SeasonalCarePlanDetailResponse>> GetCarePlanOverviewAsync(
+            Guid cropSeasonId, Guid ownerId, DateOnly todayVn, int maxExpectedCares = ICropSeasonQueries.OverviewExpectedCaresHardLimit, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<PagedAdjustmentsResponse>> GetAdjustmentsHistoryAsync(
+            Guid cropSeasonId, Guid ownerId, int limit, AdjustmentHistoryCursor? cursor, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 }

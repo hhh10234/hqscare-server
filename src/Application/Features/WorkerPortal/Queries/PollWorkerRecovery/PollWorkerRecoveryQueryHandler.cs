@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -13,15 +14,15 @@ internal sealed class PollWorkerRecoveryQueryHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IWorkerPortalRateLimiter? rateLimiter = null)
-    : IRequestHandler<PollWorkerRecoveryQuery, Result<WorkerRejoinStatusResponseDto>>
+    : IRequestHandler<PollWorkerRecoveryQuery, Result<WorkerRejoinStatusResponse>>
 {
-    public async Task<Result<WorkerRejoinStatusResponseDto>> Handle(
+    public async Task<Result<WorkerRejoinStatusResponse>> Handle(
         PollWorkerRecoveryQuery request,
         CancellationToken cancellationToken)
     {
         if (currentUser.ActorContext is not WorkerRecoveryActorContext recoveryActor)
         {
-            return Result.Failure<WorkerRejoinStatusResponseDto>(WorkerPortalErrors.CredentialRejected);
+            return Result.Failure<WorkerRejoinStatusResponse>(WorkerPortalErrors.CredentialRejected);
         }
 
         var utcNow = timeProvider.GetUtcNow();
@@ -41,17 +42,17 @@ internal sealed class PollWorkerRecoveryQueryHandler(
             || state.InvitationGeneration != recoveryActor.Generation
             || !string.Equals(state.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal))
         {
-            return Result.Failure<WorkerRejoinStatusResponseDto>(WorkerPortalErrors.CredentialRejected);
+            return Result.Failure<WorkerRejoinStatusResponse>(WorkerPortalErrors.CredentialRejected);
         }
 
         if (request.TaskId != recoveryActor.TaskId)
         {
-            return Result.Failure<WorkerRejoinStatusResponseDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<WorkerRejoinStatusResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         if (request.RequestId != recoveryActor.RequestId)
         {
-            return Result.Failure<WorkerRejoinStatusResponseDto>(WorkerPortalErrors.RequestNotFound);
+            return Result.Failure<WorkerRejoinStatusResponse>(WorkerPortalErrors.RequestNotFound);
         }
 
         if (rateLimiter is not null)
@@ -62,7 +63,7 @@ internal sealed class PollWorkerRecoveryQueryHandler(
                 cancellationToken);
             if (rl.IsFailure)
             {
-                return Result.Failure<WorkerRejoinStatusResponseDto>(rl.Error);
+                return Result.Failure<WorkerRejoinStatusResponse>(rl.Error);
             }
         }
 
@@ -72,17 +73,17 @@ internal sealed class PollWorkerRecoveryQueryHandler(
             cancellationToken);
         if (rejoinRequest is null)
         {
-            return Result.Failure<WorkerRejoinStatusResponseDto>(WorkerPortalErrors.RequestNotFound);
+            return Result.Failure<WorkerRejoinStatusResponse>(WorkerPortalErrors.RequestNotFound);
         }
 
         if (rejoinRequest.InvitationGeneration != recoveryActor.Generation
             || !string.Equals(rejoinRequest.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal)
             || rejoinRequest.State == WorkerRejoinRequestState.Invalidated)
         {
-            return Result.Failure<WorkerRejoinStatusResponseDto>(WorkerPortalErrors.CredentialRejected);
+            return Result.Failure<WorkerRejoinStatusResponse>(WorkerPortalErrors.CredentialRejected);
         }
 
-        return Result.Success(new WorkerRejoinStatusResponseDto(
+        return Result.Success(new WorkerRejoinStatusResponse(
             rejoinRequest.Id,
             rejoinRequest.State.ToString(),
             rejoinRequest.ExpiresAt));

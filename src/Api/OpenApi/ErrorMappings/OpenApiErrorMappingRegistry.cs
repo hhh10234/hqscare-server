@@ -21,6 +21,7 @@ public sealed partial class OpenApiErrorMappingRegistry
         RegisterAuth();
         RegisterAccount();
         RegisterUsers();
+        RegisterCropCatalog();
         RegisterFruitTypes();
         RegisterVarieties();
         RegisterUnits();

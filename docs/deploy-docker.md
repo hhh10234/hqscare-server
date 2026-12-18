@@ -92,7 +92,7 @@ Secret được sinh ngay trên server. Giá trị trong `$(...)` được tính
 cd /opt/hqscare/code_be/deploy
 r() { openssl rand -base64 24 | tr -d '/+='; }
 cat > .env <<EOF
-DOMAIN=app.tenmien.vn
+DOMAIN=hqscare.id.vn
 SA_PASSWORD=Aa1$(r)
 APP_DB_PASSWORD=Aa1$(r)
 REDIS_PASSWORD=$(openssl rand -hex 32)
@@ -165,7 +165,7 @@ key ring triển khai đáp ứng các điều kiện. Xem [runbook khôi phục
 
 ## 5. Kiểm tra sau deploy
 
-1. Mở `https://app.tenmien.vn`: có ổ khoá, hiện trang đăng nhập.
+1. Mở `https://hqscare.id.vn`: có ổ khoá, hiện trang đăng nhập.
 2. Đăng nhập bằng admin seed, **đổi mật khẩu ngay**.
 3. Thử quên mật khẩu với một email thật để kiểm tra SMTP. Không nhận được mail thì xem `docker compose logs api | grep -i smtp`.
 4. Vào một trang con rồi F5: không được 404.
@@ -275,7 +275,7 @@ Chưa có file này thì vẫn chạy được phần backend: `docker compose u
 | Dung lượng DB (Express giới hạn 50 GB mỗi DB; trước đó chạy `set -a; . ./.env; set +a; export SQLCMDPASSWORD="$SA_PASSWORD"`) | `docker compose exec -T -e SQLCMDPASSWORD sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -d HQSCare -Q "EXEC sp_spaceused"` |
 
 - File log của API nằm trong volume `apilogs`, xoay vòng theo ngày, giữ 30 ngày (ADR-011).
-- Theo dõi uptime: UptimeRobot (miễn phí) kiểm tra `https://app.tenmien.vn` mỗi 5 phút.
+- Theo dõi uptime: UptimeRobot (miễn phí) kiểm tra `https://hqscare.id.vn` mỗi 5 phút.
 
 ## Chạy thử trên Windows (Docker Desktop)
 

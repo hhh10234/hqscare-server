@@ -3,6 +3,7 @@ using HQSCare.Application.Features.Allocations;
 using HQSCare.Application.Features.CareSchedule;
 using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.Commitments;
+using HQSCare.Application.Features.CropCatalog;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.Dashboards;
 using HQSCare.Application.Features.DeliveryLots;
@@ -95,6 +96,8 @@ public static partial class DependencyInjection
 #if !NAME_KEY_DROP
         services.AddScoped<IFruitTypeLegacyCodes, FruitTypeRepository>();
 #endif
+        services.AddScoped<ICropCatalogQueries, CropCatalogQueries>();
+        services.AddScoped<ICropCatalogCursor, Security.CropCatalogCursor>();
         services.AddScoped<IFruitTypeQueries, FruitTypeQueries>();
         services.AddScoped<IInputProductRepository, InputProductRepository>();
         services.AddScoped<IInputProductQueries, InputProductQueries>();

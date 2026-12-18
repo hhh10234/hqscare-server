@@ -19,7 +19,7 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public partial class OpenApiErrorMappingIntegrityTests
 {
-    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2;
+    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2 + 2;
     private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -90,7 +90,7 @@ public partial class OpenApiErrorMappingIntegrityTests
         var registry = OpenApiErrorMappingRegistry.Instance;
 
         Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(ExpectedMergedOperationCount),
-            "The oracle must retain all 280 merged operations across develop FE-02/FE-05 and VietGAP/PHI/Layout/MandatoryCare.");
+            "The oracle must include the two crop catalog operations and retain the 280 existing operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

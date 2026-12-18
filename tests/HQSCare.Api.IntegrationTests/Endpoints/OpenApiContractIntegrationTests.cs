@@ -105,6 +105,8 @@ public class OpenApiContractIntegrationTests
         ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_GetRow",
         ["put /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_UpdateRow",
         ["delete /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_DeleteRow",
+        ["get /api/crop-catalog/fruit-types"] = "CropCatalog_GetFruitTypes",
+        ["get /api/crop-catalog/varieties"] = "CropCatalog_GetVarieties",
         ["get /api/fruit-types"] = "FruitTypes_GetPaged",
         ["get /api/fruit-types/{id}"] = "FruitTypes_GetById",
         ["post /api/fruit-types"] = "FruitTypes_Create",

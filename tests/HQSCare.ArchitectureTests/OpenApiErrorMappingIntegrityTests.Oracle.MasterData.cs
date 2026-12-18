@@ -6,6 +6,59 @@ public partial class OpenApiErrorMappingIntegrityTests
 {
     private static Dictionary<string, ExpectedOperationSpec> CreateMasterDataOracle() => new()
     {
+        ["CropCatalog_GetFruitTypes"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropCatalogController),
+            ActionMethodName = nameof(CropCatalogController.GetFruitTypesAsync),
+            OperationId = "CropCatalog_GetFruitTypes",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("CropCatalog.FruitTypeId.Required", "validationErrorItem"),
+                    ("CropCatalog.Status.InvalidValue", "validationErrorItem"),
+                    ("CropCatalog.FilterScope.InvalidValue", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
+
+        ["CropCatalog_GetVarieties"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropCatalogController),
+            ActionMethodName = nameof(CropCatalogController.GetVarietiesAsync),
+            OperationId = "CropCatalog_GetVarieties",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("CropCatalog.FruitTypeId.Required", "validationErrorItem"),
+                    ("CropCatalog.Status.InvalidValue", "validationErrorItem"),
+                    ("CropCatalog.FilterScope.InvalidValue", "validationErrorItem"),
+                    ("CropCatalog.Cursor.InvalidValue", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
         ["FruitTypes_GetPaged"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(FruitTypesController),

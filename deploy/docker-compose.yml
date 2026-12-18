@@ -51,7 +51,9 @@ services:
       SeedAdmin__Email: ${SEED_ADMIN_EMAIL:-}
       SeedAdmin__Password: ${SEED_ADMIN_PASSWORD:-}
       AutoMapper__LicenseKey: ${AUTOMAPPER_LICENSE_KEY:-}
-      Cors__AllowedOrigins__0: https://${DOMAIN:?DOMAIN is required}
+      Frontend__BaseUrl: https://${DOMAIN:-hqscare.id.vn}
+      WorkerPortal__BaseUrl: https://${DOMAIN:-hqscare.id.vn}/worker-portal
+      Cors__AllowedOrigins__0: https://${DOMAIN:-hqscare.id.vn}
       # Must equal the fixed address of the web (Caddy) container below, otherwise X-Forwarded-* is ignored.
       ForwardedHeaders__KnownProxies__0: 172.28.0.10
       Smtp__Host: ${SMTP_HOST:?SMTP_HOST is required}
@@ -76,7 +78,7 @@ services:
     build: ../../code_fe
     image: hqscare-web:latest
     environment:
-      DOMAIN: ${DOMAIN}
+      DOMAIN: ${DOMAIN:-hqscare.id.vn}
     ports:
       - "80:80"
       - "443:443"

@@ -85,8 +85,8 @@ jobs:
           git checkout --detach "$sha"
           cd /opt/hqscare/code_be/deploy
           docker compose config --quiet
-          domain=$(docker compose exec -T web printenv DOMAIN)
-          : "${domain:?Running web service must have DOMAIN configured}"
+          domain=$(docker compose exec -T web printenv DOMAIN 2>/dev/null || true)
+          domain=${domain:-hqscare.id.vn}
           docker compose build --pull api
           runtimes=$(docker compose run --rm --no-deps --entrypoint dotnet api --list-runtimes)
           if ! awk '$1 == "Microsoft.NETCore.App" && $2 ~ /^10\.0\.[0-9]+$/ {

@@ -192,6 +192,14 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
         {
             var problemDetailsRef = new OpenApiSchemaReference("ProblemDetails", document);
 
+            if (document.Paths.TryGetValue("/api/crop-catalog/varieties", out var cropVarietiesPath) &&
+                cropVarietiesPath.Operations?.TryGetValue(HttpMethod.Get, out var cropVarieties) == true &&
+                cropVarieties.Parameters?.OfType<OpenApiParameter>().FirstOrDefault(parameter =>
+                    string.Equals(parameter.Name, "FruitTypeId", StringComparison.Ordinal)) is { } fruitTypeId)
+            {
+                fruitTypeId.Required = true;
+            }
+
             if (document.Paths.TryGetValue("/api/contract-document-uploads", out var uploadPath) &&
                 uploadPath.Operations is not null && uploadPath.Operations.TryGetValue(HttpMethod.Post, out var upload))
             {

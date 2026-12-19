@@ -63,11 +63,16 @@ services:
       Smtp__Password: ${SMTP_PASSWORD:-}
       Smtp__SenderEmail: ${SMTP_SENDER_EMAIL:?SMTP_SENDER_EMAIL is required}
       Smtp__SenderName: ${SMTP_SENDER_NAME:-HQSCare}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:-}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
       AzureBlobStorage__ServiceUri: ${AZURE_BLOB_SERVICE_URI:-}
       AzureBlobStorage__ContainerName: ${AZURE_PHOTO_CONTAINER:-care-photos}
+      PhotoStorage__TelemetryStalenessTolerance: ${AZURE_TELEMETRY_STALENESS_TOLERANCE:-12:00:00}
       AzureStorageTelemetry__SubscriptionId: ${AZURE_SUBSCRIPTION_ID:-}
       AzureStorageTelemetry__ResourceGroupName: ${AZURE_RESOURCE_GROUP:-}
       AzureStorageTelemetry__StorageAccountName: ${AZURE_STORAGE_ACCOUNT:-}
+      AzureStorageTelemetry__StalenessTolerance: ${AZURE_TELEMETRY_STALENESS_TOLERANCE:-12:00:00}
       StorageTelemetryWriter__Enabled: ${AZURE_TELEMETRY_ENABLED:-false}
       StorageTelemetryWriter__ExclusiveWriterConfirmed: ${AZURE_TELEMETRY_ENABLED:-false}
       ContractStorage__ServiceUri: ${AZURE_BLOB_SERVICE_URI:-}

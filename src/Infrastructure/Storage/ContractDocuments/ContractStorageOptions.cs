@@ -25,9 +25,9 @@ internal sealed class ContractStorageOptions
         {
             throw new InvalidOperationException("ContractStorage:OwnedPrefix must be a bounded relative object prefix ending in a slash.");
         }
-        if (CredentialMode is not ("AzureCli" or "ManagedIdentity"))
+        if (CredentialMode is not ("AzureCli" or "ManagedIdentity" or "Environment"))
         {
-            throw new InvalidOperationException("ContractStorage:CredentialMode must explicitly select AzureCli or ManagedIdentity.");
+            throw new InvalidOperationException("ContractStorage:CredentialMode must explicitly select AzureCli, ManagedIdentity, or Environment.");
         }
     }
 }

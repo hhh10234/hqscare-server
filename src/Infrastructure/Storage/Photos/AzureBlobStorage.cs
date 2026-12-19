@@ -1,4 +1,5 @@
 using Azure;
+using Azure.Core;
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
@@ -35,8 +36,14 @@ public sealed class AzureBlobStorage : IFileStorage
     }
 
     public AzureBlobStorage(IOptions<AzureBlobStorageOptions> options)
+        : this(options, new DefaultAzureCredential())
+    {
+    }
+
+    public AzureBlobStorage(IOptions<AzureBlobStorageOptions> options, TokenCredential credential)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(credential);
 
         var value = options.Value;
         if (value is null || string.IsNullOrWhiteSpace(value.ServiceUri))
@@ -54,7 +61,7 @@ public sealed class AzureBlobStorage : IFileStorage
             throw new ArgumentException("AzureBlobStorage ContainerName must be configured.", nameof(options));
         }
 
-        var serviceClient = new BlobServiceClient(serviceUri, new DefaultAzureCredential());
+        var serviceClient = new BlobServiceClient(serviceUri, credential);
         _containerClient = serviceClient.GetBlobContainerClient(value.ContainerName.Trim());
     }
 

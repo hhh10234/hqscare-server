@@ -33,8 +33,12 @@ public static partial class DependencyInjection
             var options = sp.GetRequiredService<IConfiguration>().GetSection("ContractStorage").Get<HQSCare.Infrastructure.Storage.ContractStorageOptions>()
                 ?? throw new InvalidOperationException("ContractStorage configuration is required for real attachment operations.");
             options.Validate();
-            Azure.Core.TokenCredential credential = options.CredentialMode == "AzureCli"
-                ? new Azure.Identity.AzureCliCredential() : new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.SystemAssigned);
+            Azure.Core.TokenCredential credential = options.CredentialMode switch
+            {
+                "AzureCli" => new Azure.Identity.AzureCliCredential(),
+                "Environment" => new Azure.Identity.EnvironmentCredential(),
+                _ => new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.SystemAssigned)
+            };
             return new Azure.Storage.Blobs.BlobServiceClient(new Uri(options.ServiceUri), credential);
         });
         services.AddSingleton<IContractFileInventory>(sp => sp.GetRequiredService<HQSCare.Infrastructure.Storage.AzureContractFileStorage>());
@@ -95,11 +99,13 @@ public static partial class DependencyInjection
         services.Configure<PhotoStorageOptions>(configuration.GetSection(PhotoStorageOptions.SectionName));
         services.Configure<AzureBlobStorageOptions>(configuration.GetSection(AzureBlobStorageOptions.SectionName));
         services.Configure<AzureStorageTelemetryOptions>(configuration.GetSection(AzureStorageTelemetryOptions.SectionName));
-        services.TryAddSingleton(_ => new ArmClient(new DefaultAzureCredential()));
+        services.TryAddSingleton(_ => new ArmClient(CreatePhotoStorageCredential(configuration)));
         services.AddSingleton<AzureStorageTelemetryService>();
         services.AddSingleton<IStorageTelemetrySource>(sp => sp.GetRequiredService<AzureStorageTelemetryService>());
         services.Configure<StorageTelemetryWriterOptions>(configuration.GetSection(StorageTelemetryWriterOptions.SectionName));
-        services.AddSingleton(sp => new AzureBlobStorage(sp.GetRequiredService<IOptions<AzureBlobStorageOptions>>()));
+        services.AddSingleton(sp => new AzureBlobStorage(
+            sp.GetRequiredService<IOptions<AzureBlobStorageOptions>>(),
+            CreatePhotoStorageCredential(configuration)));
         services.AddScoped<ITaskPhotoUploadLeaseService, TaskPhotoUploadLeaseService>();
         services.AddScoped<IFindingPhotoUploadLeaseService, FindingPhotoUploadLeaseService>();
 
@@ -132,5 +138,17 @@ public static partial class DependencyInjection
             });
             services.AddSingleton<IFileStorage, LocalFileStorage>();
         }
+    }
+
+    private static DefaultAzureCredential CreatePhotoStorageCredential(IConfiguration configuration)
+    {
+        var mode = configuration["ContractStorage:CredentialMode"];
+        var excludeManagedIdentity = string.Equals(mode, "AzureCli", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(mode, "Environment", StringComparison.OrdinalIgnoreCase);
+
+        return new DefaultAzureCredential(new DefaultAzureCredentialOptions
+        {
+            ExcludeManagedIdentityCredential = excludeManagedIdentity
+        });
     }
 }

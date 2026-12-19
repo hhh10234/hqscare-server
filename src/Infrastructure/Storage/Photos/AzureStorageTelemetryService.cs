@@ -82,7 +82,10 @@ public sealed class AzureStorageTelemetryService(
             $"/subscriptions/{opts.SubscriptionId.Trim()}/resourceGroups/{opts.ResourceGroupName.Trim()}/providers/{StorageAccountMetricNamespace}/{opts.StorageAccountName.Trim()}");
 
         var polledAt = timeProvider.GetUtcNow();
-        var windowStart = polledAt.AddHours(-6);
+        var lookback = opts.StalenessTolerance > TimeSpan.FromHours(6)
+            ? opts.StalenessTolerance
+            : TimeSpan.FromHours(6);
+        var windowStart = polledAt - lookback;
 
         var queryOptions = new ArmResourceGetMonitorMetricsOptions
         {

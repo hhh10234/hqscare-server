@@ -102,9 +102,15 @@ jobs:
               exit 1
             fi
 
-            # This VPS authenticates to Blob Storage with Azure CLI inside the API container.
-            echo "==> Verifying Azure CLI session"
-            docker compose run --rm --no-deps --entrypoint az api account show --output none </dev/null
+            # Verify real Entra OAuth tokens for both Blob Storage and Azure Monitor (catches revoked/blocked sessions).
+            echo "==> Verifying Azure Storage and Monitor credentials"
+            docker compose run --rm --no-deps --entrypoint sh api -ceu '
+              if [ -n "${AZURE_CLIENT_ID:-}" ] && [ -n "${AZURE_CLIENT_SECRET:-}" ] && [ -n "${AZURE_TENANT_ID:-}" ]; then
+                az login --service-principal --username "$AZURE_CLIENT_ID" --password="$AZURE_CLIENT_SECRET" --tenant "$AZURE_TENANT_ID" --allow-no-subscriptions --output none
+              fi
+              az account get-access-token --resource https://storage.azure.com/ --output none
+              az account get-access-token --resource https://management.azure.com/ --output none
+            ' </dev/null
 
             # The API applies migrations during startup.
             echo "==> Running database backup"

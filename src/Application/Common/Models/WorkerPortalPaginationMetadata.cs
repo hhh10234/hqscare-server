@@ -7,3 +7,4 @@ public sealed record WorkerPortalPaginationMetadata(
     long TotalPages,
     bool HasPreviousPage,
     bool HasNextPage);
+ 

@@ -200,7 +200,7 @@ public static class DeliveryLotErrors
 
     public const string ExceedsHarvestRemainingCode = "DeliveryLot.ExceedsHarvestRemaining";
     [ErrorMetadata(Description = "The lot exceeds what is left of its harvest record.", Conditions = "Kilograms of the non-cancelled lots of the harvest record in any contract, plus this lot, exceed the harvested total (MSG-100).",
-        Distinctions = "Inspected lots count their delivered quantity; an edited lot is not counted against itself; cancelling a lot frees its share.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+        Distinctions = "Weighed and inspected lots count their received quantity, others their declared quantity; an edited lot is not counted against itself; cancelling a lot frees its share.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ExceedsHarvestRemaining = Error.Validation(ExceedsHarvestRemainingCode, "The lot exceeds the quantity left on the harvest record.");
 
     // FE-02 AMENDMENT-v0.7 §A2–A3 (GBR-136, GBR-137, GBR-139).

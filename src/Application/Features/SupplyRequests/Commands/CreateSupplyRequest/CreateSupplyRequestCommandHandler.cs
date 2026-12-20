@@ -38,7 +38,7 @@ internal sealed class CreateSupplyRequestCommandHandler(IOutputContractRepositor
         foreach (var input in command.Items)
         {
             var added = request.AddItem(input.ContractItemId!.Value, input.QuantityNeeded!.Value, input.QualityCriteria,
-                input.ResponseDeadline!.Value, input.DeliveryDeadline!.Value, input.MemberPurchasePrice);
+                input.ResponseDeadline!.Value, input.DeliveryDeadline!.Value, input.MemberPurchasePrice, input.DowngradedMemberPrice);
             if (added.IsFailure)
             {
                 return Result.Failure<SupplyRequestMutationDto>(added.Error);

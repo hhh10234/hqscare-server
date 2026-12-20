@@ -22,7 +22,7 @@ public sealed class ChangeSupplyRequestCommandValidator : AbstractValidator<Chan
         {
             item.RuleFor(x => x.Id).Must(id => id.HasValue && id != Guid.Empty).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x).Must(x => x.ResponseDeadline.HasValue || x.QuantityNeeded.HasValue || x.QualityCriteria is not null ||
-                x.MemberPurchasePrice.HasValue).WithMessage("A change line must change at least one field.")
+                x.MemberPurchasePrice.HasValue || x.DowngradedMemberPrice.HasValue).WithMessage("A change line must change at least one field.")
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.QuantityNeeded).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
@@ -30,6 +30,8 @@ public sealed class ChangeSupplyRequestCommandValidator : AbstractValidator<Chan
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.QualityCriteria).MaximumLength(1000).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.MemberPurchasePrice).Must(p => p is null || SupplyRequestItem.IsValidMemberPurchasePrice(p.Value))
+                .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
+            item.RuleFor(x => x.DowngradedMemberPrice).Must(p => p is null || p > 0 && SupplyRequestItem.IsValidMemberPurchasePrice(p.Value))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
         }).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
     }

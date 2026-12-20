@@ -2,14 +2,15 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.HarvestRecords;
-using HQSCare.Application.Features.HarvestRecords.DTOs;
+using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Application.Features.HarvestRecords.Queries.GetHarvestRecord;
 using HQSCare.Application.Features.HarvestRecords.Queries.GetHarvestRecords;
 using HQSCare.Application.Features.SeasonProductionSummaries;
-using HQSCare.Application.Features.SeasonProductionSummaries.DTOs;
+using HQSCare.Application.Features.SeasonProductionSummaries.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.HarvestRecords.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.HarvestRecords;
 
@@ -42,7 +43,7 @@ public class HarvestRecordQueryTests
         _detailValidator = new GetHarvestRecordQueryValidator();
     }
 
-    private static HarvestRecordDto CreateSampleDto(Guid seasonId) =>
+    private static HarvestRecordResponse CreateSampleDto(Guid seasonId) =>
         new(
             Guid.NewGuid(),
             seasonId,
@@ -64,7 +65,7 @@ public class HarvestRecordQueryTests
     public async Task GetList_OwnerMatches_ReturnsPageFromQueries()
     {
         var sampleDto = CreateSampleDto(_cropSeasonId);
-        _recordQueries.Page = new PaginatedList<HarvestRecordDto>([sampleDto], 1, 2, 30);
+        _recordQueries.Page = new PaginatedList<HarvestRecordResponse>([sampleDto], 1, 2, 30);
 
         var query = new GetHarvestRecordsQuery(_cropSeasonId, 2, 30);
         var result = await _listHandler.Handle(query, CancellationToken.None);
@@ -246,17 +247,17 @@ public class HarvestRecordQueryTests
         public Task<bool> IsPublishedAsync(Guid cropSeasonId, CancellationToken ct = default) =>
             Task.FromResult(false);
 
-        public Task<SeasonProductionSummaryPreviewDto?> GetPreviewAsync(Guid cropSeasonId, CancellationToken ct = default) =>
-            Task.FromResult<SeasonProductionSummaryPreviewDto?>(null);
+        public Task<SeasonProductionSummaryPreviewResponse?> GetPreviewAsync(Guid cropSeasonId, CancellationToken ct = default) =>
+            Task.FromResult<SeasonProductionSummaryPreviewResponse?>(null);
 
-        public Task<SeasonProductionSummaryDto?> GetPublishedSummaryAsync(Guid cropSeasonId, CancellationToken ct = default) =>
-            Task.FromResult<SeasonProductionSummaryDto?>(null);
+        public Task<SeasonProductionSummaryResponse?> GetPublishedSummaryAsync(Guid cropSeasonId, CancellationToken ct = default) =>
+            Task.FromResult<SeasonProductionSummaryResponse?>(null);
     }
 
     private sealed class FakeRecordQueries : IHarvestRecordQueries
     {
-        public PaginatedList<HarvestRecordDto> Page { get; set; } = new([], 0, 1, 20);
-        public HarvestRecordDto? Record { get; set; }
+        public PaginatedList<HarvestRecordResponse> Page { get; set; } = new([], 0, 1, 20);
+        public HarvestRecordResponse? Record { get; set; }
         public int ListCallCount { get; private set; }
         public int DetailCallCount { get; private set; }
         public int LastPageNumber { get; private set; }
@@ -264,7 +265,7 @@ public class HarvestRecordQueryTests
         public Guid LastCropSeasonId { get; private set; }
         public Guid LastHarvestRecordId { get; private set; }
 
-        public Task<PaginatedList<HarvestRecordDto>> GetListAsync(
+        public Task<PaginatedList<HarvestRecordResponse>> GetListAsync(
             Guid cropSeasonId,
             int pageNumber,
             int pageSize,
@@ -277,7 +278,7 @@ public class HarvestRecordQueryTests
             return Task.FromResult(Page);
         }
 
-        public Task<HarvestRecordDto?> GetByIdAsync(
+        public Task<HarvestRecordResponse?> GetByIdAsync(
             Guid cropSeasonId,
             Guid harvestRecordId,
             CancellationToken ct = default)

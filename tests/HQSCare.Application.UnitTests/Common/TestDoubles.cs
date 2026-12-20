@@ -1,15 +1,15 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Common.Models;
 #if !NAME_KEY_DROP
 using HQSCare.Application.Features.MemberOrchards;
 #endif
 using HQSCare.Application.Features.CropSeasons;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
-using HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -287,25 +287,26 @@ public sealed class FakeChangeHistoryRepository : IChangeHistoryRepository
 
 public sealed class FakeOrchardQueries : IOrchardQueries
 {
-    public BoundaryDto? BoundaryResponse { get; set; }
-    public ZoneDto? ZoneResponse { get; set; }
-    public PaginatedList<ZoneDto>? ZonesPagedResponse { get; set; }
-    public PaginatedList<ZoneNameOptionDto>? ZoneNameOptionsResponse { get; set; }
+    public BoundaryResponse? BoundaryResponse { get; set; }
+    public ZoneResponse? ZoneResponse { get; set; }
+    public PaginatedList<ZoneResponse>? ZonesPagedResponse { get; set; }
+    public PaginatedList<ZoneNameOptionResponse>? ZoneNameOptionsResponse { get; set; }
     public (Guid OrchardId, Guid OwnerId, string? SearchTerm, int PageNumber, int PageSize, CancellationToken Ct)? LastZoneNameOptionsRequest { get; private set; }
-    public Result<ZoneMapListDto>? AllZonesResponse { get; set; }
+    public Result<ZoneMapListResponse>? AllZonesResponse { get; set; }
     public Guid LastRequestedOrchardId { get; private set; }
     public Guid LastRequestedOwnerId { get; private set; }
     public bool OrchardBelongsToOwnerResult { get; set; } = true;
+    public IReadOnlyCollection<MemberOrchard>? OwnershipOrchards { get; init; }
     public Guid? LastOwnershipCheckOwnerId { get; private set; }
     public int OwnershipCheckCount { get; private set; }
     public int ZoneCheckCount { get; private set; }
     public Guid? LastZoneCheckZoneId { get; private set; }
-    public PlantingRowDto? PlantingRowResponse { get; set; }
-    public PaginatedList<PlantingRowDto>? PlantingRowsPagedResponse { get; set; }
-    public PaginatedList<PlantingRowNameOptionDto>? PlantingRowNameOptionsResponse { get; set; }
+    public PlantingRowResponse? PlantingRowResponse { get; set; }
+    public PaginatedList<PlantingRowResponse>? PlantingRowsPagedResponse { get; set; }
+    public PaginatedList<PlantingRowNameOptionResponse>? PlantingRowNameOptionsResponse { get; set; }
     public (Guid OrchardId, Guid ZoneId, Guid OwnerId, string? SearchTerm, int PageNumber, int PageSize, CancellationToken Ct)? LastPlantingRowNameOptionsRequest { get; private set; }
     public bool ZoneBelongsToOrchardResult { get; set; } = true;
-    public Result<OrchardSpatialSummaryDto>? SpatialSummaryResponse { get; set; }
+    public Result<OrchardSpatialSummaryResponse>? SpatialSummaryResponse { get; set; }
     public int SpatialSummaryCallCount { get; private set; }
     public Guid? LastSpatialSummaryOrchardId { get; private set; }
     public Guid? LastSpatialSummaryOwnerId { get; private set; }
@@ -315,29 +316,33 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public bool? LastSpatialSummaryIncludeRowBreakdown { get; private set; }
     public CancellationToken LastSpatialSummaryCancellationToken { get; private set; }
 
-    public Task<BoundaryDto?> GetBoundaryAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
+    public PaginatedList<OrchardLayoutVersionSummaryResponse>? LayoutVersionsPagedResponse { get; set; }
+    public Result<OrchardLayoutVersionDetailResponse>? LayoutVersionDetailResponse { get; set; }
+    public (Guid OrchardId, int PageNumber, int PageSize, Guid? CropSeasonId, string? SourceType)? LastLayoutVersionsPagedRequest { get; private set; }
+
+    public Task<BoundaryResponse?> GetBoundaryAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
         return Task.FromResult(BoundaryResponse);
     }
 
-    public Task<ZoneDto?> GetZoneByIdAsync(Guid orchardId, Guid zoneId, Guid ownerId, CancellationToken ct = default)
+    public Task<ZoneResponse?> GetZoneByIdAsync(Guid orchardId, Guid zoneId, Guid ownerId, CancellationToken ct = default)
     {
         return Task.FromResult(ZoneResponse);
     }
 
-    public Task<PaginatedList<ZoneDto>> GetZonesPagedAsync(Guid orchardId, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
+    public Task<PaginatedList<ZoneResponse>> GetZonesPagedAsync(Guid orchardId, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
     {
-        return Task.FromResult(ZonesPagedResponse ?? new PaginatedList<ZoneDto>([], 0, pageNumber, pageSize));
+        return Task.FromResult(ZonesPagedResponse ?? new PaginatedList<ZoneResponse>([], 0, pageNumber, pageSize));
     }
 
-    public Task<PaginatedList<ZoneNameOptionDto>> GetZoneNameOptionsAsync(
+    public Task<PaginatedList<ZoneNameOptionResponse>> GetZoneNameOptionsAsync(
         Guid orchardId, Guid ownerId, string? searchTerm, int pageNumber, int pageSize, CancellationToken ct = default)
     {
         LastZoneNameOptionsRequest = (orchardId, ownerId, searchTerm, pageNumber, pageSize, ct);
-        return Task.FromResult(ZoneNameOptionsResponse ?? new PaginatedList<ZoneNameOptionDto>([], 0, pageNumber, pageSize));
+        return Task.FromResult(ZoneNameOptionsResponse ?? new PaginatedList<ZoneNameOptionResponse>([], 0, pageNumber, pageSize));
     }
 
-    public Task<Result<ZoneMapListDto>> GetAllZonesAsync(
+    public Task<Result<ZoneMapListResponse>> GetAllZonesAsync(
         Guid orchardId,
         Guid ownerId,
         CancellationToken ct = default)
@@ -346,34 +351,37 @@ public sealed class FakeOrchardQueries : IOrchardQueries
         LastRequestedOwnerId = ownerId;
         if (!OrchardBelongsToOwnerResult)
         {
-            return Task.FromResult(Result.Failure<ZoneMapListDto>(MemberOrchardErrors.NotFound(orchardId)));
+            return Task.FromResult(Result.Failure<ZoneMapListResponse>(MemberOrchardErrors.NotFound(orchardId)));
         }
 
-        return Task.FromResult(AllZonesResponse ?? Result.Success(new ZoneMapListDto([])));
+        return Task.FromResult(AllZonesResponse ?? Result.Success(new ZoneMapListResponse([])));
     }
 
     public Task<bool> OrchardBelongsToOwnerAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         OwnershipCheckCount++;
         LastOwnershipCheckOwnerId = ownerId;
-        return Task.FromResult(OrchardBelongsToOwnerResult);
+        var owned = OwnershipOrchards?.Any(orchard => orchard.Id == orchardId && orchard.OwnerId == ownerId)
+            ?? OrchardBelongsToOwnerResult;
+        return Task.FromResult(owned);
     }
 
-    public Task<PlantingRowDto?> GetPlantingRowByIdAsync(Guid orchardId, Guid zoneId, Guid rowId, Guid ownerId, CancellationToken ct = default)
+    public Task<PlantingRowResponse?> GetPlantingRowByIdAsync(Guid orchardId, Guid zoneId, Guid rowId, Guid ownerId, CancellationToken ct = default)
     {
         return Task.FromResult(PlantingRowResponse);
     }
 
-    public Task<PaginatedList<PlantingRowDto>> GetPlantingRowsPagedAsync(Guid orchardId, Guid zoneId, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
+    public Task<PaginatedList<PlantingRowResponse>> GetPlantingRowsPagedAsync(Guid orchardId, Guid zoneId, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
     {
-        return Task.FromResult(PlantingRowsPagedResponse ?? new PaginatedList<PlantingRowDto>([], 0, pageNumber, pageSize));
+        return Task.FromResult(PlantingRowsPagedResponse ?? new PaginatedList<PlantingRowResponse>([], 0, pageNumber, pageSize));
     }
 
-    public Task<PaginatedList<PlantingRowNameOptionDto>> GetPlantingRowNameOptionsAsync(
+    public Task<PaginatedList<PlantingRowNameOptionResponse>> GetPlantingRowNameOptionsAsync(
         Guid orchardId, Guid zoneId, Guid ownerId, string? searchTerm, int pageNumber, int pageSize, CancellationToken ct = default)
     {
         LastPlantingRowNameOptionsRequest = (orchardId, zoneId, ownerId, searchTerm, pageNumber, pageSize, ct);
-        return Task.FromResult(PlantingRowNameOptionsResponse ?? new PaginatedList<PlantingRowNameOptionDto>([], 0, pageNumber, pageSize));
+        return Task.FromResult(PlantingRowNameOptionsResponse ?? new PaginatedList<PlantingRowNameOptionResponse>([], 0, pageNumber, pageSize));
     }
 
     public Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default)
@@ -383,7 +391,7 @@ public sealed class FakeOrchardQueries : IOrchardQueries
         return Task.FromResult(ZoneBelongsToOrchardResult);
     }
 
-    public Task<Result<OrchardSpatialSummaryDto>> GetSpatialSummaryAsync(
+    public Task<Result<OrchardSpatialSummaryResponse>> GetSpatialSummaryAsync(
         Guid orchardId,
         Guid ownerId,
         Guid? zoneId,
@@ -405,7 +413,7 @@ public sealed class FakeOrchardQueries : IOrchardQueries
 
         if (!OrchardBelongsToOwnerResult)
         {
-            return Task.FromResult(Result.Failure<OrchardSpatialSummaryDto>(MemberOrchardErrors.NotFound(orchardId)));
+            return Task.FromResult(Result.Failure<OrchardSpatialSummaryResponse>(MemberOrchardErrors.NotFound(orchardId)));
         }
 
         return Task.FromResult(
@@ -417,15 +425,30 @@ public sealed class FakeOrchardQueries : IOrchardQueries
                 varietyId,
                 fruitTypeId)));
     }
+
+    public Task<PaginatedList<OrchardLayoutVersionSummaryResponse>> GetLayoutVersionsPagedAsync(
+        Guid orchardId, int pageNumber, int pageSize, Guid? cropSeasonId, string? sourceType, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        LastLayoutVersionsPagedRequest = (orchardId, pageNumber, pageSize, cropSeasonId, sourceType);
+        return Task.FromResult(LayoutVersionsPagedResponse ?? new PaginatedList<OrchardLayoutVersionSummaryResponse>([], 0, pageNumber, pageSize));
+    }
+
+    public Task<Result<OrchardLayoutVersionDetailResponse>> GetLayoutVersionDetailByIdAsync(
+        Guid orchardId, Guid versionId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(LayoutVersionDetailResponse ?? Result.Failure<OrchardLayoutVersionDetailResponse>(OrchardLayoutVersionErrors.NotFound(versionId)));
+    }
 }
 
 public sealed class FakeZoneMapPayloadBudgetGuard : IZoneMapPayloadBudgetGuard
 {
     public Result BudgetResult { get; set; } = Result.Success();
-    public ZoneMapListDto? LastPayload { get; private set; }
+    public ZoneMapListResponse? LastPayload { get; private set; }
     public int CallCount { get; private set; }
 
-    public Result EnsureWithinBudget(ZoneMapListDto payload, CancellationToken ct = default)
+    public Result EnsureWithinBudget(ZoneMapListResponse payload, CancellationToken ct = default)
     {
         CallCount++;
         LastPayload = payload;
@@ -515,7 +538,7 @@ public sealed class FakePlantingRowRepository : IPlantingRowRepository, IPlantin
             return Task.FromResult(false);
         }
 
-        LegacyCodes[plantingRow.Id] = HQSCare.Application.Common.Models.LegacyCatalogCode.Normalize($"DEL_{plantingRow.Id:N}");
+        LegacyCodes[plantingRow.Id] = HQSCare.Application.Common.Helpers.LegacyCatalogCode.Normalize($"DEL_{plantingRow.Id:N}");
         return Task.FromResult(true);
     }
 #endif
@@ -538,7 +561,7 @@ public sealed class FakePlantingRowRepository : IPlantingRowRepository, IPlantin
     }
 }
 
-public sealed class FakeGeodeticDistanceCalculator : HQSCare.Application.Features.Orchards.Common.IGeodeticDistanceCalculator
+public sealed class FakeGeodeticDistanceCalculator : HQSCare.Application.Features.Orchards.IGeodeticDistanceCalculator
 {
     public HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Features.Orchards.Common.PlantPositionDistanceResult>> Response { get; set; } =
         HQSCare.Domain.Common.Result.Success<IReadOnlyList<HQSCare.Application.Features.Orchards.Common.PlantPositionDistanceResult>>([]);
@@ -1009,35 +1032,6 @@ public sealed class FakeOrchardLayoutVersionRepository : IOrchardLayoutVersionRe
     }
 }
 
-public sealed class FakeOrchardLayoutVersionQueries : IOrchardLayoutVersionQueries
-{
-    public PaginatedList<OrchardLayoutVersionSummaryDto>? PagedResponse { get; set; }
-    public Result<OrchardLayoutVersionDetailDto>? DetailResponse { get; set; }
-    public (Guid OrchardId, int PageNumber, int PageSize, Guid? CropSeasonId, string? SourceType)? LastPagedRequest { get; private set; }
-
-    public Task<PaginatedList<OrchardLayoutVersionSummaryDto>> GetPagedAsync(
-        Guid orchardId,
-        int pageNumber,
-        int pageSize,
-        Guid? cropSeasonId,
-        string? sourceType,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        LastPagedRequest = (orchardId, pageNumber, pageSize, cropSeasonId, sourceType);
-        return Task.FromResult(PagedResponse ?? new PaginatedList<OrchardLayoutVersionSummaryDto>([], 0, pageNumber, pageSize));
-    }
-
-    public Task<Result<OrchardLayoutVersionDetailDto>> GetDetailByIdAsync(
-        Guid orchardId,
-        Guid versionId,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(DetailResponse ?? Result.Failure<OrchardLayoutVersionDetailDto>(OrchardLayoutVersionErrors.NotFound(versionId)));
-    }
-}
-
 public sealed class FakeOrchardLayoutSnapshotService(FakeOrchardLayoutVersionRepository? repository = null)
     : IOrchardLayoutSnapshotService
 {
@@ -1103,22 +1097,41 @@ public sealed class FakeCropSeasonQueries : ICropSeasonQueries
 {
     public bool HasActivePlantsResult { get; set; } = true;
     public bool HasUnfinishedTasksForStageResult { get; set; }
-    public CropSeasonDetailDto? DetailResponse { get; set; }
-    public PaginatedList<CropSeasonSummaryDto>? PagedResponse { get; set; }
+    public CropSeasonDetailResponse? DetailResponse { get; set; }
+    public PaginatedList<CropSeasonSummaryResponse>? PagedResponse { get; set; }
 
-    public Task<CropSeasonDetailDto?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default) =>
+    public Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default) =>
         Task.FromResult(DetailResponse);
 
-    public Task<PaginatedList<CropSeasonSummaryDto>> GetPagedAsync(
+    public Task<PaginatedList<CropSeasonSummaryResponse>> GetPagedAsync(
         GetCropSeasonsPagedQuery query,
         Guid ownerId,
         CancellationToken ct = default) =>
-        Task.FromResult(PagedResponse ?? new PaginatedList<CropSeasonSummaryDto>([], 0, query.PageNumber, query.PageSize));
+        Task.FromResult(PagedResponse ?? new PaginatedList<CropSeasonSummaryResponse>([], 0, query.PageNumber, query.PageSize));
 
     public Task<bool> HasActivePlantsInZoneAsync(Guid zoneId, Guid varietyId, CancellationToken ct = default) =>
         Task.FromResult(HasActivePlantsResult);
 
     public Task<bool> HasUnfinishedTasksForStageAsync(Guid cropSeasonStageId, CancellationToken ct = default) =>
         Task.FromResult(HasUnfinishedTasksForStageResult);
-}
 
+    public Task<Guid?> GetOrchardOwnerIdByZoneAsync(Guid zoneId, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<Guid>> GetSeasonIdsBelongingToZoneAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<CropSeasonComparisonResponse?> CompareSeasonsAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<CropSeasonProductionResultsResponse?> GetResultsAsync(Guid cropSeasonId, DateOnly asOfDate, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<Result<SeasonalCarePlanDetailResponse>> GetCarePlanOverviewAsync(
+        Guid cropSeasonId, Guid ownerId, DateOnly todayVn, int maxExpectedCares = ICropSeasonQueries.OverviewExpectedCaresHardLimit, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<Result<PagedAdjustmentsResponse>> GetAdjustmentsHistoryAsync(
+        Guid cropSeasonId, Guid ownerId, int limit, AdjustmentHistoryCursor? cursor, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+}

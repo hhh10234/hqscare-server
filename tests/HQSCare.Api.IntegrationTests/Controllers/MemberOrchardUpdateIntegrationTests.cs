@@ -3,9 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.MemberOrchards.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -60,13 +59,13 @@ public class MemberOrchardUpdateIntegrationTests
 
     private static string SeedCode(Guid id) => $"UPDATE_{id:N}".ToUpperInvariant();
 
-    private async Task<MemberOrchardDetailDto> GetDetailAsync(Guid id)
+    private async Task<MemberOrchardDetailResponse> GetDetailAsync(Guid id)
     {
         using var response = await _client.GetAsync($"/api/member-orchards/{id}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.That(payload.RootElement.TryGetProperty("orchardCode", out _), Is.False);
-        var detail = payload.RootElement.Deserialize<MemberOrchardDetailDto>(JsonOptions);
+        var detail = payload.RootElement.Deserialize<MemberOrchardDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
         return detail;

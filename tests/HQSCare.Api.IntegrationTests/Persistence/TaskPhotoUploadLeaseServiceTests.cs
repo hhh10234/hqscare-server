@@ -1,10 +1,14 @@
 using System.Data.Common;
+using System.Threading.Channels;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Findings;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Infrastructure.BackgroundJobs;
 using HQSCare.Infrastructure.Options;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Services;
@@ -12,7 +16,10 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Persistence;
@@ -55,18 +62,305 @@ public class TaskPhotoUploadLeaseServiceTests
     private CustomWebApplicationFactory _factory = null!;
     private WebApplicationFactory<Program> _testFactory = null!;
     private HttpClient _client = null!;
+    private TelemetrySourceStub _telemetrySource = null!;
+
+    [Test]
+    public void StorageTelemetryWriter_IsRegisteredForTheNormalHost()
+    {
+        Assert.That(_testFactory.Services.GetServices<IHostedService>().OfType<StorageTelemetryWriter>().Count(), Is.EqualTo(1));
+        Assert.That(_telemetrySource.PollCount, Is.Zero);
+    }
+
+    [TestCase(false, false, TimeSpan.TicksPerSecond)]
+    [TestCase(false, true, TimeSpan.TicksPerSecond)]
+    [TestCase(true, false, TimeSpan.TicksPerSecond)]
+    [TestCase(true, true, 1L)]
+    public async Task StorageTelemetryWriter_HostRequiresBothFlagsAndValidCadence(bool enabled, bool confirmed, long intervalTicks)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var writer = new StorageTelemetryWriter(
+            _testFactory.Services.GetRequiredService<IServiceScopeFactory>(), _timeProvider,
+            Microsoft.Extensions.Options.Options.Create(new StorageTelemetryWriterOptions
+            {
+                Enabled = enabled,
+                ExclusiveWriterConfirmed = confirmed,
+                PollInterval = TimeSpan.FromTicks(intervalTicks)
+            }), NullLogger<StorageTelemetryWriter>.Instance);
+
+        await writer.StartAsync(timeout.Token);
+        await writer.ExecuteTask!.WaitAsync(timeout.Token);
+
+        Assert.That(_telemetrySource.PollCount, Is.Zero);
+    }
+
+    [Test]
+    public async Task StorageTelemetryWriter_HostPollsOnFakeClockRecoversFailureAndRestoresUploadAdmission()
+    {
+        await ConfigureGlobalAccountingAsync(lastObservedTimestamp: BaseUtc.AddHours(-3), lastPolledAt: BaseUtc.AddHours(-2));
+        var (ownerId, taskId) = await SeedInProgressTaskAsync();
+        var lease = CreateLeaseService();
+        var stale = await lease.AcquireLeaseAsync(taskId, ownerId, Guid.NewGuid(), null, TenMiB);
+        Assert.That(stale.IsFailure, Is.True);
+        Assert.That(stale.Error.Code, Is.EqualTo(StorageErrors.CapacityUnknownOrExceeded.Code));
+
+        var clock = new FakeTimeProvider(BaseUtc);
+        var cadence = TimeSpan.FromMinutes(15);
+        var logger = new TelemetryWrittenProbe();
+        var failedPoll = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var canceledPollStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pollCanceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _telemetrySource.Poll = async ct =>
+        {
+            var now = clock.GetUtcNow();
+            switch (_telemetrySource.PollCount)
+            {
+                case 1:
+                    return Result.Success(new PhysicalStorageTelemetryReading(500, now.AddMinutes(-5), now));
+                case 2:
+                    failedPoll.SetResult();
+                    throw new IOException("Injected metric transport failure.");
+                case 3:
+                    return Result.Success(new PhysicalStorageTelemetryReading(900, now.AddMinutes(-5), now));
+                default:
+                    canceledPollStarted.SetResult();
+                    try
+                    {
+                        await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                        throw new InvalidOperationException("Canceled telemetry poll unexpectedly completed.");
+                    }
+                    finally
+                    {
+                        pollCanceled.SetResult();
+                    }
+            }
+        };
+
+        using var writer = new StorageTelemetryWriter(
+            _testFactory.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+            Microsoft.Extensions.Options.Options.Create(new StorageTelemetryWriterOptions
+            {
+                Enabled = true, ExclusiveWriterConfirmed = true, PollInterval = cadence
+            }), logger);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        await writer.StartAsync(timeout.Token);
+        try
+        {
+            Assert.That(await logger.Written.Reader.ReadAsync(timeout.Token), Is.True);
+            await AssertActualReadingAsync(500, BaseUtc);
+            var admitted = await lease.AcquireLeaseAsync(taskId, ownerId, Guid.NewGuid(), null, TenMiB, timeout.Token);
+            Assert.That(admitted.IsSuccess, Is.True);
+
+            clock.Advance(cadence);
+            await failedPoll.Task.WaitAsync(timeout.Token);
+            await AssertActualReadingAsync(500, BaseUtc);
+            Assert.That(logger.Written.Reader.TryRead(out _), Is.False);
+
+            clock.Advance(cadence);
+            Assert.That(await logger.Written.Reader.ReadAsync(timeout.Token), Is.True);
+            await AssertActualReadingAsync(900, BaseUtc.Add(cadence * 2));
+
+            clock.Advance(cadence);
+            await canceledPollStarted.Task.WaitAsync(timeout.Token);
+            await writer.StopAsync(timeout.Token);
+            await pollCanceled.Task.WaitAsync(timeout.Token);
+            await AssertActualReadingAsync(900, BaseUtc.Add(cadence * 2));
+            Assert.That(_telemetrySource.PollCount, Is.EqualTo(4));
+        }
+        finally
+        {
+            await writer.StopAsync(timeout.Token);
+        }
+
+        async Task AssertActualReadingAsync(long bytes, DateTimeOffset polledAt)
+        {
+            await using var scope = _testFactory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var actual = await db.StorageVolumeAccountings.AsNoTracking().SingleAsync(timeout.Token);
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual.LastPhysicalBytesObserved, Is.EqualTo(bytes));
+                Assert.That(actual.LastObservedMetricTimestamp, Is.EqualTo(polledAt.AddMinutes(-5)));
+                Assert.That(actual.LastTelemetryPolledAt, Is.EqualTo(polledAt));
+            });
+        }
+    }
+
+    private sealed class TelemetryWrittenProbe : ILogger<StorageTelemetryWriter>
+    {
+        public Channel<bool> Written { get; } = Channel.CreateUnbounded<bool>();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Information;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel) && formatter(state, exception).StartsWith("Recorded storage telemetry.", StringComparison.Ordinal))
+            {
+                Written.Writer.TryWrite(true);
+            }
+        }
+    }
+
+    [Test]
+    public async Task StorageTelemetryWriter_UpdatesOnlyPhysicalColumnsAndRejectsMissingOrLateReadings()
+    {
+        await ConfigureGlobalAccountingAsync(totalAllocatedBytes: 100, outstandingBytes: 25,
+            lastObservedTimestamp: BaseUtc.AddHours(-2), lastPolledAt: BaseUtc.AddHours(-1));
+        var writer = _testFactory.Services.GetServices<IHostedService>().OfType<StorageTelemetryWriter>().Single();
+
+        var first = new PhysicalStorageTelemetryReading(500, BaseUtc.AddMinutes(-30), BaseUtc);
+        _telemetrySource.Return(first);
+        await writer.WriteObservationAsync(CancellationToken.None);
+        await AssertTelemetryAsync(first);
+
+        _timeProvider.Advance(TimeSpan.FromHours(1));
+        var second = new PhysicalStorageTelemetryReading(700, BaseUtc.AddMinutes(30), _timeProvider.GetUtcNow());
+        _telemetrySource.Return(second);
+        await writer.WriteObservationAsync(CancellationToken.None);
+        await AssertTelemetryAsync(second);
+
+        _telemetrySource.Return(first with { PolledAt = _timeProvider.GetUtcNow() });
+        await writer.WriteObservationAsync(CancellationToken.None);
+        _telemetrySource.Return(second with { ObservedBytes = 900, PolledAt = second.PolledAt.AddMinutes(1) });
+        await writer.WriteObservationAsync(CancellationToken.None);
+        _telemetrySource.Return(new PhysicalStorageTelemetryReading(null, null, _timeProvider.GetUtcNow()));
+        await writer.WriteObservationAsync(CancellationToken.None);
+        _telemetrySource.Poll = _ => Task.FromResult(Result.Failure<PhysicalStorageTelemetryReading>(StorageErrors.CapacityUnknownOrExceeded));
+        await writer.WriteObservationAsync(CancellationToken.None);
+        await AssertTelemetryAsync(second);
+
+        async Task AssertTelemetryAsync(PhysicalStorageTelemetryReading expected)
+        {
+            await using var verify = _testFactory.Services.CreateAsyncScope();
+            var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var ledger = await db.StorageVolumeAccountings.AsNoTracking().SingleAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ledger.LastPhysicalBytesObserved, Is.EqualTo(expected.ObservedBytes));
+                Assert.That(ledger.LastObservedMetricTimestamp, Is.EqualTo(expected.ObservedTimestamp));
+                Assert.That(ledger.LastTelemetryPolledAt, Is.EqualTo(expected.PolledAt));
+                Assert.That(ledger.TotalAllocatedBytes, Is.EqualTo(100));
+                Assert.That(ledger.OutstandingWriterLiabilityBytes, Is.EqualTo(25));
+                Assert.That(ledger.MaxVolumeBytes, Is.EqualTo(TenGiB));
+            });
+        }
+    }
+
+    [Test]
+    public async Task StorageTelemetryWriter_SerializesInstancesAndSkipsMissingSingleton()
+    {
+        var sourceStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var unblock = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _telemetrySource.Poll = async ct =>
+        {
+            sourceStarted.SetResult();
+            await unblock.Task.WaitAsync(ct);
+            return Result.Success(new PhysicalStorageTelemetryReading(900, BaseUtc.AddMinutes(-5), BaseUtc.AddMinutes(1)));
+        };
+        var firstInstance = _testFactory.Services.GetServices<IHostedService>().OfType<StorageTelemetryWriter>().Single();
+        using var secondInstance = ActivatorUtilities.CreateInstance<StorageTelemetryWriter>(_testFactory.Services);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var writing = firstInstance.WriteObservationAsync(timeout.Token);
+        try
+        {
+            await sourceStarted.Task.WaitAsync(timeout.Token);
+            await secondInstance.WriteObservationAsync(timeout.Token);
+            Assert.That(_telemetrySource.PollCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            unblock.SetResult();
+            await writing;
+        }
+
+        await using var scope = _testFactory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.StorageVolumeAccountings.ExecuteDeleteAsync(timeout.Token), Is.EqualTo(1));
+        await secondInstance.WriteObservationAsync(timeout.Token);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_telemetrySource.PollCount, Is.EqualTo(1));
+            Assert.That(secondInstance.ExecuteTask, Is.Null);
+        });
+        Assert.That(await db.StorageVolumeAccountings.AnyAsync(timeout.Token), Is.False);
+    }
+
+    [TestCase("Global_StorageVolume_Accounting")]
+    [TestCase("HQSCare:GlobalStorageVolumeAccounting")]
+    public async Task StorageTelemetryWriter_DefersWhileAnUploadOwnsTheLedger(string uploadLock)
+    {
+        var reading = new PhysicalStorageTelemetryReading(111, BaseUtc.AddMinutes(1), BaseUtc.AddMinutes(2));
+        _telemetrySource.Return(reading);
+        var writer = _testFactory.Services.GetServices<IHostedService>().OfType<StorageTelemetryWriter>().Single();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await using var scope = _testFactory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using (var transaction = await db.Database.BeginTransactionAsync(timeout.Token))
+        {
+            var locked = await SqlServerAppLockHelper.AcquireAsync(db, transaction, uploadLock, 0, _timeProvider,
+                NullLogger<StorageTelemetryWriter>.Instance, timeout.Token);
+            Assert.That(locked.IsSuccess, Is.True);
+
+            await writer.WriteObservationAsync(timeout.Token);
+            var current = await db.StorageVolumeAccountings.AsNoTracking().SingleAsync(timeout.Token);
+            Assert.That(current.LastPhysicalBytesObserved, Is.Zero);
+            await transaction.CommitAsync(timeout.Token);
+        }
+
+        await writer.WriteObservationAsync(timeout.Token);
+        var updated = await db.StorageVolumeAccountings.AsNoTracking().SingleAsync(timeout.Token);
+        Assert.Multiple(() =>
+        {
+            Assert.That(updated.LastPhysicalBytesObserved, Is.EqualTo(reading.ObservedBytes));
+            Assert.That(updated.LastObservedMetricTimestamp, Is.EqualTo(reading.ObservedTimestamp));
+            Assert.That(_telemetrySource.PollCount, Is.EqualTo(2));
+        });
+    }
+
+    private sealed class TelemetrySourceStub : IStorageTelemetrySource
+    {
+        private int _pollCount;
+
+        public Func<CancellationToken, Task<Result<PhysicalStorageTelemetryReading>>> Poll { get; set; } = UnexpectedPoll;
+
+        public int PollCount => Volatile.Read(ref _pollCount);
+
+        public void Reset()
+        {
+            _pollCount = 0;
+            Poll = UnexpectedPoll;
+        }
+
+        public void Return(PhysicalStorageTelemetryReading reading) => Poll = _ => Task.FromResult(Result.Success(reading));
+
+        public Task<Result<PhysicalStorageTelemetryReading>> PollUsedCapacityAsync(CancellationToken ct)
+        {
+            Interlocked.Increment(ref _pollCount);
+            return Poll(ct);
+        }
+
+        private static Task<Result<PhysicalStorageTelemetryReading>> UnexpectedPoll(CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("Test did not configure a telemetry source.");
+        }
+    }
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
         _timeProvider = new SettableTimeProvider(BaseUtc);
         _sqlInterceptor = new LeaseSqlTestInterceptor();
+        _telemetrySource = new TelemetrySourceStub();
         _factory = new CustomWebApplicationFactory(timeProvider: _timeProvider);
         _testFactory = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
                 services.AddSingleton<IInterceptor>(_sqlInterceptor);
+                services.AddSingleton<IStorageTelemetrySource>(_telemetrySource);
             });
         });
         _client = _testFactory.CreateClient();
@@ -89,6 +383,7 @@ public class TaskPhotoUploadLeaseServiceTests
     public async Task SetUpAsync()
     {
         _sqlInterceptor.Reset();
+        _telemetrySource.Reset();
         _timeProvider.SetUtcNow(BaseUtc);
         await ResetGlobalAccountingAndLedgersAsync();
     }
@@ -353,16 +648,45 @@ public class TaskPhotoUploadLeaseServiceTests
         // Act: 16th upload must be rejected (ERR-16) even though one slot has PurgeClaimedAt populated
         var sixteenth = await leaseService.AcquireLeaseAsync(taskId, ownerId, Guid.NewGuid(), null, TenMiB, CancellationToken.None);
 
+        using (var pressureScope = _testFactory.Services.CreateScope())
+        {
+            var pressureDb = pressureScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await pressureDb.Set<StorageVolumeAccounting>().Where(x => x.Id == 1)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.MaxVolumeBytes, OneHundredFiftyMiB)
+                    .SetProperty(x => x.LastPhysicalBytesObserved, (long?)NineGiB));
+            await pressureDb.Set<DailyStorageIngestionLedger>()
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.MaxDailyIngestionBytes, OneHundredFiftyMiB));
+        }
+
+        var physicalFirst = await leaseService.AcquireLeaseAsync(
+            taskId, ownerId, Guid.NewGuid(), null, TenMiB, CancellationToken.None);
+
+        using (var healthyScope = _testFactory.Services.CreateScope())
+        {
+            var healthyDb = healthyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await healthyDb.Set<StorageVolumeAccounting>().Where(x => x.Id == 1)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastPhysicalBytesObserved, (long?)0L));
+        }
+
+        var stagingFirst = await leaseService.AcquireLeaseAsync(
+            taskId, ownerId, Guid.NewGuid(), null, TenMiB, CancellationToken.None);
+
         // Assert
         using var verifyScope = _testFactory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var accounting = await verifyDb.Set<StorageVolumeAccounting>().AsNoTracking().SingleAsync(x => x.Id == 1);
+        var daily = await verifyDb.Set<DailyStorageIngestionLedger>().AsNoTracking().SingleAsync();
         var taskCount = await verifyDb.Set<TaskPhotoUploadReservation>().CountAsync(r => r.TaskId == taskId);
 
         Assert.Multiple(() =>
         {
             Assert.That(sixteenth.IsFailure, Is.True);
             Assert.That(sixteenth.Error.Code, Is.EqualTo(CareTaskErrors.PhotoAttachment.StagingQuotaExceeded.Code));
+            Assert.That(physicalFirst.Error.Code, Is.EqualTo(StorageErrors.CapacityUnknownOrExceeded.Code));
+            Assert.That(physicalFirst.Error, Is.Not.InstanceOf<StorageLogicalCapacityExceededError>());
+            Assert.That(stagingFirst.Error.Code, Is.EqualTo(CareTaskErrors.PhotoAttachment.StagingQuotaExceeded.Code));
+            Assert.That(daily.IngestedBytes, Is.EqualTo(OneHundredFiftyMiB));
             Assert.That(taskCount, Is.EqualTo(15));
             Assert.That(accounting.OutstandingWriterLiabilityBytes, Is.EqualTo(OneHundredFiftyMiB));
         });
@@ -511,6 +835,74 @@ public class TaskPhotoUploadLeaseServiceTests
     #endregion
 
     #region DATA-04, IT-EXV-028, IT-EXV-031: Reconcile Idempotency, Atomic CAS Finalize, Fencing & Replay
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Reconcile_WhenDifferentPayloadsRace_ChargesOnlyTheWinningSizeAndHonorsFences(bool finding)
+    {
+        var scopeId = Guid.NewGuid();
+        var attempt = Guid.NewGuid();
+        var token = Guid.NewGuid();
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var reservation = TaskPhotoUploadReservation.CreateReserved(
+            scopeId, Guid.NewGuid(), null, $"reconcile/{attempt:N}.png", 1_000L, attempt,
+            token, BaseUtc, BaseUtc.AddMinutes(5));
+
+        using var scope = _testFactory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.TaskPhotoUploadReservations.Add(reservation);
+        await db.SaveChangesAsync(ct);
+        await db.StorageVolumeAccountings.ExecuteUpdateAsync(
+            update => update.SetProperty(row => row.OutstandingWriterLiabilityBytes, 1_000L), ct);
+
+        Func<Guid, Guid, long, string, CancellationToken, Task<Result>> reconcile = finding
+            ? scope.ServiceProvider.GetRequiredService<IFindingPhotoUploadLeaseService>().ReconcileActualSizeAsync
+            : CreateLeaseService().ReconcileActualSizeAsync;
+
+        const string hashA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string hashB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        _sqlInterceptor.Reset();
+        var wrongToken = await reconcile(reservation.Id, Guid.NewGuid(), 400L, hashA, ct);
+        Assert.Multiple(() =>
+        {
+            Assert.That(wrongToken.Error, Is.EqualTo(CareTaskErrors.PhotoAttachment.LeaseFencedOut));
+            Assert.That(_sqlInterceptor.AppLockResources, Is.EqualTo(new[]
+            {
+                "Global_StorageVolume_Accounting",
+                finding ? $"Finding_Upload_{scopeId:N}" : $"CareTask_PhotoUpload_{scopeId:N}"
+            }));
+        });
+
+        var results = await Task.WhenAll(
+            reconcile(reservation.Id, token, 400L, hashA, ct),
+            reconcile(reservation.Id, token, 600L, hashB, ct));
+        Assert.That(results.Count(result => result.IsSuccess), Is.EqualTo(1));
+        Assert.That(results.Single(result => result.IsFailure).Error,
+            Is.EqualTo(CareTaskErrors.PhotoAttachment.IdempotencyKeyPayloadMismatch));
+        var acceptedBytes = results[0].IsSuccess ? 400L : 600L;
+        var acceptedHash = results[0].IsSuccess ? hashA : hashB;
+        var replay = await reconcile(reservation.Id, token, acceptedBytes, acceptedHash.ToUpperInvariant(), ct);
+        Assert.That(replay.IsSuccess, Is.True);
+
+        await db.TaskPhotoUploadReservations.Where(row => row.Id == reservation.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.PurgeClaimedAt, (DateTimeOffset?)BaseUtc), ct);
+        var fenced = await reconcile(reservation.Id, token, acceptedBytes, acceptedHash, ct);
+
+        using var readScope = _testFactory.Services.CreateScope();
+        var readDb = readScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var saved = await readDb.TaskPhotoUploadReservations.AsNoTracking().SingleAsync(row => row.Id == reservation.Id, ct);
+        var accounting = await readDb.StorageVolumeAccountings.AsNoTracking().SingleAsync(ct);
+        Assert.Multiple(() =>
+        {
+            Assert.That(fenced.Error, Is.EqualTo(CareTaskErrors.PhotoAttachment.LeaseFencedOut));
+            Assert.That(saved.Status, Is.EqualTo(UploadReservationStatus.Uploaded));
+            Assert.That(saved.ChargeState, Is.EqualTo(ChargeAccountingState.Outstanding));
+            Assert.That(saved.FileSize, Is.EqualTo(acceptedBytes));
+            Assert.That(saved.ReservedBytes, Is.EqualTo(acceptedBytes));
+            Assert.That(saved.PayloadHash, Is.EqualTo(acceptedHash));
+            Assert.That(accounting.OutstandingWriterLiabilityBytes, Is.EqualTo(acceptedBytes));
+        });
+    }
 
     [Test]
     public async Task ReconcileAndFinalize_ShouldBeIdempotentOnReconcile_AndAtomicallyAllocateAndCreateAttachment()

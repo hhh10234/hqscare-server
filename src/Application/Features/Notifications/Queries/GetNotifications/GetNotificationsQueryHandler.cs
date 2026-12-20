@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Notifications.DTOs;
+using HQSCare.Application.Features.Notifications.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
@@ -9,9 +9,9 @@ namespace HQSCare.Application.Features.Notifications.Queries.GetNotifications;
 internal sealed class GetNotificationsQueryHandler(
     INotificationQueries notificationQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetNotificationsQuery, Result<PaginatedList<NotificationDto>>>
+    : IRequestHandler<GetNotificationsQuery, Result<PaginatedList<NotificationResponse>>>
 {
-    public async Task<Result<PaginatedList<NotificationDto>>> Handle(
+    public async Task<Result<PaginatedList<NotificationResponse>>> Handle(
         GetNotificationsQuery request, CancellationToken cancellationToken)
     {
         var result = await notificationQueries.GetPagedByUserIdAsync(

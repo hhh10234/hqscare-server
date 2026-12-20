@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordStockAdjustment;
+using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;

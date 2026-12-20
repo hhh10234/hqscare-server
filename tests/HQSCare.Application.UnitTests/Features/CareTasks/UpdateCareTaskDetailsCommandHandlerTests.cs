@@ -1,5 +1,5 @@
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskDetails;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -251,8 +251,8 @@ public class UpdateCareTaskDetailsCommandHandlerTests
             CareTaskExecutionMethod.Personal,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = mat1.Id, PlannedQuantity = 25m }, // increase mat1 from 10 to 25
-                new PlannedResourceInputDto { InventoryItemId = mat2.Id, PlannedQuantity = 15m }  // add new mat2
+                new PlannedResourceInput { InventoryItemId = mat1.Id, PlannedQuantity = 25m }, // increase mat1 from 10 to 25
+                new PlannedResourceInput { InventoryItemId = mat2.Id, PlannedQuantity = 15m }  // add new mat2
             ],
             InitialRowVersionBase64);
 
@@ -282,7 +282,7 @@ public class UpdateCareTaskDetailsCommandHandlerTests
             CareTaskExecutionMethod.Personal,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = mat.Id, PlannedQuantity = 20m } // requires 20, shortage of 10
+                new PlannedResourceInput { InventoryItemId = mat.Id, PlannedQuantity = 20m } // requires 20, shortage of 10
             ],
             InitialRowVersionBase64);
 

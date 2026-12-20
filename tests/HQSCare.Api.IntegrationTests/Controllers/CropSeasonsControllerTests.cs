@@ -15,7 +15,10 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Helpers;
+#endif
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -126,7 +129,7 @@ public sealed class CropSeasonsControllerTests
         var response = await _client.PostAsJsonAsync("/api/crop-seasons", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        var created = await response.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
         Assert.That(created!.SeasonName, Is.EqualTo("Vụ Mùa 2026-2027"));
         Assert.That(created.Status, Is.EqualTo("Active"));
@@ -243,7 +246,7 @@ public sealed class CropSeasonsControllerTests
         Assert.That(conflictProblem.GetProperty("errorCode").GetString(), Is.EqualTo("CropSeason.ActiveSeasonAlreadyExists"));
 
         var successResp = responses.Single(r => r.StatusCode == HttpStatusCode.Created);
-        var successDto = (await successResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var successDto = (await successResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
         var winnerId = successDto.Id;
 
         Assert.That(capturedSeasonIds.Count, Is.EqualTo(2), "Both concurrent requests must have reached SaveChangesAsync.");
@@ -500,7 +503,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // Keep V1 published and current until the scheduled version takes effect.
         using (var scope = _factory.Services.CreateScope())
@@ -527,7 +530,7 @@ public sealed class CropSeasonsControllerTests
         }
 
         // 3. Apply care plan on the season created with version 1
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -539,7 +542,7 @@ public sealed class CropSeasonsControllerTests
         var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{created.Id}/care-plan", applyReq);
         Assert.That(applyResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var applied = (await applyResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponseDto>(JsonOptions))!;
+        var applied = (await applyResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponse>(JsonOptions))!;
         Assert.That(applied.LifecycleVersion, Is.EqualTo(1), "Season must remain pinned to BaselineLifecycle version 1 even when version 2 exists.");
     }
 
@@ -565,11 +568,11 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // 2. Apply care plan with OneTime date
         var oneTimeExecutionDate = new DateOnly(2026, 11, 20);
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -582,7 +585,7 @@ public sealed class CropSeasonsControllerTests
         var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{created.Id}/care-plan", applyReq);
         Assert.That(applyResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var applied = await applyResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponseDto>(JsonOptions);
+        var applied = await applyResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponse>(JsonOptions);
         Assert.That(applied, Is.Not.Null);
         Assert.That(applied!.CropSeasonId, Is.EqualTo(created.Id));
         Assert.That(applied.PlanId, Is.Not.EqualTo(Guid.Empty));
@@ -655,9 +658,9 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -733,10 +736,10 @@ public sealed class CropSeasonsControllerTests
         var stages = await verifyDb.CropSeasonStages.Include(s => s.ExpectedCares).Where(s => s.CropSeasonId == created.Id).ToListAsync();
         var persistedSeason = await verifyDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
         var okResp = responses.FirstOrDefault(r => r.StatusCode == HttpStatusCode.OK);
-        ApplySeasonalCarePlanResponseDto? okDto = null;
+        ApplySeasonalCarePlanResponse? okDto = null;
         if (okResp != null)
         {
-            okDto = await okResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponseDto>(JsonOptions);
+            okDto = await okResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponse>(JsonOptions);
         }
 
         Assert.Multiple(() =>
@@ -822,7 +825,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -888,7 +891,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -944,7 +947,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         var seededPlanId = seededPlan.Id;
@@ -1062,7 +1065,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         var seededPlanId = seededPlan.Id;
@@ -1159,7 +1162,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         var seededPlanId = seededPlan.Id;
@@ -1234,7 +1237,7 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // The read transaction tracks the season before Apply adds its new care plan.
         var faultInterceptor = new PrecommitFaultInterceptor(ctx =>
@@ -1251,7 +1254,7 @@ public sealed class CropSeasonsControllerTests
         using var faultClient = faultFactory.CreateClient();
         faultClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1315,10 +1318,10 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // Omit oneTimeDates when baseline contains a OneTime action
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>()
@@ -1355,9 +1358,9 @@ public sealed class CropSeasonsControllerTests
 
         var createRespA = await _client.PostAsJsonAsync("/api/crop-seasons", createCmdA);
         Assert.That(createRespA.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var createdA = (await createRespA.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var createdA = (await createRespA.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
-        var applyReqA = new ApplySeasonalCarePlanRequestDto
+        var applyReqA = new ApplySeasonalCarePlanRequest
         {
             RowVersion = createdA.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>(),
@@ -1367,7 +1370,7 @@ public sealed class CropSeasonsControllerTests
         var applyRespA = await _client.PostAsJsonAsync($"/api/crop-seasons/{createdA.Id}/care-plan", applyReqA);
         Assert.That(applyRespA.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var appliedA = (await applyRespA.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponseDto>(JsonOptions))!;
+        var appliedA = (await applyRespA.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponse>(JsonOptions))!;
         Assert.That(appliedA.ActiveStage.ExpectedCares, Has.Count.EqualTo(1));
         Assert.That(appliedA.Warnings, Is.Empty);
 
@@ -1385,14 +1388,14 @@ public sealed class CropSeasonsControllerTests
 
         var createRespB = await _client.PostAsJsonAsync("/api/crop-seasons", createCmdB);
         Assert.That(createRespB.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var createdB = (await createRespB.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var createdB = (await createRespB.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         var wireJson = $"{{\"rowVersion\":\"{createdB.RowVersion}\"}}";
         using var content = new StringContent(wireJson, Encoding.UTF8, "application/json");
         var applyRespB = await _client.PostAsync($"/api/crop-seasons/{createdB.Id}/care-plan", content);
         Assert.That(applyRespB.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var appliedB = (await applyRespB.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponseDto>(JsonOptions))!;
+        var appliedB = (await applyRespB.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponse>(JsonOptions))!;
         Assert.That(appliedB.ActiveStage.ExpectedCares, Has.Count.EqualTo(1));
         Assert.That(appliedB.Warnings, Is.Empty);
     }
@@ -1419,9 +1422,9 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = null,
@@ -1431,7 +1434,7 @@ public sealed class CropSeasonsControllerTests
         var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{created.Id}/care-plan", applyReq);
         Assert.That(applyResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var applied = (await applyResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponseDto>(JsonOptions))!;
+        var applied = (await applyResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponse>(JsonOptions))!;
         Assert.That(applied.ActiveStage.ExpectedCares, Is.Empty);
         Assert.That(applied.Warnings, Does.Contain("Initial seasonal stage contains no care actions."));
     }
@@ -1456,9 +1459,9 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1494,9 +1497,9 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1536,10 +1539,10 @@ public sealed class CropSeasonsControllerTests
             EndDate: new DateOnly(2027, 5, 15));
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // 1. OneTimeDate earlier than StartDate (2026-11-10 < 2026-11-15)
-        var earlyApplyReq = new ApplySeasonalCarePlanRequestDto
+        var earlyApplyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1554,7 +1557,7 @@ public sealed class CropSeasonsControllerTests
         Assert.That(earlyProblem.GetProperty("errorCode").GetString(), Is.EqualTo("CropSeason.InvalidDates"));
 
         // 2. ExpectedReviewDate later than EndDate (2027-06-01 > 2027-05-15)
-        var lateApplyReq = new ApplySeasonalCarePlanRequestDto
+        var lateApplyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1593,9 +1596,9 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1606,7 +1609,7 @@ public sealed class CropSeasonsControllerTests
 
         var applyResp1 = await _client.PostAsJsonAsync($"/api/crop-seasons/{created.Id}/care-plan", applyReq);
         Assert.That(applyResp1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var applied1 = (await applyResp1.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponseDto>(JsonOptions))!;
+        var applied1 = (await applyResp1.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponse>(JsonOptions))!;
 
         // Calling again with the new rowVersion returns 409 CarePlanAlreadyApplied
         var applyResp2 = await _client.PostAsJsonAsync($"/api/crop-seasons/{created.Id}/care-plan", applyReq with { RowVersion = applied1.RowVersion });
@@ -1636,9 +1639,9 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }),
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1675,11 +1678,11 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // User 2 attempts to apply care plan to User 1's season
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token2);
-        var applyReq = new ApplySeasonalCarePlanRequestDto
+        var applyReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = created.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly>
@@ -1712,12 +1715,12 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         var getResp = await _client.GetAsync($"/api/crop-seasons/{created.Id}");
         Assert.That(getResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var detail = await getResp.Content.ReadFromJsonAsync<CropSeasonDetailDto>(JsonOptions);
+        var detail = await getResp.Content.ReadFromJsonAsync<CropSeasonDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.Id, Is.EqualTo(created.Id));
         Assert.That(detail.MemberOrchardId, Is.EqualTo(env.OrchardId));
@@ -1750,7 +1753,7 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // User 2 attempts to get User 1's season detail
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token2);
@@ -1782,7 +1785,7 @@ public sealed class CropSeasonsControllerTests
         var getPagedResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&pageNumber=1&pageSize=10");
         Assert.That(getPagedResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var pagedResult = await getPagedResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var pagedResult = await getPagedResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(pagedResult, Is.Not.Null);
         Assert.That(pagedResult!.Metadata.TotalCount, Is.GreaterThanOrEqualTo(1));
         Assert.That(pagedResult.Items, Has.Count.GreaterThanOrEqualTo(1));
@@ -1827,7 +1830,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp1 = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd1);
         Assert.That(createResp1.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created1 = (await createResp1.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created1 = (await createResp1.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // Season 2: Zone 1, Variety 2, StartDate = 2026-11-15 (same StartDate for tie-breaker proof)
         var createCmd2 = new CreateCropSeasonCommand(
@@ -1843,7 +1846,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp2 = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd2);
         Assert.That(createResp2.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created2 = (await createResp2.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created2 = (await createResp2.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // Season 3: Zone 2, Variety 1, StartDate = 2026-11-01 (older StartDate)
         var createCmd3 = new CreateCropSeasonCommand(
@@ -1859,12 +1862,12 @@ public sealed class CropSeasonsControllerTests
 
         var createResp3 = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd3);
         Assert.That(createResp3.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created3 = (await createResp3.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created3 = (await createResp3.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         // 1. Omitted pageSize defaults to 10
         var defaultPageSizeResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}");
         Assert.That(defaultPageSizeResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var defaultPageResult = await defaultPageSizeResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var defaultPageResult = await defaultPageSizeResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(defaultPageResult!.Metadata.PageSize, Is.EqualTo(10), "Default pageSize must be 10.");
         Assert.That(defaultPageResult.Metadata.TotalCount, Is.EqualTo(3), "TotalCount must reflect all 3 seeded seasons.");
         Assert.That(defaultPageResult.Items, Has.Count.EqualTo(3));
@@ -1872,27 +1875,27 @@ public sealed class CropSeasonsControllerTests
         // 2. Query with status=Active returns active seasons
         var activeResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&status=Active");
         Assert.That(activeResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var activeResult = await activeResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var activeResult = await activeResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(activeResult!.Items.All(i => i.Status == "Active"), Is.True);
         Assert.That(activeResult.Items, Has.Count.EqualTo(3));
 
         // 3. Query with status=Closed returns empty
         var closedResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&status=Closed");
         Assert.That(closedResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var closedResult = await closedResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var closedResult = await closedResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(closedResult!.Items, Is.Empty);
 
         // 4. Query with varietyId filter
         var varietyFilterResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&varietyId={v2.VarietyId}");
         Assert.That(varietyFilterResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var varietyFilterResult = await varietyFilterResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var varietyFilterResult = await varietyFilterResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(varietyFilterResult!.Items, Has.Count.EqualTo(1));
         Assert.That(varietyFilterResult.Items[0].SeasonName, Is.EqualTo("Vụ 2 Zone 1"));
 
         // 5. Query with zoneId filter
         var zoneFilterResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&zoneId={zone2Id}");
         Assert.That(zoneFilterResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var zoneFilterResult = await zoneFilterResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var zoneFilterResult = await zoneFilterResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(zoneFilterResult!.Items, Has.Count.EqualTo(1));
         Assert.That(zoneFilterResult.Items[0].ZoneId, Is.EqualTo(zone2Id));
         Assert.That(zoneFilterResult.Items[0].SeasonName, Is.EqualTo("Vụ 3 Zone 2"));
@@ -1900,7 +1903,7 @@ public sealed class CropSeasonsControllerTests
         // 6. Multi-page pagination with stable tie-breaker (ORDER BY StartDate DESC, Id ASC)
         var page1Resp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&pageSize=2&pageNumber=1");
         Assert.That(page1Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page1Result = await page1Resp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var page1Result = await page1Resp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(page1Result!.Items, Has.Count.EqualTo(2));
         Assert.That(page1Result.Metadata.PageNumber, Is.EqualTo(1));
         Assert.That(page1Result.Metadata.TotalPages, Is.EqualTo(2));
@@ -1914,7 +1917,7 @@ public sealed class CropSeasonsControllerTests
 
         var page2Resp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&pageSize=2&pageNumber=2");
         Assert.That(page2Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2Result = await page2Resp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var page2Result = await page2Resp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(page2Result!.Items, Has.Count.EqualTo(1));
         Assert.That(page2Result.Metadata.PageNumber, Is.EqualTo(2));
         Assert.That(page2Result.Metadata.HasPreviousPage, Is.True);
@@ -1928,7 +1931,7 @@ public sealed class CropSeasonsControllerTests
         // 7. Offset overflow (pageNumber = 999) returns 200 with empty items list and valid pagination metadata
         var overflowResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&pageSize=10&pageNumber=999");
         Assert.That(overflowResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var overflowResult = await overflowResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryDto>>(JsonOptions);
+        var overflowResult = await overflowResp.Content.ReadFromJsonAsync<PaginatedList<CropSeasonSummaryResponse>>(JsonOptions);
         Assert.That(overflowResult!.Items, Is.Empty, "Offset overflow must return empty list.");
         Assert.That(overflowResult.Metadata.PageNumber, Is.EqualTo(999));
         Assert.That(overflowResult.Metadata.TotalCount, Is.EqualTo(3));
@@ -1957,7 +1960,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2025,7 +2028,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2091,7 +2094,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2156,7 +2159,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         var coordinator = new SeamCoordinatorInterceptor();
         using var customFactory = _factory.WithWebHostBuilder(builder =>
@@ -2271,7 +2274,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2376,7 +2379,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         var faultInterceptor = new PrecommitFaultInterceptor(ctx =>
             ctx?.ChangeTracker.Entries<CropSeason>().Any(s => s.Entity.Id == created.Id) == true);
@@ -2487,7 +2490,7 @@ public sealed class CropSeasonsControllerTests
 
         var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

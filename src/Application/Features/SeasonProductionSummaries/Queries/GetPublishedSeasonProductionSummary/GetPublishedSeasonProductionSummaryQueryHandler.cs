@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.SeasonProductionSummaries.DTOs;
+using HQSCare.Application.Features.SeasonProductionSummaries.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Errors;
@@ -10,9 +10,9 @@ namespace HQSCare.Application.Features.SeasonProductionSummaries.Queries.GetPubl
 internal sealed class GetPublishedSeasonProductionSummaryQueryHandler(
     ISeasonProductionSummaryQueries summaryQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetPublishedSeasonProductionSummaryQuery, Result<SeasonProductionSummaryDto>>
+    : IRequestHandler<GetPublishedSeasonProductionSummaryQuery, Result<SeasonProductionSummaryResponse>>
 {
-    public async Task<Result<SeasonProductionSummaryDto>> Handle(
+    public async Task<Result<SeasonProductionSummaryResponse>> Handle(
         GetPublishedSeasonProductionSummaryQuery request, CancellationToken cancellationToken)
     {
         var isHtx = currentUser.IsInRole(Roles.CooperativeRepresentative);
@@ -21,14 +21,14 @@ internal sealed class GetPublishedSeasonProductionSummaryQueryHandler(
             var ownerId = await summaryQueries.GetOrchardOwnerIdByCropSeasonAsync(request.CropSeasonId, cancellationToken);
             if (ownerId is null || ownerId.Value != currentUser.Id)
             {
-                return Result.Failure<SeasonProductionSummaryDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+                return Result.Failure<SeasonProductionSummaryResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
             }
         }
 
         var summary = await summaryQueries.GetPublishedSummaryAsync(request.CropSeasonId, cancellationToken);
         if (summary is null)
         {
-            return Result.Failure<SeasonProductionSummaryDto>(SeasonProductionSummaryErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<SeasonProductionSummaryResponse>(SeasonProductionSummaryErrors.NotFound(request.CropSeasonId));
         }
 
         return Result.Success(summary);

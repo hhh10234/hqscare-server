@@ -2,7 +2,7 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.VarietyLifecycles.Common;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -24,9 +24,9 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
     TimeProvider timeProvider)
-    : IRequestHandler<CreateVarietyLifecycleCommand, Result<CreateVarietyLifecycleResponseDto>>
+    : IRequestHandler<CreateVarietyLifecycleCommand, Result<CreateVarietyLifecycleResponse>>
 {
-    public async Task<Result<CreateVarietyLifecycleResponseDto>> Handle(
+    public async Task<Result<CreateVarietyLifecycleResponse>> Handle(
         CreateVarietyLifecycleCommand request,
         CancellationToken cancellationToken)
     {
@@ -34,13 +34,13 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
         var existing = await varietyLifecycleRepository.ExistsByVarietyAsync(varietyId, cancellationToken);
         if (existing)
         {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(VarietyLifecycleErrors.ActiveLifecycleAlreadyExists);
+            return Result.Failure<CreateVarietyLifecycleResponse>(VarietyLifecycleErrors.ActiveLifecycleAlreadyExists);
         }
 
         var variety = await varietyQueries.GetByIdAsync(varietyId, cancellationToken);
         if (variety is null)
         {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(VarietyErrors.NotFound(varietyId));
+            return Result.Failure<CreateVarietyLifecycleResponse>(VarietyErrors.NotFound(varietyId));
         }
 
         var targetOrchardsResult = await ProtocolPublicationHelper.ResolveTargetOrchardsAsync(
@@ -51,7 +51,7 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
             cancellationToken);
         if (targetOrchardsResult.IsFailure)
         {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(targetOrchardsResult.Error);
+            return Result.Failure<CreateVarietyLifecycleResponse>(targetOrchardsResult.Error);
         }
 
         var inputProductResult = await ProtocolPublicationHelper.LoadAndValidateInputProductsAsync(
@@ -60,7 +60,7 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
             cancellationToken);
         if (inputProductResult.IsFailure)
         {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(inputProductResult.Error);
+            return Result.Failure<CreateVarietyLifecycleResponse>(inputProductResult.Error);
         }
 
         var nowUtc = timeProvider.GetUtcNow();
@@ -111,7 +111,7 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
 
         if (lifecycleResult.IsFailure)
         {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(lifecycleResult.Error);
+            return Result.Failure<CreateVarietyLifecycleResponse>(lifecycleResult.Error);
         }
 
         var lifecycle = lifecycleResult.Value;
@@ -121,7 +121,7 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
             inputProductResult.Value);
         if (populateResult.IsFailure)
         {
-            return Result.Failure<CreateVarietyLifecycleResponseDto>(populateResult.Error);
+            return Result.Failure<CreateVarietyLifecycleResponse>(populateResult.Error);
         }
 
         await varietyLifecycleRepository.AddAsync(lifecycle, cancellationToken);
@@ -149,7 +149,7 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new CreateVarietyLifecycleResponseDto(() => Convert.ToBase64String(lifecycle.RowVersion))
+        return Result.Success(new CreateVarietyLifecycleResponse(() => Convert.ToBase64String(lifecycle.RowVersion))
         {
             Id = lifecycle.Id,
             VarietyId = lifecycle.VarietyId,

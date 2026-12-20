@@ -3,7 +3,7 @@ using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.VarietyLifecycles.Common;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -25,27 +25,27 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
     TimeProvider timeProvider)
-    : IRequestHandler<UpdateVarietyLifecycleCommand, Result<VarietyLifecycleDetailDto>>
+    : IRequestHandler<UpdateVarietyLifecycleCommand, Result<VarietyLifecycleDetailResponse>>
 {
-    public async Task<Result<VarietyLifecycleDetailDto>> Handle(
+    public async Task<Result<VarietyLifecycleDetailResponse>> Handle(
         UpdateVarietyLifecycleCommand request,
         CancellationToken cancellationToken)
     {
         var targetLifecycle = await varietyLifecycleRepository.GetWithStagesByIdAsync(request.Id, cancellationToken);
         if (targetLifecycle is null)
         {
-            return Result.Failure<VarietyLifecycleDetailDto>(VarietyLifecycleErrors.NotFound(request.Id));
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.NotFound(request.Id));
         }
 
         if (targetLifecycle.Status != ProtocolLifecycleStatus.Draft && !targetLifecycle.IsCurrent)
         {
-            return Result.Failure<VarietyLifecycleDetailDto>(VarietyLifecycleErrors.CannotUpdateHistoricalVersion);
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.CannotUpdateHistoricalVersion);
         }
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion)
             || !targetLifecycle.RowVersion.AsSpan().SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<VarietyLifecycleDetailDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<VarietyLifecycleDetailResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         varietyLifecycleRepository.SetOriginalRowVersion(targetLifecycle, originalRowVersion);
@@ -58,7 +58,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
             cancellationToken);
         if (targetOrchardsResult.IsFailure)
         {
-            return Result.Failure<VarietyLifecycleDetailDto>(targetOrchardsResult.Error);
+            return Result.Failure<VarietyLifecycleDetailResponse>(targetOrchardsResult.Error);
         }
 
         var inputProductResult = await ProtocolPublicationHelper.LoadAndValidateInputProductsAsync(
@@ -67,7 +67,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
             cancellationToken);
         if (inputProductResult.IsFailure)
         {
-            return Result.Failure<VarietyLifecycleDetailDto>(inputProductResult.Error);
+            return Result.Failure<VarietyLifecycleDetailResponse>(inputProductResult.Error);
         }
 
         var nowUtc = timeProvider.GetUtcNow();
@@ -88,7 +88,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
         var phiValidation = ProtocolPublicationHelper.ValidatePhiTransition(targetLifecycle, request.Stages!, inputProductResult.Value);
         if (phiValidation.IsFailure)
         {
-            return Result.Failure<VarietyLifecycleDetailDto>(phiValidation.Error);
+            return Result.Failure<VarietyLifecycleDetailResponse>(phiValidation.Error);
         }
 
         VarietyLifecycle resultLifecycle;
@@ -105,7 +105,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
 
             if (draftUpdateResult.IsFailure)
             {
-                return Result.Failure<VarietyLifecycleDetailDto>(draftUpdateResult.Error);
+                return Result.Failure<VarietyLifecycleDetailResponse>(draftUpdateResult.Error);
             }
 
             var populateResult = ProtocolPublicationHelper.PopulateStages(
@@ -114,7 +114,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
                 inputProductResult.Value);
             if (populateResult.IsFailure)
             {
-                return Result.Failure<VarietyLifecycleDetailDto>(populateResult.Error);
+                return Result.Failure<VarietyLifecycleDetailResponse>(populateResult.Error);
             }
 
             varietyLifecycleRepository.TrackDraftStageReplacement(targetLifecycle);
@@ -132,7 +132,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
 
                 if (publishResult.IsFailure)
                 {
-                    return Result.Failure<VarietyLifecycleDetailDto>(publishResult.Error);
+                    return Result.Failure<VarietyLifecycleDetailResponse>(publishResult.Error);
                 }
             }
 
@@ -142,7 +142,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
         {
             if (string.IsNullOrWhiteSpace(changeSummary))
             {
-                return Result.Failure<VarietyLifecycleDetailDto>(VarietyLifecycleErrors.ChangeSummaryRequired);
+                return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ChangeSummaryRequired);
             }
 
             var approver = await userRepository.GetByIdAsync(currentUser.Id, cancellationToken);
@@ -163,7 +163,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
 
             if (nextResult.IsFailure)
             {
-                return Result.Failure<VarietyLifecycleDetailDto>(nextResult.Error);
+                return Result.Failure<VarietyLifecycleDetailResponse>(nextResult.Error);
             }
 
             resultLifecycle = nextResult.Value;
@@ -173,7 +173,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
                 inputProductResult.Value);
             if (populateResult.IsFailure)
             {
-                return Result.Failure<VarietyLifecycleDetailDto>(populateResult.Error);
+                return Result.Failure<VarietyLifecycleDetailResponse>(populateResult.Error);
             }
 
             await varietyLifecycleRepository.AddAsync(resultLifecycle, cancellationToken);

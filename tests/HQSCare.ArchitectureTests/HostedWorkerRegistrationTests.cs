@@ -39,7 +39,8 @@ public sealed class HostedWorkerRegistrationTests
             "SeasonalCarePlanEffectiveAdjustmentProcessor",
             "CareDueReminderJob",
             "StageReviewReminderJob",
-            "MonitorMandatoryProtocolDeadlinesJob"
+            "MonitorMandatoryProtocolDeadlinesJob",
+            "StorageTelemetryWriter"
         ];
         Assert.That(hostedServices.Select(service => service.ImplementationType?.Name), Is.EqualTo(expectedWorkers));
     }

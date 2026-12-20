@@ -3,12 +3,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.CreateVarietyLifecycle;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Helpers;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -25,6 +26,7 @@ using NetTopologySuite.Geometries;
 using NUnit.Framework;
 using Serilog.Core;
 using Serilog.Events;
+using HQSCare.Application.Features.VarietyLifecycles.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -143,7 +145,7 @@ public sealed class VarietyLifecycleIntegrationTests
         var response = await _client.PostAsJsonAsync("/api/variety-lifecycles", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        var created = await response.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
         Assert.That(created!.VarietyId, Is.EqualTo(varietyId));
         Assert.That(created.Version, Is.EqualTo(1));
@@ -205,7 +207,7 @@ public sealed class VarietyLifecycleIntegrationTests
         var createCmd = CreateValidPostCommand(varietyId, new DateOnly(2026, 1, 1), [CreateValidStageInput(productId)]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         // 2. Update v1 -> creates v2
         var updateCmd1 = CreateValidUpdateRequest(
@@ -219,7 +221,7 @@ public sealed class VarietyLifecycleIntegrationTests
 
         // 3. Attempting to update historical v1 again must be rejected with 409 CannotUpdateHistoricalVersion
         var getV1 = await _client.GetAsync($"/api/variety-lifecycles/{v1.Id}");
-        var v1Detail = (await getV1.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var v1Detail = (await getV1.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         Assert.That(v1Detail.IsCurrent, Is.False);
 
         var updateCmdHistorical = CreateValidUpdateRequest(
@@ -242,7 +244,7 @@ public sealed class VarietyLifecycleIntegrationTests
 
         var createCmd = CreateValidPostCommand(varietyId, new DateOnly(2026, 1, 1), [CreateValidStageInput(productId)]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
-        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         var staleToken = Convert.ToBase64String([9, 9, 9, 9, 9, 9, 9, 9]);
         var updateCmd = CreateValidUpdateRequest(
@@ -266,7 +268,7 @@ public sealed class VarietyLifecycleIntegrationTests
 
         var createCmd = CreateValidPostCommand(varietyId, new DateOnly(2026, 6, 1), [CreateValidStageInput(productId)]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
-        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         var updateCmd = CreateValidUpdateRequest(
             new DateOnly(2026, 5, 31), // before current effectiveDate
@@ -291,7 +293,7 @@ public sealed class VarietyLifecycleIntegrationTests
         var createCmd = CreateValidPostCommand(varietyId, new DateOnly(2026, 1, 1), [CreateValidStageInput(productId)]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
         Assert.That(v1.Version, Is.EqualTo(1));
         Assert.That(v1.IsCurrent, Is.True);
 
@@ -312,7 +314,7 @@ public sealed class VarietyLifecycleIntegrationTests
         var updateResp1 = await _client.PutAsJsonAsync($"/api/variety-lifecycles/{v1.Id}", updateCmd1);
         Assert.That(updateResp1.StatusCode, Is.EqualTo(HttpStatusCode.OK),
             () => $"Update v1 -> v2 failed. Diagnostic: {_diagnosticLoggerProvider.FormatDiagnostic()}");
-        var v2 = (await updateResp1.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var v2 = (await updateResp1.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         Assert.That(v2.Version, Is.EqualTo(2));
         Assert.That(v2.IsCurrent, Is.True);
         Assert.That(v2.Id, Is.Not.EqualTo(v1.Id));
@@ -334,7 +336,7 @@ public sealed class VarietyLifecycleIntegrationTests
         var updateResp2 = await _client.PutAsJsonAsync($"/api/variety-lifecycles/{v2.Id}", updateCmd2);
         Assert.That(updateResp2.StatusCode, Is.EqualTo(HttpStatusCode.OK),
             () => $"Update v2 -> v3 failed. Diagnostic: {_diagnosticLoggerProvider.FormatDiagnostic()}");
-        var v3 = (await updateResp2.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var v3 = (await updateResp2.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         Assert.That(v3.Version, Is.EqualTo(3));
         Assert.That(v3.IsCurrent, Is.True);
 
@@ -349,7 +351,7 @@ public sealed class VarietyLifecycleIntegrationTests
         // 4. Query current by variety -> returns V3
         var currentResp = await _client.GetAsync($"/api/variety-lifecycles/current?varietyId={varietyId}");
         Assert.That(currentResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var current = (await currentResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var current = (await currentResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         Assert.That(current.Id, Is.EqualTo(v3.Id));
         Assert.That(current.Version, Is.EqualTo(3));
         Assert.That(current.IsCurrent, Is.True);
@@ -357,7 +359,7 @@ public sealed class VarietyLifecycleIntegrationTests
         // 5. Query version history -> returns all 3 versions sorted DESC
         var versionsResp = await _client.GetAsync($"/api/variety-lifecycles/{v3.Id}/versions");
         Assert.That(versionsResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var versions = (await versionsResp.Content.ReadFromJsonAsync<List<VarietyLifecycleVersionDto>>(JsonOptions))!;
+        var versions = (await versionsResp.Content.ReadFromJsonAsync<List<VarietyLifecycleVersionResponse>>(JsonOptions))!;
         Assert.That(versions, Has.Count.EqualTo(3));
         Assert.That(versions[0].Version, Is.EqualTo(3));
         Assert.That(versions[0].IsCurrent, Is.True);
@@ -374,7 +376,7 @@ public sealed class VarietyLifecycleIntegrationTests
 
         var pagedResp = await _client.GetAsync($"/api/variety-lifecycles?varietyId={varietyId}&pageNumber=1&pageSize=10");
         Assert.That(pagedResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = (await pagedResp.Content.ReadFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>(JsonOptions))!;
+        var paged = (await pagedResp.Content.ReadFromJsonAsync<PaginatedList<VarietyLifecycleSummaryResponse>>(JsonOptions))!;
         Assert.That(paged.Items, Has.Count.GreaterThanOrEqualTo(1));
         var summary = paged.Items.FirstOrDefault(s => s.VarietyId == varietyId);
         Assert.That(summary, Is.Not.Null);
@@ -429,7 +431,7 @@ public sealed class VarietyLifecycleIntegrationTests
             designatedOrchardIds: [orchard1]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         // Owner 2 (whose orchard is not in DesignatedOrchards) tries to read -> 404, and mutate -> 403 Forbidden
         var (token2, _, _, _, user2) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
@@ -515,7 +517,7 @@ public sealed class VarietyLifecycleIntegrationTests
 
         var createCmd = CreateValidPostCommand(varietyId, new DateOnly(2026, 1, 1), [CreateValidStageInput(productId)]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
-        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         var gate = new LifecycleConcurrencyGate();
         using var gatedFactory = _factory.WithWebHostBuilder(builder =>
@@ -592,7 +594,7 @@ public sealed class VarietyLifecycleIntegrationTests
         }
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var published = (await response.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var published = (await response.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         await AssertDraftPublicationAsync(draft, published, persisted, orchardId, actorId, reason);
     }
 
@@ -633,7 +635,7 @@ public sealed class VarietyLifecycleIntegrationTests
         using var problem = JsonDocument.Parse(await conflict.Content.ReadAsStringAsync());
         Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ConcurrencyConflict"));
         var success = responses.Single(response => response.StatusCode == HttpStatusCode.OK);
-        var published = (await success.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var published = (await success.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         var persisted = await GetLifecycleDetailAsync(draft.Id);
         await AssertDraftPublicationAsync(draft, published, persisted, orchardId, actorId,
             ReferenceEquals(success, response1) ? reason1 : reason2);
@@ -679,7 +681,7 @@ public sealed class VarietyLifecycleIntegrationTests
             ]);
         using var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
         await AssertHistoricalLifecycleStatusAsync(createResp, HttpStatusCode.Created);
-        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         // Retrieve V1 entity and child IDs from database to attach actual CropSeason and SeasonalCarePlan references
         Guid v1StageId;
@@ -767,7 +769,7 @@ public sealed class VarietyLifecycleIntegrationTests
         var preservedAction = v1ActionInput with { PreHarvestCutoffDays = 8 };
         using var updateResp = await _client.PutAsJsonAsync(updateRoute, CreateV2Request(preservedAction));
         await AssertHistoricalLifecycleStatusAsync(updateResp, HttpStatusCode.OK);
-        var v2Detail = (await updateResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var v2Detail = (await updateResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         Assert.That(v2Detail.Version, Is.EqualTo(2));
         Assert.That(v2Detail.IsCurrent, Is.True);
         Assert.That(v2Detail.Id, Is.Not.EqualTo(v1.Id));
@@ -775,7 +777,7 @@ public sealed class VarietyLifecycleIntegrationTests
         // Read V1 detail via API -> returns historical state
         using var getV1Resp = await _client.GetAsync(updateRoute);
         await AssertHistoricalLifecycleStatusAsync(getV1Resp, HttpStatusCode.OK);
-        var v1Detail = (await getV1Resp.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var v1Detail = (await getV1Resp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         Assert.That(v1Detail.Id, Is.EqualTo(v1.Id));
         Assert.That(v1Detail.Version, Is.EqualTo(1));
         Assert.That(v1Detail.IsCurrent, Is.False);
@@ -905,7 +907,7 @@ public sealed class VarietyLifecycleIntegrationTests
 
         var createCmd = CreateValidPostCommand(varietyId, new DateOnly(2026, 1, 1), [CreateValidStageInput(productId)]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
-        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         int stageCountBefore;
         int seasonalStageCountBefore;
@@ -1038,12 +1040,12 @@ public sealed class VarietyLifecycleIntegrationTests
 
         var postResp = await client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
         Assert.That(postResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var v1 = (await postResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var v1 = (await postResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         // 2. Query V1 GET to obtain fresh committed rowVersion
         var getV1Resp = await client.GetAsync($"/api/variety-lifecycles/{v1.Id}");
         Assert.That(getV1Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var v1Detail = (await getV1Resp.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var v1Detail = (await getV1Resp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
 
         // 3. PUT V2 referencing the distinct input product with quantity 3.75
         var updateCmd = CreateValidUpdateRequest(
@@ -1081,7 +1083,7 @@ public sealed class VarietyLifecycleIntegrationTests
 
         var putResp = await client.PutAsJsonAsync($"/api/variety-lifecycles/{v1.Id}", updateCmd);
         Assert.That(putResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var putDetail = (await putResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var putDetail = (await putResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
 
         var putAction = putDetail.Stages[0].SeasonalStages[0].CareActions[0];
         Assert.That(putAction.DefaultInputProductId, Is.EqualTo(distinctProductId));
@@ -1094,7 +1096,7 @@ public sealed class VarietyLifecycleIntegrationTests
         // 4. Verify GET detail matches PUT response metadata exactly
         var getV2Resp = await client.GetAsync($"/api/variety-lifecycles/{putDetail.Id}");
         Assert.That(getV2Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var getDetail = (await getV2Resp.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        var getDetail = (await getV2Resp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
         var getAction = getDetail.Stages[0].SeasonalStages[0].CareActions[0];
 
         Assert.That(getAction.DefaultInputProductId, Is.EqualTo(distinctProductId));
@@ -1117,7 +1119,7 @@ public sealed class VarietyLifecycleIntegrationTests
         var createCmd = CreateValidPostCommand(varietyId, new DateOnly(2026, 11, 7), [CreateValidStageInput(productId)]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         var updateReq = CreateValidUpdateRequest(
             new DateOnly(2026, 12, 1),
@@ -1147,7 +1149,7 @@ public sealed class VarietyLifecycleIntegrationTests
         var createCmd = CreateValidPostCommand(varietyId, new DateOnly(2026, 11, 7), [CreateValidStageInput(productId)]);
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
         var updateReq = CreateValidUpdateRequest(
             new DateOnly(2026, 12, 1),
@@ -1496,7 +1498,7 @@ public sealed class VarietyLifecycleIntegrationTests
         return (orchard.Id, variety.Id, product.Id);
     }
 
-    private async Task<(VarietyLifecycleDetailDto Draft, Guid OrchardId, string Token, Guid ActorId)> CreateDraftForPublicationAsync(
+    private async Task<(VarietyLifecycleDetailResponse Draft, Guid OrchardId, string Token, Guid ActorId)> CreateDraftForPublicationAsync(
         ProtocolScopeType scopeType)
     {
         var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
@@ -1514,7 +1516,7 @@ public sealed class VarietyLifecycleIntegrationTests
         };
         using var response = await _client.PostAsJsonAsync("/api/variety-lifecycles", create);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await response.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(JsonOptions))!;
+        var created = (await response.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
         var draft = await GetLifecycleDetailAsync(created.Id);
         Assert.Multiple(() =>
         {
@@ -1526,15 +1528,15 @@ public sealed class VarietyLifecycleIntegrationTests
         return (draft, seed.OrchardId, token, actorId);
     }
 
-    private async Task<VarietyLifecycleDetailDto> GetLifecycleDetailAsync(Guid id)
+    private async Task<VarietyLifecycleDetailResponse> GetLifecycleDetailAsync(Guid id)
     {
         using var response = await _client.GetAsync($"/api/variety-lifecycles/{id}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        return (await response.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(JsonOptions))!;
+        return (await response.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions))!;
     }
 
     private static UpdateVarietyLifecycleRequest CreateDraftPublishRequest(
-        VarietyLifecycleDetailDto draft, Guid orchardId, string reason) =>
+        VarietyLifecycleDetailResponse draft, Guid orchardId, string reason) =>
         CreateValidUpdateRequest(draft.EffectiveDate, draft.RowVersion, reason,
             [CreateValidStageInput() with { StageName = "Reviewed vegetative stage" }]) with
         {
@@ -1543,9 +1545,9 @@ public sealed class VarietyLifecycleIntegrationTests
         };
 
     private async Task AssertDraftPublicationAsync(
-        VarietyLifecycleDetailDto draft,
-        VarietyLifecycleDetailDto published,
-        VarietyLifecycleDetailDto persisted,
+        VarietyLifecycleDetailResponse draft,
+        VarietyLifecycleDetailResponse published,
+        VarietyLifecycleDetailResponse persisted,
         Guid orchardId,
         Guid actorId,
         string reason)

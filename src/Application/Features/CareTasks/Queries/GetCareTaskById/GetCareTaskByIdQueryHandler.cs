@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
@@ -11,9 +11,9 @@ internal sealed class GetCareTaskByIdQueryHandler(
     ICareTaskQueries careTaskQueries,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<GetCareTaskByIdQuery, Result<CareTaskDetailDto>>
+    : IRequestHandler<GetCareTaskByIdQuery, Result<CareTaskDetailResponse>>
 {
-    public async Task<Result<CareTaskDetailDto>> Handle(
+    public async Task<Result<CareTaskDetailResponse>> Handle(
         GetCareTaskByIdQuery request,
         CancellationToken ct)
     {
@@ -27,7 +27,7 @@ internal sealed class GetCareTaskByIdQueryHandler(
 
         if (detail is null)
         {
-            return Result.Failure<CareTaskDetailDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskDetailResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         return Result.Success(detail);

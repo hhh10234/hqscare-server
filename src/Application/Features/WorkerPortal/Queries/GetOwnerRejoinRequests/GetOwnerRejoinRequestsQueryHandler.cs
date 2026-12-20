@@ -1,7 +1,7 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
@@ -11,28 +11,26 @@ namespace HQSCare.Application.Features.WorkerPortal.Queries.GetOwnerRejoinReques
 
 internal sealed class GetOwnerRejoinRequestsQueryHandler(
     ICareTaskRepository careTaskRepository,
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IWorkerPortalQueries workerPortalQueries,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IWorkerPortalRateLimiter? rateLimiter = null)
-    : IRequestHandler<GetOwnerRejoinRequestsQuery, Result<PaginatedList<WorkerRejoinRequestItemDto>>>,
-      IRequestHandler<GetOwnerRejoinTaskRowVersionQuery, Result<string>>
+    : IRequestHandler<GetOwnerRejoinRequestsQuery, Result<PaginatedList<WorkerRejoinRequestItemResponse>>>
 {
-    public async Task<Result<PaginatedList<WorkerRejoinRequestItemDto>>> Handle(
+    public async Task<Result<PaginatedList<WorkerRejoinRequestItemResponse>>> Handle(
         GetOwnerRejoinRequestsQuery request,
         CancellationToken cancellationToken)
     {
         var task = await careTaskRepository.GetByIdAsync(request.TaskId, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<PaginatedList<WorkerRejoinRequestItemDto>>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<PaginatedList<WorkerRejoinRequestItemResponse>>(CareTaskErrors.NotFound(request.TaskId));
         }
 
-        var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(task.MemberOrchardId, currentUser.Id, cancellationToken))
         {
-            return Result.Failure<PaginatedList<WorkerRejoinRequestItemDto>>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<PaginatedList<WorkerRejoinRequestItemResponse>>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         if (rateLimiter is not null)
@@ -40,7 +38,7 @@ internal sealed class GetOwnerRejoinRequestsQueryHandler(
             var rateResult = await rateLimiter.CheckAndConsumeOwnerQueueAsync(currentUser.Id, task.Id, cancellationToken);
             if (rateResult.IsFailure)
             {
-                return Result.Failure<PaginatedList<WorkerRejoinRequestItemDto>>(rateResult.Error);
+                return Result.Failure<PaginatedList<WorkerRejoinRequestItemResponse>>(rateResult.Error);
             }
         }
 
@@ -53,13 +51,5 @@ internal sealed class GetOwnerRejoinRequestsQueryHandler(
             cancellationToken);
 
         return Result.Success(result);
-    }
-
-    public async Task<Result<string>> Handle(
-        GetOwnerRejoinTaskRowVersionQuery request,
-        CancellationToken cancellationToken)
-    {
-        var task = await careTaskRepository.GetByIdAsync(request.TaskId, cancellationToken);
-        return Result.Success(RowVersionHelper.ToBase64(task?.RowVersion));
     }
 }

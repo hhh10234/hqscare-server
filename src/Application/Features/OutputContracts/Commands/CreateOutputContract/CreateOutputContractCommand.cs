@@ -1,10 +1,10 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
 
-public sealed record CreateOutputContractCommand : ICommand<Result<OutputContractDetailDto>>
+public sealed record CreateOutputContractCommand : ICommand<Result<OutputContractDetailResponse>>
 {
     public string ContractCode { get; init; } = string.Empty;
     public string BuyerName { get; init; } = string.Empty;

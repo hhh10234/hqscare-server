@@ -1,9 +1,9 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Dashboards.Common;
-using HQSCare.Application.Features.Dashboards.Common.DTOs;
+using HQSCare.Application.Features.Dashboards;
+using HQSCare.Application.Features.Dashboards.Contracts;
 using HQSCare.Application.Features.Notifications;
 using HQSCare.Application.Features.Notifications.Commands.OpenNotification;
-using HQSCare.Application.Features.Notifications.DTOs;
+using HQSCare.Application.Features.Notifications.Contracts;
 using HQSCare.Application.Features.Notifications.Queries.GetNotifications;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Constants;
@@ -36,11 +36,11 @@ public class NotificationHandlerTests
     [Test]
     public async Task GetNotifications_ShouldReturnPagedListFromQueries()
     {
-        var expectedItems = new List<NotificationDto>
+        var expectedItems = new List<NotificationResponse>
         {
             new(Guid.NewGuid(), "CareTaskDue", "Task due tomorrow", false, DateTimeOffset.UtcNow, "CareTask", Guid.NewGuid())
         };
-        _notificationQueries.ResultToReturn = new PaginatedList<NotificationDto>(expectedItems, 1, 1, 20);
+        _notificationQueries.ResultToReturn = new PaginatedList<NotificationResponse>(expectedItems, 1, 1, 20);
 
         var handler = new GetNotificationsQueryHandler(_notificationQueries, _currentUser);
         var result = await handler.Handle(new GetNotificationsQuery(1, 20, null), CancellationToken.None);
@@ -139,7 +139,7 @@ public class NotificationHandlerTests
         var notification = Notification.Create(_userId, "TaskDue", "Task due", DateTimeOffset.UtcNow, "CareTask", targetId);
         await _repository.AddAsync(notification);
 
-        var safeDetail = new SafeRecordDetailDto("CareTask", targetId, "Pruning", "Completed");
+        var safeDetail = new SafeRecordDetailResponse("CareTask", targetId, "Pruning", "Completed");
         _recordQueries.DetailToReturn = safeDetail;
 
         var handler = new OpenNotificationCommandHandler(_repository, _recordQueries, _currentUser);
@@ -179,9 +179,9 @@ public class NotificationHandlerTests
 
     private sealed class FakeRecordDetailQueries : IRecordDetailQueries
     {
-        public SafeRecordDetailDto? DetailToReturn { get; set; }
+        public SafeRecordDetailResponse? DetailToReturn { get; set; }
 
-        public Task<SafeRecordDetailDto?> GetRecordDetailAsync(
+        public Task<SafeRecordDetailResponse?> GetRecordDetailAsync(
             string recordType, Guid recordId, Guid currentUserId, bool isHtx, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(DetailToReturn);
@@ -190,9 +190,9 @@ public class NotificationHandlerTests
 
     private sealed class FakeNotificationQueries : INotificationQueries
     {
-        public PaginatedList<NotificationDto> ResultToReturn { get; set; } = new([], 0, 1, 20);
+        public PaginatedList<NotificationResponse> ResultToReturn { get; set; } = new([], 0, 1, 20);
 
-        public Task<PaginatedList<NotificationDto>> GetPagedByUserIdAsync(
+        public Task<PaginatedList<NotificationResponse>> GetPagedByUserIdAsync(
             Guid userId, bool? isRead, int pageNumber, int pageSize, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(ResultToReturn);

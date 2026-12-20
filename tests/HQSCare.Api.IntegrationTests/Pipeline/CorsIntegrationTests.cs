@@ -103,7 +103,7 @@ public class CorsIntegrationTests
             "/api/auth/login",
             new { Identifier = username, Password = "StrongPassword123!" });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = await loginResponse.Content.ReadFromJsonAsync<HQSCare.Application.Features.Auth.DTOs.AuthResponseDto>(
+        var authData = await loginResponse.Content.ReadFromJsonAsync<HQSCare.Application.Features.Auth.Contracts.AuthResponse>(
             TestJsonOptions.CaseInsensitive);
         Assert.That(authData, Is.Not.Null);
 
@@ -158,14 +158,14 @@ public class CorsIntegrationTests
         inviteRequest.Content = JsonContent.Create(new { rowVersion = taskRowVersionBase64 });
         using var inviteResp = await client.SendAsync(inviteRequest, System.Threading.CancellationToken.None);
         Assert.That(inviteResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var inviteDto = await inviteResp.Content.ReadFromJsonAsync<HQSCare.Application.Features.WorkerPortal.DTOs.WorkerInvitationResponseDto>(
+        var inviteDto = await inviteResp.Content.ReadFromJsonAsync<HQSCare.Application.Features.WorkerPortal.Contracts.WorkerInvitationResponse>(
             TestJsonOptions.CaseInsensitive);
         var rawToken = System.Uri.UnescapeDataString(
             inviteDto!.InvitationUrl.Split("token=", 2, System.StringSplitOptions.None)[1].Split('&', 2)[0]);
 
         using var bootResp = await client.PostAsJsonAsync("/api/worker-portal/bootstrap", new { invitationToken = rawToken });
         Assert.That(bootResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var bootDto = await bootResp.Content.ReadFromJsonAsync<HQSCare.Application.Features.WorkerPortal.DTOs.WorkerBootstrapResponseDto>(
+        var bootDto = await bootResp.Content.ReadFromJsonAsync<HQSCare.Application.Features.WorkerPortal.Contracts.WorkerBootstrapResponse>(
             TestJsonOptions.CaseInsensitive);
 
         using var joinRequest = new System.Net.Http.HttpRequestMessage(
@@ -175,7 +175,7 @@ public class CorsIntegrationTests
         joinRequest.Content = JsonContent.Create(new { name = "CORS Worker", phoneNumber = $"090{suffix}" });
         using var joinResp = await client.SendAsync(joinRequest, System.Threading.CancellationToken.None);
         Assert.That(joinResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var sessionDto = await joinResp.Content.ReadFromJsonAsync<HQSCare.Application.Features.WorkerPortal.DTOs.WorkerJoinSessionDto>(
+        var sessionDto = await joinResp.Content.ReadFromJsonAsync<HQSCare.Application.Features.WorkerPortal.Contracts.WorkerJoinSessionResponse>(
             TestJsonOptions.CaseInsensitive);
 
         string expectedHistoryRv;

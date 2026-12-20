@@ -2,16 +2,19 @@ using System.Text;
 using FluentValidation;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CropSeasons;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.GetAdjustmentsHistory;
+using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using HQSCare.Application.Features.CropSeasons.Queries.GetSeasonalCarePlan;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.CropSeasons.Queries;
 
@@ -61,8 +64,8 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
     }
 
     [TestCase(1)]
-    [TestCase(ISeasonalCarePlanQueries.DefaultHistoryLimit)]
-    [TestCase(ISeasonalCarePlanQueries.MaxHistoryLimit)]
+    [TestCase(ICropSeasonQueries.DefaultHistoryLimit)]
+    [TestCase(ICropSeasonQueries.MaxHistoryLimit)]
     public void Validate_ValidLimitWithinBounds_PassesValidation(int limit)
     {
         var query = new GetAdjustmentsHistoryQuery(_seasonId, limit);
@@ -169,8 +172,8 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
 
         var validatorDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IValidator<GetAdjustmentsHistoryQuery>));
         var overviewValidatorDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IValidator<GetSeasonalCarePlanQuery>));
-        var overviewFailureFactory = services.FirstOrDefault(d => d.ServiceType == typeof(IResultFailureFactory<Result<SeasonalCarePlanDetailDto>>));
-        var historyFailureFactory = services.FirstOrDefault(d => d.ServiceType == typeof(IResultFailureFactory<Result<PagedAdjustmentsDto>>));
+        var overviewFailureFactory = services.FirstOrDefault(d => d.ServiceType == typeof(IResultFailureFactory<Result<SeasonalCarePlanDetailResponse>>));
+        var historyFailureFactory = services.FirstOrDefault(d => d.ServiceType == typeof(IResultFailureFactory<Result<PagedAdjustmentsResponse>>));
 
         var defaultHistoryQuery = new GetAdjustmentsHistoryQuery(_seasonId);
         string[] forbiddenIdentityNames =
@@ -197,7 +200,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
             Assert.That(overviewValidatorDescriptor!.ImplementationType, Is.EqualTo(typeof(GetSeasonalCarePlanQueryValidator)));
             Assert.That(overviewFailureFactory, Is.Not.Null);
             Assert.That(historyFailureFactory, Is.Not.Null);
-            Assert.That(defaultHistoryQuery.Limit, Is.EqualTo(ISeasonalCarePlanQueries.DefaultHistoryLimit));
+            Assert.That(defaultHistoryQuery.Limit, Is.EqualTo(ICropSeasonQueries.DefaultHistoryLimit));
             Assert.That(defaultHistoryQuery.Cursor, Is.Null);
             Assert.That(overviewProps, Is.EquivalentTo(expectedOverviewProps));
             Assert.That(historyProps, Is.EquivalentTo(expectedHistoryProps));
@@ -242,7 +245,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
     [Test]
     public async Task GetOverview_MissingOrForeignSeason_ReturnsNotFound404()
     {
-        _queries.OverviewResult = Result.Failure<SeasonalCarePlanDetailDto>(CropSeasonErrors.NotFound(_seasonId));
+        _queries.OverviewResult = Result.Failure<SeasonalCarePlanDetailResponse>(CropSeasonErrors.NotFound(_seasonId));
 
         var handler = CreateOverviewHandler();
         var result = await handler.Handle(new GetSeasonalCarePlanQuery(_seasonId), CancellationToken.None);
@@ -254,7 +257,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
             Assert.That(result.Error.Code, Is.EqualTo(CropSeasonErrors.NotFoundCode));
             Assert.That(_queries.LastOwnerId, Is.EqualTo(_ownerId));
             Assert.That(_queries.LastTodayVn, Is.EqualTo(_expectedVnDate));
-            Assert.That(_queries.LastOverviewMaxLimit, Is.EqualTo(ISeasonalCarePlanQueries.OverviewExpectedCaresHardLimit));
+            Assert.That(_queries.LastOverviewMaxLimit, Is.EqualTo(ICropSeasonQueries.OverviewExpectedCaresHardLimit));
             Assert.That(_timeProvider.ReadCount, Is.EqualTo(1));
         });
     }
@@ -262,7 +265,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
     [Test]
     public async Task GetOverview_SeasonWithoutCarePlan_ReturnsNoCarePlan404()
     {
-        _queries.OverviewResult = Result.Failure<SeasonalCarePlanDetailDto>(CropSeasonErrors.NoCarePlan);
+        _queries.OverviewResult = Result.Failure<SeasonalCarePlanDetailResponse>(CropSeasonErrors.NoCarePlan);
 
         var handler = CreateOverviewHandler();
         var result = await handler.Handle(new GetSeasonalCarePlanQuery(_seasonId), CancellationToken.None);
@@ -279,7 +282,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
     [Test]
     public async Task GetOverview_WhenPortReturnsReadLimitExceeded_ReturnsConflict409()
     {
-        _queries.OverviewResult = Result.Failure<SeasonalCarePlanDetailDto>(CropSeasonErrors.CarePlanReadLimitExceeded);
+        _queries.OverviewResult = Result.Failure<SeasonalCarePlanDetailResponse>(CropSeasonErrors.CarePlanReadLimitExceeded);
 
         var handler = CreateOverviewHandler();
         var result = await handler.Handle(new GetSeasonalCarePlanQuery(_seasonId), CancellationToken.None);
@@ -295,8 +298,8 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
     [Test]
     public async Task GetOverview_WhenPortReturnsMoreThan200Items_FailsClosedWithConflict409()
     {
-        var items = Enumerable.Range(0, ISeasonalCarePlanQueries.OverviewExpectedCaresHardLimit + 1)
-            .Select(i => new SeasonalCarePlanExpectedCareItemDto
+        var items = Enumerable.Range(0, ICropSeasonQueries.OverviewExpectedCaresHardLimit + 1)
+            .Select(i => new SeasonalCarePlanExpectedCareItemResponse
             {
                 ExpectedCareId = Guid.NewGuid(),
                 CareActionId = Guid.NewGuid(),
@@ -323,8 +326,8 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
     [Test]
     public async Task GetOverview_At200ItemsAndVietnamMidnight_ComputesIsOverdueUsingSingleUtcInstant()
     {
-        var boundaryItems = Enumerable.Range(0, ISeasonalCarePlanQueries.OverviewExpectedCaresHardLimit)
-            .Select(i => new SeasonalCarePlanExpectedCareItemDto
+        var boundaryItems = Enumerable.Range(0, ICropSeasonQueries.OverviewExpectedCaresHardLimit)
+            .Select(i => new SeasonalCarePlanExpectedCareItemResponse
             {
                 ExpectedCareId = Guid.NewGuid(),
                 CareActionId = Guid.NewGuid(),
@@ -351,7 +354,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(_timeProvider.ReadCount, Is.EqualTo(1));
             Assert.That(_queries.LastTodayVn, Is.EqualTo(_expectedVnDate));
-            Assert.That(result.Value.ExpectedCares, Has.Count.EqualTo(ISeasonalCarePlanQueries.OverviewExpectedCaresHardLimit));
+            Assert.That(result.Value.ExpectedCares, Has.Count.EqualTo(ICropSeasonQueries.OverviewExpectedCaresHardLimit));
             Assert.That(result.Value.ExpectedCares[0].IsOverdue, Is.True);
             Assert.That(result.Value.ExpectedCares[1].IsOverdue, Is.False);
             Assert.That(result.Value.ExpectedCares[2].IsOverdue, Is.False);
@@ -377,12 +380,12 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
     [Test]
     public async Task GetHistory_MissingOrForeignAndNoCarePlan_ReturnsExpected404()
     {
-        _queries.HistoryResult = Result.Failure<PagedAdjustmentsDto>(CropSeasonErrors.NotFound(_seasonId));
+        _queries.HistoryResult = Result.Failure<PagedAdjustmentsResponse>(CropSeasonErrors.NotFound(_seasonId));
         var handler = CreateHistoryHandler();
 
         var notFoundResult = await handler.Handle(new GetAdjustmentsHistoryQuery(_seasonId), CancellationToken.None);
 
-        _queries.HistoryResult = Result.Failure<PagedAdjustmentsDto>(CropSeasonErrors.NoCarePlan);
+        _queries.HistoryResult = Result.Failure<PagedAdjustmentsResponse>(CropSeasonErrors.NoCarePlan);
 
         var noCarePlanResult = await handler.Handle(new GetAdjustmentsHistoryQuery(_seasonId), CancellationToken.None);
 
@@ -445,7 +448,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
         var item1 = CreateAdjustmentItem(new DateOnly(2026, 11, 19));
         var item2 = CreateAdjustmentItem(new DateOnly(2026, 11, 18));
 
-        _queries.HistoryResult = Result.Success(new PagedAdjustmentsDto
+        _queries.HistoryResult = Result.Success(new PagedAdjustmentsResponse
         {
             Items = [item1, item2],
             HasMore = false,
@@ -455,7 +458,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
         var handler = CreateHistoryHandler();
         var noMoreResult = await handler.Handle(new GetAdjustmentsHistoryQuery(_seasonId, 15, token), CancellationToken.None);
 
-        _queries.HistoryResult = Result.Success(new PagedAdjustmentsDto
+        _queries.HistoryResult = Result.Success(new PagedAdjustmentsResponse
         {
             Items = [item1, item2],
             HasMore = true,
@@ -504,16 +507,16 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
     private GetAdjustmentsHistoryQueryHandler CreateHistoryHandler()
         => new(_queries, new FakeCurrentUser(_ownerId));
 
-    private static SeasonalCarePlanDetailDto CreateOverviewDto(
+    private static SeasonalCarePlanDetailResponse CreateOverviewDto(
         Guid seasonId,
-        IReadOnlyList<SeasonalCarePlanExpectedCareItemDto> expectedCares) => new()
+        IReadOnlyList<SeasonalCarePlanExpectedCareItemResponse> expectedCares) => new()
         {
             CropSeasonId = seasonId,
             SeasonName = "Pomelo 2026",
             SeasonStatus = "Active",
             AppliedLifecycleVersion = 1,
             CreatedDate = new DateOnly(2026, 10, 1),
-            ActiveStage = new SeasonalCarePlanActiveStageDto
+            ActiveStage = new SeasonalCarePlanActiveStageResponse
             {
                 StageId = Guid.NewGuid(),
                 StageName = "Flowering",
@@ -524,7 +527,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
             RowVersion = Convert.ToBase64String([0, 0, 0, 0, 0, 0, 1, 2])
         };
 
-    private static CarePlanAdjustmentDto CreateAdjustmentItem(DateOnly effectiveDate) => new()
+    private static CarePlanAdjustmentResponse CreateAdjustmentItem(DateOnly effectiveDate) => new()
     {
         AdjustmentId = Guid.NewGuid(),
         CareActionId = Guid.NewGuid(),
@@ -542,10 +545,10 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
         CreatedAt = new DateTimeOffset(2026, 11, 17, 8, 30, 0, TimeSpan.Zero)
     };
 
-    private sealed class FakeSeasonalCarePlanQueries : ISeasonalCarePlanQueries
+    private sealed class FakeSeasonalCarePlanQueries : ICropSeasonQueries
     {
-        public Result<SeasonalCarePlanDetailDto>? OverviewResult { get; set; }
-        public Result<PagedAdjustmentsDto>? HistoryResult { get; set; }
+        public Result<SeasonalCarePlanDetailResponse>? OverviewResult { get; set; }
+        public Result<PagedAdjustmentsResponse>? HistoryResult { get; set; }
         public int OverviewCallCount { get; private set; }
         public int HistoryCallCount { get; private set; }
         public Guid LastOwnerId { get; private set; }
@@ -555,11 +558,32 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
         public List<int> CapturedHistoryLimits { get; } = [];
         public List<AdjustmentHistoryCursor?> CapturedCursors { get; } = [];
 
-        public Task<Result<SeasonalCarePlanDetailDto>> GetOverviewAsync(
+        public Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<PaginatedList<CropSeasonSummaryResponse>> GetPagedAsync(GetCropSeasonsPagedQuery query, Guid ownerId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> HasActivePlantsInZoneAsync(Guid zoneId, Guid varietyId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Guid?> GetOrchardOwnerIdByZoneAsync(Guid zoneId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> GetSeasonIdsBelongingToZoneAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<CropSeasonComparisonResponse?> CompareSeasonsAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<CropSeasonProductionResultsResponse?> GetResultsAsync(Guid cropSeasonId, DateOnly asOfDate, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<SeasonalCarePlanDetailResponse>> GetCarePlanOverviewAsync(
             Guid cropSeasonId,
             Guid ownerId,
             DateOnly todayVn,
-            int maxExpectedCares = ISeasonalCarePlanQueries.OverviewExpectedCaresHardLimit,
+            int maxExpectedCares = ICropSeasonQueries.OverviewExpectedCaresHardLimit,
             CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
@@ -567,10 +591,10 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
             LastOwnerId = ownerId;
             LastTodayVn = todayVn;
             LastOverviewMaxLimit = maxExpectedCares;
-            return Task.FromResult(OverviewResult ?? Result.Failure<SeasonalCarePlanDetailDto>(CropSeasonErrors.NotFound(cropSeasonId)));
+            return Task.FromResult(OverviewResult ?? Result.Failure<SeasonalCarePlanDetailResponse>(CropSeasonErrors.NotFound(cropSeasonId)));
         }
 
-        public Task<Result<PagedAdjustmentsDto>> GetAdjustmentsHistoryAsync(
+        public Task<Result<PagedAdjustmentsResponse>> GetAdjustmentsHistoryAsync(
             Guid cropSeasonId,
             Guid ownerId,
             int limit,
@@ -583,7 +607,7 @@ public sealed class GetAdjustmentsHistoryQueryValidatorTests
             LastHistoryLimit = limit;
             CapturedHistoryLimits.Add(limit);
             CapturedCursors.Add(cursor);
-            return Task.FromResult(HistoryResult ?? Result.Failure<PagedAdjustmentsDto>(CropSeasonErrors.NotFound(cropSeasonId)));
+            return Task.FromResult(HistoryResult ?? Result.Failure<PagedAdjustmentsResponse>(CropSeasonErrors.NotFound(cropSeasonId)));
         }
     }
 }

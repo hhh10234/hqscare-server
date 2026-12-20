@@ -1,6 +1,6 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.InventoryItems.Common;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Application.Features.InventoryItems.Commands.CreateLocalMaterial;
 
@@ -8,25 +8,7 @@ public sealed class CreateLocalMaterialCommandValidator : AbstractValidator<Crea
 {
     public CreateLocalMaterialCommandValidator()
     {
-        RuleFor(x => x.OrchardId)
-            .NotEmpty()
-            .WithErrorCode(InventoryItemValidationCodes.OrchardIdRequired)
-            .WithMessage("Orchard identifier is required.");
-
-        RuleFor(x => x.ItemName)
-            .NotEmpty()
-            .WithErrorCode(InventoryItemValidationCodes.ItemNameRequired)
-            .WithMessage("Item name is required.");
-
-        RuleFor(x => x.ItemName)
-            .Must(x => x is null || x.Trim().Length <= InventoryItem.MaxItemNameLength)
-            .WithErrorCode(InventoryItemValidationCodes.ItemNameTooLong)
-            .WithMessage($"Item name must not exceed {InventoryItem.MaxItemNameLength} characters.");
-
-        RuleFor(x => x.StockUnitId)
-            .NotEmpty()
-            .WithErrorCode(InventoryItemValidationCodes.StockUnitIdRequired)
-            .WithMessage("Stock unit identifier is required.");
+        LocalInventoryItemValidation.AddRules(this, x => x.OrchardId, x => x.ItemName, x => x.StockUnitId);
 
         RuleFor(x => x.ConversionFactor)
             .NotNull()

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 

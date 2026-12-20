@@ -10,13 +10,12 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.OrchardMap;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -33,6 +32,8 @@ using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 using Serilog.Core;
+using HQSCare.Application.Features.OrchardMap.Common;
+using HQSCare.Application.Features.OrchardMap.Validation;
 
 namespace HQSCare.Api.IntegrationTests.ParityGaps;
 
@@ -187,21 +188,21 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // (a) Standalone isEmptyPosition=true
         using var emptyRes = await ownerClient.GetAsync("/api/orchardmap/search?isEmptyPosition=true");
         Assert.That(emptyRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var emptyDto = await emptyRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var emptyDto = await emptyRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         // (b) Standalone isEmptyPosition=false
         using var occupiedRes = await ownerClient.GetAsync("/api/orchardmap/search?isEmptyPosition=false");
         Assert.That(occupiedRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var occupiedDto = await occupiedRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var occupiedDto = await occupiedRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         // A fruit type GUID restricts plants without returning physical groups.
         using var durianRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={durianId}");
         Assert.That(durianRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var durianDto = await durianRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var durianDto = await durianRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         using var secondFruitRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={secondFruitId}");
         Assert.That(secondFruitRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var secondFruitDto = await secondFruitRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var secondFruitDto = await secondFruitRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         using var badIdRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={durianCode}");
         await AssertValidationProblemAsync(badIdRes, "fruitTypeId", "Common.InvalidInputType");
@@ -213,7 +214,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // (g) Repeated array query keys combined with valid zoneId criterion
         using var repeatedRes = await ownerClient.GetAsync($"/api/orchardmap/search?zoneId={zoneId}&objectTypes=Position&objectTypes=Plant");
         Assert.That(repeatedRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var repeatedDto = await repeatedRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var repeatedDto = await repeatedRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         // Standalone objectTypes without criteria still rejects with OrchardMap.SearchTerm.Required
         using var objectTypesOnlyRes = await ownerClient.GetAsync("/api/orchardmap/search?objectTypes=Position");
@@ -318,27 +319,27 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // Step 2: fruitTypeId for Durian -> active + ended Durian plants only
         using var durianRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={durianId}");
         Assert.That(durianRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var durianDto = await durianRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var durianDto = await durianRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         // Step 3: isEmptyPosition=true -> Pos2 (terminal Removed plant) and Pos4 (unplanted)
         using var emptyRes = await ownerClient.GetAsync("/api/orchardmap/search?isEmptyPosition=true");
         Assert.That(emptyRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var emptyDto = await emptyRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var emptyDto = await emptyRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         // Step 4: isEmptyPosition=false -> Pos1 and Pos3 (active plants only)
         using var occupiedRes = await ownerClient.GetAsync("/api/orchardmap/search?isEmptyPosition=false");
         Assert.That(occupiedRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var occupiedDto = await occupiedRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var occupiedDto = await occupiedRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         // An unknown fruitTypeId yields empty groups, not 404 on search.
         using var unknownRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={Guid.NewGuid()}");
         Assert.That(unknownRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var unknownDto = await unknownRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var unknownDto = await unknownRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         // Step 6: conflicting AND conjunction fruitTypeId for Durian & isEmptyPosition=true -> all groups empty
         using var conflictRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={durianId}&isEmptyPosition=true");
         Assert.That(conflictRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var conflictDto = await conflictRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var conflictDto = await conflictRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -395,7 +396,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using var ownerClient = CreateAuthorizedClient(ownerToken);
         using var ownerRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary");
         Assert.That(ownerRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await ownerRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var dto = await ownerRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -427,7 +428,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using var ownerCClient = CreateAuthorizedClient(ownerCToken);
         using var inactiveRes = await ownerCClient.GetAsync($"/api/orchards/{inactiveOrchardId}/spatial-summary");
         Assert.That(inactiveRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await inactiveRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var dto = await inactiveRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -448,7 +449,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // Step 1: Tier 1 (unconfigured boundary) -> 200 OK short-circuit with zero metrics
         using var tier1Res = await ownerAClient.GetAsync($"/api/orchards/{unboundedOrchardId}/spatial-summary");
         Assert.That(tier1Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var tier1Dto = await tier1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var tier1Dto = await tier1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         // Step 2: Foreign zone on unbounded orchard -> 404 Zone.NotFound precedes boundary short-circuit
         using var foreignZoneRes = await ownerAClient.GetAsync($"/api/orchards/{unboundedOrchardId}/spatial-summary?zoneId={foreignZoneId}");
@@ -514,9 +515,9 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         Assert.That(resT3.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(resT3b.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var dtoT2 = await resT2.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
-        var dtoT3 = await resT3.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
-        var dtoT3b = await resT3b.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var dtoT2 = await resT2.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
+        var dtoT3 = await resT3.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
+        var dtoT3b = await resT3b.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -609,7 +610,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using var ownerClient = CreateAuthorizedClient(token);
         using var res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?varietyId={varietyAId}");
         Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var dto = await res.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -672,7 +673,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using var ownerClient = CreateAuthorizedClient(token);
         using var res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary");
         Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var dto = await res.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -742,13 +743,13 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // Step 2: Unfiltered -> DURIAN (2 active, 2 varieties, 66.67%) & MANGO (1 active, 1 variety, 33.33%)
         using var unfilteredRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary");
         Assert.That(unfilteredRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var unfilteredDto = await unfilteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var unfilteredDto = await unfilteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         // Step 3: Filtered ?fruitTypeId for Durian -> only DURIAN group, physicalOccupiedPositions stays 3
         using var filteredRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitTypeId={durianId}");
         Assert.That(filteredRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var filteredJson = await filteredRes.Content.ReadAsStringAsync();
-        var filteredDto = JsonSerializer.Deserialize<OrchardSpatialSummaryDto>(filteredJson, _jsonOptions);
+        var filteredDto = JsonSerializer.Deserialize<OrchardSpatialSummaryResponse>(filteredJson, _jsonOptions);
         using var filteredDocument = JsonDocument.Parse(filteredJson);
         var summary = filteredDocument.RootElement;
         var filter = summary.GetProperty("filterApplied");
@@ -903,7 +904,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // Request 1: ?zoneId={Z1.Id}&includeRowBreakdown=true
         using var req1Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?zoneId={z1Id}&includeRowBreakdown=true");
         Assert.That(req1Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var req1Dto = await req1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var req1Dto = await req1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         // (a) Zone locate
         var zoneLocate = req1Dto!.ZoneBreakdown[0].LocateCriteria;
@@ -926,13 +927,13 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // (e) Repeated keys ?zoneId={Z1}&objectTypes=Position&objectTypes=Plant
         using var repeatedRes = await ownerClient.GetAsync($"/api/orchardmap/search?zoneId={z1Id}&objectTypes=Position&objectTypes=Plant");
         Assert.That(repeatedRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var repeatedDto = await repeatedRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var repeatedDto = await repeatedRes.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
 
         // Request 2: ?zoneId={Z1}&varietyId={V1}&fruitTypeId={Durian.Id}&includeRowBreakdown=true
         using var req2Res = await ownerClient.GetAsync(
             $"/api/orchards/{orchardId}/spatial-summary?zoneId={z1Id}&varietyId={v1Id}&fruitTypeId={durianId}&includeRowBreakdown=true");
         Assert.That(req2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var req2Dto = await req2Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var req2Dto = await req2Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         // (f) Fruit group locate from Request 2 -> strictly Tree1
         var fruitLocate2 = req2Dto!.FruitTypeBreakdown[0].LocateCriteria;
@@ -1117,7 +1118,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         capObserver.Reset();
         using var exactCapRes = await observedClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?includeRowBreakdown=true");
         Assert.That(exactCapRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var exactDto = await exactCapRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var exactDto = await exactCapRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         // Variant (b) Cap+1 additions: ZN-051, ROW-201, F21 (FRUIT-21), V51 + 2 Active trees in ROW-201
         var fruit21 = FruitType.Create($"Fruit 21 {suffix}");
@@ -1134,7 +1135,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         capObserver.Reset();
         using var capPlus1Res = await observedClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?includeRowBreakdown=true");
         Assert.That(capPlus1Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var capPlus1Dto = await capPlus1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var capPlus1Dto = await capPlus1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         var expectedZones = zones.AsEnumerable().Reverse().Select(static z => (z.Entity.Id, z.Entity.ZoneName)).ToArray();
         var expectedRows = rows.AsEnumerable().Reverse().Select(static r => (r.Entity.Id, r.Entity.RowName)).ToArray();
@@ -1234,8 +1235,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         Assert.That(omittedRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(falseRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var omittedDto = await omittedRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
-        var falseDto = await falseRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var omittedDto = await omittedRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
+        var falseDto = await falseRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1361,32 +1362,32 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // Step 1: Valid catalog variety with 0 active plants in orchard
         using var step1Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?varietyId={vUnusedId}&includeRowBreakdown=true");
         Assert.That(step1Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var step1Dto = await step1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var step1Dto = await step1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         // Step 2: Conflicting filters (Mango varietyId + Durian fruitType)
         using var step2Res = await ownerClient.GetAsync(
             $"/api/orchards/{orchardId}/spatial-summary?varietyId={vMangoId}&fruitTypeId={durianId}&includeRowBreakdown=true");
         Assert.That(step2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var step2Dto = await step2Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var step2Dto = await step2Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         using var unfilteredRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary");
         Assert.That(unfilteredRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var unfilteredDto = await unfilteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var unfilteredDto = await unfilteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         using var unusedFruitRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitTypeId={unusedFruitTypeId}");
         Assert.That(unusedFruitRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var unusedFruitDto = await unusedFruitRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var unusedFruitDto = await unusedFruitRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         using var obsoleteRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitType={mangoCode}");
         await AssertValidationProblemAsync(obsoleteRes, "fruitType", CommonValidationCodes.FruitTypeUnsupported);
 
         using var mangoRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitTypeId={mangoId}");
         Assert.That(mangoRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var mangoDto = await mangoRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var mangoDto = await mangoRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
-            Assert.That(step1Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, vUnusedId, null)));
+            Assert.That(step1Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedResponse(null, vUnusedId, null)));
             Assert.That(step1Dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(0));
             Assert.That(step1Dto.VarietyBreakdown, Is.Empty);
             Assert.That(step1Dto.FruitTypeBreakdown, Is.Empty);
@@ -1394,7 +1395,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(step1Dto.ZoneBreakdown, Has.Count.EqualTo(1));
             Assert.That(step1Dto.RowBreakdown, Has.Count.EqualTo(1));
 
-            Assert.That(step2Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, vMangoId, durianId)));
+            Assert.That(step2Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedResponse(null, vMangoId, durianId)));
             Assert.That(step2Dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(0));
             Assert.That(step2Dto.VarietyBreakdown, Is.Empty);
             Assert.That(step2Dto.FruitTypeBreakdown, Is.Empty);
@@ -1402,14 +1403,14 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(step2Dto.ZoneBreakdown, Has.Count.EqualTo(1));
             Assert.That(step2Dto.RowBreakdown, Has.Count.EqualTo(1));
 
-            Assert.That(unfilteredDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null)));
+            Assert.That(unfilteredDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedResponse(null, null)));
             Assert.That(unfilteredDto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(1));
 
-            Assert.That(unusedFruitDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null, unusedFruitTypeId)));
+            Assert.That(unusedFruitDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedResponse(null, null, unusedFruitTypeId)));
             Assert.That(unusedFruitDto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(0));
             Assert.That(unusedFruitDto.FruitTypeBreakdown, Is.Empty);
 
-            Assert.That(mangoDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null, mangoId)));
+            Assert.That(mangoDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedResponse(null, null, mangoId)));
             Assert.That(mangoDto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(1));
             Assert.That(mangoDto.FruitTypeBreakdown.Select(static f => f.FruitTypeId), Is.EqualTo((Guid[])[mangoId]));
         });
@@ -1596,7 +1597,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             await writerDb.SaveChangesAsync(writerCancellation.Token);
         });
 
-        OrchardSpatialSummaryDto? readDto;
+        OrchardSpatialSummaryResponse? readDto;
         var readerCompleted = false;
         try
         {
@@ -1607,7 +1608,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             }
 
             Assert.That(readResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            readDto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+            readDto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
             readerCompleted = true;
         }
         finally
@@ -1790,7 +1791,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
                 Assert.Fail($"Interleaved round {round + 1} failed. HTTP={(int)readResponse.StatusCode}, ReaderSQL=[{readerSqlErrors}], Handler={handlerFailures}, Writer={writerFailure ?? "completed"}.");
             }
 
-            var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+            var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
             int postRoundActiveCount;
             using (var verifyScope = _factory.Services.CreateScope())
             {
@@ -1860,7 +1861,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
                 Assert.Fail($"Simultaneous round {round + 1} failed. HTTP={(int)readResponse.StatusCode}, ReaderSQL=[{readerSqlErrors}], Handler={handlerFailures}, Writer={writerFailure ?? "completed"}.");
             }
 
-            var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+            var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
             int postRoundActiveCount;
             using (var verifyScope = _factory.Services.CreateScope())
             {
@@ -1959,13 +1960,13 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.Fail($"Zero-position probe failed. HTTP={(int)readResponse.StatusCode}, Writer={writerFailure ?? "completed"}.");
         }
 
-        var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         using var emptyOrchardClient = CreateAuthorizedClient(gatedFactory, zeroZoneToken);
         readerInterceptor.ResetForNextRound();
         using var emptyOrchardRes = await emptyOrchardClient.GetAsync($"/api/orchards/{zeroZoneOrchardId}/spatial-summary");
         Assert.That(emptyOrchardRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var emptyOrchardDto = await emptyOrchardRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var emptyOrchardDto = await emptyOrchardRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -2182,8 +2183,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         Assert.That(unfilteredRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(filteredRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var unfilteredDto = await unfilteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
-        var filteredDto = await filteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var unfilteredDto = await unfilteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
+        var filteredDto = await filteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryResponse>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -2412,19 +2413,19 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         }
     }
 
-    private static async Task<MapSearchResultDto> ExecuteLocateSearchAsync(
+    private static async Task<MapSearchResultResponse> ExecuteLocateSearchAsync(
         HttpClient client,
-        SpatialLocateCriteriaDto criteria)
+        SpatialLocateCriteriaResponse criteria)
     {
         var query = BuildSearchQuery(criteria);
         using var response = await client.GetAsync(query);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), $"Search URL '{query}' failed.");
-        var dto = await response.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<MapSearchResultResponse>(_jsonOptions);
         Assert.That(dto, Is.Not.Null);
         return dto!;
     }
 
-    private static string BuildSearchQuery(SpatialLocateCriteriaDto criteria)
+    private static string BuildSearchQuery(SpatialLocateCriteriaResponse criteria)
     {
         List<string> parts = [];
         if (criteria.ZoneId is { } zoneId)

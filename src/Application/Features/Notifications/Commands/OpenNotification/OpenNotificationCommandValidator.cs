@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Notifications.Validation;
 
 namespace HQSCare.Application.Features.Notifications.Commands.OpenNotification;
 

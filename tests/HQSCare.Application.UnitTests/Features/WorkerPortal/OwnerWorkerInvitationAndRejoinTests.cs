@@ -6,12 +6,13 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.WorkerPortal;
+using HQSCare.Application.Features.WorkerPortal.Common;
 using HQSCare.Application.Features.WorkerPortal.Commands.ApproveWorkerRejoinRequest;
 using HQSCare.Application.Features.WorkerPortal.Commands.CreateWorkerInvitation;
 using HQSCare.Application.Features.WorkerPortal.Commands.DenyWorkerRejoinRequest;
 using HQSCare.Application.Features.WorkerPortal.Commands.ReserveWorkerRejoinAdmission;
 using HQSCare.Application.Features.WorkerPortal.Commands.RevokeWorkerInvitation;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Application.Features.WorkerPortal.Queries.GetOwnerRejoinRequests;
 using HQSCare.Application.Features.WorkerPortal.Queries.GetWorkerInvitation;
 using HQSCare.Application.UnitTests.Common;
@@ -24,6 +25,7 @@ using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.WorkerPortal;
 
@@ -177,7 +179,7 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
             _careTaskRepo, _orchardRepo, _securityRepo, _historyRepo, _protector, _coordinator,
             _currentUser, _timeProvider, _clientIpProvider);
         var getHandler = new GetWorkerInvitationQueryHandler(
-            _careTaskRepo, _orchardRepo, _securityRepo, _protector, _currentUser);
+            _careTaskRepo, new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, _securityRepo, _protector, _currentUser);
 
         // Before creation, GET returns 404 WorkerPortal.InvitationNotFound
         var beforeGet = await getHandler.Handle(new GetWorkerInvitationQuery(_workerTask.Id), CancellationToken.None);
@@ -348,7 +350,7 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
     {
         var foreignUser = new FakeCurrentUser(_ownerBetaId, Guid.NewGuid(), [Roles.OrchardOwner]);
 
-        var getInvitation = new GetWorkerInvitationQueryHandler(_careTaskRepo, _orchardRepo, _securityRepo, _protector, foreignUser);
+        var getInvitation = new GetWorkerInvitationQueryHandler(_careTaskRepo, new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, _securityRepo, _protector, foreignUser);
         var createInvitation = new CreateWorkerInvitationCommandHandler(
             _careTaskRepo, _orchardRepo, _securityRepo, _historyRepo, _protector, _coordinator,
             foreignUser, _timeProvider, _clientIpProvider);
@@ -356,7 +358,7 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
             _careTaskRepo, _orchardRepo, _securityRepo, _historyRepo, _coordinator,
             foreignUser, _timeProvider, _clientIpProvider);
         var getQueue = new GetOwnerRejoinRequestsQueryHandler(
-            _careTaskRepo, _orchardRepo, new FakeWorkerPortalQueries(_securityRepo), foreignUser, _timeProvider);
+            _careTaskRepo, new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, new FakeWorkerPortalQueries(_securityRepo), foreignUser, _timeProvider);
         var approve = new ApproveWorkerRejoinRequestCommandHandler(
             _careTaskRepo, _orchardRepo, _workerRepo, _securityRepo, _historyRepo, _coordinator,
             foreignUser, _timeProvider, _clientIpProvider);
@@ -450,7 +452,7 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
         _securityRepo.RejoinRequests.AddRange([reqTieB, reqLatestApproved, reqTieA, denied, redeemed, explicitExpired, timeExpiredPending, invalidated]);
 
         var queries = new FakeWorkerPortalQueries(_securityRepo, _careTaskRepo);
-        var handler = new GetOwnerRejoinRequestsQueryHandler(_careTaskRepo, _orchardRepo, queries, _currentUser, _timeProvider);
+        var handler = new GetOwnerRejoinRequestsQueryHandler(_careTaskRepo, new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, queries, _currentUser, _timeProvider);
 
         var result = await handler.Handle(new GetOwnerRejoinRequestsQuery(_workerTask.Id, PageNumber: 1, PageSize: 20), CancellationToken.None);
 
@@ -580,6 +582,39 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
         var expiredRes = await handler.Handle(new ApproveWorkerRejoinRequestCommand(
             _workerTask.Id, expiredReq.Id, _requestRowVersionBase64, _initialRowVersionBase64, orchardWorker.Id), CancellationToken.None);
         Assert.That(expiredRes.IsFailure && expiredRes.Error.Code == WorkerPortalErrors.RequestExpired.Code, Is.True);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task DecideRejoin_WhenOwnershipChangesBeforeLock_ReturnsNotFoundWithoutMutation(bool approve)
+    {
+        _workerTask.ActivateInvitation("hash", "protected");
+        _securityRepo.TaskStates.Add(WorkerTaskSecurityState.Create(_workerTask.Id, 1, "epoch-1", _now));
+        var pending = CreateRequest(Guid.NewGuid(), 1, "epoch-1", WorkerSeatClass.Public, "Worker", "0901234567",
+            _now, _now.AddMinutes(15));
+        FakeWorkerSecurityRepository.SetRowVersion(pending, _requestRowVersion);
+        _securityRepo.RejoinRequests.Add(pending);
+        _coordinator.BeforeAction = () => _orchardRepo.Orchards.Clear();
+
+        var result = approve
+            ? await new ApproveWorkerRejoinRequestCommandHandler(
+                _careTaskRepo, _orchardRepo, _workerRepo, _securityRepo, _historyRepo, _coordinator,
+                _currentUser, _timeProvider, _clientIpProvider)
+                .Handle(new(_workerTask.Id, pending.Id, _requestRowVersionBase64, _initialRowVersionBase64, Guid.NewGuid()),
+                    CancellationToken.None)
+            : await new DenyWorkerRejoinRequestCommandHandler(
+                _careTaskRepo, _orchardRepo, _securityRepo, _historyRepo, _coordinator,
+                _currentUser, _timeProvider, _clientIpProvider)
+                .Handle(new(_workerTask.Id, pending.Id, _requestRowVersionBase64, _initialRowVersionBase64),
+                    CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo(CareTaskErrors.NotFound(_workerTask.Id).Code));
+            Assert.That(_orchardRepo.Orchards, Is.Empty);
+            Assert.That(pending.State, Is.EqualTo(WorkerRejoinRequestState.Pending));
+            Assert.That(_historyRepo.Histories, Is.Empty);
+        });
     }
 
     [Test]
@@ -875,7 +910,7 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
         FakeWorkerSecurityRepository securityRepo,
         FakeCareTaskRepository? careTaskRepo = null) : IWorkerPortalQueries
     {
-        public Task<PaginatedList<WorkerRejoinRequestItemDto>> GetOwnerRejoinRequestsAsync(
+        public Task<PaginatedList<WorkerRejoinRequestItemResponse>> GetOwnerRejoinRequestsAsync(
             Guid taskId,
             Guid ownerId,
             int pageNumber,
@@ -899,7 +934,7 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
             var paged = filtered
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
-                .Select(r => new WorkerRejoinRequestItemDto(
+                .Select(r => new WorkerRejoinRequestItemResponse(
                     r.Id,
                     r.RequestedName ?? string.Empty,
                     r.RequestedPhone ?? string.Empty,
@@ -911,17 +946,20 @@ public sealed class OwnerWorkerInvitationAndRejoinTests
                     taskRowVersion))
                 .ToList();
 
-            return Task.FromResult(new PaginatedList<WorkerRejoinRequestItemDto>(paged, filtered.Count, pageNumber, pageSize));
+            return Task.FromResult(new PaginatedList<WorkerRejoinRequestItemResponse>(paged, filtered.Count, pageNumber, pageSize));
         }
     }
 
     private sealed class FakeWorkerPortalCoordinator : IWorkerPortalCoordinator
     {
+        public Action? BeforeAction { get; set; }
+
         public async Task<Result<T>> ExecuteAsync<T>(
             IReadOnlyList<WorkerPortalLockRequest> locks,
             Func<CancellationToken, Task<Result<T>>> action,
             CancellationToken ct = default)
         {
+            BeforeAction?.Invoke();
             return await action(ct);
         }
     }

@@ -1,7 +1,6 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetAllZones;
 using HQSCare.Application.Features.Orchards.Queries.GetZoneById;
 using HQSCare.Application.Features.Orchards.Queries.GetZonesPaged;
@@ -9,6 +8,7 @@ using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -74,17 +74,17 @@ public class GetZoneQueriesTests
     public async Task GetZonesPaged_WhenValid_ShouldReturnPaginatedList()
     {
         var orchardId = Guid.NewGuid();
-        var zoneDto = new ZoneDto(
+        var zoneDto = new ZoneResponse(
             Guid.NewGuid(),
             orchardId,
             "Khu 1",
-            new GeoJsonPolygonDto("Polygon", []),
+            new GeoJsonPolygon("Polygon", []),
             "token");
 
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,
-            ZonesPagedResponse = new PaginatedList<ZoneDto>([zoneDto], 1, 1, 10)
+            ZonesPagedResponse = new PaginatedList<ZoneResponse>([zoneDto], 1, 1, 10)
         };
         var currentUser = new FakeCurrentUser(Guid.NewGuid());
         var handler = new GetZonesPagedQueryHandler(queries, currentUser);
@@ -144,7 +144,7 @@ public class GetZoneQueriesTests
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,
-            AllZonesResponse = Result.Failure<ZoneMapListDto>(ZoneErrors.MapReadLimitExceeded)
+            AllZonesResponse = Result.Failure<ZoneMapListResponse>(ZoneErrors.MapReadLimitExceeded)
         };
         var budgetGuard = new FakeZoneMapPayloadBudgetGuard();
         var currentUser = new FakeCurrentUser(Guid.NewGuid());
@@ -164,17 +164,17 @@ public class GetZoneQueriesTests
     public async Task GetAllZones_WhenByteBudgetGuardReportsExceeded_ShouldReturnMapReadLimitExceeded()
     {
         var orchardId = Guid.NewGuid();
-        var zoneDto = new ZoneDto(
+        var zoneDto = new ZoneResponse(
             Guid.NewGuid(),
             orchardId,
             "Khu 1",
-            new GeoJsonPolygonDto("Polygon", []),
+            new GeoJsonPolygon("Polygon", []),
             "token");
 
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,
-            AllZonesResponse = Result.Success(new ZoneMapListDto([zoneDto]))
+            AllZonesResponse = Result.Success(new ZoneMapListResponse([zoneDto]))
         };
         var budgetGuard = new FakeZoneMapPayloadBudgetGuard
         {
@@ -198,17 +198,17 @@ public class GetZoneQueriesTests
     {
         var orchardId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
-        var zoneDto = new ZoneDto(
+        var zoneDto = new ZoneResponse(
             Guid.NewGuid(),
             orchardId,
             "Khu 1",
-            new GeoJsonPolygonDto("Polygon", []),
+            new GeoJsonPolygon("Polygon", []),
             "token");
 
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,
-            AllZonesResponse = Result.Success(new ZoneMapListDto([zoneDto]))
+            AllZonesResponse = Result.Success(new ZoneMapListResponse([zoneDto]))
         };
         var budgetGuard = new FakeZoneMapPayloadBudgetGuard { BudgetResult = Result.Success() };
         var currentUser = new FakeCurrentUser(ownerId);

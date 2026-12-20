@@ -967,6 +967,51 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         Assert.That(utcFallbackTask.NextExpectedDate, Is.EqualTo(new DateOnly(2026, 5, 1)));
     }
 
+    [TestCase(-13, false)]
+    [TestCase(-14, true)]
+    public void Rf28_Verify_WhenNextOccurrenceExceedsCalendar_DoesNotChangeTask(int offset, bool succeeds)
+    {
+        var (orchardId, zone, season, stage) = CreateRoutineContext();
+        var ownerId = Guid.NewGuid();
+        var task = CreateRoutineTask(orchardId, zone, season, stage, cycleIntervalDays: 14);
+        Assert.That(task.Start(_now).IsSuccess, Is.True);
+        Assert.That(task.ReportCompletion(_now.AddHours(1), [Guid.NewGuid()]).IsSuccess, Is.True);
+        var result = task.Verify(ownerId, ownerId, _now.AddHours(2), actualVerifiedDate: DateOnly.MaxValue.AddDays(offset));
+        Assert.That(result.IsSuccess, Is.EqualTo(succeeds));
+        if (succeeds)
+        {
+            Assert.That(task.NextExpectedDate, Is.EqualTo(DateOnly.MaxValue));
+            return;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("CareTask.VerificationDateOutOfRange"));
+            Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Completed));
+            Assert.That(task.NextExpectedDate, Is.Null);
+            Assert.That(task.VerifiedAt, Is.Null);
+        });
+    }
+
+    [Test]
+    public void Rf28_Verify_WhenStoredCycleExceedsCalendar_RejectsBeforeChangingTask()
+    {
+        var (orchardId, zone, season, stage) = CreateRoutineContext();
+        var ownerId = Guid.NewGuid();
+        var task = CreateRoutineTask(orchardId, zone, season, stage, cycleIntervalDays: int.MaxValue);
+        Assert.That(task.Start(_now).IsSuccess, Is.True);
+        Assert.That(task.ReportCompletion(_now.AddHours(1), [Guid.NewGuid()]).IsSuccess, Is.True);
+
+        var result = task.Verify(ownerId, ownerId, _now.AddHours(2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error, Is.EqualTo(CareTaskErrors.NextOccurrenceDateOutOfRange));
+            Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Completed));
+            Assert.That(task.NextExpectedDate, Is.Null);
+            Assert.That(task.VerifiedAt, Is.Null);
+        });
+    }
+
     [Test]
     public void UT_CTK_044_CreateCorrective_WithEmptyOrNullTreatment_ShouldReturnTreatmentRequired()
     {

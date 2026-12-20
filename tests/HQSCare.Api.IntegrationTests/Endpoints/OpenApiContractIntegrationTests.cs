@@ -105,6 +105,8 @@ public class OpenApiContractIntegrationTests
         ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_GetRow",
         ["put /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_UpdateRow",
         ["delete /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_DeleteRow",
+        ["get /api/crop-catalog/fruit-types"] = "CropCatalog_GetFruitTypes",
+        ["get /api/crop-catalog/varieties"] = "CropCatalog_GetVarieties",
         ["get /api/fruit-types"] = "FruitTypes_GetPaged",
         ["get /api/fruit-types/{id}"] = "FruitTypes_GetById",
         ["post /api/fruit-types"] = "FruitTypes_Create",
@@ -367,7 +369,7 @@ public class OpenApiContractIntegrationTests
     {
         using var doc = await GetOpenApiDocumentAsync();
         var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
-        string[] catalogSchemas = ["CreateFruitTypeCommand", "CreateVarietyCommand", "FruitTypeDto", "VarietyDto"];
+        string[] catalogSchemas = ["CreateFruitTypeRequest", "CreateVarietyRequest", "FruitTypeResponse", "VarietyResponse"];
         string[] removed = ["orchardCode", "zoneCode", "rowCode", "varietyCode", "fruitTypeCode"];
         using (Assert.EnterMultipleScope())
         {
@@ -493,8 +495,8 @@ public class OpenApiContractIntegrationTests
     private static void AssertExamplesDoNotExposeLegacyCodes(JsonElement document, string label)
     {
         string[] namedFields = ["orchardCode", "zoneCode", "rowCode", "fruitTypeCode", "varietyCode"];
-        string[] catalogSchemas = ["CreateFruitTypeCommand", "CreateFruitTypeByNameCommand", "CreateVarietyCommand", "CreateVarietyByNameCommand",
-            "FruitTypeDto", "FruitTypeNameOptionDto", "VarietyDto", "VarietyNameOptionDto"];
+        string[] catalogSchemas = ["CreateFruitTypeRequest", "CreateFruitTypeByNameRequest", "CreateVarietyRequest", "CreateVarietyByNameRequest",
+            "FruitTypeResponse", "FruitTypeNameOptionResponse", "VarietyResponse", "VarietyNameOptionResponse"];
         var generatedCode = new Regex(@"\b(?:BRIDGED_|ZN-|ROW_|FRUIT_|VARIETY_)[0-9a-f]{32}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var schemas = document.GetProperty("components").GetProperty("schemas");
         foreach (var schema in schemas.EnumerateObject())
@@ -771,14 +773,14 @@ public class OpenApiContractIntegrationTests
             Assert.That(responses.TryGetProperty("409", out _), Is.True);
         });
 
-        Assert.That(schemas.TryGetProperty("ZoneMapListDto", out var zoneMapListSchema), Is.True);
+        Assert.That(schemas.TryGetProperty("ZoneMapListResponse", out var zoneMapListSchema), Is.True);
         var zoneMapListProps = zoneMapListSchema.GetProperty("properties");
         Assert.Multiple(() =>
         {
             Assert.That(zoneMapListProps.TryGetProperty("items", out var itemsProp), Is.True);
             Assert.That(itemsProp.GetProperty("type").GetString(), Is.EqualTo("array"));
             Assert.That(zoneMapListProps.TryGetProperty("metadata", out _), Is.False,
-                "ZoneMapListDto must be a flat list envelope without pagination metadata.");
+                "ZoneMapListResponse must be a flat list envelope without pagination metadata.");
         });
 
         Assert.That(schemas.TryGetProperty("CreateZoneRequest", out var createZoneRequestSchema), Is.True);

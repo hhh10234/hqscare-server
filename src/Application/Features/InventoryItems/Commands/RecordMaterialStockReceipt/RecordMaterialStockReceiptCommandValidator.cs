@@ -1,6 +1,7 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Domain.Enums;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
 

@@ -10,9 +10,8 @@ using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -30,6 +29,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -118,7 +118,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
             $"/api/care-tasks/{taskId}/worker-invitation",
             new { rowVersion = initialRowVersion });
         var createRaw = await createResp.Content.ReadAsStringAsync();
-        var createdDto = JsonSerializer.Deserialize<WorkerInvitationResponseDto>(createRaw, TestJsonOptions.CaseInsensitive)!;
+        var createdDto = JsonSerializer.Deserialize<WorkerInvitationResponse>(createRaw, TestJsonOptions.CaseInsensitive)!;
 
         AssertSecurityHeaders(createResp);
         Assert.Multiple(() =>
@@ -139,7 +139,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var replayResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-invitation",
             new { rowVersion = createdDto.RowVersion });
-        var replayDto = await replayResp.Content.ReadFromJsonAsync<WorkerInvitationResponseDto>(TestJsonOptions.CaseInsensitive);
+        var replayDto = await replayResp.Content.ReadFromJsonAsync<WorkerInvitationResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(replayResp);
         Assert.Multiple(() =>
@@ -153,7 +153,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
 
         // O2 GET returns identical active invitation
         var getResp = await _client.GetAsync($"/api/care-tasks/{taskId}/worker-invitation");
-        var getDto = await getResp.Content.ReadFromJsonAsync<WorkerInvitationResponseDto>(TestJsonOptions.CaseInsensitive);
+        var getDto = await getResp.Content.ReadFromJsonAsync<WorkerInvitationResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(getResp);
         Assert.Multiple(() =>
@@ -237,7 +237,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/rejoin-requests",
             new { name = "Worker Revoke", phoneNumber = "0901112233" });
         Assert.That(rejoinResp.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
-        var receipt1 = (await rejoinResp.Content.ReadFromJsonAsync<WorkerRecoveryReceiptDto>(TestJsonOptions.CaseInsensitive))!;
+        var receipt1 = (await rejoinResp.Content.ReadFromJsonAsync<WorkerRecoveryReceiptResponse>(TestJsonOptions.CaseInsensitive))!;
 
         // Stale rowVersion on revoke -> 409 Common.ConcurrencyConflict
         var staleRv = RowVersionHelper.ToBase64([9, 9, 9, 9, 9, 9, 9, 9]);
@@ -250,7 +250,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var revokeResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-invitation/revoke",
             new { rowVersion = created.RowVersion });
-        var revokeDto = await revokeResp.Content.ReadFromJsonAsync<RevokeWorkerInvitationResponseDto>(TestJsonOptions.CaseInsensitive);
+        var revokeDto = await revokeResp.Content.ReadFromJsonAsync<RevokeWorkerInvitationResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(revokeResp);
         Assert.Multiple(() =>
@@ -266,7 +266,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var replayRevoke = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-invitation/revoke",
             new { rowVersion = revokeDto!.RowVersion });
-        var replayRevokeDto = await replayRevoke.Content.ReadFromJsonAsync<RevokeWorkerInvitationResponseDto>(TestJsonOptions.CaseInsensitive);
+        var replayRevokeDto = await replayRevoke.Content.ReadFromJsonAsync<RevokeWorkerInvitationResponse>(TestJsonOptions.CaseInsensitive);
         Assert.Multiple(() =>
         {
             Assert.That(replayRevoke.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -291,7 +291,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var recreatedResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-invitation",
             new { rowVersion = replayRevokeDto!.RowVersion });
-        var recreatedDto = await recreatedResp.Content.ReadFromJsonAsync<WorkerInvitationResponseDto>(TestJsonOptions.CaseInsensitive);
+        var recreatedDto = await recreatedResp.Content.ReadFromJsonAsync<WorkerInvitationResponse>(TestJsonOptions.CaseInsensitive);
 
         Assert.Multiple(() =>
         {
@@ -344,7 +344,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var queueResp = await _client.GetAsync($"/api/care-tasks/{taskId}/worker-rejoin-requests?pageNumber=1&pageSize=20");
         Assert.That(queueResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         AssertSecurityHeaders(queueResp);
-        var queue = (await queueResp.Content.ReadFromJsonAsync<PaginatedList<WorkerRejoinRequestItemDto>>(TestJsonOptions.CaseInsensitive))!;
+        var queue = (await queueResp.Content.ReadFromJsonAsync<PaginatedList<WorkerRejoinRequestItemResponse>>(TestJsonOptions.CaseInsensitive))!;
 
         var item1 = queue.Items.Single(x => x.RequestId == r1.RequestId);
         var item2 = queue.Items.Single(x => x.RequestId == r2.RequestId);
@@ -360,6 +360,22 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
 
         await AssertProblemErrorAsync(foreignApprove, HttpStatusCode.NotFound, CareTaskErrors.NotFoundCode);
         await AssertProblemErrorAsync(foreignDeny, HttpStatusCode.NotFound, CareTaskErrors.NotFoundCode);
+
+        using (var deniedScope = _factory.Services.CreateScope())
+        {
+            var deniedDb = deniedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var requests = await deniedDb.Set<WorkerRejoinRequest>().AsNoTracking()
+                .Where(row => row.Id == r1.RequestId || row.Id == r2.RequestId).ToListAsync();
+            var ownerAudit = await deniedDb.ChangeHistories.AsNoTracking()
+                .AnyAsync(history => (history.EntityId == r1.RequestId || history.EntityId == r2.RequestId)
+                    && history.ActorType == ActorType.User);
+            Assert.Multiple(() =>
+            {
+                Assert.That(requests.Select(row => row.State),
+                    Is.EqualTo(new[] { WorkerRejoinRequestState.Pending, WorkerRejoinRequestState.Pending }));
+                Assert.That(ownerAudit, Is.False);
+            });
+        }
 
         // Switch back to ownerAlpha
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerAlphaToken);
@@ -381,7 +397,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var approveResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-rejoin-requests/{r1.RequestId}/approve",
             new { requestRowVersion = item1.RequestRowVersion, taskRowVersion = item1.TaskRowVersion, selectedWorkerId = alphaWorkerId });
-        var approveDto = await approveResp.Content.ReadFromJsonAsync<WorkerRejoinDecisionResponseDto>(TestJsonOptions.CaseInsensitive);
+        var approveDto = await approveResp.Content.ReadFromJsonAsync<WorkerRejoinDecisionResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(approveResp);
         Assert.Multiple(() =>
@@ -408,7 +424,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var denyResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-rejoin-requests/{r2.RequestId}/deny",
             new { requestRowVersion = item2.RequestRowVersion, taskRowVersion = approveDto.TaskRowVersion });
-        var denyDto = await denyResp.Content.ReadFromJsonAsync<WorkerRejoinDecisionResponseDto>(TestJsonOptions.CaseInsensitive);
+        var denyDto = await denyResp.Content.ReadFromJsonAsync<WorkerRejoinDecisionResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(denyResp);
         Assert.Multiple(() =>
@@ -435,6 +451,62 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         });
     }
 
+    [Test]
+    public async Task RejoinDecision_WhenApproveAndDenyRace_CommitsOneDecisionWithReadBackVersions()
+    {
+        var (_, _, _, _, ownerId, ownerToken, orchardId, taskId, initialVersion) =
+            await SeedOwnerAndTaskAsync(CareTaskExecutionMethod.Worker);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var invite = await CreateInvitationAsync(taskId, initialVersion);
+        var worker = Worker.Create(orchardId, "Decision Worker", "0903001101", _baseUtc).Value;
+        using (var writeScope = _factory.Services.CreateScope())
+        {
+            var write = writeScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            write.Set<Worker>().Add(worker);
+            await write.SaveChangesAsync();
+        }
+
+        var bootstrap = await BootstrapAsync(ExtractRawToken(invite.InvitationUrl));
+        var pending = await SubmitRejoinAsync(bootstrap.AccessToken, taskId, "Decision Request", "0903001101");
+        using var queueResponse = await _client.GetAsync($"/api/care-tasks/{taskId}/worker-rejoin-requests?pageNumber=1&pageSize=20");
+        Assert.That(queueResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var queue = (await queueResponse.Content.ReadFromJsonAsync<PaginatedList<WorkerRejoinRequestItemResponse>>(TestJsonOptions.CaseInsensitive))!;
+        var item = queue.Items.Single(request => request.RequestId == pending.RequestId);
+        var route = $"/api/care-tasks/{taskId}/worker-rejoin-requests/{pending.RequestId}";
+
+        var approve = _client.PostAsJsonAsync($"{route}/approve",
+            new { requestRowVersion = item.RequestRowVersion, taskRowVersion = item.TaskRowVersion, selectedWorkerId = worker.Id });
+        var deny = _client.PostAsJsonAsync($"{route}/deny",
+            new { requestRowVersion = item.RequestRowVersion, taskRowVersion = item.TaskRowVersion });
+        await Task.WhenAll(approve, deny);
+        using var approveResponse = await approve;
+        using var denyResponse = await deny;
+        HttpResponseMessage[] responses = [approveResponse, denyResponse];
+        Assert.That(responses.Select(response => response.StatusCode),
+            Is.EquivalentTo([HttpStatusCode.OK, HttpStatusCode.Conflict]));
+        var winner = responses.Single(response => response.StatusCode == HttpStatusCode.OK);
+        var loser = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
+        await AssertProblemErrorAsync(loser, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
+        var decision = (await winner.Content.ReadFromJsonAsync<WorkerRejoinDecisionResponse>(TestJsonOptions.CaseInsensitive))!;
+
+        using var readScope = _factory.Services.CreateScope();
+        var read = readScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var task = await read.CareTasks.AsNoTracking().SingleAsync(row => row.Id == taskId);
+        var request = await read.Set<WorkerRejoinRequest>().AsNoTracking().SingleAsync(row => row.Id == pending.RequestId);
+        var audits = await read.ChangeHistories.AsNoTracking()
+            .Where(history => history.EntityId == pending.RequestId && history.ActorType == ActorType.User)
+            .ToListAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(decision.Status, Is.EqualTo(winner == approveResponse ? "Approved" : "Denied"));
+            Assert.That(request.State.ToString(), Is.EqualTo(decision.Status));
+            Assert.That(decision.RequestRowVersion, Is.EqualTo(RowVersionHelper.ToBase64(request.RowVersion)));
+            Assert.That(decision.TaskRowVersion, Is.EqualTo(RowVersionHelper.ToBase64(task.RowVersion)));
+            Assert.That(audits.Select(audit => audit.ChangedBy), Is.EqualTo(new[] { ownerId }));
+        });
+    }
+
     #endregion
 
     #region IT-WPT-006..007: Public Bootstrap & C2 Rate Limits
@@ -450,7 +522,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = null;
         var okResp = await _client.PostAsJsonAsync("/api/worker-portal/bootstrap", new { invitationToken = validToken });
-        var dto = await okResp.Content.ReadFromJsonAsync<WorkerBootstrapResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await okResp.Content.ReadFromJsonAsync<WorkerBootstrapResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(okResp);
         Assert.Multiple(() =>
@@ -633,11 +705,11 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
             new { name = "A", phoneNumber = "0901" });
         await AssertProblemErrorAsync(foreignTaskJoin, HttpStatusCode.NotFound, CareTaskErrors.NotFoundCode);
 
-        // Happy-path join -> 201 Created WorkerJoinSessionDto + Worker + CareTaskWorker + ActorType.WorkerToken audit
+        // Happy-path join -> 201 Created WorkerJoinSessionResponse + Worker + CareTaskWorker + ActorType.WorkerToken audit
         var joinResp = await _client.PostAsJsonAsync(
             $"/api/worker-portal/tasks/{taskId}/join",
             new { name = "  Nguyen Van Joined  ", phoneNumber = "  0905123456  " });
-        var sessionDto = await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionDto>(TestJsonOptions.CaseInsensitive);
+        var sessionDto = await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(joinResp);
         Assert.Multiple(() =>
@@ -654,7 +726,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var replayJoinResp = await _client.PostAsJsonAsync(
             $"/api/worker-portal/tasks/{taskId}/join",
             new { name = "Nguyen Van Joined", phoneNumber = "0905123456" });
-        var replaySessionDto = await replayJoinResp.Content.ReadFromJsonAsync<WorkerJoinSessionDto>(TestJsonOptions.CaseInsensitive);
+        var replaySessionDto = await replayJoinResp.Content.ReadFromJsonAsync<WorkerJoinSessionResponse>(TestJsonOptions.CaseInsensitive);
 
         Assert.Multiple(() =>
         {
@@ -676,13 +748,13 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
             new { name = "X", phoneNumber = "0901" });
         await AssertProblemErrorAsync(workerTaskOnJoin, HttpStatusCode.Forbidden, "Auth.Forbidden");
 
-        // Phone collision -> 202 Accepted WorkerRecoveryReceiptDto; master Worker PII untouched
+        // Phone collision -> 202 Accepted WorkerRecoveryReceiptResponse; master Worker PII untouched
         var bootCollision = await BootstrapAsync(rawToken);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bootCollision.AccessToken);
         var collisionResp = await _client.PostAsJsonAsync(
             $"/api/worker-portal/tasks/{taskId}/join",
             new { name = "Attempt Override Name", phoneNumber = "0905123456" });
-        var collisionReceipt = await collisionResp.Content.ReadFromJsonAsync<WorkerRecoveryReceiptDto>(TestJsonOptions.CaseInsensitive);
+        var collisionReceipt = await collisionResp.Content.ReadFromJsonAsync<WorkerRecoveryReceiptResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(collisionResp);
         Assert.Multiple(() =>
@@ -782,7 +854,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var reserveResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-rejoin-admission-reservations",
             new { admissionReceiptId = bootReserved.AdmissionReceiptId, taskRowVersion = currentTaskRv });
-        var reserveDto = await reserveResp.Content.ReadFromJsonAsync<WorkerRejoinAdmissionReservationDto>(TestJsonOptions.CaseInsensitive);
+        var reserveDto = await reserveResp.Content.ReadFromJsonAsync<WorkerRejoinAdmissionReservationResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(reserveResp);
         Assert.Multiple(() =>
@@ -797,7 +869,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var reserveReplay = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-rejoin-admission-reservations",
             new { admissionReceiptId = bootReserved.AdmissionReceiptId, taskRowVersion = reserveDto!.TaskRowVersion });
-        var reserveReplayDto = await reserveReplay.Content.ReadFromJsonAsync<WorkerRejoinAdmissionReservationDto>(TestJsonOptions.CaseInsensitive);
+        var reserveReplayDto = await reserveReplay.Content.ReadFromJsonAsync<WorkerRejoinAdmissionReservationResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(reserveReplayDto!.ReservationId, Is.EqualTo(reserveDto.ReservationId));
 
         // 2nd receipt while 1 OwnerReserved seat occupied -> 409 WorkerPortal.AdmissionSeatBusy
@@ -825,7 +897,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         _timeProvider.Advance(TimeSpan.FromMinutes(3));
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", reservedReceipt.AccessToken);
         var pollResp = await _client.GetAsync($"/api/worker-portal/tasks/{taskId}/rejoin-requests/{reservedReceipt.RequestId}");
-        var pollDto = await pollResp.Content.ReadFromJsonAsync<WorkerRejoinStatusResponseDto>(TestJsonOptions.CaseInsensitive);
+        var pollDto = await pollResp.Content.ReadFromJsonAsync<WorkerRejoinStatusResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(pollResp);
         Assert.Multiple(() =>
@@ -847,7 +919,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
 
         // Owner O6 deny deniedReceipt, then W5 redeem -> 409 WorkerPortal.RejoinDenied
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        var qResp = await _client.GetFromJsonAsync<PaginatedList<WorkerRejoinRequestItemDto>>(
+        var qResp = await _client.GetFromJsonAsync<PaginatedList<WorkerRejoinRequestItemResponse>>(
             $"/api/care-tasks/{taskId}/worker-rejoin-requests?pageNumber=1&pageSize=20",
             TestJsonOptions.CaseInsensitive);
         var qDenied = qResp!.Items.Single(x => x.RequestId == deniedReceipt.RequestId);
@@ -857,7 +929,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var denyResp = await _client.PostAsJsonAsync(
             $"/api/care-tasks/{taskId}/worker-rejoin-requests/{deniedReceipt.RequestId}/deny",
             new { requestRowVersion = qDenied.RequestRowVersion, taskRowVersion = qDenied.TaskRowVersion });
-        var denyDto = await denyResp.Content.ReadFromJsonAsync<WorkerRejoinDecisionResponseDto>(TestJsonOptions.CaseInsensitive);
+        var denyDto = await denyResp.Content.ReadFromJsonAsync<WorkerRejoinDecisionResponse>(TestJsonOptions.CaseInsensitive);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", deniedReceipt.AccessToken);
         var deniedRedeem = await PostEmptyAsync($"/api/worker-portal/tasks/{taskId}/rejoin-requests/{deniedReceipt.RequestId}/redeem");
@@ -872,7 +944,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", reservedReceipt.AccessToken);
         var redeemResp = await PostEmptyAsync($"/api/worker-portal/tasks/{taskId}/rejoin-requests/{reservedReceipt.RequestId}/redeem");
-        var redeemedDto = await redeemResp.Content.ReadFromJsonAsync<WorkerJoinSessionDto>(TestJsonOptions.CaseInsensitive);
+        var redeemedDto = await redeemResp.Content.ReadFromJsonAsync<WorkerJoinSessionResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(redeemResp);
         Assert.Multiple(() =>
@@ -885,7 +957,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
 
         _timeProvider.Advance(TimeSpan.FromMinutes(2));
         var redeemReplay = await PostEmptyAsync($"/api/worker-portal/tasks/{taskId}/rejoin-requests/{reservedReceipt.RequestId}/redeem");
-        var replayDto = await redeemReplay.Content.ReadFromJsonAsync<WorkerJoinSessionDto>(TestJsonOptions.CaseInsensitive);
+        var replayDto = await redeemReplay.Content.ReadFromJsonAsync<WorkerJoinSessionResponse>(TestJsonOptions.CaseInsensitive);
 
         Assert.Multiple(() =>
         {
@@ -1215,7 +1287,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         // Authorized owner gets strictly the 3 active entries ordered (CreatedAt DESC, RequestId ASC)
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerAlphaToken);
         var resp = await _client.GetAsync($"/api/care-tasks/{taskId}/worker-rejoin-requests?pageNumber=1&pageSize=20");
-        var page = await resp.Content.ReadFromJsonAsync<PaginatedList<WorkerRejoinRequestItemDto>>(TestJsonOptions.CaseInsensitive);
+        var page = await resp.Content.ReadFromJsonAsync<PaginatedList<WorkerRejoinRequestItemResponse>>(TestJsonOptions.CaseInsensitive);
         var latestRv = await GetLatestTaskRowVersionAsync(taskId);
 
         AssertSecurityHeaders(resp);
@@ -1489,22 +1561,22 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
             taskB.Id, RowVersionHelper.ToBase64(taskB.RowVersion));
     }
 
-    private async Task<WorkerInvitationResponseDto> CreateInvitationAsync(Guid taskId, string rowVersion)
+    private async Task<WorkerInvitationResponse> CreateInvitationAsync(Guid taskId, string rowVersion)
     {
         var resp = await _client.PostAsJsonAsync($"/api/care-tasks/{taskId}/worker-invitation", new { rowVersion });
         Assert.That(resp.StatusCode, Is.AnyOf(HttpStatusCode.Created, HttpStatusCode.OK));
-        return (await resp.Content.ReadFromJsonAsync<WorkerInvitationResponseDto>(TestJsonOptions.CaseInsensitive))!;
+        return (await resp.Content.ReadFromJsonAsync<WorkerInvitationResponse>(TestJsonOptions.CaseInsensitive))!;
     }
 
-    private async Task<WorkerBootstrapResponseDto> BootstrapAsync(string rawToken)
+    private async Task<WorkerBootstrapResponse> BootstrapAsync(string rawToken)
     {
         using var anonClient = _factory.CreateClient();
         var resp = await anonClient.PostAsJsonAsync("/api/worker-portal/bootstrap", new { invitationToken = rawToken });
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        return (await resp.Content.ReadFromJsonAsync<WorkerBootstrapResponseDto>(TestJsonOptions.CaseInsensitive))!;
+        return (await resp.Content.ReadFromJsonAsync<WorkerBootstrapResponse>(TestJsonOptions.CaseInsensitive))!;
     }
 
-    private async Task<WorkerRecoveryReceiptDto> SubmitRejoinAsync(
+    private async Task<WorkerRecoveryReceiptResponse> SubmitRejoinAsync(
         string workerJoinToken,
         Guid taskId,
         string name,
@@ -1516,7 +1588,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/rejoin-requests",
             new { name, phoneNumber = phone });
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
-        return (await resp.Content.ReadFromJsonAsync<WorkerRecoveryReceiptDto>(TestJsonOptions.CaseInsensitive))!;
+        return (await resp.Content.ReadFromJsonAsync<WorkerRecoveryReceiptResponse>(TestJsonOptions.CaseInsensitive))!;
     }
 
     private async Task<HttpResponseMessage> PostBootstrapWithIpAsync(string rawToken, string forwardedIp)
@@ -1558,7 +1630,7 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/join",
             new { name = "Lifecycle Worker", phoneNumber = phone });
         Assert.That(joinResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var sessionDto = (await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionDto>(TestJsonOptions.CaseInsensitive))!;
+        var sessionDto = (await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionResponse>(TestJsonOptions.CaseInsensitive))!;
         var taskSid = Guid.Parse(new JwtSecurityTokenHandler { MapInboundClaims = false }
             .ReadJwtToken(sessionDto.AccessToken).Claims.First(c => c.Type == "sid").Value);
 

@@ -1,4 +1,3 @@
-using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Messaging;
 using HQSCare.Domain.Common;
 

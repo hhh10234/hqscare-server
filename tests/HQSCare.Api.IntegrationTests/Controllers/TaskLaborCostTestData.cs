@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -166,11 +166,11 @@ internal static class TaskLaborCostTestData
         return (orchard.Id, careTask.Id);
     }
 
-    public static async Task<TaskLaborCostDto> GetLaborCostAsync(HttpClient client, Guid orchardId, Guid taskId)
+    public static async Task<TaskLaborCostResponse> GetLaborCostAsync(HttpClient client, Guid orchardId, Guid taskId)
     {
         using var response = await client.GetAsync(LaborCostUrl(orchardId, taskId));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<TaskLaborCostDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<TaskLaborCostResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
         return dto!;
     }

@@ -1,9 +1,10 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.OperationalCostSummaries.DTOs;
+using HQSCare.Application.Features.OperationalCostSummaries.Contracts;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
+using HQSCare.Application.Features.OperationalCostSummaries.Common;
 
 namespace HQSCare.Application.Features.OperationalCostSummaries.Queries.GetOperationalCostSummary;
 
@@ -11,9 +12,9 @@ internal sealed class GetOperationalCostSummaryQueryHandler(
     IOrchardQueries orchardQueries,
     IOperationalCostSummaryQueries costSummaryQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetOperationalCostSummaryQuery, Result<OperationalCostSummaryDto>>
+    : IRequestHandler<GetOperationalCostSummaryQuery, Result<OperationalCostSummaryResponse>>
 {
-    public async Task<Result<OperationalCostSummaryDto>> Handle(
+    public async Task<Result<OperationalCostSummaryResponse>> Handle(
         GetOperationalCostSummaryQuery request,
         CancellationToken ct)
     {
@@ -24,7 +25,7 @@ internal sealed class GetOperationalCostSummaryQueryHandler(
         // Operational expenses are private to the orchard owner (GBR-102); 404 avoids leaking orchard existence.
         if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, ct))
         {
-            return Result.Failure<OperationalCostSummaryDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<OperationalCostSummaryResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         if (request.TargetId is { } targetId)
@@ -34,21 +35,21 @@ internal sealed class GetOperationalCostSummaryQueryHandler(
                 case CostSummaryScope.Task:
                     if (!await costSummaryQueries.CareTaskBelongsToOrchardAsync(request.OrchardId, targetId, ct))
                     {
-                        return Result.Failure<OperationalCostSummaryDto>(CareTaskErrors.NotFound(targetId));
+                        return Result.Failure<OperationalCostSummaryResponse>(CareTaskErrors.NotFound(targetId));
                     }
                     break;
 
                 case CostSummaryScope.Zone:
                     if (!await orchardQueries.ZoneBelongsToOrchardAsync(request.OrchardId, targetId, ct))
                     {
-                        return Result.Failure<OperationalCostSummaryDto>(ZoneErrors.NotFound(targetId));
+                        return Result.Failure<OperationalCostSummaryResponse>(ZoneErrors.NotFound(targetId));
                     }
                     break;
 
                 case CostSummaryScope.CropSeason:
                     if (!await costSummaryQueries.CropSeasonBelongsToOrchardAsync(request.OrchardId, targetId, ct))
                     {
-                        return Result.Failure<OperationalCostSummaryDto>(CropSeasonErrors.NotFound(targetId));
+                        return Result.Failure<OperationalCostSummaryResponse>(CropSeasonErrors.NotFound(targetId));
                     }
                     break;
 

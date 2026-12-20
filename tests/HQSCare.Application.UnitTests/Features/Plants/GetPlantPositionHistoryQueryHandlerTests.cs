@@ -1,7 +1,7 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Application.Features.Plants;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Application.Features.Plants.Queries.GetPlantPositionHistory;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Errors;
@@ -32,12 +32,12 @@ public class GetPlantPositionHistoryQueryHandlerTests
         return TestHandlerFactory.Create<GetPlantPositionHistoryQueryHandler>(provider);
     }
 
-    private static PlantPositionHistoryDto History(Guid positionId)
+    private static PlantPositionHistoryResponse History(Guid positionId)
     {
-        var location = new PlantLocationDto(
+        var location = new PlantLocationResponse(
             positionId, 1, Guid.NewGuid(), "Row 1", Guid.NewGuid(), "Zone 1",
-            new GeoJsonPointDto("Point", [106.15, 10.15]));
-        return new PlantPositionHistoryDto(location, [], 0);
+            new GeoJsonPoint("Point", [106.15, 10.15]));
+        return new PlantPositionHistoryResponse(location, [], 0);
     }
 
     [Test]

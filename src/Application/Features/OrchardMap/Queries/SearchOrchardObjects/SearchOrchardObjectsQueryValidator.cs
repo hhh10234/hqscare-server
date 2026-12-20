@@ -1,5 +1,6 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.OrchardMap.Validation;
 
 namespace HQSCare.Application.Features.OrchardMap.Queries.SearchOrchardObjects;
 

@@ -1,6 +1,5 @@
-using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Plants.Commands.RegisterPlants;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -9,6 +8,7 @@ using HQSCare.Domain.Errors;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.UnitTests.Features.Plants;
 
@@ -161,7 +161,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_WhenVarietyNotFound_ReturnsVarietyNotFound()
     {
         var posId = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(posId, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(posId, _rowId, "POS-01"));
         _plantQueries.VarietyStatuses.Clear(); // Not found
 
         var handler = CreateHandler();
@@ -180,7 +180,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_WhenVarietyInactive_ReturnsVarietyInactive()
     {
         var posId = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(posId, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(posId, _rowId, "POS-01"));
         _plantQueries.VarietyStatuses[_varietyId] = MasterDataStatus.Inactive;
 
         var handler = CreateHandler();
@@ -199,8 +199,8 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_SelectedMode_WhenPositionRequiresReplacement_Returns409()
     {
         var posId = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(posId, _rowId, "POS-01"));
-        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationDto(
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(posId, _rowId, "POS-01"));
+        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationResponse(
             posId, "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: true));
 
         var handler = CreateHandler();
@@ -222,8 +222,8 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_SelectedMode_WhenAllPositionsOccupied_Returns409AllPositionsOccupied()
     {
         var posId = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(posId, _rowId, "POS-01"));
-        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationDto(
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(posId, _rowId, "POS-01"));
+        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationResponse(
             posId, "POS-01", IsOccupied: true, ActivePlantId: Guid.NewGuid(), ActivePlantRowVersion: [1], HasAnyHistory: true));
 
         var handler = CreateHandler();
@@ -247,12 +247,12 @@ public sealed class RegisterPlantsCommandHandlerTests
     {
         var occupiedPos = Guid.NewGuid();
         var emptyPos = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(occupiedPos, _rowId, "POS-01"));
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(emptyPos, _rowId, "POS-02"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(occupiedPos, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(emptyPos, _rowId, "POS-02"));
 
-        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationDto(
+        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationResponse(
             occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: Guid.NewGuid(), ActivePlantRowVersion: [1], HasAnyHistory: true));
-        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationDto(
+        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationResponse(
             emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
 
         var handler = CreateHandler();
@@ -282,12 +282,12 @@ public sealed class RegisterPlantsCommandHandlerTests
     {
         var occupiedPos = Guid.NewGuid();
         var emptyPos = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(occupiedPos, _rowId, "POS-01"));
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(emptyPos, _rowId, "POS-02"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(occupiedPos, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(emptyPos, _rowId, "POS-02"));
 
-        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationDto(
+        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationResponse(
             occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: Guid.NewGuid(), ActivePlantRowVersion: [1], HasAnyHistory: true));
-        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationDto(
+        _plantQueries.PositionClassifications.Add(new PositionPlantClassificationResponse(
             emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
 
         var handler = CreateHandler();
@@ -317,11 +317,11 @@ public sealed class RegisterPlantsCommandHandlerTests
     {
         var occupiedPos = Guid.NewGuid();
         var emptyPos = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(occupiedPos, _rowId, "POS-01"));
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(emptyPos, _rowId, "POS-02"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(occupiedPos, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(emptyPos, _rowId, "POS-02"));
 
         var originalPlantId = Guid.NewGuid();
-        var originalClassifications = new List<PositionPlantClassificationDto>
+        var originalClassifications = new List<PositionPlantClassificationResponse>
         {
             new(occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: originalPlantId, ActivePlantRowVersion: [1], HasAnyHistory: true),
             new(emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false)
@@ -343,9 +343,9 @@ public sealed class RegisterPlantsCommandHandlerTests
         // Concurrent modification: active plant was replaced with new ID
         var newPlantId = Guid.NewGuid();
         _plantQueries.PositionClassifications.Add(
-            new PositionPlantClassificationDto(occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: newPlantId, ActivePlantRowVersion: [1], HasAnyHistory: true));
+            new PositionPlantClassificationResponse(occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: newPlantId, ActivePlantRowVersion: [1], HasAnyHistory: true));
         _plantQueries.PositionClassifications.Add(
-            new PositionPlantClassificationDto(emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
+            new PositionPlantClassificationResponse(emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
 
         var handler = CreateHandler();
         var command = CreateSelectedCommand() with
@@ -371,11 +371,11 @@ public sealed class RegisterPlantsCommandHandlerTests
     {
         var occupiedPos = Guid.NewGuid();
         var emptyPos = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(occupiedPos, _rowId, "POS-01"));
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(emptyPos, _rowId, "POS-02"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(occupiedPos, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(emptyPos, _rowId, "POS-02"));
 
         var activePlantId = Guid.NewGuid();
-        var originalClassifications = new List<PositionPlantClassificationDto>
+        var originalClassifications = new List<PositionPlantClassificationResponse>
         {
             new(occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: activePlantId, ActivePlantRowVersion: [1, 0, 0], HasAnyHistory: true),
             new(emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false)
@@ -396,9 +396,9 @@ public sealed class RegisterPlantsCommandHandlerTests
 
         // Concurrent modification: plant rowversion changed
         _plantQueries.PositionClassifications.Add(
-            new PositionPlantClassificationDto(occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: activePlantId, ActivePlantRowVersion: [2, 0, 0], HasAnyHistory: true));
+            new PositionPlantClassificationResponse(occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: activePlantId, ActivePlantRowVersion: [2, 0, 0], HasAnyHistory: true));
         _plantQueries.PositionClassifications.Add(
-            new PositionPlantClassificationDto(emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
+            new PositionPlantClassificationResponse(emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
 
         var handler = CreateHandler();
         var command = CreateSelectedCommand() with
@@ -424,10 +424,10 @@ public sealed class RegisterPlantsCommandHandlerTests
     {
         var occupiedPos = Guid.NewGuid();
         var emptyPos = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(occupiedPos, _rowId, "POS-01"));
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(emptyPos, _rowId, "POS-02"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(occupiedPos, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(emptyPos, _rowId, "POS-02"));
 
-        var classifications = new List<PositionPlantClassificationDto>
+        var classifications = new List<PositionPlantClassificationResponse>
         {
             new(occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: Guid.NewGuid(), ActivePlantRowVersion: [1], HasAnyHistory: true),
             new(emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false)
@@ -472,10 +472,10 @@ public sealed class RegisterPlantsCommandHandlerTests
     {
         var pos1 = Guid.NewGuid();
         var pos2 = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(pos1, _rowId, "POS-01"));
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(pos2, _rowId, "POS-02"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(pos1, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(pos2, _rowId, "POS-02"));
 
-        var initialClassifications = new List<PositionPlantClassificationDto>
+        var initialClassifications = new List<PositionPlantClassificationResponse>
         {
             new(pos1, "POS-01", IsOccupied: true, ActivePlantId: Guid.NewGuid(), ActivePlantRowVersion: [1], HasAnyHistory: false),
             new(pos2, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false)
@@ -496,9 +496,9 @@ public sealed class RegisterPlantsCommandHandlerTests
 
         // Live state: pos1 is no longer occupied
         _plantQueries.PositionClassifications.Add(
-            new PositionPlantClassificationDto(pos1, "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
+            new PositionPlantClassificationResponse(pos1, "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
         _plantQueries.PositionClassifications.Add(
-            new PositionPlantClassificationDto(pos2, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
+            new PositionPlantClassificationResponse(pos2, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
 
         var handler = CreateHandler();
         var command = CreateSelectedCommand() with
@@ -524,10 +524,10 @@ public sealed class RegisterPlantsCommandHandlerTests
     {
         var occupiedPos = Guid.NewGuid();
         var emptyPos = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(occupiedPos, _rowId, "POS-01"));
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(emptyPos, _rowId, "POS-02"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(occupiedPos, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(emptyPos, _rowId, "POS-02"));
 
-        var classifications = new List<PositionPlantClassificationDto>
+        var classifications = new List<PositionPlantClassificationResponse>
         {
             new(occupiedPos, "POS-01", IsOccupied: true, ActivePlantId: Guid.NewGuid(), ActivePlantRowVersion: [1], HasAnyHistory: true),
             new(emptyPos, "POS-02", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false)
@@ -630,7 +630,7 @@ public sealed class RegisterPlantsCommandHandlerTests
         for (var i = 0; i < 501; i++)
         {
             _plantQueries.RowCandidatePositions.Add(
-                new RowCandidatePositionsProjectionDto(Guid.NewGuid(), $"POS-{i:D3}", HasAnyHistory: false));
+                new RowCandidatePositionsProjectionResponse(Guid.NewGuid(), $"POS-{i:D3}", HasAnyHistory: false));
         }
 
         var handler = CreateHandler();
@@ -651,9 +651,9 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_WhenRegistrationSucceeds_PersistsPlantAndChangeHistoryWithAuditFields()
     {
         var emptyPos = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(emptyPos, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(emptyPos, _rowId, "POS-01"));
         _plantQueries.PositionClassifications.Add(
-            new PositionPlantClassificationDto(emptyPos, "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
+            new PositionPlantClassificationResponse(emptyPos, "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
 
         var handler = CreateHandler(_ownerId);
         var command = CreateSelectedCommand() with
@@ -695,9 +695,9 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_WhenNonActiveHistoricalRegistrationSucceeds_PersistsReasonAndAuditFields()
     {
         var emptyPos = Guid.NewGuid();
-        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryDto(emptyPos, _rowId, "POS-01"));
+        _plantQueries.PositionsInOrchard.Add(new PlantPositionSummaryResponse(emptyPos, _rowId, "POS-01"));
         _plantQueries.PositionClassifications.Add(
-            new PositionPlantClassificationDto(emptyPos, "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
+            new PositionPlantClassificationResponse(emptyPos, "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false));
 
         var handler = CreateHandler(_ownerId);
         var command = CreateSelectedCommand() with
@@ -743,8 +743,8 @@ public sealed class RegisterPlantsCommandHandlerTests
 
         _plantQueries.TotalPositionsCount = 2;
         _plantQueries.CandidatePositionCountResponse = 2;
-        _plantQueries.RowCandidatePositions.Add(new RowCandidatePositionsProjectionDto(posId1, "POS-01", HasAnyHistory: false));
-        _plantQueries.RowCandidatePositions.Add(new RowCandidatePositionsProjectionDto(posId2, "POS-02", HasAnyHistory: false));
+        _plantQueries.RowCandidatePositions.Add(new RowCandidatePositionsProjectionResponse(posId1, "POS-01", HasAnyHistory: false));
+        _plantQueries.RowCandidatePositions.Add(new RowCandidatePositionsProjectionResponse(posId2, "POS-02", HasAnyHistory: false));
 
         var handler = CreateHandler();
         var command = CreateAllEmptyCommand();
@@ -806,8 +806,8 @@ public sealed class RegisterPlantsCommandHandlerTests
 
         _plantQueries.TotalPositionsCount = 2;
         _plantQueries.CandidatePositionCountResponse = 2;
-        _plantQueries.RowCandidatePositions.Add(new RowCandidatePositionsProjectionDto(historicalPosId, "POS-01", HasAnyHistory: true));
-        _plantQueries.RowCandidatePositions.Add(new RowCandidatePositionsProjectionDto(emptyPosId, "POS-02", HasAnyHistory: false));
+        _plantQueries.RowCandidatePositions.Add(new RowCandidatePositionsProjectionResponse(historicalPosId, "POS-01", HasAnyHistory: true));
+        _plantQueries.RowCandidatePositions.Add(new RowCandidatePositionsProjectionResponse(emptyPosId, "POS-02", HasAnyHistory: false));
 
         var handler = CreateHandler();
         var command = CreateAllEmptyCommand();
@@ -843,7 +843,7 @@ public sealed class RegisterPlantsCommandHandlerTests
             var posId = Guid.NewGuid();
             targetIds.Add(posId);
             _plantQueries.RowCandidatePositions.Add(
-                new RowCandidatePositionsProjectionDto(posId, $"POS-{i:D3}", HasAnyHistory: false));
+                new RowCandidatePositionsProjectionResponse(posId, $"POS-{i:D3}", HasAnyHistory: false));
         }
 
         var handler = CreateHandler();

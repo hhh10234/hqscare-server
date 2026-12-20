@@ -1,11 +1,14 @@
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.SupplyRequests;
 using HQSCare.Application.Features.SupplyRequests.Commands.CreateSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.PublishSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.UpdateSupplyRequest;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
 using NUnit.Framework;
+using HQSCare.Application.Features.SupplyRequests.Contracts;
 
 namespace HQSCare.Application.UnitTests.Features.SupplyRequests;
 
@@ -46,11 +49,16 @@ public class SupplyRequestMutationHandlerTests
         public Task StageChangedRecipientsAsync(Guid requestId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct) =>
             Task.CompletedTask;
     }
-    private sealed class Catalog : ISupplyRequestItemCatalog
+    private sealed class Catalog : ISupplyRequestQueries
     {
-        public Dictionary<Guid, SupplyRequestItemCatalogDto> Entries { get; } = [];
-        public Task<IReadOnlyDictionary<Guid, SupplyRequestItemCatalogDto>> GetAsync(IReadOnlyCollection<Guid> contractItemIds, CancellationToken ct)
-            => Task.FromResult<IReadOnlyDictionary<Guid, SupplyRequestItemCatalogDto>>(
+        public Dictionary<Guid, SupplyRequestItemCatalogResponse> Entries { get; } = [];
+        public Task<SupplyRequestDetailResponse?> GetDetailAsync(Guid id, Guid actorId, bool representative, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<PaginatedList<SupplyRequestDetailResponse>> GetPagedAsync(Guid actorId, bool representative,
+            SupplyRequestStatus? status, int pageNumber, int pageSize, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, SupplyRequestItemCatalogResponse>> GetItemCatalogAsync(IReadOnlyCollection<Guid> contractItemIds, CancellationToken ct)
+            => Task.FromResult<IReadOnlyDictionary<Guid, SupplyRequestItemCatalogResponse>>(
                 contractItemIds.ToDictionary(id => id, id => Entries[id]));
     }
     private sealed class Clock : TimeProvider
@@ -76,7 +84,7 @@ public class SupplyRequestMutationHandlerTests
         _histories = new FakeChangeHistoryRepository();
         _actor = new FakeCurrentUser(Guid.NewGuid());
         _catalog = new Catalog();
-        _catalog.Entries[_itemId] = new SupplyRequestItemCatalogDto(Guid.NewGuid(), "Pomelo", null, null, Guid.NewGuid(), "Kilogram", "KG", "A");
+        _catalog.Entries[_itemId] = new SupplyRequestItemCatalogResponse(Guid.NewGuid(), "Pomelo", null, null, Guid.NewGuid(), "Kilogram", "KG", "A");
     }
 
     [Test]

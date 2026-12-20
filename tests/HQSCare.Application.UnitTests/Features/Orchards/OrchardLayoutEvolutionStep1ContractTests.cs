@@ -7,11 +7,12 @@ using HQSCare.Application.Features.Orchards.Commands.DeleteOrchardLayoutVersion;
 using HQSCare.Application.Features.Orchards.Commands.DeletePlantPosition;
 using HQSCare.Application.Features.Orchards.Commands.RelocateOrchard;
 using HQSCare.Application.Features.Orchards.Commands.UpdateOrchardLayoutVersion;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardLayoutVersionById;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardLayoutVersions;
 using HQSCare.Application.Features.Orchards.Queries.PreviewAutoGenerateZoneLayout;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -28,7 +29,7 @@ public sealed class OrchardLayoutEvolutionStep1ContractTests
         var clearRowResult = clearRowValidator.Validate(new ClearRowPlantPositionsCommand(Guid.Empty, Guid.Empty, Guid.Empty, "not-valid-rowversion"));
 
         var relocateValidator = new RelocateOrchardCommandValidator();
-        var relocateResult = relocateValidator.Validate(new RelocateOrchardCommand(Guid.Empty, new PositionCoordinatesDto(200, -100), string.Empty));
+        var relocateResult = relocateValidator.Validate(new RelocateOrchardCommand(Guid.Empty, new PositionCoordinates(200, -100), string.Empty));
 
         var previewValidator = new PreviewAutoGenerateZoneLayoutQueryValidator();
         var previewResult = previewValidator.Validate(new PreviewAutoGenerateZoneLayoutQuery(

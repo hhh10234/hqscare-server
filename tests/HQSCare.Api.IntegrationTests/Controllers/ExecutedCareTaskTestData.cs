@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -32,7 +32,7 @@ internal static class ExecutedCareTaskTestData
         int WorkerCount = 0,
         bool Corrective = false);
 
-    public sealed record PaginatedResponse(IReadOnlyList<ExecutedCareTaskDto> Items, PageMetadata Metadata);
+    public sealed record PaginatedResponse(IReadOnlyList<ExecutedCareTaskResponse> Items, PageMetadata Metadata);
 
     public sealed record PageMetadata(
         int PageNumber,

@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Commands.ConfigureOrchardBoundary;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
@@ -15,7 +15,7 @@ public class ConfigureOrchardBoundaryTests
 {
     private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
 
-    private static GeoJsonPolygonDto CreateValidBoundaryDto() =>
+    private static GeoJsonPolygon CreateValidBoundaryDto() =>
         new(
             "Polygon",
             [
@@ -77,7 +77,7 @@ public class ConfigureOrchardBoundaryTests
     public void Validator_WhenSelfIntersectingBoundary_ShouldFailWithBoundaryInvalidFormat()
     {
         var validator = new ConfigureOrchardBoundaryCommandValidator();
-        var selfIntersectingDto = new GeoJsonPolygonDto(
+        var selfIntersectingDto = new GeoJsonPolygon(
             "Polygon",
             [
                 [
@@ -105,7 +105,7 @@ public class ConfigureOrchardBoundaryTests
     public void Validator_WhenTypeNotExactPolygon_ShouldFailWithBoundaryInvalidFormat(string type)
     {
         var validator = new ConfigureOrchardBoundaryCommandValidator();
-        var dto = new GeoJsonPolygonDto(
+        var dto = new GeoJsonPolygon(
             type,
             [
                 [
@@ -146,7 +146,7 @@ public class ConfigureOrchardBoundaryTests
     public void Validator_WhenInvalidBoundary_ShouldFailWithBoundaryPolygonInvalid()
     {
         var validator = new ConfigureOrchardBoundaryCommandValidator();
-        var invalidDto = new GeoJsonPolygonDto("NotPolygon", []);
+        var invalidDto = new GeoJsonPolygon("NotPolygon", []);
         var command = new ConfigureOrchardBoundaryCommand(
             Guid.NewGuid(),
             invalidDto,

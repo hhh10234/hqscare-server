@@ -1,7 +1,7 @@
 using System.Reflection;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Findings.Commands.CreateCorrectiveCareTask;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -26,8 +26,8 @@ public sealed class CreateCorrectiveCareTaskTests
     private static readonly string StaleTokenBase64 = Convert.ToBase64String(StaleTokenBytes);
     private static readonly string[] ExpectedShortageWarningFields =
     [
-        nameof(CorrectiveResourceShortageWarningDto.InventoryItemId),
-        nameof(CorrectiveResourceShortageWarningDto.ShortageQuantity)
+        nameof(CorrectiveResourceShortageWarningResponse.InventoryItemId),
+        nameof(CorrectiveResourceShortageWarningResponse.ShortageQuantity)
     ];
 
     private Guid _ownerAId;

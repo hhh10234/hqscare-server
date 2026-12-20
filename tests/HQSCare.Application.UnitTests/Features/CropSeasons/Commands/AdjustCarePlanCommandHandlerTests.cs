@@ -1,7 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.CropSeasons.Commands.AdjustCarePlan;
-using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -9,6 +8,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.CropSeasons.Common;
 
 namespace HQSCare.Application.UnitTests.Features.CropSeasons.Commands;
 
@@ -344,14 +344,18 @@ public sealed class AdjustCarePlanCommandHandlerTests
         });
     }
 
-    [Test]
-    public async Task Handle_Recurring_Q2_ConvertsLatestVerifiedUtcToVietnamDate_AppliesAndStagesAudit()
+    [TestCase(-1L, 0, 14)]
+    [TestCase(0L, 0, 15)]
+    [TestCase(0L, -5, 15)]
+    public async Task Handle_Recurring_Q2_ConvertsLatestVerifiedUtcToVietnamDate_AppliesAndStagesAudit(
+        long ticksFromVietnamMidnight, int offsetHours, int expectedDay)
     {
         var (season, activeStage, recAction, _) = CreateOwnedSeason(_ownerId);
-        // 2026-11-14T18:30:00Z == 2026-11-15 01:30:00 +07:00 (Vietnam date 2026-11-15)
-        var latestVerifiedUtc = new DateTimeOffset(2026, 11, 14, 18, 30, 0, TimeSpan.Zero);
-        var expectedAnchorVn = new DateOnly(2026, 11, 15);
-        var expectedNextDate = expectedAnchorVn.AddDays(5); // 2026-11-20
+        var latestVerifiedUtc = new DateTimeOffset(2026, 11, 14, 17, 0, 0, TimeSpan.Zero)
+            .AddTicks(ticksFromVietnamMidnight)
+            .ToOffset(TimeSpan.FromHours(offsetHours));
+        var expectedAnchorVn = new DateOnly(2026, 11, expectedDay);
+        var expectedNextDate = expectedAnchorVn.AddDays(5);
 
         _contextLoader.NextResult = Result.Success(BuildContext(
             season,

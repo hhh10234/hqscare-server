@@ -2,13 +2,12 @@ using System.Text.Json;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.FruitTypes;
-using HQSCare.Application.Features.FruitTypes.DTOs;
+using HQSCare.Application.Features.FruitTypes.Contracts;
 #if !NAME_KEY_DROP
 using HQSCare.Application.Features.Varieties;
 #endif
-using HQSCare.Application.Features.Varieties.Commands.CreateVariety;
+using HQSCare.Application.Features.Varieties.Commands.CreateVarietyByName;
 #if NAME_KEY_DROP
 using HQSCare.Application.UnitTests.Common;
 #endif
@@ -16,6 +15,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
 using NUnit.Framework;
+using HQSCare.Application.Features.Varieties.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Varieties;
 
@@ -31,7 +31,7 @@ public sealed class CreateVarietyByNameTests
         var codes = new LegacyCodes(otherParent);
         var history = new History();
         var actor = new Actor();
-        var handler = new CreateVarietyCommandHandler(codes, new Parents(parent), history, actor, TimeProvider.System);
+        var handler = new CreateVarietyByNameCommandHandler(codes, new Parents(parent), history, actor, TimeProvider.System);
 
         var result = await handler.Handle(new CreateVarietyByNameCommand(parent.Id, " Shared name ", " Description "),
             CancellationToken.None);
@@ -69,7 +69,7 @@ public sealed class CreateVarietyByNameTests
             .Register<IChangeHistoryRepository>(histories)
             .Register<ICurrentUser>(actor)
             .Register(TimeProvider.System);
-        var handler = TestHandlerFactory.Create<CreateVarietyCommandHandler>(services);
+        var handler = TestHandlerFactory.Create<CreateVarietyByNameCommandHandler>(services);
 
         var result = await handler.Handle(new CreateVarietyByNameCommand(parent.Id, " Shared name ", " Description "),
             CancellationToken.None);
@@ -109,11 +109,11 @@ public sealed class CreateVarietyByNameTests
         var history = new History();
 #if NAME_KEY_DROP
         var varieties = new VarietyRepository(parent.Id);
-        var handler = new CreateVarietyCommandHandler(varieties, new Parents(parentExists ? parent : null), history,
+        var handler = new CreateVarietyByNameCommandHandler(varieties, new Parents(parentExists ? parent : null), history,
             new Actor(), TimeProvider.System);
 #else
         var codes = new LegacyCodes(parent.Id);
-        var handler = new CreateVarietyCommandHandler(codes, new Parents(parentExists ? parent : null), history,
+        var handler = new CreateVarietyByNameCommandHandler(codes, new Parents(parentExists ? parent : null), history,
             new Actor(), TimeProvider.System);
 #endif
 
@@ -145,17 +145,17 @@ public sealed class CreateVarietyByNameTests
         Assert.That(result.Errors, Has.Count.EqualTo(2));
     }
 
-    private static FruitTypeDto NewParent() => new(Guid.NewGuid(), "Fruit", null, MasterDataStatus.Active, []);
+    private static FruitTypeResponse NewParent() => new(Guid.NewGuid(), "Fruit", null, MasterDataStatus.Active, []);
 
-    private sealed class Parents(FruitTypeDto? parent) : IFruitTypeQueries
+    private sealed class Parents(FruitTypeResponse? parent) : IFruitTypeQueries
     {
-        public Task<FruitTypeDto?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        public Task<FruitTypeResponse?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
             Task.FromResult(parent?.Id == id ? parent : null);
 
-        public Task<PaginatedList<FruitTypeDto>> GetPagedListAsync(int pageNumber, int pageSize, string? searchTerm,
+        public Task<PaginatedList<FruitTypeResponse>> GetPagedListAsync(int pageNumber, int pageSize, string? searchTerm,
             MasterDataStatus? status, CancellationToken ct = default) => throw new NotSupportedException();
 
-        public Task<PaginatedList<FruitTypeNameOptionDto>> GetNameOptionsAsync(
+        public Task<PaginatedList<FruitTypeNameOptionResponse>> GetNameOptionsAsync(
             int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, CancellationToken ct) =>
             throw new NotSupportedException();
     }

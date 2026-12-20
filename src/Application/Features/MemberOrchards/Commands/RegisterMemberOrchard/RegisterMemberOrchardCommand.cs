@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.MemberOrchards.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
@@ -10,4 +10,4 @@ public sealed record RegisterMemberOrchardCommand(
     decimal? ApproximateArea,
     string? ContactInformation,
     Guid TargetOwnerId)
-    : ICommand<Result<RegisterMemberOrchardResponseDto>>;
+    : ICommand<Result<RegisterMemberOrchardResponse>>;

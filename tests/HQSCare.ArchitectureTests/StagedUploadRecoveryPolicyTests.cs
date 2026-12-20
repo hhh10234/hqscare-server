@@ -1,5 +1,5 @@
 using System.Reflection;
-using HQSCare.Application.Common.Interfaces;
+using HQSCare.Infrastructure.Storage;
 using NUnit.Framework;
 
 namespace HQSCare.ArchitectureTests;

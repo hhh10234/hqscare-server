@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Users.Services;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.Users.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;

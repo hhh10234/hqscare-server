@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTasksPaged;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -37,7 +37,7 @@ public class GetCareTasksPagedQueryHandlerTests
     }
 
     private GetCareTasksPagedQueryHandler CreateHandler(TimeProvider? timeProvider = null) =>
-        new(_orchardRepository, _careTaskQueries, _currentUser, timeProvider ?? _timeProvider);
+        new(new FakeOrchardQueries { OwnershipOrchards = _orchardRepository.Orchards }, _careTaskQueries, _currentUser, timeProvider ?? _timeProvider);
 
     [Test]
     public async Task WhenOrchardNotFound_ShouldReturnOrchardNotFound_AndNotCallQueries()
@@ -102,7 +102,7 @@ public class GetCareTasksPagedQueryHandlerTests
     public async Task WhenOrchardOwnedByCurrentUser_ShouldForwardAllArgumentsCorrectly()
     {
         var handler = CreateHandler();
-        var expectedSummary = new CareTaskSummaryDto
+        var expectedSummary = new CareTaskSummaryResponse
         {
             Id = Guid.NewGuid(),
             TaskType = CareTaskType.RoutineCare,
@@ -118,7 +118,7 @@ public class GetCareTasksPagedQueryHandlerTests
             RowVersion = "AAAA"
         };
 
-        _careTaskQueries.PagedResponse = new PaginatedList<CareTaskSummaryDto>([expectedSummary], 1, 2, 15);
+        _careTaskQueries.PagedResponse = new PaginatedList<CareTaskSummaryResponse>([expectedSummary], 1, 2, 15);
 
         var zoneId = Guid.NewGuid();
         var seasonId = Guid.NewGuid();

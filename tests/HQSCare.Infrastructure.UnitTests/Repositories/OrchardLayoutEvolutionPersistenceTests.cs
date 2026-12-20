@@ -1,7 +1,10 @@
+using AutoMapper;
+using HQSCare.Application.Features.Orchards.Mapping;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 
 namespace HQSCare.Infrastructure.UnitTests.Repositories;
@@ -46,7 +49,7 @@ public sealed class OrchardLayoutEvolutionPersistenceTests
     }
 
     [Test]
-    public async Task OrchardLayoutVersionRepository_GetPagedAsync_SelectsOnlyLightweightMetadataWithoutCompressedPayload()
+    public async Task OrchardQueries_GetLayoutVersionsPagedAsync_SelectsOnlyLightweightMetadataWithoutCompressedPayload()
     {
         var orchardId = Guid.NewGuid();
         var cropSeasonId = Guid.NewGuid();
@@ -57,9 +60,12 @@ public sealed class OrchardLayoutEvolutionPersistenceTests
                 : OfflineSqlDataReader.Empty());
 
         await using var context = CreateContext(connection);
-        var repository = new OrchardLayoutVersionRepository(context);
+        var mapper = new MapperConfiguration(
+            cfg => cfg.AddProfile<OrchardMappingProfile>(),
+            NullLoggerFactory.Instance).CreateMapper();
+        var queries = new OrchardQueries(context, mapper);
 
-        var page = await repository.GetPagedAsync(
+        var page = await queries.GetLayoutVersionsPagedAsync(
             orchardId,
             pageNumber: 1,
             pageSize: 10,

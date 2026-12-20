@@ -1,8 +1,7 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.SeasonProductionSummaries;
 using HQSCare.Application.Features.SeasonProductionSummaries.Commands.PublishSeasonProductionSummary;
-using HQSCare.Application.Features.SeasonProductionSummaries.DTOs;
+using HQSCare.Application.Features.SeasonProductionSummaries.Contracts;
 using HQSCare.Application.Features.SeasonProductionSummaries.Queries.GetPublishedSeasonProductionSummary;
 using HQSCare.Application.Features.SeasonProductionSummaries.Queries.GetSeasonProductionSummaryPreview;
 using HQSCare.Application.UnitTests.Common;
@@ -10,6 +9,7 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.SeasonProductionSummaries.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.SeasonProductionSummaries;
 
@@ -104,7 +104,7 @@ public class SeasonProductionSummaryTests
     {
         _queries.OwnerIdToReturn = _userId;
         _queries.IsPublishedToReturn = false;
-        _queries.PreviewDtoToReturn = new SeasonProductionSummaryPreviewDto(
+        _queries.PreviewDtoToReturn = new SeasonProductionSummaryPreviewResponse(
             _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 0m, 0, []);
 
         var handler = new GetSeasonProductionSummaryPreviewQueryHandler(_queries, _ownerUser);
@@ -121,9 +121,9 @@ public class SeasonProductionSummaryTests
     {
         _queries.OwnerIdToReturn = _userId;
         _queries.IsPublishedToReturn = false;
-        _queries.PreviewDtoToReturn = new SeasonProductionSummaryPreviewDto(
+        _queries.PreviewDtoToReturn = new SeasonProductionSummaryPreviewResponse(
             _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 12500.5m, 8,
-            [new SeasonProductionSummaryPreviewGradeDto(Guid.NewGuid(), "Grade A", 10000m, 80m)]);
+            [new SeasonProductionSummaryPreviewGradeResponse(Guid.NewGuid(), "Grade A", 10000m, 80m)]);
 
         var handler = new GetSeasonProductionSummaryPreviewQueryHandler(_queries, _ownerUser);
         var result = await handler.Handle(
@@ -138,7 +138,7 @@ public class SeasonProductionSummaryTests
     [Test]
     public async Task Publish_DelegatesToPublisher_ShouldReturnPublisherResult()
     {
-        var expectedDto = new SeasonProductionSummaryDto(
+        var expectedDto = new SeasonProductionSummaryResponse(
             Guid.NewGuid(), _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 12500.5m,
             new DateOnly(2026, 11, 5), DateTimeOffset.UtcNow, _userId, true, []);
 
@@ -187,7 +187,7 @@ public class SeasonProductionSummaryTests
     [Test]
     public async Task GetPublished_AsHtx_Success_ShouldReturnSummaryDto()
     {
-        var expectedDto = new SeasonProductionSummaryDto(
+        var expectedDto = new SeasonProductionSummaryResponse(
             Guid.NewGuid(), _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 12500.5m,
             new DateOnly(2026, 11, 5), DateTimeOffset.UtcNow, _userId, true, []);
 
@@ -206,8 +206,8 @@ public class SeasonProductionSummaryTests
     {
         public Guid? OwnerIdToReturn { get; set; }
         public bool IsPublishedToReturn { get; set; }
-        public SeasonProductionSummaryPreviewDto? PreviewDtoToReturn { get; set; }
-        public SeasonProductionSummaryDto? PublishedSummaryToReturn { get; set; }
+        public SeasonProductionSummaryPreviewResponse? PreviewDtoToReturn { get; set; }
+        public SeasonProductionSummaryResponse? PublishedSummaryToReturn { get; set; }
 
         public Task<Guid?> GetOrchardOwnerIdByCropSeasonAsync(Guid cropSeasonId, CancellationToken cancellationToken = default)
         {
@@ -219,12 +219,12 @@ public class SeasonProductionSummaryTests
             return Task.FromResult(IsPublishedToReturn);
         }
 
-        public Task<SeasonProductionSummaryPreviewDto?> GetPreviewAsync(Guid cropSeasonId, CancellationToken cancellationToken = default)
+        public Task<SeasonProductionSummaryPreviewResponse?> GetPreviewAsync(Guid cropSeasonId, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(PreviewDtoToReturn);
         }
 
-        public Task<SeasonProductionSummaryDto?> GetPublishedSummaryAsync(Guid cropSeasonId, CancellationToken cancellationToken = default)
+        public Task<SeasonProductionSummaryResponse?> GetPublishedSummaryAsync(Guid cropSeasonId, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(PublishedSummaryToReturn);
         }
@@ -232,11 +232,11 @@ public class SeasonProductionSummaryTests
 
     private sealed class FakeSummaryPublisher : ISeasonProductionSummaryPublisher
     {
-        public Result<SeasonProductionSummaryDto> ResultToReturn { get; set; } = null!;
+        public Result<SeasonProductionSummaryResponse> ResultToReturn { get; set; } = null!;
         public Guid LastCropSeasonId { get; private set; }
         public Guid LastUserId { get; private set; }
 
-        public Task<Result<SeasonProductionSummaryDto>> PublishAsync(
+        public Task<Result<SeasonProductionSummaryResponse>> PublishAsync(
             Guid cropSeasonId, Guid currentUserId, CancellationToken cancellationToken = default)
         {
             LastCropSeasonId = cropSeasonId;

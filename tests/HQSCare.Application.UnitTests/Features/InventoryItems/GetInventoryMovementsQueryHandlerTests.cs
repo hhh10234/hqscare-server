@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryMovements;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Enums;
@@ -167,7 +167,7 @@ public class GetInventoryMovementsQueryHandlerTests
     [Test]
     public async Task Handle_Success_ReturnsPageFromQueriesAndPassesPaging()
     {
-        var movement = new InventoryMovementDto(
+        var movement = new InventoryMovementResponse(
             Guid.NewGuid(),
             MovementType.Receipt,
             new DateTimeOffset(2026, 11, 5, 3, 0, 0, TimeSpan.Zero),
@@ -184,7 +184,7 @@ public class GetInventoryMovementsQueryHandlerTests
             null,
             null,
             "Note");
-        var expectedPage = new PaginatedList<InventoryMovementDto>([movement], 1, 3, 7);
+        var expectedPage = new PaginatedList<InventoryMovementResponse>([movement], 1, 3, 7);
         _inventoryItemQueries.MovementsPagedResponse = expectedPage;
 
         var query = new GetInventoryMovementsQuery(_orchardId, _itemId, PageNumber: 3, PageSize: 7);
@@ -216,7 +216,7 @@ public class GetInventoryMovementsQueryHandlerTests
         Assert.That(_inventoryItemQueries.LastMovementsRequest!.Value.Ct, Is.EqualTo(ct));
     }
 
-    private static InventoryItemDto CreateItemDto(Guid orchardId, Guid itemId) =>
+    private static InventoryItemResponse CreateItemDto(Guid orchardId, Guid itemId) =>
         new(
             itemId,
             orchardId,

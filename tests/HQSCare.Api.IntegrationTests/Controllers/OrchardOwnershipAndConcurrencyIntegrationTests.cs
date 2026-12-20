@@ -7,10 +7,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -76,7 +75,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
             new Coordinate(minX, minY)
         ]);
 
-    private static GeoJsonPolygonDto CreateGeoJsonPolygon(double minX, double minY, double maxX, double maxY) =>
+    private static GeoJsonPolygon CreateGeoJsonPolygon(double minX, double minY, double maxX, double maxY) =>
         new(
             "Polygon",
             [
@@ -371,7 +370,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         }
 
         var getResponse = await client1.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone.Id}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var initialRowVersion = zoneDto!.RowVersion;
 
         var updateReq1 = new UpdateZoneRequest("Tên Luồng 1", CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04), initialRowVersion);
@@ -422,7 +421,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         }
 
         var boundaryGet = await client1.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var boundaryDto = await boundaryGet.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var boundaryDto = await boundaryGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         // Shrink boundary to west half: 105.70 to 105.75
         var shrinkReq = new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.75, 10.10), boundaryDto!.RowVersion);
@@ -499,7 +498,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         // Client attempts to shrink zone polygon to 105.71..105.73 (which would exclude any row at longitude > 105.73)
         var updateRequest = new UpdateZoneRequest(
@@ -1047,7 +1046,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         // Arrange
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
         var boundaryGet = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var boundaryDto = await boundaryGet.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var boundaryDto = await boundaryGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         // Hold the exclusive spatial transaction lock on orchard.Id from an external scope
         using var holdingScope = _factory.Services.CreateScope();

@@ -2,13 +2,14 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.FruitTypes;
-using HQSCare.Application.Features.FruitTypes.DTOs;
+using HQSCare.Application.Features.FruitTypes.Contracts;
 using HQSCare.Application.Features.FruitTypes.Queries.GetFruitTypeNameOptions;
 using HQSCare.Application.Features.Varieties;
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Application.Features.Varieties.Queries.GetVarietyNameOptions;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.Varieties.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Varieties;
 
@@ -74,28 +75,28 @@ public sealed class CatalogNameOptionsQueryTests
     {
         public (int, int, string?, MasterDataStatus?, CancellationToken) FruitArguments { get; private set; }
         public (int, int, string?, MasterDataStatus?, Guid?, CancellationToken) VarietyArguments { get; private set; }
-        public PaginatedList<FruitTypeNameOptionDto> FruitOptions { get; } = new([], 0, 2, 5);
-        public PaginatedList<VarietyNameOptionDto> VarietyOptions { get; } = new([], 0, 3, 4);
+        public PaginatedList<FruitTypeNameOptionResponse> FruitOptions { get; } = new([], 0, 2, 5);
+        public PaginatedList<VarietyNameOptionResponse> VarietyOptions { get; } = new([], 0, 3, 4);
 
-        Task<FruitTypeDto?> IFruitTypeQueries.GetByIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
-        Task<VarietyDto?> IVarietyQueries.GetByIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        Task<FruitTypeResponse?> IFruitTypeQueries.GetByIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        Task<VarietyResponse?> IVarietyQueries.GetByIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<PaginatedList<FruitTypeDto>> GetPagedListAsync(
+        public Task<PaginatedList<FruitTypeResponse>> GetPagedListAsync(
             int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
-        public Task<PaginatedList<VarietyDto>> GetPagedListAsync(
+        public Task<PaginatedList<VarietyResponse>> GetPagedListAsync(
             int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
             CancellationToken ct = default) => throw new NotSupportedException();
 
-        public Task<PaginatedList<FruitTypeNameOptionDto>> GetNameOptionsAsync(
+        public Task<PaginatedList<FruitTypeNameOptionResponse>> GetNameOptionsAsync(
             int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, CancellationToken ct)
         {
             FruitArguments = (pageNumber, pageSize, searchTerm, status, ct);
             return Task.FromResult(FruitOptions);
         }
 
-        public Task<PaginatedList<VarietyNameOptionDto>> GetNameOptionsAsync(
+        public Task<PaginatedList<VarietyNameOptionResponse>> GetNameOptionsAsync(
             int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId, CancellationToken ct)
         {
             VarietyArguments = (pageNumber, pageSize, searchTerm, status, fruitTypeId, ct);

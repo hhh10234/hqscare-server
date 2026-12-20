@@ -6,9 +6,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -206,7 +206,7 @@ public sealed class PlantInformationIntegrationTests
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
 
         var request = new
@@ -253,7 +253,7 @@ public sealed class PlantInformationIntegrationTests
             Assert.That(getProps.Any(p => p.Contains("ip", StringComparison.OrdinalIgnoreCase)), Is.False, "GET response must not leak IP address.");
         });
 
-        var detail1 = await getResponse1.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail1 = await getResponse1.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail1, Is.Not.Null);
 
         var v1RowVersion = detail1!.RowVersion;
@@ -287,7 +287,7 @@ public sealed class PlantInformationIntegrationTests
             Assert.That(putProps.Any(p => p.Contains("ip", StringComparison.OrdinalIgnoreCase)), Is.False, "PUT response must not leak IP address.");
         });
 
-        var putDto = await putResponse.Content.ReadFromJsonAsync<PlantInformationDto>(JsonOptions);
+        var putDto = await putResponse.Content.ReadFromJsonAsync<PlantInformationResponse>(JsonOptions);
         Assert.That(putDto, Is.Not.Null);
         var putTokenBytes = Convert.FromBase64String(putDto!.RowVersion);
         Assert.Multiple(() =>
@@ -322,7 +322,7 @@ public sealed class PlantInformationIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
 
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
 
@@ -354,7 +354,7 @@ public sealed class PlantInformationIntegrationTests
         var response = await clientWithInterceptor.PutAsJsonAsync($"/api/plants/{seeded.PlantId}", noOpRequest);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var putDto = await response.Content.ReadFromJsonAsync<PlantInformationDto>(JsonOptions);
+        var putDto = await response.Content.ReadFromJsonAsync<PlantInformationResponse>(JsonOptions);
         Assert.That(putDto, Is.Not.Null);
         var putTokenBytes = Convert.FromBase64String(putDto!.RowVersion);
         Assert.Multiple(() =>
@@ -417,7 +417,7 @@ public sealed class PlantInformationIntegrationTests
 
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
 
@@ -460,7 +460,7 @@ public sealed class PlantInformationIntegrationTests
 
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
 
@@ -539,7 +539,7 @@ public sealed class PlantInformationIntegrationTests
 
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
 
         var interceptor = new PlantInformationTestInterceptor
@@ -610,7 +610,7 @@ public sealed class PlantInformationIntegrationTests
 
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
 
         var interceptor = new PlantInformationTestInterceptor
@@ -703,7 +703,7 @@ public sealed class PlantInformationIntegrationTests
 
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
 
         Plant baselinePlant;
@@ -787,7 +787,7 @@ public sealed class PlantInformationIntegrationTests
         clientWithPeerIp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
 
         var getResponse = await clientWithPeerIp.GetAsync($"/api/plants/{seeded.PlantId}");
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
 
         const string spoofedHeaderIp = "203.0.113.195";
         using var putRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/plants/{seeded.PlantId}")
@@ -863,7 +863,7 @@ public sealed class PlantInformationIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
 
         var putRequest = new
         {
@@ -876,7 +876,7 @@ public sealed class PlantInformationIntegrationTests
         var putResponse = await _client.PutAsJsonAsync($"/api/plants/{seeded.PlantId}", putRequest);
         Assert.That(putResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var putResult = await putResponse.Content.ReadFromJsonAsync<PlantInformationDto>(JsonOptions);
+        var putResult = await putResponse.Content.ReadFromJsonAsync<PlantInformationResponse>(JsonOptions);
         Assert.That(putResult!.VarietyId, Is.EqualTo(newVarietyId));
 
         using (var verifyScope = _factory.Services.CreateScope())
@@ -910,7 +910,7 @@ public sealed class PlantInformationIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
 
         var newDate = seeded.PlantingDate.AddDays(5);
         var putRequest = new
@@ -957,7 +957,7 @@ public sealed class PlantInformationIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
 
         var putRequest = new
         {
@@ -1008,7 +1008,7 @@ public sealed class PlantInformationIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
         var getResponse = await _client.GetAsync($"/api/plants/{replacementPlantId}");
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
 
         var putRequest = new
         {
@@ -1043,7 +1043,7 @@ public sealed class PlantInformationIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
 
         var putRequest = new
         {
@@ -1069,7 +1069,7 @@ public sealed class PlantInformationIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
         var getResponse = await _client.GetAsync($"/api/plants/{seeded.PlantId}");
-        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<PlantDetailResponse>(JsonOptions);
         Assert.That(detail!.StatusEffectiveDate, Is.EqualTo(detail.PlantingDate));
 
         var newDate = today.AddDays(-12);
@@ -1084,7 +1084,7 @@ public sealed class PlantInformationIntegrationTests
         var putResponse = await _client.PutAsJsonAsync($"/api/plants/{seeded.PlantId}", putRequest);
         Assert.That(putResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var putResult = await putResponse.Content.ReadFromJsonAsync<PlantInformationDto>(JsonOptions);
+        var putResult = await putResponse.Content.ReadFromJsonAsync<PlantInformationResponse>(JsonOptions);
         Assert.That(putResult!.PlantingDate, Is.EqualTo(newDate));
         Assert.That(putResult.StatusEffectiveDate, Is.EqualTo(newDate), "StatusEffectiveDate must be synchronized with new planting date.");
 

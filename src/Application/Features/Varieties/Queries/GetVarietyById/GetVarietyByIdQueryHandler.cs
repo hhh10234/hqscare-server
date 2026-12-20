@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
@@ -6,14 +6,14 @@ using MediatR;
 namespace HQSCare.Application.Features.Varieties.Queries.GetVarietyById;
 
 internal sealed class GetVarietyByIdQueryHandler(IVarietyQueries queries)
-    : IRequestHandler<GetVarietyByIdQuery, Result<VarietyDto>>
+    : IRequestHandler<GetVarietyByIdQuery, Result<VarietyResponse>>
 {
-    public async Task<Result<VarietyDto>> Handle(
+    public async Task<Result<VarietyResponse>> Handle(
         GetVarietyByIdQuery request, CancellationToken cancellationToken)
     {
         var variety = await queries.GetByIdAsync(request.Id, cancellationToken);
         return variety is null
-            ? Result.Failure<VarietyDto>(VarietyErrors.NotFound(request.Id))
+            ? Result.Failure<VarietyResponse>(VarietyErrors.NotFound(request.Id))
             : Result.Success(variety);
     }
 }

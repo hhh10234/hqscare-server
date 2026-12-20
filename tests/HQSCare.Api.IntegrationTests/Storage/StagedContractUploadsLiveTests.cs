@@ -6,7 +6,7 @@ using Azure.Identity;
 using Azure.Storage.Blobs;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Domain.Constants;
 using HQSCare.Infrastructure.Persistence;
@@ -85,7 +85,7 @@ public class StagedContractUploadsLiveTests
                 .GetBlobContainerClient("hqscare-qa-staging");
             var downloaded = await container.GetBlobClient(staged.ObjectKey).DownloadContentAsync();
             Assert.That(downloaded.Value.Content.ToArray(), Is.EqualTo(bytes));
-            var inventory = await scope.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IContractFileInventory>()
+            var inventory = await scope.ServiceProvider.GetRequiredService<HQSCare.Infrastructure.Storage.IContractFileInventory>()
                 .ReadOwnedPageAsync(null, CancellationToken.None);
             Assert.That(inventory.ObjectKeys, Does.Contain(staged.ObjectKey));
             Assert.That(inventory.ObjectKeys.All(k => k.StartsWith(prefix, StringComparison.Ordinal)), Is.True);
@@ -93,13 +93,13 @@ public class StagedContractUploadsLiveTests
             var created = now.AddDays(-3); var expired = now.AddDays(-2);
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE StagedUploads SET CreatedAt={created},ExpiresAt={expired} WHERE Id={id}");
             deletionFault.Enabled = true;
-            Assert.ThrowsAsync<InvalidOperationException>(async () => await scope.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IStagedContractUploadCleanup>()
+            Assert.ThrowsAsync<InvalidOperationException>(async () => await scope.ServiceProvider.GetRequiredService<HQSCare.Infrastructure.Storage.IStagedContractUploadCleanup>()
                 .CleanupExpiredAsync(CancellationToken.None));
             Assert.That((await container.GetBlobClient(staged.ObjectKey).ExistsAsync()).Value, Is.False);
             Assert.That(await db.Database.SqlQuery<string>($"SELECT Status AS Value FROM StagedUploads WHERE Id={id}").SingleAsync(), Is.EqualTo("Deleting"));
             deletionFault.Enabled = false;
             using var retry = factory.Services.CreateScope();
-            Assert.That(await retry.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IStagedContractUploadCleanup>()
+            Assert.That(await retry.ServiceProvider.GetRequiredService<HQSCare.Infrastructure.Storage.IStagedContractUploadCleanup>()
                 .CleanupExpiredAsync(CancellationToken.None), Is.EqualTo(1));
             Assert.That(await db.Database.SqlQuery<string>($"SELECT Status AS Value FROM StagedUploads WHERE Id={id}").SingleAsync(), Is.EqualTo("Deleted"));
             Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == id && h.ActorType == HQSCare.Domain.Enums.ActorType.BackgroundJob), Is.EqualTo(2));
@@ -147,13 +147,13 @@ public class StagedContractUploadsLiveTests
             var id = await db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM StagedUploads WHERE UploadedBy={actor}").SingleAsync();
             Assert.That(await db.Database.SqlQuery<string>($"SELECT Status AS Value FROM StagedUploads WHERE Id={id}").SingleAsync(), Is.EqualTo("Uploading"));
             var key = await db.Database.SqlQuery<string>($"SELECT BlobObjectKey AS Value FROM StagedUploads WHERE Id={id}").SingleAsync();
-            var reader = scope.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IContractFileMetadataReader>();
+            var reader = scope.ServiceProvider.GetRequiredService<HQSCare.Infrastructure.Storage.IContractFileMetadataReader>();
             var metadata = await reader.GetMetadataAsync(key, CancellationToken.None);
             Assert.That(metadata, Is.Not.Null);
             Assert.That(await reader.GetMetadataAsync(prefix + Guid.NewGuid().ToString("N"), CancellationToken.None), Is.Null);
-            var recovery = scope.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IStagedContractUploadReconciliation>();
-            Assert.That(await recovery.ReconcileAsync(id, CancellationToken.None), Is.EqualTo(HQSCare.Application.Common.Interfaces.UploadReconciliationResult.Recovered));
-            Assert.That(await recovery.ReconcileAsync(id, CancellationToken.None), Is.EqualTo(HQSCare.Application.Common.Interfaces.UploadReconciliationResult.Unchanged));
+            var recovery = scope.ServiceProvider.GetRequiredService<HQSCare.Infrastructure.Storage.IStagedContractUploadReconciliation>();
+            Assert.That(await recovery.ReconcileAsync(id, CancellationToken.None), Is.EqualTo(HQSCare.Infrastructure.Storage.UploadReconciliationResult.Recovered));
+            Assert.That(await recovery.ReconcileAsync(id, CancellationToken.None), Is.EqualTo(HQSCare.Infrastructure.Storage.UploadReconciliationResult.Unchanged));
             Assert.That((await reader.GetMetadataAsync(key, CancellationToken.None))?.ETag, Is.EqualTo(metadata!.ETag));
             var audit = await db.ChangeHistories.SingleAsync(h => h.EntityId == id && h.ActorType == HQSCare.Domain.Enums.ActorType.BackgroundJob);
             Assert.That(audit.ChangedBy, Is.Null);
@@ -186,7 +186,7 @@ public class StagedContractUploadsLiveTests
             var claimedCreated = TimeProvider.System.GetUtcNow().AddDays(-3);
             var claimedExpired = TimeProvider.System.GetUtcNow().AddDays(-2);
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE StagedUploads SET CreatedAt={claimedCreated},ExpiresAt={claimedExpired} WHERE Id={id}");
-            Assert.That(await scope.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IStagedContractUploadCleanup>().CleanupExpiredAsync(CancellationToken.None), Is.Zero);
+            Assert.That(await scope.ServiceProvider.GetRequiredService<HQSCare.Infrastructure.Storage.IStagedContractUploadCleanup>().CleanupExpiredAsync(CancellationToken.None), Is.Zero);
             Assert.That((await reader.GetMetadataAsync(key, CancellationToken.None))?.ETag, Is.EqualTo(metadata.ETag));
         }
         finally

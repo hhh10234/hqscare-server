@@ -11,8 +11,26 @@ public static class PhiScheduleRules
     public static bool RequiresReview(CareAction action) => action.DefaultInputProductId.HasValue
         || action.PreHarvestCutoffDays.HasValue || action.ProtocolProductBasis is not null;
 
-    public static DateOnly ProposedDate(CropSeasonStage stage, ExpectedCare care, int? cycleDays, DateOnly? oneTimeDate, DateOnly? anchor)
-        => oneTimeDate ?? (cycleDays.HasValue ? anchor?.AddDays(cycleDays.Value) ?? stage.StartDate ?? care.ExpectedDate : care.ExpectedDate);
+    public static DateOnly? ProposedDate(CropSeasonStage stage, ExpectedCare care, int? cycleDays, DateOnly? oneTimeDate, DateOnly? anchor)
+    {
+        if (oneTimeDate.HasValue)
+        {
+            return oneTimeDate;
+        }
+
+        if (cycleDays is { } cycle)
+        {
+            return anchor is { } start ? CarePlanDates.AddDays(start, cycle) : stage.StartDate ?? care.ExpectedDate;
+        }
+
+        return care.ExpectedDate;
+    }
+
+    public static bool HasRepresentableSchedule(
+        CareAction action, CropSeasonStage stage, ExpectedCare care, int? cycleDays, DateOnly? oneTimeDate, DateOnly? anchor)
+        => (!cycleDays.HasValue && !oneTimeDate.HasValue)
+            || ProposedDate(stage, care, cycleDays, oneTimeDate, anchor) is { } proposed
+                && CarePlanDates.CanSetDueWindow(proposed, action.AllowedToleranceDays);
 
     public static Error AssessChange(
         CareAction action, CropSeasonStage stage, ExpectedCare care, int? cycleDays, DateOnly? oneTimeDate,
@@ -24,7 +42,9 @@ public static class PhiScheduleRules
         }
 
         var proposed = ProposedDate(stage, care, cycleDays, oneTimeDate, anchor);
-        return AssessExecution(action, care.ExpectedDate, proposed, basis, recurringChange: cycleDays.HasValue);
+        return proposed is { } date
+            ? AssessExecution(action, care.ExpectedDate, date, basis, recurringChange: cycleDays.HasValue)
+            : CropSeasonErrors.CarePlanDateOutOfRange;
     }
 
     public static Error AssessExecution(

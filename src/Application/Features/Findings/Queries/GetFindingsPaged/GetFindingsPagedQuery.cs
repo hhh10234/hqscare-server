@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
@@ -14,4 +15,4 @@ public sealed record GetFindingsPagedQuery(
     string? AffectedScope = null,
     DateOnly? FromDate = null,
     DateOnly? ToDate = null)
-    : IRequest<Result<PaginatedList<FindingSummaryDto>>>;
+    : IRequest<Result<PaginatedList<FindingSummaryResponse>>>, IPaginatedQuery;

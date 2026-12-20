@@ -1,28 +1,29 @@
 using HQSCare.Application.Features.OrchardMap;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Application.UnitTests.Common;
 
 public sealed class FakeOrchardMapQueries : IOrchardMapQueries
 {
-    public Dictionary<Guid, OrchardMapHeaderDto> OrchardsByOwnerId { get; } = [];
-    public OrchardMapLayersDto LayersResult { get; set; } = new([], [], [], []);
+    public Dictionary<Guid, OrchardMapHeaderResponse> OrchardsByOwnerId { get; } = [];
+    public OrchardMapLayersResponse LayersResult { get; set; } = new([], [], [], []);
     public int GetMapLayersCallCount { get; private set; }
     public Guid? LastOrchardId { get; private set; }
     public IReadOnlyCollection<OrchardMapLayer>? LastLayers { get; private set; }
     public MapBoundingBox? LastArea { get; private set; }
     public DateOnly? LastToday { get; private set; }
-    public MapSearchItemsDto SearchResult { get; set; } = new([], [], [], [], []);
+    public MapSearchItemsResponse SearchResult { get; set; } = new([], [], [], [], []);
     public int SearchCallCount { get; private set; }
     public Guid? LastSearchOrchardId { get; private set; }
     public OrchardSearchCriteria? LastSearchCriteria { get; private set; }
 
-    public Task<OrchardMapHeaderDto?> GetOrchardByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
+    public Task<OrchardMapHeaderResponse?> GetOrchardByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
     {
         return Task.FromResult(OrchardsByOwnerId.GetValueOrDefault(ownerId));
     }
 
-    public Task<OrchardMapLayersDto> GetMapLayersAsync(
+    public Task<OrchardMapLayersResponse> GetMapLayersAsync(
         Guid orchardId,
         IReadOnlyCollection<OrchardMapLayer> layers,
         MapBoundingBox? area,
@@ -37,7 +38,7 @@ public sealed class FakeOrchardMapQueries : IOrchardMapQueries
         return Task.FromResult(LayersResult);
     }
 
-    public Task<MapSearchItemsDto> SearchAsync(Guid orchardId, OrchardSearchCriteria criteria, CancellationToken ct = default)
+    public Task<MapSearchItemsResponse> SearchAsync(Guid orchardId, OrchardSearchCriteria criteria, CancellationToken ct = default)
     {
         SearchCallCount++;
         LastSearchOrchardId = orchardId;

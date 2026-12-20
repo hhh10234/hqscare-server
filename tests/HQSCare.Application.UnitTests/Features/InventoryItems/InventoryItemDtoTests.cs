@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
 
@@ -15,7 +15,7 @@ public class InventoryItemDtoTests
         var unitId = Guid.NewGuid();
         var packageUnitId = Guid.NewGuid();
 
-        var dto = new LocalInventoryItemDto
+        var dto = new LocalInventoryItemResponse
         {
             Id = id,
             MemberOrchardId = orchardId,
@@ -65,7 +65,7 @@ public class InventoryItemDtoTests
         var evaluatedCount = 0;
         var token = "AAAAAAAAB9M=";
 
-        var dto = new LocalInventoryItemDto(
+        var dto = new LocalInventoryItemResponse(
             id,
             orchardId,
             InventoryItemType.ReusableTool,
@@ -119,7 +119,7 @@ public class InventoryItemDtoTests
         var packageUnitId = Guid.NewGuid();
         var token = "AAAAAAAAB9M=";
 
-        var dto = new LocalInventoryItemDto(
+        var dto = new LocalInventoryItemResponse(
             id,
             orchardId,
             InventoryItemType.ConsumableMaterial,

@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.FruitTypes.Validation;
 
 namespace HQSCare.Application.Features.FruitTypes.Queries.GetFruitTypeById;
 

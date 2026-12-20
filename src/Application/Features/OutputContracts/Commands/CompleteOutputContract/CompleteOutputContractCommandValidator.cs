@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.OutputContracts.Validation;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 

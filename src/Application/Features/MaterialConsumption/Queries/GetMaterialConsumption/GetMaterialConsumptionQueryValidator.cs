@@ -1,9 +1,10 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.MaterialConsumption.Validation;
 
 namespace HQSCare.Application.Features.MaterialConsumption.Queries.GetMaterialConsumption;
 
-internal sealed class GetMaterialConsumptionQueryValidator : AbstractValidator<GetMaterialConsumptionQuery>
+internal sealed class GetMaterialConsumptionQueryValidator : PaginatedQueryValidator<GetMaterialConsumptionQuery>
 {
     public static readonly DateOnly MinDate = new(2000, 1, 1);
     public static readonly DateOnly MaxDate = new(2100, 12, 31);
@@ -49,20 +50,6 @@ internal sealed class GetMaterialConsumptionQueryValidator : AbstractValidator<G
             .When(BothDatesInRange)
             .WithErrorCode(MaterialConsumptionValidationCodes.ToDateBeforeFromDate)
             .WithMessage("End date must not be before the start date.");
-
-        RuleFor(x => x.PageNumber).GreaterThanOrEqualTo(1)
-            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange)
-            .WithMessage("Page number must be at least 1.");
-
-        RuleFor(x => x.PageSize).InclusiveBetween(1, 100)
-            .WithErrorCode(CommonValidationCodes.PageSizeOutOfRange)
-            .WithMessage("Page size must be between 1 and 100.");
-
-        RuleFor(x => x.PageNumber)
-            .Must((query, number) => ((long)number - 1) * query.PageSize <= int.MaxValue)
-            .When(x => x.PageNumber >= 1 && x.PageSize >= 1)
-            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange)
-            .WithMessage("Page offset exceeds the supported range.");
     }
 
     private static bool BothDatesInRange(GetMaterialConsumptionQuery query) =>

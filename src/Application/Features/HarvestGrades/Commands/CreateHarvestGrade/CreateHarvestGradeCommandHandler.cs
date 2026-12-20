@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.HarvestGrades.DTOs;
+using HQSCare.Application.Features.HarvestGrades.Common;
+using HQSCare.Application.Features.HarvestGrades.Contracts;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -18,9 +19,9 @@ internal sealed class CreateHarvestGradeCommandHandler(
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
-    TimeProvider clock) : IRequestHandler<CreateHarvestGradeCommand, Result<CreateHarvestGradeResponseDto>>
+    TimeProvider clock) : IRequestHandler<CreateHarvestGradeCommand, Result<CreateHarvestGradeResponse>>
 {
-    public async Task<Result<CreateHarvestGradeResponseDto>> Handle(
+    public async Task<Result<CreateHarvestGradeResponse>> Handle(
         CreateHarvestGradeCommand request,
         CancellationToken cancellationToken)
     {
@@ -28,23 +29,23 @@ internal sealed class CreateHarvestGradeCommandHandler(
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
             // Harvest grades are private to the orchard owner; a foreign orchard must look like a missing one.
-            return Result.Failure<CreateHarvestGradeResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<CreateHarvestGradeResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var variety = await varietyQueries.GetByIdAsync(request.VarietyId, cancellationToken);
         if (variety is null)
         {
-            return Result.Failure<CreateHarvestGradeResponseDto>(VarietyErrors.NotFound(request.VarietyId));
+            return Result.Failure<CreateHarvestGradeResponse>(VarietyErrors.NotFound(request.VarietyId));
         }
 
         if (variety.Status == MasterDataStatus.Inactive)
         {
-            return Result.Failure<CreateHarvestGradeResponseDto>(VarietyErrors.Inactive);
+            return Result.Failure<CreateHarvestGradeResponse>(VarietyErrors.Inactive);
         }
 
         if (await gradeRepository.CountByOrchardAndVarietyAsync(orchard.Id, request.VarietyId, cancellationToken) >= HarvestGrade.MaxGradesPerVariety)
         {
-            return Result.Failure<CreateHarvestGradeResponseDto>(HarvestGradeErrors.LimitExceeded);
+            return Result.Failure<CreateHarvestGradeResponse>(HarvestGradeErrors.LimitExceeded);
         }
 
         var gradeName = request.GradeName?.Trim() ?? throw new InvalidOperationException("Grade name must be validated before the handler runs.");
@@ -53,13 +54,13 @@ internal sealed class CreateHarvestGradeCommandHandler(
         if (await gradeRepository.ExistsByNameAsync(orchard.Id, request.VarietyId, gradeName, null, cancellationToken))
         {
             // A concurrent create with the same name is rejected by the unique index and mapped to the same code in UnitOfWork.
-            return Result.Failure<CreateHarvestGradeResponseDto>(HarvestGradeErrors.DuplicateName);
+            return Result.Failure<CreateHarvestGradeResponse>(HarvestGradeErrors.DuplicateName);
         }
 
         var createResult = HarvestGrade.Create(orchard.Id, request.VarietyId, gradeName, gradeOrder, request.Description);
         if (createResult.IsFailure)
         {
-            return Result.Failure<CreateHarvestGradeResponseDto>(createResult.Error);
+            return Result.Failure<CreateHarvestGradeResponse>(createResult.Error);
         }
 
         var grade = createResult.Value;
@@ -80,6 +81,6 @@ internal sealed class CreateHarvestGradeCommandHandler(
 
         await historyRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new CreateHarvestGradeResponseDto(grade.Id));
+        return Result.Success(new CreateHarvestGradeResponse(grade.Id));
     }
 }

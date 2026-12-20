@@ -1,8 +1,8 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.HarvestGrades.Commands.CreateHarvestGrade;
 using HQSCare.Domain.Entities;
 using NUnit.Framework;
+using HQSCare.Application.Features.HarvestGrades.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.HarvestGrades;
 

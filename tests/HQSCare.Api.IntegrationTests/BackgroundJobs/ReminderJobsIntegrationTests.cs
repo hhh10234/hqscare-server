@@ -7,9 +7,12 @@ using System.Net.Http.Json;
 using System.Reflection;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Application.Features.Dashboards.Common;
-using HQSCare.Application.Features.Notifications.DTOs;
+using HQSCare.Application.Features.Notifications.Contracts;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Helpers;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -26,6 +29,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
@@ -1236,7 +1240,7 @@ public sealed class ReminderJobsIntegrationTests
             var listResponse = await client.GetAsync("/api/notifications?isRead=false");
             Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-            var page = await listResponse.Content.ReadFromJsonAsync<PaginatedList<NotificationDto>>(TestJsonOptions.CaseInsensitive);
+            var page = await listResponse.Content.ReadFromJsonAsync<PaginatedList<NotificationResponse>>(TestJsonOptions.CaseInsensitive);
             var item = page!.Items.Single(n => n.ReferenceRecordId == expectedCareId);
 
             Assert.Multiple(() =>
@@ -1249,7 +1253,7 @@ public sealed class ReminderJobsIntegrationTests
             var openResponse = await client.PostAsync($"/api/notifications/{item.Id}/open", null);
             Assert.That(openResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-            var openResult = await openResponse.Content.ReadFromJsonAsync<OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+            var openResult = await openResponse.Content.ReadFromJsonAsync<OpenNotificationResultResponse>(TestJsonOptions.CaseInsensitive);
 
             Assert.Multiple(() =>
             {
@@ -1268,7 +1272,7 @@ public sealed class ReminderJobsIntegrationTests
 
             var repeatOpenResponse = await client.PostAsync($"/api/notifications/{item.Id}/open", null);
             Assert.That(repeatOpenResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var repeatResult = await repeatOpenResponse.Content.ReadFromJsonAsync<OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+            var repeatResult = await repeatOpenResponse.Content.ReadFromJsonAsync<OpenNotificationResultResponse>(TestJsonOptions.CaseInsensitive);
             Assert.That(repeatResult!.IsRead, Is.True);
         }
         finally
@@ -1323,7 +1327,7 @@ public sealed class ReminderJobsIntegrationTests
             var listResponse = await client.GetAsync("/api/notifications");
             Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-            var page = await listResponse.Content.ReadFromJsonAsync<PaginatedList<NotificationDto>>(TestJsonOptions.CaseInsensitive);
+            var page = await listResponse.Content.ReadFromJsonAsync<PaginatedList<NotificationResponse>>(TestJsonOptions.CaseInsensitive);
             var item = page!.Items.Single(n => n.ReferenceRecordId == seasonId);
 
             Assert.Multiple(() =>
@@ -1337,7 +1341,7 @@ public sealed class ReminderJobsIntegrationTests
             var openResponse = await client.PostAsync($"/api/notifications/{item.Id}/open", null);
             Assert.That(openResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-            var openResult = await openResponse.Content.ReadFromJsonAsync<OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+            var openResult = await openResponse.Content.ReadFromJsonAsync<OpenNotificationResultResponse>(TestJsonOptions.CaseInsensitive);
 
             Assert.Multiple(() =>
             {
@@ -1425,7 +1429,7 @@ public sealed class ReminderJobsIntegrationTests
             {
                 var listResponse = await actorClient.GetAsync("/api/notifications");
                 Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-                var page = await listResponse.Content.ReadFromJsonAsync<PaginatedList<NotificationDto>>(TestJsonOptions.CaseInsensitive);
+                var page = await listResponse.Content.ReadFromJsonAsync<PaginatedList<NotificationResponse>>(TestJsonOptions.CaseInsensitive);
                 Assert.That(page!.Metadata.TotalCount, Is.EqualTo(0));
                 Assert.That(page.Items, Is.Empty);
 
@@ -1998,7 +2002,7 @@ public sealed class ReminderJobsIntegrationTests
                 "/api/auth/login",
                 new { Identifier = owner.Username, Password = owner.Password });
             Assert.That(refreshLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var refreshedAuth = await refreshLoginResp.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
+            var refreshedAuth = await refreshLoginResp.Content.ReadFromJsonAsync<AuthResponse>(TestJsonOptions.CaseInsensitive);
             Assert.That(refreshedAuth, Is.Not.Null);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", refreshedAuth!.AccessToken);
 
@@ -2051,6 +2055,125 @@ public sealed class ReminderJobsIntegrationTests
         finally
         {
             await CleanupSeededDataAsync(factory, seededOwnerIds, seededSeasonIds, seededOrchardIds);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CareDueStore_WithMissingAdjustmentMetadata_ReturnsCandidateWithoutReadingAdjustments(
+        bool omitAdjustmentEntity)
+    {
+        var todayVn = new DateOnly(2027, 4, 19);
+        var dueDate = todayVn.AddDays(1);
+        var now = ToVietnamUtc(todayVn, 5, 0, 0);
+        var clock = new FakeTimeProvider(now);
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var jobOptions = Options.Create(new ReminderJobsOptions { MaxCatchUpDays = 0 });
+        await using var factory = CreateTimeAwareFactory(clock);
+        var ownerIds = new List<Guid>();
+        var seasonIds = new List<Guid>();
+        var orchardIds = new List<Guid>();
+
+        try
+        {
+            using var client = factory.CreateClient();
+            var owner = await TestAuthHelpers.CreateAndLoginUserAsync(client, factory, Roles.OrchardOwner);
+            ownerIds.Add(owner.UserId);
+
+            Guid expectedCareId;
+            Guid adjustmentId;
+            await using (var seedScope = factory.Services.CreateAsyncScope())
+            {
+                var db = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var seeded = await SeedSeasonGraphAsync(db, owner.UserId, todayVn.AddDays(-15), todayVn.AddDays(15),
+                    [("Canopy Check", CareActionRecurrence.OneTime, null, "Initial")], [todayVn]);
+                seasonIds.Add(seeded.Season.Id);
+                orchardIds.Add(seeded.Orchard.Id);
+                expectedCareId = seeded.ExpectedCares.Single().Id;
+
+                var adjustment = seeded.Season.AdjustCarePlan(seeded.CareActions.Single().Id,
+                    "Original schedule", "Check canopy tomorrow", "Field inspection was rescheduled",
+                    todayVn, todayVn, now, newOneTimeDate: dueDate, targetStageId: seeded.ActiveStage.Id);
+                Assert.That(adjustment.IsSuccess, Is.True, adjustment.Error.Description);
+                Assert.That(adjustment.Value.Status, Is.EqualTo(CarePlanAdjustmentStatus.Applied));
+                adjustmentId = adjustment.Value.Id;
+                db.CarePlanAdjustments.Add(adjustment.Value);
+                await db.SaveChangesAsync(ct);
+            }
+
+            await using var readScope = factory.Services.CreateAsyncScope();
+            var dbRead = readScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var standardStore = new EfCareDueReminderStore(dbRead, clock, jobOptions);
+            var standardCandidates = await standardStore.GetCandidateBatchAsync(Guid.Empty, 100, ct);
+            var standard = standardCandidates.Single(candidate => candidate.ExpectedCareId == expectedCareId);
+            Assert.That(standard.Adjustments.Select(adjustment => adjustment.AdjustmentId), Is.EqualTo(new[] { adjustmentId }));
+
+            var sql = new ReminderReadProbe();
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>(
+                    readScope.ServiceProvider.GetRequiredService<DbContextOptions<ApplicationDbContext>>())
+                .AddInterceptors(sql)
+                .Options;
+            await using ApplicationDbContext compatibilityDb = omitAdjustmentEntity
+                ? new MissingAdjustmentEntityDbContext(options)
+                : new MissingAdjustmentReceiptDbContext(options);
+            var adjustmentMapping = compatibilityDb.Model.FindEntityType(typeof(CarePlanAdjustment));
+            Assert.That(adjustmentMapping?.FindProperty(nameof(CarePlanAdjustment.AppliedAt)), Is.Null);
+            Assert.That(adjustmentMapping is null, Is.EqualTo(omitAdjustmentEntity));
+
+            var compatibilityStore = new EfCareDueReminderStore(compatibilityDb, clock, jobOptions);
+            var compatibleCandidates = await compatibilityStore.GetCandidateBatchAsync(Guid.Empty, 100, ct);
+            var compatible = compatibleCandidates.Single(candidate => candidate.ExpectedCareId == expectedCareId);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(compatible.Recurrence, Is.EqualTo(CareActionRecurrence.OneTime));
+                Assert.That(compatible.ExpectedDate, Is.EqualTo(dueDate));
+                Assert.That(compatible.CropSeasonId, Is.EqualTo(standard.CropSeasonId));
+                Assert.That(compatible.CareActionId, Is.EqualTo(standard.CareActionId));
+                Assert.That(compatible.Adjustments, Is.Empty);
+                Assert.That(sql.Commands, Has.Some.Contains("[ExpectedCares]"));
+                Assert.That(sql.Commands, Has.Some.Contains("[CareTasks]"));
+                Assert.That(sql.Commands, Has.None.Contains("[CarePlanAdjustments]"));
+            });
+        }
+        finally
+        {
+            await CleanupSeededDataAsync(factory, ownerIds, seasonIds, orchardIds);
+        }
+    }
+
+    private sealed class MissingAdjustmentEntityDbContext(DbContextOptions<ApplicationDbContext> options)
+        : ApplicationDbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.Ignore<CarePlanAdjustment>();
+        }
+    }
+
+    private sealed class MissingAdjustmentReceiptDbContext(DbContextOptions<ApplicationDbContext> options)
+        : ApplicationDbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<CarePlanAdjustment>().Ignore(adjustment => adjustment.AppliedAt);
+        }
+    }
+
+    private sealed class ReminderReadProbe : DbCommandInterceptor
+    {
+        public List<string> Commands { get; } = [];
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Commands.Add(command.CommandText);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
     }
 

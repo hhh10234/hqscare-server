@@ -1,4 +1,6 @@
 using AutoMapper;
+using HQSCare.Application.Features.FruitTypes.Contracts;
+using HQSCare.Domain.Entities;
 
 namespace HQSCare.Application.Features.FruitTypes.Mapping;
 
@@ -6,6 +8,7 @@ public sealed class FruitTypeMappingProfile : Profile
 {
     public FruitTypeMappingProfile()
     {
-        // Legacy FruitTypeDto is projected in Infrastructure because the code is not a Domain member.
+        CreateMap<FruitType, FruitTypeResponse>();
+        CreateMap<FruitType, FruitTypeNameOptionResponse>();
     }
 }

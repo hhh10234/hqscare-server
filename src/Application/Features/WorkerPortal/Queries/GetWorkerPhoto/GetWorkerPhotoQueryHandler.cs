@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
@@ -13,26 +14,26 @@ internal sealed class GetWorkerPhotoQueryHandler(
     ICurrentUser currentUser,
     ILogger<GetWorkerPhotoQueryHandler> logger,
     IWorkerPortalRateLimiter? rateLimiter = null)
-    : IRequestHandler<GetWorkerPhotoQuery, Result<WorkerPhotoStreamDto>>
+    : IRequestHandler<GetWorkerPhotoQuery, Result<WorkerPhotoStreamResponse>>
 {
-    public async Task<Result<WorkerPhotoStreamDto>> Handle(
+    public async Task<Result<WorkerPhotoStreamResponse>> Handle(
         GetWorkerPhotoQuery request,
         CancellationToken ct)
     {
         if (currentUser.ActorContext is not WorkerTaskActorContext workerActor)
         {
-            return Result.Failure<WorkerPhotoStreamDto>(WorkerPortalErrors.CredentialRejected);
+            return Result.Failure<WorkerPhotoStreamResponse>(WorkerPortalErrors.CredentialRejected);
         }
 
         if (workerActor.TaskId != request.TaskId)
         {
-            return Result.Failure<WorkerPhotoStreamDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<WorkerPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         var authResult = await readAuthorizer.AuthorizePrivatePhotoReadAsync(workerActor, request.PhotoId, ct);
         if (authResult.IsFailure)
         {
-            return Result.Failure<WorkerPhotoStreamDto>(authResult.Error);
+            return Result.Failure<WorkerPhotoStreamResponse>(authResult.Error);
         }
 
         var target = authResult.Value;
@@ -46,7 +47,7 @@ internal sealed class GetWorkerPhotoQueryHandler(
                 ct);
             if (leaseResult.IsFailure)
             {
-                return Result.Failure<WorkerPhotoStreamDto>(leaseResult.Error);
+                return Result.Failure<WorkerPhotoStreamResponse>(leaseResult.Error);
             }
 
             downloadLease = leaseResult.Value;
@@ -70,7 +71,7 @@ internal sealed class GetWorkerPhotoQueryHandler(
                         request.PhotoId);
                 }
 
-                return Result.Failure<WorkerPhotoStreamDto>(CareTaskErrors.NotFound(request.TaskId));
+                return Result.Failure<WorkerPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
             }
             catch (Exception ex) when (ex is IOException or TimeoutException or HttpRequestException)
             {
@@ -83,14 +84,14 @@ internal sealed class GetWorkerPhotoQueryHandler(
                         ex.GetType().Name);
                 }
 
-                return Result.Failure<WorkerPhotoStreamDto>(StorageErrors.BlobUnavailable);
+                return Result.Failure<WorkerPhotoStreamResponse>(StorageErrors.BlobUnavailable);
             }
 
             ct.ThrowIfCancellationRequested();
 
             var fileSize = stream.CanSeek ? stream.Length : 0L;
             var wrappedStream = downloadLease is null ? stream : new LeasedPhotoReadStream(stream, downloadLease);
-            var dto = new WorkerPhotoStreamDto(
+            var dto = new WorkerPhotoStreamResponse(
                 wrappedStream,
                 target.ContentType,
                 target.FileName,

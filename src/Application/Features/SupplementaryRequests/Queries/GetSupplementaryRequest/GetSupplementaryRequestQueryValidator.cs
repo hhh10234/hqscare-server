@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.SupplementaryRequests.Validation;
 
 namespace HQSCare.Application.Features.SupplementaryRequests.Queries.GetSupplementaryRequest;
 

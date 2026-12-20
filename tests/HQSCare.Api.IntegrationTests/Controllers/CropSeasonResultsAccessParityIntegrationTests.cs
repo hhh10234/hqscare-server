@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -167,7 +167,7 @@ public class CropSeasonResultsAccessParityIntegrationTests
 
         using var compareResponse = await client.GetAsync($"/api/zones/{o.ZoneId}/crop-seasons/compare?seasonIds={season1}&seasonIds={season2}");
         Assert.That(compareResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var comparison = await compareResponse.Content.ReadFromJsonAsync<CropSeasonComparisonDto>(CropSeasonResultsTestData.JsonOptions);
+        var comparison = await compareResponse.Content.ReadFromJsonAsync<CropSeasonComparisonResponse>(CropSeasonResultsTestData.JsonOptions);
         Assert.That(comparison, Is.Not.Null);
         var uc085 = comparison!.Seasons.Single(s => s.CropSeasonId == season2);
 

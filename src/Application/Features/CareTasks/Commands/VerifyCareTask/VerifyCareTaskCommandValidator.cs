@@ -1,6 +1,7 @@
 using FluentValidation;
+using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 
 namespace HQSCare.Application.Features.CareTasks.Commands.VerifyCareTask;
@@ -43,7 +44,7 @@ public sealed class VerifyCareTaskCommandValidator : AbstractValidator<VerifyCar
                     return true;
                 }
 
-                var todayInVietnam = DateOnly.FromDateTime(timeProvider.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime);
+                var todayInVietnam = timeProvider.GetVietnamToday();
                 return date.Value <= todayInVietnam;
             })
             .When(x => x.ActualVerifiedDate.HasValue)
@@ -52,7 +53,7 @@ public sealed class VerifyCareTaskCommandValidator : AbstractValidator<VerifyCar
 
     private const decimal MaxQuantity = 99999999999999.9999m;
 
-    private static bool BeValidResourceVerifications(IReadOnlyList<ResourceVerificationItemDto>? items)
+    private static bool BeValidResourceVerifications(IReadOnlyList<ResourceVerificationItem>? items)
     {
         if (items is null)
         {

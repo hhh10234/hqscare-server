@@ -4,12 +4,14 @@ using System.Text;
 using System.Text.Json;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.WorkerPortal;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.WorkerPortal.Commands.CompleteWorkerTask;
 using HQSCare.Application.Features.WorkerPortal.Commands.UploadWorkerPhoto;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
-using HQSCare.Application.Features.WorkerPortal.Projection;
+using HQSCare.Application.Features.WorkerPortal.Common;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Application.Features.WorkerPortal.Queries.GetWorkerPhoto;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -19,6 +21,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.WorkerPortal;
 
@@ -161,7 +164,7 @@ public sealed class WorkerPhotoAndCompleteTests
         var whitespaceNotes = validator.TestValidate(new CompleteWorkerTaskCommand(_taskA.Id, validIds, "   ", _initialRowVersionBase64));
 
         var requestDtoJson = JsonSerializer.Serialize(
-            new CompleteWorkerTaskRequestDto(validIds, "   ", _initialRowVersionBase64),
+            new CompleteWorkerTaskRequest(validIds, "   ", _initialRowVersionBase64),
             _camelCaseJsonOptions);
 
         var photoId = SeedClaimablePhoto(_taskA.Id, _workerSid, generation: 1);
@@ -1010,7 +1013,7 @@ public sealed class WorkerPhotoAndCompleteTests
         FakeTimeProvider timeProvider,
         List<string> trace) : IWorkerPhotoUploadCoordinator
     {
-        private readonly Dictionary<(ActorType ActorKind, Guid SessionId, int Generation, string IdemKey), (string ShaHex, WorkerAttachmentDto Dto)> _idempotencyIndex = [];
+        private readonly Dictionary<(ActorType ActorKind, Guid SessionId, int Generation, string IdemKey), (string ShaHex, WorkerAttachmentResponse Dto)> _idempotencyIndex = [];
 
         public HashSet<Guid> RevokedSessions { get; } = [];
         public List<Attachment> PersistedAttachments { get; } = [];
@@ -1156,7 +1159,7 @@ public sealed class WorkerPhotoAndCompleteTests
                 typeof(StorageVolumeAccounting).GetProperty(nameof(StorageVolumeAccounting.TotalAllocatedBytes))!
                     .SetValue(AggregateVolumeAccounting, AggregateVolumeAccounting.TotalAllocatedBytes + request.FileSize);
 
-                var dto = new WorkerAttachmentDto(
+                var dto = new WorkerAttachmentResponse(
                     attachment.Id,
                     request.TaskId,
                     attachment.FileName,
@@ -1266,7 +1269,7 @@ public sealed class WorkerPhotoAndCompleteTests
             }
         }
 
-        public Task<Result<WorkerCompleteTaskResponseDto>> ExecuteAtomicCompletionAsync(
+        public Task<Result<WorkerCompleteTaskResponse>> ExecuteAtomicCompletionAsync(
             WorkerTaskActorContext actor,
             IReadOnlyList<Guid> photoAttachmentIds,
             string? normalizedCompletionNotes,
@@ -1282,24 +1285,24 @@ public sealed class WorkerPhotoAndCompleteTests
 
                 if (RevokedSessionIds.Contains(actor.SessionId))
                 {
-                    return Task.FromResult(Result.Failure<WorkerCompleteTaskResponseDto>(WorkerPortalErrors.CredentialRejected));
+                    return Task.FromResult(Result.Failure<WorkerCompleteTaskResponse>(WorkerPortalErrors.CredentialRejected));
                 }
 
                 if (NextTask is null)
                 {
-                    return Task.FromResult(Result.Failure<WorkerCompleteTaskResponseDto>(CareTaskErrors.NotFound(actor.TaskId)));
+                    return Task.FromResult(Result.Failure<WorkerCompleteTaskResponse>(CareTaskErrors.NotFound(actor.TaskId)));
                 }
 
                 if (!NextTask.RowVersion.AsSpan().SequenceEqual(expectedRowVersion))
                 {
-                    return Task.FromResult(Result.Failure<WorkerCompleteTaskResponseDto>(CommonErrors.ConcurrencyConflict));
+                    return Task.FromResult(Result.Failure<WorkerCompleteTaskResponse>(CommonErrors.ConcurrencyConflict));
                 }
 
                 var now = timeProvider.GetUtcNow();
                 var report = NextTask.ReportCompletion(now, photoAttachmentIds, normalizedCompletionNotes, actor.WorkerId);
                 if (report.IsFailure)
                 {
-                    return Task.FromResult(Result.Failure<WorkerCompleteTaskResponseDto>(report.Error));
+                    return Task.FromResult(Result.Failure<WorkerCompleteTaskResponse>(report.Error));
                 }
 
                 SetRowVersion(NextTask, _rotatedRowVersion);
@@ -1308,7 +1311,7 @@ public sealed class WorkerPhotoAndCompleteTests
                 LastRecordedAuditChangedBy = null;
                 LastRecordedAuditWorkerId = actor.WorkerId;
 
-                return Task.FromResult(Result.Success(new WorkerCompleteTaskResponseDto(
+                return Task.FromResult(Result.Success(new WorkerCompleteTaskResponse(
                     NextTask.Id,
                     NextTask.Status.ToString(),
                     NextTask.StartedAt,

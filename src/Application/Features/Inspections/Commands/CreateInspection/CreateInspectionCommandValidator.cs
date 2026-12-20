@@ -2,6 +2,8 @@ using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Application.Features.Inspections.Common;
+using HQSCare.Application.Features.Inspections.Validation;
 
 namespace HQSCare.Application.Features.Inspections.Commands.CreateInspection;
 

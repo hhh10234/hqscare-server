@@ -3,6 +3,7 @@ using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItemsPaged;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.InventoryItems;
 
@@ -49,7 +50,7 @@ public class GetInventoryItemsPagedQueryValidatorTests
         var query = new GetInventoryItemsPagedQuery(Guid.NewGuid(), PageNumber: pageNumber);
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.PageNumber)
-            .WithErrorCode(InventoryItemValidationCodes.PageNumberOutOfRange);
+            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange);
     }
 
     [TestCase(0)]
@@ -60,7 +61,7 @@ public class GetInventoryItemsPagedQueryValidatorTests
         var query = new GetInventoryItemsPagedQuery(Guid.NewGuid(), PageSize: pageSize);
         var result = _validator.TestValidate(query);
         result.ShouldHaveValidationErrorFor(x => x.PageSize)
-            .WithErrorCode(InventoryItemValidationCodes.PageSizeOutOfRange);
+            .WithErrorCode(CommonValidationCodes.PageSizeOutOfRange);
     }
 
     [Test]

@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.OperationalExpenses.DTOs;
+using HQSCare.Application.Features.OperationalExpenses.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -13,4 +13,4 @@ public sealed record CreateOperationalExpenseCommand(
     string? Note,
     Guid? RelatedCareTaskId,
     Guid? RelatedZoneId,
-    Guid? RelatedCropSeasonId) : ICommand<Result<CreateOperationalExpenseResponseDto>>;
+    Guid? RelatedCropSeasonId) : ICommand<Result<CreateOperationalExpenseResponse>>;

@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
@@ -11,22 +11,22 @@ internal sealed class GetInventoryItemQueryHandler(
     IOrchardQueries orchardQueries,
     IInventoryItemQueries inventoryItemQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetInventoryItemQuery, Result<InventoryItemDto>>
+    : IRequestHandler<GetInventoryItemQuery, Result<InventoryItemResponse>>
 {
-    public async Task<Result<InventoryItemDto>> Handle(
+    public async Task<Result<InventoryItemResponse>> Handle(
         GetInventoryItemQuery request,
         CancellationToken ct)
     {
         var belongsToOwner = await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, ct);
         if (!belongsToOwner)
         {
-            return Result.Failure<InventoryItemDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<InventoryItemResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         // The query filters by orchard too, so an item of another orchard is reported as not found.
         var item = await inventoryItemQueries.GetByIdAsync(request.OrchardId, request.ItemId, ct);
         return item is null
-            ? Result.Failure<InventoryItemDto>(InventoryItemErrors.NotFound(request.ItemId))
+            ? Result.Failure<InventoryItemResponse>(InventoryItemErrors.NotFound(request.ItemId))
             : Result.Success(item);
     }
 }

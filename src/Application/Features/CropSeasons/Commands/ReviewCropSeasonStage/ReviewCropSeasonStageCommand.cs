@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.CropSeasons.Commands.ReviewCropSeasonStage;
@@ -13,4 +13,4 @@ public sealed record ReviewCropSeasonStageCommand(
     string? Reason,
     DateOnly? NextReviewDate,
     IReadOnlyDictionary<Guid, DateOnly>? NextStageOneTimeDates,
-    string? RowVersion) : ICommand<Result<ReviewStageResponseDto>>;
+    string? RowVersion) : ICommand<Result<ReviewStageResponse>>;

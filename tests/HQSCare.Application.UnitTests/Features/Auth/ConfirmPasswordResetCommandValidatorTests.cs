@@ -2,6 +2,7 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Auth.Commands.ConfirmPasswordReset;
 using NUnit.Framework;
+using HQSCare.Application.Features.Auth.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Auth;
 

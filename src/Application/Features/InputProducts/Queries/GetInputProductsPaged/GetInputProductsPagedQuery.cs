@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InputProducts.DTOs;
+using HQSCare.Application.Features.InputProducts.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -11,4 +11,4 @@ public sealed record GetInputProductsPagedQuery(
     int PageSize = 20,
     string? SearchTerm = null,
     string? Category = null,
-    MasterDataStatus? Status = null) : IQuery<Result<PaginatedList<InputProductDto>>>;
+    MasterDataStatus? Status = null) : IQuery<Result<PaginatedList<InputProductResponse>>>, IPaginatedQuery;

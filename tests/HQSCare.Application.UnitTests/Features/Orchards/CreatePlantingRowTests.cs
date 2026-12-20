@@ -1,12 +1,12 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Commands.CreatePlantingRow;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -15,7 +15,7 @@ public class CreatePlantingRowTests
 {
     private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
 
-    private static GeoJsonLineStringDto CreateValidLineStringDto() =>
+    private static GeoJsonLineString CreateValidLineStringDto() =>
         new(
             "LineString",
             [
@@ -125,7 +125,7 @@ public class CreatePlantingRowTests
     public void Validator_WhenRowLineGeometryInvalidFormat_ShouldFailWithRowLineGeometryInvalidFormat()
     {
         var validator = new CreatePlantingRowCommandValidator();
-        var invalidGeometry = new GeoJsonLineStringDto("NotLineString", []);
+        var invalidGeometry = new GeoJsonLineString("NotLineString", []);
         var command = new CreatePlantingRowCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -288,7 +288,7 @@ public class CreatePlantingRowTests
         var handler = new CreatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         // Line extending outside the zone polygon
-        var outsideLineDto = new GeoJsonLineStringDto(
+        var outsideLineDto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72, 10.02],
@@ -384,7 +384,7 @@ public class CreatePlantingRowTests
         var handler = new CreatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         // Single-coordinate LineString is invalid geometry
-        var invalidLineDto = new GeoJsonLineStringDto(
+        var invalidLineDto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72, 10.02]

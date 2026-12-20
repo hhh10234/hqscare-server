@@ -1,10 +1,11 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.CareSchedule.DTOs;
+using HQSCare.Application.Features.CareSchedule.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.CareSchedule.Common;
 
 namespace HQSCare.Application.Features.CareSchedule.Queries.GetCareSchedule;
 
@@ -14,9 +15,9 @@ internal sealed class GetCareScheduleQueryHandler(
     ICareScheduleQueries careScheduleQueries,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<GetCareScheduleQuery, Result<CareScheduleResponseDto>>
+    : IRequestHandler<GetCareScheduleQuery, Result<CareScheduleResponse>>
 {
-    public async Task<Result<CareScheduleResponseDto>> Handle(
+    public async Task<Result<CareScheduleResponse>> Handle(
         GetCareScheduleQuery request,
         CancellationToken cancellationToken)
     {
@@ -28,7 +29,7 @@ internal sealed class GetCareScheduleQueryHandler(
             var orchard = await memberOrchardRepository.GetByIdAsNoTrackingAsync(resolvedOrchardId, cancellationToken);
             if (orchard is null || orchard.OwnerId != currentUser.Id)
             {
-                return Result.Failure<CareScheduleResponseDto>(MemberOrchardErrors.NotFound(resolvedOrchardId));
+                return Result.Failure<CareScheduleResponse>(MemberOrchardErrors.NotFound(resolvedOrchardId));
             }
 
             if (request.CropSeasonId.HasValue)
@@ -36,7 +37,7 @@ internal sealed class GetCareScheduleQueryHandler(
                 var season = await cropSeasonRepository.GetWithZoneByIdAsNoTrackingAsync(request.CropSeasonId.Value, cancellationToken);
                 if (season is null || season.Zone is null || season.Zone.MemberOrchardId != resolvedOrchardId)
                 {
-                    return Result.Failure<CareScheduleResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
+                    return Result.Failure<CareScheduleResponse>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
                 }
             }
         }
@@ -45,19 +46,19 @@ internal sealed class GetCareScheduleQueryHandler(
             var season = await cropSeasonRepository.GetWithZoneByIdAsNoTrackingAsync(request.CropSeasonId.Value, cancellationToken);
             if (season is null || season.Zone is null)
             {
-                return Result.Failure<CareScheduleResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
+                return Result.Failure<CareScheduleResponse>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
             }
 
             resolvedOrchardId = season.Zone.MemberOrchardId;
             var orchard = await memberOrchardRepository.GetByIdAsNoTrackingAsync(resolvedOrchardId, cancellationToken);
             if (orchard is null || orchard.OwnerId != currentUser.Id)
             {
-                return Result.Failure<CareScheduleResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
+                return Result.Failure<CareScheduleResponse>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
             }
         }
         else
         {
-            return Result.Failure<CareScheduleResponseDto>(MemberOrchardErrors.NotFound(Guid.Empty));
+            return Result.Failure<CareScheduleResponse>(MemberOrchardErrors.NotFound(Guid.Empty));
         }
 
         var asOfDate = timeProvider.GetVietnamToday();
@@ -83,17 +84,17 @@ internal sealed class GetCareScheduleQueryHandler(
             if (response is null)
             {
                 return request.OrchardId.HasValue && !request.CropSeasonId.HasValue
-                    ? Result.Failure<CareScheduleResponseDto>(MemberOrchardErrors.NotFound(resolvedOrchardId))
+                    ? Result.Failure<CareScheduleResponse>(MemberOrchardErrors.NotFound(resolvedOrchardId))
                     : request.CropSeasonId.HasValue
-                        ? Result.Failure<CareScheduleResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId.Value))
-                        : Result.Failure<CareScheduleResponseDto>(MemberOrchardErrors.NotFound(resolvedOrchardId));
+                        ? Result.Failure<CareScheduleResponse>(CropSeasonErrors.NotFound(request.CropSeasonId.Value))
+                        : Result.Failure<CareScheduleResponse>(MemberOrchardErrors.NotFound(resolvedOrchardId));
             }
 
             return Result.Success(response);
         }
         catch (SnapshotIsolationUnavailableException)
         {
-            return Result.Failure<CareScheduleResponseDto>(CareScheduleErrors.ConsistentReadUnavailable);
+            return Result.Failure<CareScheduleResponse>(CareScheduleErrors.ConsistentReadUnavailable);
         }
     }
 }

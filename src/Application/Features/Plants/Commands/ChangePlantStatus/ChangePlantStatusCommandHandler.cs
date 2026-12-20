@@ -6,6 +6,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.Features.Plants.Commands.ChangePlantStatus;
 

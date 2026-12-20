@@ -1,12 +1,12 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.Features.Orchards.Commands.AutoGenerateZoneLayout;
 

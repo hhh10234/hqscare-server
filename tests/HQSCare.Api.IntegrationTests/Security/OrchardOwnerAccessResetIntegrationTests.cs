@@ -2,10 +2,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using HQSCare.Api.Controllers;
+using HQSCare.Application.Features.Users.Contracts;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -68,7 +69,7 @@ public class OrchardOwnerAccessResetIntegrationTests
         using (var oldLogin = await owner.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password }))
         {
             Assert.That(oldLogin.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var auth = await oldLogin.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
+            var auth = await oldLogin.Content.ReadFromJsonAsync<AuthResponse>(TestJsonOptions.CaseInsensitive);
             Assert.That(auth!.MustChangePassword, Is.True, "An owner who still knows the old password only reaches the password-change gate.");
             using var gated = factory.CreateClient();
             gated.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
@@ -82,7 +83,7 @@ public class OrchardOwnerAccessResetIntegrationTests
         using (var newLogin = await owner.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = NewOwnerPassword }))
         {
             Assert.That(newLogin.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var auth = await newLogin.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
+            var auth = await newLogin.Content.ReadFromJsonAsync<AuthResponse>(TestJsonOptions.CaseInsensitive);
             Assert.That(auth!.MustChangePassword, Is.False, "Setting the password through the link is the required change.");
         }
 
@@ -596,7 +597,7 @@ public class OrchardOwnerAccessResetIntegrationTests
             Assert.That(second, Is.Not.Null);
             Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(second!.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-            var auth = await first.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
+            var auth = await first.Content.ReadFromJsonAsync<AuthResponse>(TestJsonOptions.CaseInsensitive);
             Assert.That(auth, Is.Not.Null);
             Assert.That(auth!.MustChangePassword, Is.True);
             using var problem = JsonDocument.Parse(await second.Content.ReadAsStringAsync());

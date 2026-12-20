@@ -1,5 +1,6 @@
 using HQSCare.Domain.Common;
 using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.InputCoordination.Contracts;
 
 namespace HQSCare.Application.Features.InputCoordination.Commands.UpdateInputDemand;
 

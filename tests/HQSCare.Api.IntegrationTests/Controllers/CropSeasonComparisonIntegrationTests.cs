@@ -3,9 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -233,7 +233,7 @@ public class CropSeasonComparisonIntegrationTests
         var response = await _client.GetAsync($"/api/zones/{zoneId}/crop-seasons/compare?seasonIds={season1Id}&seasonIds={season2Id}");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var comparison = await response.Content.ReadFromJsonAsync<CropSeasonComparisonDto>(TestJsonOptions.CaseInsensitive);
+        var comparison = await response.Content.ReadFromJsonAsync<CropSeasonComparisonResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(comparison, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -343,7 +343,7 @@ public class CropSeasonComparisonIntegrationTests
         var response = await _client.GetAsync($"/api/zones/{zoneId}/crop-seasons/compare?seasonIds={season1Id}&seasonIds={season2Id}");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var comparison = await response.Content.ReadFromJsonAsync<CropSeasonComparisonDto>(TestJsonOptions.CaseInsensitive);
+        var comparison = await response.Content.ReadFromJsonAsync<CropSeasonComparisonResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(comparison, Is.Not.Null);
 
         var s1Metrics = comparison!.Seasons.First(s => s.CropSeasonId == season1Id).FinancialMetrics;

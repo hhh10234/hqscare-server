@@ -1,5 +1,5 @@
-using HQSCare.Application.Features.SupplementaryRequests;
 using NUnit.Framework;
+using HQSCare.Application.Features.SupplementaryRequests.Common;
 
 namespace HQSCare.Application.UnitTests.Features.SupplementaryRequests;
 

@@ -1,9 +1,10 @@
 using FluentValidation;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Inspections;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Application.Features.Inspections.Common;
+using HQSCare.Application.Features.Findings.Validation;
 
 namespace HQSCare.Application.Features.Findings.Commands.CreateFinding;
 

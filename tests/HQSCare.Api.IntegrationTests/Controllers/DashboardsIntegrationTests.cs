@@ -1,14 +1,16 @@
+using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Dashboards.Common.DTOs;
-using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
-using HQSCare.Application.Features.Dashboards.CooperativeCoordination.DTOs;
-using HQSCare.Application.Features.Dashboards.OrchardOperational;
-using HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs;
+using HQSCare.Application.Features.Dashboards.Common;
+using HQSCare.Application.Features.Dashboards.Contracts;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Helpers;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -16,6 +18,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
@@ -109,7 +112,7 @@ public class DashboardsIntegrationTests
         var response = await _client.GetAsync("/api/dashboards/orchard-operational");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dashboard = await response.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(TestJsonOptions.CaseInsensitive);
+        var dashboard = await response.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(dashboard, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -154,7 +157,7 @@ public class DashboardsIntegrationTests
         var response = await _client.GetAsync("/api/dashboards/orchard-operational");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dashboard = await response.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(TestJsonOptions.CaseInsensitive);
+        var dashboard = await response.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(dashboard, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -241,7 +244,7 @@ public class DashboardsIntegrationTests
         var response = await _client.GetAsync("/api/dashboards/orchard-operational");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dashboard = await response.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(TestJsonOptions.CaseInsensitive);
+        var dashboard = await response.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(dashboard, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -322,7 +325,7 @@ public class DashboardsIntegrationTests
         var response = await _client.GetAsync($"/api/dashboards/orchard-operational/indicators/{indicator}?pageNumber=1&pageSize=10");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardIndicatorItemDto>>(TestJsonOptions.CaseInsensitive);
+        var list = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardIndicatorItemResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(list, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -351,7 +354,7 @@ public class DashboardsIntegrationTests
         var response = await _client.GetAsync("/api/dashboards/cooperative-coordination");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dashboard = await response.Content.ReadFromJsonAsync<CooperativeCoordinationDashboardDto>(TestJsonOptions.CaseInsensitive);
+        var dashboard = await response.Content.ReadFromJsonAsync<CooperativeCoordinationDashboardResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(dashboard, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -530,7 +533,7 @@ public class DashboardsIntegrationTests
         var response = await _client.GetAsync($"/api/dashboards/cooperative-coordination/indicators/{indicator}?pageNumber=1&pageSize=10");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list = await response.Content.ReadFromJsonAsync<PaginatedList<CooperativeIndicatorItemDto>>(TestJsonOptions.CaseInsensitive);
+        var list = await response.Content.ReadFromJsonAsync<PaginatedList<CooperativeIndicatorItemResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(list, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -559,7 +562,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync("/api/dashboards/cooperative-coordination?boundedLimit=20");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dashboard = await response.Content.ReadFromJsonAsync<CooperativeCoordinationDashboardDto>(TestJsonOptions.CaseInsensitive);
+        var dashboard = await response.Content.ReadFromJsonAsync<CooperativeCoordinationDashboardResponse>(TestJsonOptions.CaseInsensitive);
         var item = dashboard!.OutputContracts.Items.Single(x => x.Id == contractId);
         Assert.Multiple(() =>
         {
@@ -611,7 +614,7 @@ public class DashboardsIntegrationTests
         var response = await _client.GetAsync($"/api/dashboards/records/CropSeason/{seasonId}");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -688,7 +691,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/CareTask/{taskId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RecordId, Is.EqualTo(taskId));
         Assert.That(detail.CareTask, Is.Not.Null);
@@ -719,7 +722,7 @@ public class DashboardsIntegrationTests
         }
         var opened = await _client.PostAsync($"/api/notifications/{notificationId}/open", null);
         Assert.That(opened.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var notificationResult = await opened.Content.ReadFromJsonAsync<HQSCare.Application.Features.Notifications.DTOs.OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+        var notificationResult = await opened.Content.ReadFromJsonAsync<HQSCare.Application.Features.Notifications.Contracts.OpenNotificationResultResponse>(TestJsonOptions.CaseInsensitive);
         Assert.Multiple(() =>
         {
             Assert.That(notificationResult!.IsRead, Is.True);
@@ -765,7 +768,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/Finding/{findingId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.Finding, Is.Not.Null);
     }
@@ -789,7 +792,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/InventoryItem/{itemId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.InventoryItem, Is.Not.Null);
     }
@@ -818,7 +821,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/InventoryItem/{itemId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -853,7 +856,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/InventoryItem/{itemId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -894,7 +897,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/InventoryItem/{itemId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -921,7 +924,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/ExpectedCare/{expectedCareId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.ExpectedCare, Is.Not.Null);
     }
@@ -960,7 +963,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/InputCampaign/{campaignId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.InputCampaign, Is.Not.Null);
     }
@@ -985,7 +988,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/OutputContract/{contractId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.OutputContract, Is.Not.Null);
     }
@@ -1021,7 +1024,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/SeasonProductionSummary/{summaryId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.SeasonProductionSummary, Is.Not.Null);
     }
@@ -1066,7 +1069,7 @@ public class DashboardsIntegrationTests
 
         var response = await _client.GetAsync($"/api/dashboards/records/SupplementaryRequest/{suppId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.SupplementaryRequest, Is.Not.Null);
     }
@@ -1077,15 +1080,19 @@ public class DashboardsIntegrationTests
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
+        using var foreignClient = _factory.CreateClient();
+        var (_, _, _, _, foreignOwnerId) = await foreignClient.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         Guid orchardId;
+        Guid firstSeasonId;
         Guid sixthSeasonId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var (orchard, zone, variety, season1, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "ACTIVE_PAGED");
             orchardId = orchard.Id;
+            firstSeasonId = season1.Id;
 
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(_factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
 
             // Create 5 more active seasons for a total of 6
             var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
@@ -1115,6 +1122,8 @@ public class DashboardsIntegrationTests
                 db.CropSeasons.Add(s);
                 if (i == 6)
                 {
+                    var carePlan = s.ApplyCarePlan(lifecycle, s.StartDate);
+                    Assert.That(carePlan.IsSuccess, Is.True);
                     s6 = s;
                     z6 = zi;
                 }
@@ -1144,21 +1153,87 @@ public class DashboardsIntegrationTests
                 s6).Value;
             db.RevenueTransactions.Add(rev6);
 
+            var season6Stage = s6.Stages.Single();
+            var season1Stage = season1.Stages.Single();
+            var season6Task = CareTask.CreateRoutine(orchard.Id, s6.Id, season6Stage.Id, CareTaskTargetScope.Zone,
+                today.AddDays(65), cropSeason: s6, cropSeasonStage: season6Stage, targetZoneId: z6.Id, targetZone: z6).Value;
+            var season1Task = CareTask.CreateRoutine(orchard.Id, season1.Id, season1Stage.Id, CareTaskTargetScope.Zone,
+                today, cropSeason: season1, cropSeasonStage: season1Stage, targetZoneId: zone.Id, targetZone: zone).Value;
+            await db.CareTasks.AddRangeAsync(season6Task, season1Task);
+
+            var foreignOrchard = MemberOrchard.Create($"Foreign orchard {Guid.NewGuid():N}", "Fixture address",
+                approximateArea: 5000m, contactInformation: "0901234567", ownerId: foreignOwnerId);
+            db.MemberOrchards.Add(foreignOrchard);
+#if !NAME_KEY_DROP
+            db.Entry(foreignOrchard).Property<string>("OrchardCode").CurrentValue = $"FO_{Guid.NewGuid():N}"[..10];
+#endif
+            var historicalExpense = OperationalExpense.Create(foreignOrchard.Id, today, 800m, ExpenseCategory.Other).Value;
+            db.OperationalExpenses.Add(historicalExpense);
+            // The legacy rows can hold this pair of independent foreign keys even though current writes validate ownership.
+            db.Entry(historicalExpense).Property(expense => expense.RelatedCropSeasonId).CurrentValue = s6.Id;
+            await db.OperationalExpenses.AddRangeAsync(
+                OperationalExpense.Create(orchard.Id, today, 100m, ExpenseCategory.Other,
+                    relatedCropSeasonId: s6.Id, relatedCropSeason: s6).Value,
+                OperationalExpense.Create(orchard.Id, today, 200m, ExpenseCategory.Other,
+                    relatedCareTaskId: season6Task.Id, relatedCareTask: season6Task).Value,
+                OperationalExpense.Create(orchard.Id, today, 400m, ExpenseCategory.Other,
+                    relatedCropSeasonId: s6.Id, relatedCareTaskId: season6Task.Id,
+                    relatedCropSeason: s6, relatedCareTask: season6Task).Value,
+                OperationalExpense.Create(orchard.Id, today, 900m, ExpenseCategory.Other,
+                    relatedCropSeasonId: s6.Id, relatedCareTaskId: season1Task.Id,
+                    relatedCropSeason: s6, relatedCareTask: season1Task).Value,
+                OperationalExpense.Create(orchard.Id, today, 50m, ExpenseCategory.Other,
+                    relatedCropSeasonId: season1.Id, relatedCropSeason: season1).Value,
+                OperationalExpense.Create(orchard.Id, today, 4000m, ExpenseCategory.Other).Value);
+
             await db.SaveChangesAsync();
         }
 
+        var expenseCapture = new DashboardExpenseSqlCapture();
+        using var monitoredFactory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IInterceptor>(expenseCapture)));
+        using var monitoredClient = monitoredFactory.CreateClient();
+        monitoredClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
         // 1. Overview has boundedLimit = 5, total is 6, items count is 5
-        var overviewResponse = await _client.GetAsync("/api/dashboards/orchard-operational?boundedLimit=5");
+        using var overviewResponse = await monitoredClient.GetAsync("/api/dashboards/orchard-operational?boundedLimit=5");
         Assert.That(overviewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var overview = await overviewResponse.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(TestJsonOptions.CaseInsensitive);
+        var overview = await overviewResponse.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(overview, Is.Not.Null);
         Assert.That(overview!.CurrentSeasons.TotalCount, Is.EqualTo(6));
         Assert.That(overview.CurrentSeasons.Items.Count, Is.EqualTo(5));
 
+        Assert.Multiple(() =>
+        {
+            Assert.That(overview.FinancialKpis.TotalDirectExpenses, Is.EqualTo(750m));
+            Assert.That(overview.FinancialKpis.CostAttributionStatus, Is.EqualTo("InconsistentAttribution"));
+            Assert.That(overview.FinancialKpis.EstimatedOperationalCost, Is.Null);
+            Assert.That(overview.FinancialKpis.EstimatedMargin, Is.Null);
+        });
+        var overviewSql = expenseCapture.Commands.Single();
+        Assert.That(overviewSql.Parameters.Any(value => value is Guid id && id == orchardId), Is.True);
+        expenseCapture.Commands.Clear();
+
+        using var firstResponse = await monitoredClient.GetAsync(
+            "/api/dashboards/orchard-operational/indicators/ActiveSeasons?pageNumber=1&pageSize=5");
+        Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var firstPage = (await firstResponse.Content.ReadFromJsonAsync<PaginatedList<OrchardIndicatorItemResponse>>(
+            TestJsonOptions.CaseInsensitive))!;
+        Assert.That(firstPage.Items.Select(item => item.Id), Does.Not.Contain(sixthSeasonId));
+        var firstSeasonFinancials = firstPage.Items.Single(item => item.Id == firstSeasonId).SeasonMetrics!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstSeasonFinancials.TotalDirectExpenses, Is.EqualTo(50m));
+            Assert.That(firstSeasonFinancials.CostAttributionStatus, Is.EqualTo("InconsistentAttribution"));
+            Assert.That(firstSeasonFinancials.EstimatedOperationalCost, Is.Null);
+        });
+        Assert.That(expenseCapture.Commands, Has.Count.EqualTo(1));
+        expenseCapture.Commands.Clear();
+
         // 2. Query page 2 of ActiveSeasons indicator
-        var pagedResponse = await _client.GetAsync("/api/dashboards/orchard-operational/indicators/ActiveSeasons?pageNumber=2&pageSize=5");
+        using var pagedResponse = await monitoredClient.GetAsync("/api/dashboards/orchard-operational/indicators/ActiveSeasons?pageNumber=2&pageSize=5");
         Assert.That(pagedResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var pagedList = await pagedResponse.Content.ReadFromJsonAsync<PaginatedList<OrchardIndicatorItemDto>>(TestJsonOptions.CaseInsensitive);
+        var pagedList = await pagedResponse.Content.ReadFromJsonAsync<PaginatedList<OrchardIndicatorItemResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(pagedList, Is.Not.Null);
         Assert.That(pagedList!.Metadata.TotalCount, Is.EqualTo(6));
         Assert.That(pagedList.Items.Count, Is.EqualTo(1));
@@ -1169,6 +1244,47 @@ public class DashboardsIntegrationTests
         Assert.That(sixthItem.SeasonMetrics!.CropSeasonId, Is.EqualTo(sixthSeasonId));
         Assert.That(sixthItem.SeasonMetrics.TotalActualYieldKg, Is.EqualTo(750m));
         Assert.That(sixthItem.SeasonMetrics.TotalRecordedRevenue, Is.EqualTo(55000000m));
+        var pagedExpenseSql = expenseCapture.Commands.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(sixthItem.SeasonMetrics.TotalDirectExpenses, Is.EqualTo(1500m));
+            Assert.That(sixthItem.SeasonMetrics.CostAttributionStatus, Is.EqualTo("InconsistentAttribution"));
+            Assert.That(sixthItem.SeasonMetrics.EstimatedOperationalCost, Is.Null);
+            Assert.That(sixthItem.SeasonMetrics.EstimatedMargin, Is.Null);
+            Assert.That(pagedExpenseSql.Sql, Does.Match(@"(?s)WHERE.*\[RelatedCropSeasonId\].*OR.*\[CropSeasonId\]"));
+            Assert.That(pagedExpenseSql.ContainsId(sixthSeasonId), Is.True);
+            Assert.That(pagedExpenseSql.ContainsId(firstSeasonId), Is.False);
+            Assert.That(pagedExpenseSql.ContainsId(orchardId), Is.False);
+        });
+    }
+
+    private sealed class DashboardExpenseSqlCapture : DbCommandInterceptor
+    {
+        public ConcurrentQueue<ExpenseQuery> Commands { get; } = new();
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM [OperationalExpenses]", StringComparison.Ordinal))
+            {
+                Commands.Enqueue(new ExpenseQuery(
+                    command.CommandText,
+                    command.Parameters.Cast<DbParameter>().Select(parameter => parameter.Value).ToArray()));
+            }
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public sealed record ExpenseQuery(string Sql, object?[] Parameters)
+        {
+            public bool ContainsId(Guid expected) => Parameters.Any(value => value switch
+            {
+                Guid id => id == expected,
+                string serialized => serialized.Contains(expected.ToString("D"), StringComparison.OrdinalIgnoreCase),
+                _ => false
+            });
+        }
     }
 
     [Test]
@@ -1285,7 +1401,7 @@ public class DashboardsIntegrationTests
         // 1. Verify overview bounding behavior: total items reflects all seeded campaign items, but overview list is bounded (<= 5)
         var overviewResponse = await _client.GetAsync("/api/dashboards/cooperative-coordination");
         Assert.That(overviewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var overview = await overviewResponse.Content.ReadFromJsonAsync<CooperativeCoordinationDashboardDto>(TestJsonOptions.CaseInsensitive);
+        var overview = await overviewResponse.Content.ReadFromJsonAsync<CooperativeCoordinationDashboardResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(overview, Is.Not.Null);
         Assert.That(overview!.InputDemandSummary.TotalItemsCount, Is.GreaterThanOrEqualTo(6), "Total items across active campaigns must be at least 6.");
         Assert.That(overview.InputDemandSummary.ItemDemands.Count, Is.LessThanOrEqualTo(5), "Overview item demands section must be bounded to maximum 5 items.");
@@ -1293,7 +1409,7 @@ public class DashboardsIntegrationTests
         // 2. Page 1 read: request page 1 with pageSize = 5
         var page1Response = await _client.GetAsync("/api/dashboards/cooperative-coordination/indicators/ItemDemands?pageNumber=1&pageSize=5");
         Assert.That(page1Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page1 = await page1Response.Content.ReadFromJsonAsync<PaginatedList<CooperativeIndicatorItemDto>>(TestJsonOptions.CaseInsensitive);
+        var page1 = await page1Response.Content.ReadFromJsonAsync<PaginatedList<CooperativeIndicatorItemResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(page1, Is.Not.Null);
         Assert.That(page1!.Metadata.TotalCount, Is.GreaterThanOrEqualTo(6), "Total count across pages must be at least 6.");
         Assert.That(page1.Items.Count, Is.EqualTo(5), "Page 1 must return exactly 5 items when bounded by pageSize = 5.");
@@ -1301,7 +1417,7 @@ public class DashboardsIntegrationTests
         // 3. Page 2 read: request page 2 with pageSize = 5
         var page2Response = await _client.GetAsync("/api/dashboards/cooperative-coordination/indicators/ItemDemands?pageNumber=2&pageSize=5");
         Assert.That(page2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2 = await page2Response.Content.ReadFromJsonAsync<PaginatedList<CooperativeIndicatorItemDto>>(TestJsonOptions.CaseInsensitive);
+        var page2 = await page2Response.Content.ReadFromJsonAsync<PaginatedList<CooperativeIndicatorItemResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(page2, Is.Not.Null);
         Assert.That(page2!.Items.Count, Is.GreaterThanOrEqualTo(1), "Page 2 must return the remaining item(s).");
 
@@ -1397,7 +1513,7 @@ public class DashboardsIntegrationTests
         var response = await _client.GetAsync($"/api/dashboards/records/CropSeason/{seasonId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.CropSeason, Is.Not.Null);
         Assert.That(detail.CropSeason!.TotalActualYieldKg, Is.EqualTo(900m));

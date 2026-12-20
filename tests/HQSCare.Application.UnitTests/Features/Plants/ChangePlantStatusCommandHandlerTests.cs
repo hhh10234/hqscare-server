@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Plants.Commands.ChangePlantStatus;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -11,6 +11,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.UnitTests.Features.Plants;
 
@@ -80,7 +81,7 @@ public class ChangePlantStatusCommandHandlerTests
         string? rowVersion = _rowVersion) =>
         new(plantId, newStatus, effectiveDate ?? new DateOnly(2026, 10, 20), "Tree died after flooding.", confirmedOpenTasksVersion, rowVersion);
 
-    private static PlantOpenTaskDto OpenTask() =>
+    private static PlantOpenTaskResponse OpenTask() =>
         new(Guid.NewGuid(), CareTaskType.Corrective, CareTaskTargetScope.Plant, CareTaskStatus.Scheduled, new DateOnly(2026, 11, 2));
 
     [Test]

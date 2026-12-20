@@ -111,6 +111,8 @@ internal static class OpenApiContractValidator
             ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", false, 200, true),
             ["put /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = new("put", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", true, 200, true),
             ["delete /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = new("delete", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", false, 200, false),
+            ["get /api/crop-catalog/fruit-types"] = new("get", "/api/crop-catalog/fruit-types", false, 200, true),
+            ["get /api/crop-catalog/varieties"] = new("get", "/api/crop-catalog/varieties", false, 200, true),
             ["get /api/fruit-types"] = new("get", "/api/fruit-types", false, 200, true),
             ["get /api/fruit-types/{id}"] = new("get", "/api/fruit-types/{id}", false, 200, true),
             ["post /api/fruit-types"] = new("post", "/api/fruit-types", true, 201, true),

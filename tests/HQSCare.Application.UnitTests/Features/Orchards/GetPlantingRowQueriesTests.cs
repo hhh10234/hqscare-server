@@ -1,24 +1,25 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRowById;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRows;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
 [TestFixture]
 public class GetPlantingRowQueriesTests
 {
-    private static PlantingRowDto CreateSampleRowDto(Guid id, Guid zoneId) =>
+    private static PlantingRowResponse CreateSampleRowDto(Guid id, Guid zoneId) =>
         new(
             id,
             zoneId,
             "Hàng 1",
-            new GeoJsonLineStringDto("LineString", [[105.72, 10.02], [105.74, 10.04]]),
+            new GeoJsonLineString("LineString", [[105.72, 10.02], [105.74, 10.04]]),
             Convert.ToBase64String(new byte[8] { 1, 2, 3, 4, 5, 6, 7, 8 }));
 
     [Test]
@@ -126,7 +127,7 @@ public class GetPlantingRowQueriesTests
         var orchardId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
         var sampleRow = CreateSampleRowDto(Guid.NewGuid(), zoneId);
-        var pagedList = new PaginatedList<PlantingRowDto>([sampleRow], 1, 1, 10);
+        var pagedList = new PaginatedList<PlantingRowResponse>([sampleRow], 1, 1, 10);
 
         var orchardQueries = new FakeOrchardQueries
         {

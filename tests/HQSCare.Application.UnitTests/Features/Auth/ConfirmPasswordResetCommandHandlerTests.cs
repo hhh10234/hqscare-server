@@ -1,4 +1,4 @@
-using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Features.Auth.Commands.ConfirmPasswordReset;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;

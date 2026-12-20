@@ -1,28 +1,28 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Inspections.DTOs;
+using HQSCare.Application.Features.Inspections.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
-using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Inspections.Common;
 
 namespace HQSCare.Application.Features.Inspections.Queries.GetInspectionsPaged;
 
 internal sealed class GetInspectionsPagedQueryHandler(
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IInspectionQueries inspectionQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetInspectionsPagedQuery, Result<PaginatedList<InspectionSummaryDto>>>
+    : IRequestHandler<GetInspectionsPagedQuery, Result<PaginatedList<InspectionSummaryResponse>>>
 {
-    public async Task<Result<PaginatedList<InspectionSummaryDto>>> Handle(
+    public async Task<Result<PaginatedList<InspectionSummaryResponse>>> Handle(
         GetInspectionsPagedQuery request,
         CancellationToken cancellationToken)
     {
-        var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, cancellationToken))
         {
-            return Result.Failure<PaginatedList<InspectionSummaryDto>>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<PaginatedList<InspectionSummaryResponse>>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         InspectionScope? scope = null;
@@ -38,7 +38,7 @@ internal sealed class GetInspectionsPagedQueryHandler(
         }
 
         var page = await inspectionQueries.GetPagedAsync(
-            orchard.Id,
+            request.OrchardId,
             request.PageNumber,
             request.PageSize,
             scope,

@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.CareTasks;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -881,7 +881,7 @@ public class CareTaskDetailProjectionIntegrationTests
         using var scope = _testFactory.Services.CreateScope();
         var queries = scope.ServiceProvider.GetRequiredService<ICareTaskQueries>();
 
-        CareTaskDetailDto? detail = null;
+        CareTaskDetailResponse? detail = null;
         Assert.DoesNotThrowAsync(async () =>
         {
             detail = await queries.GetByIdAsync(task.Id, ownerId, today);

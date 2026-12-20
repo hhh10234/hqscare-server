@@ -303,7 +303,7 @@ public class ExecutedCareTasksValidationAccessIntegrationTests
         }
 
         var schemas = root.GetProperty("components").GetProperty("schemas");
-        Assert.That(schemas.TryGetProperty("ExecutedCareTaskDto", out var executedCareTaskDtoSchema), Is.True);
+        Assert.That(schemas.TryGetProperty("ExecutedCareTaskResponse", out var executedCareTaskDtoSchema), Is.True);
 
         var properties = executedCareTaskDtoSchema.GetProperty("properties");
         var propertyNames = properties.EnumerateObject().Select(p => p.Name).ToList();

@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Constants;
@@ -541,12 +541,12 @@ public sealed class InspectionsAndFindingsIntegrationTests
 
         using (var resp = await client.GetAsync($"/api/orchards/{env.PrimaryOrchardId}/inspections?pageNumber=0"))
         {
-            await AssertValidationErrorAsync(resp, "pageNumber", "Common.PageNumber.Invalid");
+            await AssertValidationErrorAsync(resp, "pageNumber", "Common.PageNumber.OutOfRange");
         }
 
         using (var resp = await client.GetAsync($"/api/orchards/{env.PrimaryOrchardId}/inspections?pageSize=101"))
         {
-            await AssertValidationErrorAsync(resp, "pageSize", "Common.PageSize.Invalid");
+            await AssertValidationErrorAsync(resp, "pageSize", "Common.PageSize.OutOfRange");
         }
 
         using (var resp = await client.GetAsync($"/api/orchards/{env.PrimaryOrchardId}/inspections?pageNumber=2147483647&pageSize=2"))
@@ -1022,12 +1022,12 @@ public sealed class InspectionsAndFindingsIntegrationTests
 
         using (var r = await client.GetAsync($"/api/orchards/{env.PrimaryOrchardId}/findings?pageNumber=0"))
         {
-            await AssertValidationErrorAsync(r, "pageNumber", "Common.PageNumber.Invalid");
+            await AssertValidationErrorAsync(r, "pageNumber", "Common.PageNumber.OutOfRange");
         }
 
         using (var r = await client.GetAsync($"/api/orchards/{env.PrimaryOrchardId}/findings?pageSize=101"))
         {
-            await AssertValidationErrorAsync(r, "pageSize", "Common.PageSize.Invalid");
+            await AssertValidationErrorAsync(r, "pageSize", "Common.PageSize.OutOfRange");
         }
 
         using (var r = await client.GetAsync($"/api/orchards/{env.PrimaryOrchardId}/findings?pageNumber=2147483647&pageSize=2"))

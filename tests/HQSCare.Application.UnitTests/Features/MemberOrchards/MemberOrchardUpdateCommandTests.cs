@@ -3,7 +3,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardInformation;
 using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardStatus;
-using HQSCare.Application.Features.MemberOrchards.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Contracts;
 using HQSCare.Application.Features.MemberOrchards.Queries.GetMemberOrchardById;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -314,7 +314,7 @@ public class GetMemberOrchardByIdQueryTests
     public async Task Handle_ReturnsDetailOrNotFound(bool exists)
     {
         var id = Guid.NewGuid();
-        var dto = new MemberOrchardDetailDto(
+        var dto = new MemberOrchardDetailResponse(
             id, "Name", "Address", null, null, OrchardStatus.Active, new byte[8]);
         var handler = new GetMemberOrchardByIdQueryHandler(new StubQueries(exists ? dto : null));
 
@@ -331,17 +331,17 @@ public class GetMemberOrchardByIdQueryTests
         }
     }
 
-    private sealed class StubQueries(MemberOrchardDetailDto? detail) : IMemberOrchardQueries
+    private sealed class StubQueries(MemberOrchardDetailResponse? detail) : IMemberOrchardQueries
     {
-        public Task<PaginatedList<MemberOrchardDto>> GetAvailableOrchardsPagedAsync(
+        public Task<PaginatedList<MemberOrchardResponse>> GetAvailableOrchardsPagedAsync(
             int pageNumber, int pageSize, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<PaginatedList<MemberOrchardDetailDto>> GetPagedListAsync(
+        public Task<PaginatedList<MemberOrchardDetailResponse>> GetPagedListAsync(
             int pageNumber, int pageSize, string? searchTerm, OrchardStatus? status,
             CancellationToken ct = default) => throw new NotSupportedException();
 
-        public Task<MemberOrchardDetailDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        public Task<MemberOrchardDetailResponse?> GetByIdAsync(Guid id, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
             return Task.FromResult(detail?.Id == id ? detail : null);

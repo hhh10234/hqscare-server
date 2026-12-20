@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.CareTasks.Commands.CreateRoutineCareTask;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -261,6 +261,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
             .SetValue(_careAction, unmappedProductId);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!
             .SetValue(_careAction, 5m);
+        _expectedCare.UpdateDate(_today.AddDays(1));
 
         var command = new CreateRoutineCareTaskCommand(
             CareTaskTargetScope.Zone,
@@ -296,6 +297,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
             .SetValue(_careAction, toolProductId);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!
             .SetValue(_careAction, 1.5m);
+        _expectedCare.UpdateDate(_today.AddDays(1));
 
         var command = new CreateRoutineCareTaskCommand(
             CareTaskTargetScope.Zone,
@@ -331,6 +333,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
             .SetValue(_careAction, materialProductId);
         typeof(CareAction).GetProperty(nameof(CareAction.DefaultQuantity))!
             .SetValue(_careAction, 20m);
+        _expectedCare.UpdateDate(_today.AddDays(1));
 
         var command = new CreateRoutineCareTaskCommand(
             CareTaskTargetScope.Zone,
@@ -498,7 +501,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
             null,
             "Tỉa cành",
             null,
-            [new PlannedResourceInputDto { InventoryItemId = tool.Id, PlannedQuantity = 3m }]); // request 3 tools -> 2 shortage
+            [new PlannedResourceInput { InventoryItemId = tool.Id, PlannedQuantity = 3m }]); // request 3 tools -> 2 shortage
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -532,7 +535,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
             null,
             "Tỉa cành",
             null,
-            [new PlannedResourceInputDto { InventoryItemId = tool.Id, PlannedQuantity = 1.5m }]); // fractional tool quantity invalid
+            [new PlannedResourceInput { InventoryItemId = tool.Id, PlannedQuantity = 1.5m }]); // fractional tool quantity invalid
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -561,7 +564,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
             null,
             "Bón phân",
             null,
-            [new PlannedResourceInputDto { InventoryItemId = material.Id, PlannedQuantity = 25m }]); // requires 25kg
+            [new PlannedResourceInput { InventoryItemId = material.Id, PlannedQuantity = 25m }]); // requires 25kg
 
         var result = await handler.Handle(command, CancellationToken.None);
 

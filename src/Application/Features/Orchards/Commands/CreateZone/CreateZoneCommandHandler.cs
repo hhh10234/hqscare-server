@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -25,25 +25,25 @@ internal sealed class CreateZoneCommandHandler(
     TimeProvider timeProvider,
     Func<Guid>? candidateGuidProvider = null)
 #endif
-    : IRequestHandler<CreateZoneCommand, Result<ZoneDto>>
+    : IRequestHandler<CreateZoneCommand, Result<ZoneResponse>>
 {
 #if !NAME_KEY_DROP
     internal const int MaxCodeAllocationAttempts = 5;
 #endif
 
-    public async Task<Result<ZoneDto>> Handle(
+    public async Task<Result<ZoneResponse>> Handle(
         CreateZoneCommand request,
         CancellationToken ct)
     {
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<ZoneDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<ZoneResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         if (orchard.Boundary is null)
         {
-            return Result.Failure<ZoneDto>(ZoneErrors.OrchardBoundaryRequired);
+            return Result.Failure<ZoneResponse>(ZoneErrors.OrchardBoundaryRequired);
         }
 
 #if !NAME_KEY_DROP
@@ -61,26 +61,26 @@ internal sealed class CreateZoneCommandHandler(
 
         if (allocatedCode is null)
         {
-            return Result.Failure<ZoneDto>(ZoneErrors.ZoneCodeAllocationFailed);
+            return Result.Failure<ZoneResponse>(ZoneErrors.ZoneCodeAllocationFailed);
         }
 #endif
 
         if (!GeoJsonPolygonParser.TryParse(request.ZonePolygon, out var polygon))
         {
-            return Result.Failure<ZoneDto>(ZoneErrors.InvalidGeometry);
+            return Result.Failure<ZoneResponse>(ZoneErrors.InvalidGeometry);
         }
 
         var withinResult = Zone.ValidateWithinOrchard(polygon, orchard.Boundary);
         if (withinResult.IsFailure)
         {
-            return Result.Failure<ZoneDto>(withinResult.Error);
+            return Result.Failure<ZoneResponse>(withinResult.Error);
         }
 
         var existingZones = await zoneRepository.GetByMemberOrchardIdAsync(orchard.Id, ct);
         var overlapResult = Zone.ValidateNoOverlap(polygon, existingZones.Select(z => z.ZonePolygon));
         if (overlapResult.IsFailure)
         {
-            return Result.Failure<ZoneDto>(overlapResult.Error);
+            return Result.Failure<ZoneResponse>(overlapResult.Error);
         }
 
         var zone = Zone.Create(orchard.Id, request.ZoneName, polygon);
@@ -129,7 +129,7 @@ internal sealed class CreateZoneCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, ct);
 
-        return Result.Success(new ZoneDto(
+        return Result.Success(new ZoneResponse(
             zone.Id,
             zone.MemberOrchardId,
             zone.ZoneName,

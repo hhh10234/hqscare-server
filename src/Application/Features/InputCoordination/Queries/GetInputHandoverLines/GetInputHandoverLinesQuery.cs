@@ -1,8 +1,9 @@
-using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InputCoordination.DTOs;
-using HQSCare.Domain.Common;
 using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.InputCoordination.Contracts;
+using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.InputCoordination.Queries.GetInputHandoverLines;
 
-public sealed record GetInputHandoverLinesQuery(Guid Id, InputCoordinationPage Page) : IQuery<Result<PaginatedList<InputHandoverLineDto>>>;
+public sealed record GetInputHandoverLinesQuery(Guid Id, int PageNumber = 1, int PageSize = 20)
+    : IQuery<Result<PaginatedList<InputHandoverLineResponse>>>, IPaginatedQuery;

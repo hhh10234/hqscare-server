@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.MaterialConsumption;
-using HQSCare.Application.Features.MaterialConsumption.DTOs;
+using HQSCare.Application.Features.MaterialConsumption.Contracts;
 using HQSCare.Application.Features.MaterialConsumption.Queries.GetMaterialConsumption;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
@@ -205,9 +205,9 @@ public class GetMaterialConsumptionQueryHandlerTests
         public int LastPageNumber { get; private set; }
         public int LastPageSize { get; private set; }
         public CancellationToken LastToken { get; private set; }
-        public MaterialConsumptionReportDto Response { get; } = new(
+        public MaterialConsumptionReportResponse Response { get; } = new(
             null, null, null, null, null, false, 0, 0, 0m, false,
-            new PaginatedList<MaterialConsumptionRowDto>([], 0, 1, 20));
+            new PaginatedList<MaterialConsumptionRowResponse>([], 0, 1, 20));
 
         public Task<bool> CropSeasonBelongsToOrchardAsync(Guid orchardId, Guid cropSeasonId, CancellationToken ct = default)
         {
@@ -221,7 +221,7 @@ public class GetMaterialConsumptionQueryHandlerTests
             return Task.FromResult(ItemType);
         }
 
-        public Task<MaterialConsumptionReportDto> GetReportAsync(
+        public Task<MaterialConsumptionReportResponse> GetReportAsync(
             Guid orchardId,
             Guid? cropSeasonId,
             Guid? zoneId,

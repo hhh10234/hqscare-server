@@ -3,11 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -16,6 +14,7 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -92,22 +91,22 @@ public sealed class InventoryPackageSizeIntegrationTests
         return (unit.Id, unit.Name);
     }
 
-    private static async Task<InventoryItemDto> CreateItemAsync(
+    private static async Task<InventoryItemResponse> CreateItemAsync(
         HttpClient client, Guid orchardId, CreateInventoryItemRequest request)
     {
         using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateInventoryItemResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<CreateInventoryItemResponse>();
         Assert.That(created, Is.Not.Null);
 
         return await GetItemAsync(client, orchardId, created!.Id);
     }
 
-    private static async Task<InventoryItemDto> GetItemAsync(HttpClient client, Guid orchardId, Guid itemId)
+    private static async Task<InventoryItemResponse> GetItemAsync(HttpClient client, Guid orchardId, Guid itemId)
     {
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{itemId}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }
@@ -290,7 +289,7 @@ public sealed class InventoryPackageSizeIntegrationTests
 
         using var movementsResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}/movements");
         Assert.That(movementsResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await movementsResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await movementsResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.That(paged!.Items, Has.Count.EqualTo(1));
 
@@ -332,7 +331,7 @@ public sealed class InventoryPackageSizeIntegrationTests
 
         using var movementsResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}/movements");
         Assert.That(movementsResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await movementsResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await movementsResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.That(paged!.Items, Has.Count.EqualTo(2));
 
@@ -482,7 +481,7 @@ public sealed class InventoryPackageSizeIntegrationTests
         var updatedItem = await GetItemAsync(client, orchardId, item.Id);
         using var movementsResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}/movements");
         Assert.That(movementsResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await movementsResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await movementsResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.That(paged!.Items, Has.Count.EqualTo(1));
 
@@ -686,7 +685,7 @@ public sealed class InventoryPackageSizeIntegrationTests
             $"/api/orchards/{orchardId}/inventory-items/materials",
             new CreateLocalMaterialRequest(materialName, kgId, 50m, bag50Id));
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var createdDto = await createResp.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var createdDto = await createResp.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.That(createdDto, Is.Not.Null);
         Assert.That(createdDto!.PurchasePackageUnitId, Is.EqualTo(bag50Id));
 

@@ -1,14 +1,14 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.Features.Orchards.Commands.DeletePlantPosition;
 
@@ -21,9 +21,9 @@ internal sealed class DeletePlantPositionCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<DeletePlantPositionCommand, Result<DeletePlantPositionResponseDto>>
+    : IRequestHandler<DeletePlantPositionCommand, Result<DeletePlantPositionResponse>>
 {
-    public async Task<Result<DeletePlantPositionResponseDto>> Handle(
+    public async Task<Result<DeletePlantPositionResponse>> Handle(
         DeletePlantPositionCommand request,
         CancellationToken ct)
     {
@@ -32,40 +32,40 @@ internal sealed class DeletePlantPositionCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<DeletePlantPositionResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<DeletePlantPositionResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         if (orchard.Status != OrchardStatus.Active)
         {
-            return Result.Failure<DeletePlantPositionResponseDto>(MemberOrchardErrors.OrchardInactive);
+            return Result.Failure<DeletePlantPositionResponse>(MemberOrchardErrors.OrchardInactive);
         }
 
         var zone = await zoneRepository.GetByIdWithoutRowsAsync(request.ZoneId, ct);
         if (zone is null || zone.MemberOrchardId != orchard.Id)
         {
-            return Result.Failure<DeletePlantPositionResponseDto>(ZoneErrors.NotFound(request.ZoneId));
+            return Result.Failure<DeletePlantPositionResponse>(ZoneErrors.NotFound(request.ZoneId));
         }
 
         if (!await plantingRowRepository.ExistsInZoneAsync(request.RowId, zone.Id, ct))
         {
-            return Result.Failure<DeletePlantPositionResponseDto>(PlantingRowErrors.NotFound(request.RowId));
+            return Result.Failure<DeletePlantPositionResponse>(PlantingRowErrors.NotFound(request.RowId));
         }
 
         var position = await plantPositionRepository.GetByIdAsync(request.PositionId, ct);
         if (position is null || position.PlantingRowId != request.RowId)
         {
-            return Result.Failure<DeletePlantPositionResponseDto>(PlantPositionErrors.NotFound(request.PositionId));
+            return Result.Failure<DeletePlantPositionResponse>(PlantPositionErrors.NotFound(request.PositionId));
         }
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersionBytes))
         {
-            return Result.Failure<DeletePlantPositionResponseDto>(
+            return Result.Failure<DeletePlantPositionResponse>(
                 Error.Validation(PlantPositionValidationCodes.RowVersionInvalidFormat, "Invalid row version format."));
         }
 
         if (!position.RowVersion.SequenceEqual(rowVersionBytes))
         {
-            return Result.Failure<DeletePlantPositionResponseDto>(PlantPositionErrors.ConcurrencyConflict);
+            return Result.Failure<DeletePlantPositionResponse>(PlantPositionErrors.ConcurrencyConflict);
         }
 
         plantPositionRepository.SetOriginalRowVersion(position, rowVersionBytes);
@@ -73,7 +73,7 @@ internal sealed class DeletePlantPositionCommandHandler(
         var activePlant = await plantRepository.GetActiveByPositionIdAsync(position.Id, ct);
         if (activePlant is not null)
         {
-            return Result.Failure<DeletePlantPositionResponseDto>(PlantPositionErrors.CannotDeleteWithActivePlant);
+            return Result.Failure<DeletePlantPositionResponse>(PlantPositionErrors.CannotDeleteWithActivePlant);
         }
 
         var hasHistoricalPlants = await plantRepository.HasAnyPlantByPositionIdAsync(position.Id, ct);
@@ -111,7 +111,7 @@ internal sealed class DeletePlantPositionCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, ct);
 
-        return Result.Success(new DeletePlantPositionResponseDto(
+        return Result.Success(new DeletePlantPositionResponse(
             position.Id,
             deletionMode,
             Math.Max(0, currentCount - 1)));

@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.OperationalExpenses.DTOs;
+using HQSCare.Application.Features.OperationalExpenses.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -19,9 +19,9 @@ internal sealed class CreateOperationalExpenseCommandHandler(
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
-    TimeProvider clock) : IRequestHandler<CreateOperationalExpenseCommand, Result<CreateOperationalExpenseResponseDto>>
+    TimeProvider clock) : IRequestHandler<CreateOperationalExpenseCommand, Result<CreateOperationalExpenseResponse>>
 {
-    public async Task<Result<CreateOperationalExpenseResponseDto>> Handle(
+    public async Task<Result<CreateOperationalExpenseResponse>> Handle(
         CreateOperationalExpenseCommand request,
         CancellationToken cancellationToken)
     {
@@ -29,7 +29,7 @@ internal sealed class CreateOperationalExpenseCommandHandler(
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
             // Operational expenses are private to the orchard owner (GBR-102); a foreign orchard must look like a missing one.
-            return Result.Failure<CreateOperationalExpenseResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<CreateOperationalExpenseResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         CareTask? task = null;
@@ -38,7 +38,7 @@ internal sealed class CreateOperationalExpenseCommandHandler(
             task = await taskRepository.GetByIdAsync(taskId, cancellationToken);
             if (task is null || task.MemberOrchardId != orchard.Id)
             {
-                return Result.Failure<CreateOperationalExpenseResponseDto>(CareTaskErrors.NotFound(taskId));
+                return Result.Failure<CreateOperationalExpenseResponse>(CareTaskErrors.NotFound(taskId));
             }
         }
 
@@ -48,7 +48,7 @@ internal sealed class CreateOperationalExpenseCommandHandler(
             zone = await zoneRepository.GetByIdWithoutRowsAsync(zoneId, cancellationToken);
             if (zone is null || zone.MemberOrchardId != orchard.Id)
             {
-                return Result.Failure<CreateOperationalExpenseResponseDto>(ZoneErrors.NotFound(zoneId));
+                return Result.Failure<CreateOperationalExpenseResponse>(ZoneErrors.NotFound(zoneId));
             }
         }
 
@@ -58,14 +58,14 @@ internal sealed class CreateOperationalExpenseCommandHandler(
             season = await cropSeasonRepository.GetByIdAsync(seasonId, cancellationToken);
             if (season is null)
             {
-                return Result.Failure<CreateOperationalExpenseResponseDto>(CropSeasonErrors.NotFound(seasonId));
+                return Result.Failure<CreateOperationalExpenseResponse>(CropSeasonErrors.NotFound(seasonId));
             }
 
             // Loading the season's zone resolves ownership and lets the tracked season expose its Zone to the domain check.
             var seasonZone = await zoneRepository.GetByIdWithoutRowsAsync(season.ZoneId, cancellationToken);
             if (seasonZone is null || seasonZone.MemberOrchardId != orchard.Id)
             {
-                return Result.Failure<CreateOperationalExpenseResponseDto>(CropSeasonErrors.NotFound(seasonId));
+                return Result.Failure<CreateOperationalExpenseResponse>(CropSeasonErrors.NotFound(seasonId));
             }
         }
 
@@ -88,7 +88,7 @@ internal sealed class CreateOperationalExpenseCommandHandler(
 
         if (createResult.IsFailure)
         {
-            return Result.Failure<CreateOperationalExpenseResponseDto>(createResult.Error);
+            return Result.Failure<CreateOperationalExpenseResponse>(createResult.Error);
         }
 
         var expense = createResult.Value;
@@ -120,6 +120,6 @@ internal sealed class CreateOperationalExpenseCommandHandler(
 
         await historyRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new CreateOperationalExpenseResponseDto(expense.Id));
+        return Result.Success(new CreateOperationalExpenseResponse(expense.Id));
     }
 }

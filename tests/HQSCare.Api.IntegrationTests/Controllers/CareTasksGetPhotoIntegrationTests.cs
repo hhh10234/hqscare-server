@@ -9,7 +9,7 @@ using HQSCare.Api.Controllers;
 using HQSCare.Api.Extensions;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -200,12 +200,16 @@ public sealed class CareTasksGetPhotoIntegrationTests
 
             _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-            var response = await _client.GetAsync($"/api/care-tasks/{task.Id}/photos/{attachment.Id}");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/care-tasks/{task.Id}/photos/{attachment.Id}");
+            request.Headers.Range = new RangeHeaderValue(0, 1);
+            using var response = await _client.SendAsync(request);
 
             await Assert.MultipleAsync(async () =>
             {
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
                 Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/jpeg"));
+                Assert.That(response.Content.Headers.ContentRange, Is.Null);
+                Assert.That(response.Headers.AcceptRanges, Is.Empty);
 
                 // Security headers
                 Assert.That(response.Headers.CacheControl?.ToString(), Does.Contain("private"));
@@ -463,7 +467,7 @@ public sealed class CareTasksGetPhotoIntegrationTests
         public void UT_PHR_007_VarD_Controller_WhenHeaderSetupFails_ShouldDisposeStreamAndRethrow()
         {
             var trackingStream = new TrackDisposalStream([0x01, 0x02, 0x03, 0x04]);
-            var streamDto = new CareTaskPhotoStreamDto(trackingStream, "image/jpeg", "test.jpg", 1024);
+            var streamDto = new CareTaskPhotoStreamResponse(trackingStream, "image/jpeg", "test.jpg", 1024);
 
             var mockSender = new MockSender(Result.Success(streamDto));
             var serviceProvider = new ServiceCollection()

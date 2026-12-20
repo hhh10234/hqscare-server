@@ -1,12 +1,12 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Commands.UpdateZone;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
@@ -15,7 +15,7 @@ public class UpdateZoneTests
 {
     private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
 
-    private static GeoJsonPolygonDto CreateValidZoneDto() =>
+    private static GeoJsonPolygon CreateValidZoneDto() =>
         new(
             "Polygon",
             [
@@ -119,7 +119,7 @@ public class UpdateZoneTests
     public void Validator_WhenSelfIntersectingPolygon_ShouldFailWithZonePolygonInvalid()
     {
         var validator = new UpdateZoneCommandValidator();
-        var selfIntersecting = new GeoJsonPolygonDto(
+        var selfIntersecting = new GeoJsonPolygon(
             "Polygon",
             [
                 [

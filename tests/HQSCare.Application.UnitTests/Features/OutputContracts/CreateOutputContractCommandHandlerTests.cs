@@ -1,6 +1,7 @@
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
-using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContract;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -27,15 +28,25 @@ public class CreateOutputContractCommandHandlerTests
     private sealed class Queries : IOutputContractQueries
     {
         public OutputContractReferences References { get; set; } = new([], [], new Dictionary<Guid, Guid>());
-        public OutputContractDetailDto? Detail { get; set; }
+        public OutputContractDetailResponse? Detail { get; set; }
         public int Calls { get; private set; }
-        public Task<OutputContractDetailDto?> GetDetailAsync(Guid id, CancellationToken ct) => Task.FromResult(Detail);
+        public Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct) => Task.FromResult(Detail);
         public Task<OutputContractReferences> GetReferencesAsync(IReadOnlyList<Guid> fruitIds, IReadOnlyList<Guid> unitIds,
             IReadOnlyList<Guid> varietyIds, CancellationToken ct)
         {
             Calls++;
             return Task.FromResult(References);
         }
+        public Task<OutputContractCompletionState> GetCompletionStateAsync(Guid contractId, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<bool> ContractExistsAsync(Guid contractId, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<PaginatedList<ContractAmendmentResponse>> GetAmendmentsPagedAsync(Guid contractId, int pageNumber, int pageSize, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<PaginatedList<AttachmentMetadataResponse>> GetAttachmentsPagedAsync(Guid contractId, int pageNumber, int pageSize, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<ContractAttachmentFile?> FindAttachmentFileAsync(Guid contractId, Guid attachmentId, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     private Repository _repository = null!;
@@ -66,18 +77,18 @@ public class CreateOutputContractCommandHandlerTests
     private CreateOutputContractCommandHandler Handler() => new(_repository, _queries, _history, _actor,
         new FakeClientIpProvider("198.51.100.42"), TimeProvider.System, new Claims());
 
-    private sealed class Claims : HQSCare.Application.Common.Interfaces.IContractUploadClaims
+    private sealed class Claims : HQSCare.Application.Features.OutputContracts.IContractUploadClaims
     {
-        public HQSCare.Application.Common.Interfaces.ContractDocumentPurpose? LastPurpose { get; private set; }
+        public HQSCare.Application.Features.OutputContracts.ContractDocumentPurpose? LastPurpose { get; private set; }
 
-        public Task<HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Common.Interfaces.ClaimedContractUpload>>> StageClaimsAsync(
-            Guid contractId, HQSCare.Application.Common.Interfaces.ContractDocumentPurpose purpose, IReadOnlyList<Guid> uploadIds,
+        public Task<HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Features.OutputContracts.ClaimedContractUpload>>> StageClaimsAsync(
+            Guid contractId, HQSCare.Application.Features.OutputContracts.ContractDocumentPurpose purpose, IReadOnlyList<Guid> uploadIds,
             IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct)
         {
             LastPurpose = purpose;
             return Task.FromResult(uploadIds.Count == 0
-                ? HQSCare.Domain.Common.Result.Success<IReadOnlyList<HQSCare.Application.Common.Interfaces.ClaimedContractUpload>>([])
-                : HQSCare.Domain.Common.Result.Failure<IReadOnlyList<HQSCare.Application.Common.Interfaces.ClaimedContractUpload>>(HQSCare.Domain.Errors.AttachmentErrors.UploadNotFound));
+                ? HQSCare.Domain.Common.Result.Success<IReadOnlyList<HQSCare.Application.Features.OutputContracts.ClaimedContractUpload>>([])
+                : HQSCare.Domain.Common.Result.Failure<IReadOnlyList<HQSCare.Application.Features.OutputContracts.ClaimedContractUpload>>(HQSCare.Domain.Errors.AttachmentErrors.UploadNotFound));
         }
     }
 
@@ -146,7 +157,7 @@ public class CreateOutputContractCommandHandlerTests
         var missing = await handler.Handle(new GetOutputContractQuery(id), CancellationToken.None);
         Assert.That(missing.IsFailure, Is.True);
         Assert.That(missing.Error.Code, Is.EqualTo("OutputContract.NotFound"));
-        _queries.Detail = new OutputContractDetailDto { Id = id, BuyerName = "Private Buyer" };
+        _queries.Detail = new OutputContractDetailResponse { Id = id, BuyerName = "Private Buyer" };
         var found = await handler.Handle(new GetOutputContractQuery(id), CancellationToken.None);
         Assert.That(found.IsSuccess, Is.True);
         Assert.That(found.Value, Is.SameAs(_queries.Detail));

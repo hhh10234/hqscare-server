@@ -1,9 +1,8 @@
 using FluentValidation;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Plants.Commands.RegisterPlants;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.Plants.Validation;
 
 namespace HQSCare.Application.Features.Plants.Commands.UpdatePlantInformation;
 

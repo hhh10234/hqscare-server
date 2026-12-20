@@ -1,8 +1,7 @@
-using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.HarvestRecords;
-using HQSCare.Application.Features.HarvestRecords.DTOs;
+using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Application.Features.VarietyLifecycles.Common;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -10,6 +9,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Services;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.CropSeasons.Common;
 
 namespace HQSCare.Application.UnitTests.Features.CropSeasons;
 
@@ -209,29 +209,29 @@ public sealed class PhiProtocolBasisTests
             }
         ], new Dictionary<Guid, InputProduct> { [product.Id] = product });
 
-    private static PhiVerifiedLabelBasisDto Label(CropSeason season, Guid productId) =>
+    private static PhiVerifiedLabelBasisResponse Label(CropSeason season, Guid productId) =>
         new(Guid.NewGuid(), Guid.NewGuid(), 1, productId, season.VarietyId, "REG-1", "1", "Signed label",
             "Pest", "Foliar", 1m, 3m, "L", _seasonStart, null, 7, null);
 
     private sealed class ScheduleQueries(
-        IReadOnlyList<PhiVerifiedLabelBasisDto> labels,
+        IReadOnlyList<PhiVerifiedLabelBasisResponse> labels,
         IReadOnlyList<PhiScheduleApplicationContext> contexts) : IPhiComplianceQueries
     {
         public Task<DateOnly?> GetVerifiedEarliestHarvestDateAsync(Guid cropSeasonId, Guid zoneId, CancellationToken ct) =>
             Task.FromResult<DateOnly?>(_harvest);
 
-        public Task<IReadOnlyList<PhiVerifiedLabelBasisDto>> GetVerifiedLabelBasisAsync(
+        public Task<IReadOnlyList<PhiVerifiedLabelBasisResponse>> GetVerifiedLabelBasisAsync(
             Guid cropSeasonId, Guid zoneId, Guid inputProductId, DateOnly useDate, CancellationToken ct) => Task.FromResult(labels);
 
         public Task<IReadOnlyList<PhiScheduleApplicationContext>> GetVerifiedScheduleApplicationContextsAsync(
             Guid cropSeasonId, Guid zoneId, Guid varietyId, Guid careActionId, Guid inputProductId, decimal plannedQuantity,
             CancellationToken ct) => Task.FromResult(contexts);
 
-        public Task<PhiAssessmentDto> AssessAsync(
+        public Task<PhiAssessmentResponse> AssessAsync(
             Guid cropSeasonId, Guid zoneId, Guid? harvestRecordId, Guid? deliveryLotId, DateOnly? harvestDate, CancellationToken ct)
             => throw new NotSupportedException();
 
-        public Task<IReadOnlyDictionary<PhiAssessmentTarget, PhiAssessmentDto>> AssessBatchAsync(
+        public Task<IReadOnlyDictionary<PhiAssessmentTarget, PhiAssessmentResponse>> AssessBatchAsync(
             IReadOnlyCollection<PhiAssessmentTarget> targets, CancellationToken ct) => throw new NotSupportedException();
     }
 }

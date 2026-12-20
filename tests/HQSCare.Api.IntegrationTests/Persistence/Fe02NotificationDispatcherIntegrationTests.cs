@@ -1,5 +1,5 @@
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Interfaces;
+using HQSCare.Infrastructure.Services;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

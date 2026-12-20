@@ -1,4 +1,4 @@
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Features.Users.EventHandlers;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Events;

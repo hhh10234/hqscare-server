@@ -1,10 +1,10 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InputCoordination;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using HQSCare.Application.Features.InputCoordination.Common;
 
 namespace HQSCare.Infrastructure.Persistence.Interceptors;
 

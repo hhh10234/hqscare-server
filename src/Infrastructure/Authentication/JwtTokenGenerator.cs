@@ -4,7 +4,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Options;
 using HQSCare.Domain.Entities;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;

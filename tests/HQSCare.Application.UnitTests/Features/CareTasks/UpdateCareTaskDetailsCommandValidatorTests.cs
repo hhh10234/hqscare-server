@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskDetails;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
 
@@ -143,8 +143,8 @@ public class UpdateCareTaskDetailsCommandValidatorTests
             ExecutionMethod: CareTaskExecutionMethod.Personal,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = itemId, PlannedQuantity = 5m },
-                new PlannedResourceInputDto { InventoryItemId = itemId, PlannedQuantity = 3m }
+                new PlannedResourceInput { InventoryItemId = itemId, PlannedQuantity = 5m },
+                new PlannedResourceInput { InventoryItemId = itemId, PlannedQuantity = 3m }
             ],
             RowVersion: ValidRowVersion);
 
@@ -163,7 +163,7 @@ public class UpdateCareTaskDetailsCommandValidatorTests
             ExecutionMethod: CareTaskExecutionMethod.Personal,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 1.12345m }
+                new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 1.12345m }
             ],
             RowVersion: ValidRowVersion);
 
@@ -182,7 +182,7 @@ public class UpdateCareTaskDetailsCommandValidatorTests
             ExecutionMethod: CareTaskExecutionMethod.Personal,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 100_000_000_000_000m }
+                new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 100_000_000_000_000m }
             ],
             RowVersion: ValidRowVersion);
 
@@ -201,7 +201,7 @@ public class UpdateCareTaskDetailsCommandValidatorTests
             ExecutionMethod: CareTaskExecutionMethod.Personal,
             PlannedResources:
             [
-                new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 99_999_999_999_999.9999m }
+                new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 99_999_999_999_999.9999m }
             ],
             RowVersion: ValidRowVersion);
 

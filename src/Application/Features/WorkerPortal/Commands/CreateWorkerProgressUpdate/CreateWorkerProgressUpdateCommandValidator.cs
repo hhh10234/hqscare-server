@@ -3,6 +3,7 @@ using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.Features.WorkerPortal.Commands.CreateWorkerProgressUpdate;
 

@@ -1,10 +1,11 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.InputCoordination.Validation;
 
 namespace HQSCare.Application.Features.InputCoordination.Queries.GetCoordinationDocuments;
 
-internal sealed class GetCoordinationDocumentsQueryValidator : AbstractValidator<GetCoordinationDocumentsQuery>
+internal sealed class GetCoordinationDocumentsQueryValidator : PaginatedQueryValidator<GetCoordinationDocumentsQuery>
 {
     public GetCoordinationDocumentsQueryValidator()
     {
@@ -14,9 +15,5 @@ internal sealed class GetCoordinationDocumentsQueryValidator : AbstractValidator
             .WithErrorCode(CoordinationDocumentValidationCodes.TargetTypeInvalidValue).WithMessage("The document target type is invalid.");
         RuleFor(x => x.TargetId).NotEmpty().WithErrorCode(CoordinationDocumentValidationCodes.TargetIdRequired)
             .WithMessage("The target identifier is required.");
-        RuleFor(x => x.PageNumber).Must((x, page) => page >= 1 && (long)(page - 1) * x.PageSize <= int.MaxValue)
-            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange).WithMessage("Page number is outside the supported range.");
-        RuleFor(x => x.PageSize).InclusiveBetween(1, 100).WithErrorCode(CommonValidationCodes.PageSizeOutOfRange)
-            .WithMessage("Page size must be between 1 and 100.");
     }
 }

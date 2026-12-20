@@ -1,14 +1,14 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.Features.Orchards.Commands.UpdateZone;
 
@@ -18,45 +18,45 @@ internal sealed class UpdateZoneCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<UpdateZoneCommand, Result<ZoneDto>>
+    : IRequestHandler<UpdateZoneCommand, Result<ZoneResponse>>
 {
-    public async Task<Result<ZoneDto>> Handle(
+    public async Task<Result<ZoneResponse>> Handle(
         UpdateZoneCommand request,
         CancellationToken ct)
     {
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<ZoneDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<ZoneResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var zone = await zoneRepository.GetByIdAsync(request.ZoneId, ct);
         if (zone is null || zone.MemberOrchardId != orchard.Id)
         {
-            return Result.Failure<ZoneDto>(ZoneErrors.NotFound(request.ZoneId));
+            return Result.Failure<ZoneResponse>(ZoneErrors.NotFound(request.ZoneId));
         }
 
         if (orchard.Boundary is null)
         {
-            return Result.Failure<ZoneDto>(ZoneErrors.OrchardBoundaryRequired);
+            return Result.Failure<ZoneResponse>(ZoneErrors.OrchardBoundaryRequired);
         }
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersionBytes))
         {
-            return Result.Failure<ZoneDto>(Error.Validation(ZoneValidationCodes.RowVersionInvalidFormat, "Invalid row version format."));
+            return Result.Failure<ZoneResponse>(Error.Validation(ZoneValidationCodes.RowVersionInvalidFormat, "Invalid row version format."));
         }
 
         zoneRepository.SetOriginalRowVersion(zone, rowVersionBytes);
 
         if (!GeoJsonPolygonParser.TryParse(request.ZonePolygon, out var newPolygon))
         {
-            return Result.Failure<ZoneDto>(ZoneErrors.InvalidGeometry);
+            return Result.Failure<ZoneResponse>(ZoneErrors.InvalidGeometry);
         }
 
         var withinResult = Zone.ValidateWithinOrchard(newPolygon, orchard.Boundary);
         if (withinResult.IsFailure)
         {
-            return Result.Failure<ZoneDto>(withinResult.Error);
+            return Result.Failure<ZoneResponse>(withinResult.Error);
         }
 
         var existingZones = await zoneRepository.GetByMemberOrchardIdAsync(orchard.Id, ct);
@@ -64,7 +64,7 @@ internal sealed class UpdateZoneCommandHandler(
         var overlapResult = Zone.ValidateNoOverlap(newPolygon, otherZones);
         if (overlapResult.IsFailure)
         {
-            return Result.Failure<ZoneDto>(overlapResult.Error);
+            return Result.Failure<ZoneResponse>(overlapResult.Error);
         }
 
         var oldValues = JsonSerializer.Serialize(new
@@ -78,7 +78,7 @@ internal sealed class UpdateZoneCommandHandler(
         var updatePolyResult = zone.UpdatePolygon(newPolygon);
         if (updatePolyResult.IsFailure)
         {
-            return Result.Failure<ZoneDto>(updatePolyResult.Error);
+            return Result.Failure<ZoneResponse>(updatePolyResult.Error);
         }
 
         var newValues = JsonSerializer.Serialize(new
@@ -101,7 +101,7 @@ internal sealed class UpdateZoneCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, ct);
 
-        return Result.Success(new ZoneDto(
+        return Result.Success(new ZoneResponse(
             zone.Id,
             zone.MemberOrchardId,
             zone.ZoneName,

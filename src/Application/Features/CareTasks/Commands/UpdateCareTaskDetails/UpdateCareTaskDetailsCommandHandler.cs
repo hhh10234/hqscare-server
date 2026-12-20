@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -21,15 +21,15 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
     IClientIpProvider clientIpProvider,
     IWorkerSecurityRepository? workerSecurityRepository = null,
     IWorkerPortalCoordinator? workerPortalCoordinator = null)
-    : IRequestHandler<UpdateCareTaskDetailsCommand, Result<UpdateCareTaskDetailsResponseDto>>
+    : IRequestHandler<UpdateCareTaskDetailsCommand, Result<UpdateCareTaskDetailsResponse>>
 {
-    public async Task<Result<UpdateCareTaskDetailsResponseDto>> Handle(
+    public async Task<Result<UpdateCareTaskDetailsResponse>> Handle(
         UpdateCareTaskDetailsCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<UpdateCareTaskDetailsResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<UpdateCareTaskDetailsResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (workerSecurityRepository is not null && workerPortalCoordinator is not null)
@@ -43,7 +43,7 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
         return await ExecuteUpdateAsync(request, originalRowVersion, cancellationToken);
     }
 
-    private async Task<Result<UpdateCareTaskDetailsResponseDto>> ExecuteUpdateAsync(
+    private async Task<Result<UpdateCareTaskDetailsResponse>> ExecuteUpdateAsync(
         UpdateCareTaskDetailsCommand request,
         byte[] originalRowVersion,
         CancellationToken cancellationToken)
@@ -52,23 +52,23 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
         var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<UpdateCareTaskDetailsResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<UpdateCareTaskDetailsResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<UpdateCareTaskDetailsResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<UpdateCareTaskDetailsResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         if (!task.RowVersion.SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<UpdateCareTaskDetailsResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<UpdateCareTaskDetailsResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (task.Status != CareTaskStatus.Scheduled)
         {
-            return Result.Failure<UpdateCareTaskDetailsResponseDto>(CareTaskErrors.DetailsLockedAfterStart);
+            return Result.Failure<UpdateCareTaskDetailsResponse>(CareTaskErrors.DetailsLockedAfterStart);
         }
 
         var now = timeProvider.GetUtcNow();
@@ -76,7 +76,7 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
         var updateDetailsResult = task.UpdateDetails(request.WorkInstructions, request.Notes, request.ExecutionMethod);
         if (updateDetailsResult.IsFailure)
         {
-            return Result.Failure<UpdateCareTaskDetailsResponseDto>(updateDetailsResult.Error);
+            return Result.Failure<UpdateCareTaskDetailsResponse>(updateDetailsResult.Error);
         }
 
         var allItemIds = task.Resources.Select(r => r.InventoryItemId)
@@ -102,7 +102,7 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
                         var remResult = task.RemovePlannedResource(item, now);
                         if (remResult.IsFailure)
                         {
-                            return Result.Failure<UpdateCareTaskDetailsResponseDto>(remResult.Error);
+                            return Result.Failure<UpdateCareTaskDetailsResponse>(remResult.Error);
                         }
                     }
                 }
@@ -119,7 +119,7 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
                         var remResult = task.RemovePlannedResource(item, now);
                         if (remResult.IsFailure)
                         {
-                            return Result.Failure<UpdateCareTaskDetailsResponseDto>(remResult.Error);
+                            return Result.Failure<UpdateCareTaskDetailsResponse>(remResult.Error);
                         }
                     }
                 }
@@ -132,33 +132,33 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
                         var item = existing.InventoryItem ?? itemMap.GetValueOrDefault(existing.InventoryItemId);
                         if (item is null)
                         {
-                            return Result.Failure<UpdateCareTaskDetailsResponseDto>(InventoryItemErrors.NotFound(existing.InventoryItemId));
+                            return Result.Failure<UpdateCareTaskDetailsResponse>(InventoryItemErrors.NotFound(existing.InventoryItemId));
                         }
 
                         var updResult = task.UpdatePlannedResourceQuantity(item, input.PlannedQuantity, now);
                         if (updResult.IsFailure)
                         {
-                            return Result.Failure<UpdateCareTaskDetailsResponseDto>(updResult.Error);
+                            return Result.Failure<UpdateCareTaskDetailsResponse>(updResult.Error);
                         }
                     }
                     else
                     {
                         if (!itemMap.TryGetValue(input.InventoryItemId, out var item) || item.MemberOrchardId != task.MemberOrchardId)
                         {
-                            return Result.Failure<UpdateCareTaskDetailsResponseDto>(InventoryItemErrors.NotFound(input.InventoryItemId));
+                            return Result.Failure<UpdateCareTaskDetailsResponse>(InventoryItemErrors.NotFound(input.InventoryItemId));
                         }
 
                         var addResult = task.AddPlannedResource(item, input.PlannedQuantity, now);
                         if (addResult.IsFailure)
                         {
-                            return Result.Failure<UpdateCareTaskDetailsResponseDto>(addResult.Error);
+                            return Result.Failure<UpdateCareTaskDetailsResponse>(addResult.Error);
                         }
                     }
                 }
             }
         }
 
-        var warnings = new List<TaskResourceShortageWarningDto>();
+        var warnings = new List<TaskResourceShortageWarningResponse>();
         foreach (var r in task.Resources)
         {
             var item = r.InventoryItem ?? itemMap.GetValueOrDefault(r.InventoryItemId);
@@ -170,7 +170,7 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
 
                 if (shortage > 0m)
                 {
-                    warnings.Add(new TaskResourceShortageWarningDto
+                    warnings.Add(new TaskResourceShortageWarningResponse
                     {
                         InventoryItemId = r.InventoryItemId,
                         ShortageQuantity = shortage
@@ -212,7 +212,7 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
             }
         }
 
-        return Result.Success(new UpdateCareTaskDetailsResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
+        return Result.Success(new UpdateCareTaskDetailsResponse(() => RowVersionHelper.ToBase64(task.RowVersion))
         {
             Id = task.Id,
             ShortageWarnings = warnings

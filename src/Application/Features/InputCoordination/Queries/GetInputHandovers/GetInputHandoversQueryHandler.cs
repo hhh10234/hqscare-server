@@ -1,12 +1,12 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InputCoordination.DTOs;
+using HQSCare.Application.Features.InputCoordination.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.InputCoordination.Queries.GetInputHandovers;
 
-internal sealed class GetInputHandoversQueryHandler(IInputCoordinationQueries queries) : IRequestHandler<GetInputHandoversQuery, Result<PaginatedList<InputHandoverDto>>>
+internal sealed class GetInputHandoversQueryHandler(IInputCoordinationQueries queries) : IRequestHandler<GetInputHandoversQuery, Result<PaginatedList<InputHandoverResponse>>>
 {
-    public async Task<Result<PaginatedList<InputHandoverDto>>> Handle(GetInputHandoversQuery request, CancellationToken ct) =>
-        await queries.GetHandoversAsync(request.Page, ct);
+    public async Task<Result<PaginatedList<InputHandoverResponse>>> Handle(GetInputHandoversQuery request, CancellationToken ct) =>
+        await queries.GetHandoversAsync(request.PageNumber, request.PageSize, request.CampaignId, request.TargetOrchardId, request.HandoverStatus, ct);
 }

@@ -4,12 +4,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -19,6 +18,7 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -99,36 +99,36 @@ public class InventoryMovementsIntegrationTests
         return unit.Id;
     }
 
-    private static async Task<InventoryItemDto> CreateMaterialItemAsync(
+    private static async Task<InventoryItemResponse> CreateMaterialItemAsync(
         HttpClient client, Guid orchardId, Guid unitId, string name = "Test Material")
     {
         var request = new CreateLocalMaterialRequest(name, unitId, 1.0m, null);
         using var response = await client.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/inventory-items/materials", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created!.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }
 
-    private static async Task<InventoryItemDto> CreateToolItemAsync(
+    private static async Task<InventoryItemResponse> CreateToolItemAsync(
         HttpClient client, Guid orchardId, Guid unitId, string name = "Test Tool")
     {
         var request = new CreateLocalToolRequest(name, unitId);
         using var response = await client.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/inventory-items/tools", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created!.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }
@@ -143,11 +143,11 @@ public class InventoryMovementsIntegrationTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task<InventoryItemDto> GetItemAsync(HttpClient client, Guid orchardId, Guid itemId)
+    private static async Task<InventoryItemResponse> GetItemAsync(HttpClient client, Guid orchardId, Guid itemId)
     {
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{itemId}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await response.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         return detail!;
     }
@@ -237,7 +237,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.That(paged!.Metadata.TotalCount, Is.EqualTo(2));
 
@@ -286,7 +286,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
 
         var dtoA = paged!.Items.Single(x => x.Id == matA.Id);
@@ -310,7 +310,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -350,7 +350,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -411,7 +411,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{tool.Id}/movements");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -473,7 +473,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?fromDate=2026-11-05&toDate=2026-11-06");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -511,7 +511,7 @@ public class InventoryMovementsIntegrationTests
         // ?fromDate=2026-11-05 -> Nov05 and Nov08
         using var fromResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?fromDate=2026-11-05");
         Assert.That(fromResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var fromPaged = await fromResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var fromPaged = await fromResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(fromPaged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -522,7 +522,7 @@ public class InventoryMovementsIntegrationTests
         // ?toDate=2026-11-05 -> Nov02 and Nov05
         using var toResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?toDate=2026-11-05");
         Assert.That(toResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var toPaged = await toResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var toPaged = await toResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(toPaged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -533,7 +533,7 @@ public class InventoryMovementsIntegrationTests
         // without parameters -> all 3
         using var allResp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements");
         Assert.That(allResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var allPaged = await allResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var allPaged = await allResp.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(allPaged, Is.Not.Null);
         Assert.That(allPaged!.Metadata.TotalCount, Is.EqualTo(3));
     }
@@ -564,7 +564,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?fromDate=2026-11-05&toDate=2026-11-05");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -614,7 +614,7 @@ public class InventoryMovementsIntegrationTests
         // Page 1
         using var res1 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?pageSize=2&pageNumber=1");
         Assert.That(res1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var p1 = await res1.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var p1 = await res1.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(p1, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -628,7 +628,7 @@ public class InventoryMovementsIntegrationTests
         // Page 2
         using var res2 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?pageSize=2&pageNumber=2");
         Assert.That(res2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var p2 = await res2.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var p2 = await res2.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(p2, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -642,7 +642,7 @@ public class InventoryMovementsIntegrationTests
         // Page 3
         using var res3 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?pageSize=2&pageNumber=3");
         Assert.That(res3.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var p3 = await res3.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var p3 = await res3.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(p3, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -656,7 +656,7 @@ public class InventoryMovementsIntegrationTests
         // Page All (pageSize=100)
         using var resAll = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?pageSize=100");
         Assert.That(resAll.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var pAll = await resAll.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var pAll = await resAll.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(pAll, Is.Not.Null);
         Assert.That(pAll!.Items, Has.Count.EqualTo(5));
 
@@ -676,7 +676,7 @@ public class InventoryMovementsIntegrationTests
         // Call pageNumber=2 again
         using var res2Again = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?pageSize=2&pageNumber=2");
         Assert.That(res2Again.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var p2Again = await res2Again.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var p2Again = await res2Again.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(p2Again, Is.Not.Null);
         Assert.That(p2Again!.Items.Select(x => x.Id), Is.EqualTo(p2.Items.Select(x => x.Id)));
     }
@@ -690,7 +690,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -725,7 +725,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements?fromDate=2026-10-01&toDate=2026-10-31");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -763,7 +763,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{mat.Id}/movements");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -825,7 +825,7 @@ public class InventoryMovementsIntegrationTests
 
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{matA.Id}/movements");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementDto>>(JsonOptions);
+        var paged = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryMovementResponse>>(JsonOptions);
         Assert.That(paged, Is.Not.Null);
 
         var returnedIds = paged!.Items.Select(x => x.Id).ToList();
@@ -1097,7 +1097,7 @@ public class InventoryMovementsIntegrationTests
         var schemas = root.GetProperty("components").GetProperty("schemas");
         Assert.Multiple(() =>
         {
-            Assert.That(schemas.TryGetProperty("InventoryMovementDto", out _), Is.True);
+            Assert.That(schemas.TryGetProperty("InventoryMovementResponse", out _), Is.True);
             Assert.That(schemas.TryGetProperty("MovementType", out _), Is.True);
             Assert.That(schemas.TryGetProperty("ToolStatus", out _), Is.True);
         });

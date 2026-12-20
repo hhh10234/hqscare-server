@@ -3,7 +3,7 @@ using System.Net;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.HarvestRecords.DTOs;
+using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
@@ -209,7 +209,7 @@ public class HarvestRecordsIntegrationTests
         Assert.That(res3.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id3 = await HarvestRecordTestData.ReadCreatedIdAsync(res3);
 
-        var list = await HarvestRecordTestData.GetAsync<PaginatedList<HarvestRecordDto>>(
+        var list = await HarvestRecordTestData.GetAsync<PaginatedList<HarvestRecordResponse>>(
             client, HarvestRecordTestData.HarvestsUrl(s.SeasonId));
 
         Assert.Multiple(() =>
@@ -245,7 +245,7 @@ public class HarvestRecordsIntegrationTests
         }
 
         var url = $"{HarvestRecordTestData.HarvestsUrl(s.SeasonId)}?pageNumber=2&pageSize=2";
-        var page = await HarvestRecordTestData.GetAsync<PaginatedList<HarvestRecordDto>>(client, url);
+        var page = await HarvestRecordTestData.GetAsync<PaginatedList<HarvestRecordResponse>>(client, url);
 
         Assert.Multiple(() =>
         {
@@ -281,7 +281,7 @@ public class HarvestRecordsIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(response);
 
-        var dto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var dto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         Assert.Multiple(() =>
@@ -323,7 +323,7 @@ public class HarvestRecordsIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         var putBody = new
@@ -366,7 +366,7 @@ public class HarvestRecordsIntegrationTests
             Assert.That(second.NewValues, Does.Contain("520"));
         });
 
-        var updatedDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var updatedDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         Assert.Multiple(() =>
@@ -389,7 +389,7 @@ public class HarvestRecordsIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         var gradeCId = await HarvestRecordTestData.SeedGradeAsync(_factory, s.OrchardId, s.VarietyId, "Grade C", 3);
@@ -444,7 +444,7 @@ public class HarvestRecordsIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         var (beforeRecords, _, _) = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
@@ -488,7 +488,7 @@ public class HarvestRecordsIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         await HarvestRecordTestData.RetireGradeAsync(_factory, s.GradeBId);
@@ -541,7 +541,7 @@ public class HarvestRecordsIntegrationTests
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
 
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordDto>(
+        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
 
         var gradeCId = await HarvestRecordTestData.SeedGradeAsync(

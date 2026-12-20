@@ -62,17 +62,6 @@ public sealed class ContractAllocation : BaseAuditableEntity
 
     public SupplyRequestItem? SupplyRequestItem { get; private set; }
 
-    public Result Revise(decimal quantity, DateOnly allocationDate)
-    {
-        if (quantity < 0)
-        {
-            return Result.Failure(ContractAllocationErrors.NegativeAllocatedQuantity);
-        }
-        AllocatedQuantity = quantity;
-        AllocationDate = allocationDate;
-        return Result.Success();
-    }
-
     // AMENDMENT-v0.8 B2: an increase above the accepted part asks the orchard again (pending, answer within 2 days);
     // a decrease applies at once to both quantities. The orchard keeps delivering its accepted part while it decides.
     public Result Offer(decimal quantity, DateOnly today)
@@ -87,7 +76,7 @@ public sealed class ContractAllocation : BaseAuditableEntity
         if (quantity <= AcceptedQuantity)
         {
             AcceptedQuantity = quantity;
-            if (ResponseStatus == OfferResponseStatus.Pending)
+            if (ResponseStatus == OfferResponseStatus.Pending || ResponseStatus == OfferResponseStatus.Declined && quantity > 0)
             {
                 ResponseStatus = OfferResponseStatus.Accepted;
                 ResponseDeadline = null;

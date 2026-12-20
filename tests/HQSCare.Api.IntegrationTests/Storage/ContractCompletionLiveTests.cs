@@ -72,6 +72,7 @@ public sealed class ContractCompletionLiveTests
                 await db.SaveChangesAsync();
                 var lot = DeliveryLot.Create($"QC-{Guid.NewGuid():N}", orchard.Id, supply.Id, season.Id, zone.Id, today, 10m, now,
                     season, zone, contract, supply, item, "Orchard collection point", allocation).Value;
+                Assert.That(lot.Receive(10m, null, now, actorId).IsSuccess, Is.True);
                 Assert.That(lot.Inspect(10m, 0m, "Accepted", now, actorId).IsSuccess, Is.True);
                 db.Add(lot);
                 await db.SaveChangesAsync();

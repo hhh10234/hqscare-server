@@ -210,13 +210,26 @@ public class Fe02NegativePathIntegrationTests
     }
 
     [Test]
-    public async Task Inspect_MassImbalanceMissingReasonOrBlankResult_Return400AndKeepLotDelivered()
+    public async Task Inspect_MassImbalanceMissingReasonOrBlankResult_Return400AndKeepLotReceived()
     {
         var s = await SeedAsync("INSPECTNEG");
         await AllocateAsync(s, 10m);
-        var (lotId, rowVersion) = await DeliverAsync(s, 10m);
+        var (lotId, deliveredVersion) = await DeliverAsync(s, 10m);
         UseToken(s.RepresentativeToken);
         var path = $"/api/delivery-lots/{lotId}/inspect";
+
+        // AMENDMENT-v0.7 §A2: a lot that has not been weighed cannot be inspected.
+        await AssertErrorAsync(await _client.PostAsJsonAsync(path, new
+        {
+            rowVersion = deliveredVersion, acceptedQuantity = 10m, rejectedQuantity = 0m, qualityResult = "Good",
+        }), HttpStatusCode.BadRequest, "DeliveryLot.InvalidStatusForInspection");
+        var receipt = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/receipt", new { rowVersion = deliveredVersion, receivedQuantity = 10m });
+        Assert.That(receipt.StatusCode, Is.EqualTo(HttpStatusCode.OK), await receipt.Content.ReadAsStringAsync());
+        string rowVersion;
+        using (var receiptJson = JsonDocument.Parse(await receipt.Content.ReadAsStringAsync()))
+        {
+            rowVersion = receiptJson.RootElement.GetProperty("rowVersion").GetString()!;
+        }
 
         await AssertErrorAsync(await _client.PostAsJsonAsync(path, new
         {
@@ -225,7 +238,7 @@ public class Fe02NegativePathIntegrationTests
 
         await AssertErrorAsync(await _client.PostAsJsonAsync(path, new
         {
-            rowVersion, acceptedQuantity = 8m, rejectedQuantity = 2m, qualityResult = "Partial", rejectionReason = (string?)null,
+            rowVersion, acceptedQuantity = 8m, rejectedQuantity = 2m, qualityResult = "Partial", rejectionReason = (string?)null, returnedQuantity = 2m,
         }), HttpStatusCode.BadRequest, "DeliveryLot.RejectionReasonRequired");
 
         var blank = await _client.PostAsJsonAsync(path, new
@@ -245,10 +258,10 @@ public class Fe02NegativePathIntegrationTests
         var lot = await db.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == lotId);
         Assert.Multiple(() =>
         {
-            Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Delivered));
+            Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Received));
             Assert.That(lot.InspectedBy, Is.Null);
         });
-        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == lotId), Is.EqualTo(1), "Only the creation audit may exist.");
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == lotId), Is.EqualTo(2), "Only the creation and receipt audits may exist.");
         Assert.That(await db.Notifications.CountAsync(n => n.ReferenceRecordId == lotId && n.EventType == "DeliveryInspected"), Is.Zero);
     }
 

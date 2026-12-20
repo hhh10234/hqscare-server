@@ -372,6 +372,7 @@ public sealed class OutputContractCompleteIntegrationTests
         {
             var lot = DeliveryLot.Create($"QC-{Guid.NewGuid():N}", orchardId, supply.Id, cropSeason.Id, cropZone.Id, day, accepted, at,
                 cropSeason, cropZone, owner, supply, item, "Orchard collection point", allocation).Value;
+            Assert.That(lot.Receive(accepted, null, at, _actorId).IsSuccess, Is.True);
             Assert.That(lot.Inspect(accepted, 0m, "Accepted", at, _actorId).IsSuccess, Is.True);
             return lot;
         }

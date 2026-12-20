@@ -1366,6 +1366,18 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<decimal?>("DestroyedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("DestructionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal?>("DowngradedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<string>("Grade")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -1398,6 +1410,26 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<DateTimeOffset?>("ReceiptAcknowledgedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReceiptDisputeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("ReceiptDisputedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ReceivedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ReceivedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("ReceivedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<decimal?>("RejectedQuantity")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -1405,6 +1437,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal?>("ReturnedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1420,6 +1456,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("SupplyRequestItemId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WeighingNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<Guid>("ZoneId")
                         .HasColumnType("uniqueidentifier");
@@ -1452,7 +1492,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_DeliveryLots_Cancellation", "([Status] = 3 AND [CancellationReason] IS NOT NULL AND [CancelledAt] IS NOT NULL) OR ([Status] <> 3 AND [CancellationReason] IS NULL AND [CancelledAt] IS NULL)");
 
-                            t.HasCheckConstraint("CK_DeliveryLots_Status", "[Status] IN (1,2,3)");
+                            t.HasCheckConstraint("CK_DeliveryLots_Disposition", "([DowngradedQuantity] IS NULL OR [DowngradedQuantity] >= 0) AND ([ReturnedQuantity] IS NULL OR [ReturnedQuantity] >= 0) AND ([DestroyedQuantity] IS NULL OR [DestroyedQuantity] >= 0)");
+
+                            t.HasCheckConstraint("CK_DeliveryLots_Received", "[Status] IN (1,3) OR [ReceivedQuantity] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_DeliveryLots_Status", "[Status] IN (1,2,3,4)");
                         });
                 });
 
@@ -4161,6 +4205,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("DeliveryDeadline")
                         .HasColumnType("date");
 
+                    b.Property<decimal?>("DowngradedMemberPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal?>("MemberPurchasePrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -4201,6 +4249,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("SupplyRequestItems", null, t =>
                         {
+                            t.HasCheckConstraint("CK_SupplyRequestItems_DowngradedMemberPrice", "[DowngradedMemberPrice] IS NULL OR ([DowngradedMemberPrice] > 0 AND ([MemberPurchasePrice] IS NULL OR [DowngradedMemberPrice] < [MemberPurchasePrice]))");
+
                             t.HasCheckConstraint("CK_SupplyRequestItems_MemberPurchasePrice", "[MemberPurchasePrice] IS NULL OR [MemberPurchasePrice] >= 0");
 
                             t.HasCheckConstraint("CK_SupplyRequestItems_TermsVersion", "[TermsVersion] >= 1");

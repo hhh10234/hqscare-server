@@ -95,11 +95,12 @@ internal sealed class DeliveryMutationContext(ApplicationDbContext db, IHarvestU
         await db.DeliveryLots.Where(l => l.SupplementaryRequestId == supplementaryId && l.Status != DeliveryLotStatus.Cancelled &&
             (excludedLotId == null || l.Id != excludedLotId)).SumAsync(l => (decimal?)l.DeliveredQuantity, ct) ?? 0m;
 
-    // H2: ordinary (non-supplementary) lots of the orchard for the item, pending by delivered and inspected by accepted quantity.
+    // H2 + AMENDMENT-v0.7: ordinary lots of the orchard for the item — declared, weighed or accepted quantity by status.
     private async Task<decimal> OrchardDeliveredAsync(Guid orchardId, Guid supplyItemId, Guid? excludedLotId, CancellationToken ct) =>
         await db.DeliveryLots.Where(l => l.MemberOrchardId == orchardId && l.SupplyRequestItemId == supplyItemId &&
                 l.SupplementaryRequestId == null && l.Status != DeliveryLotStatus.Cancelled && (excludedLotId == null || l.Id != excludedLotId))
-            .SumAsync(l => (decimal?)(l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m : l.DeliveredQuantity), ct) ?? 0m;
+            .SumAsync(l => (decimal?)(l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m
+                : l.Status == DeliveryLotStatus.Received ? l.ReceivedQuantity ?? l.DeliveredQuantity : l.DeliveredQuantity), ct) ?? 0m;
 
     public Task StageDeliveryRecipientsAsync(Guid deliveryId, Guid actorId, DateTimeOffset occurredAt, CancellationToken ct) =>
         StageRepresentativesAsync("DeliveryRecorded", deliveryId, actorId, occurredAt, null, ct);

@@ -15,7 +15,19 @@ internal sealed class DeliveryLotQueries(ApplicationDbContext db, IPhiCompliance
         l.Id, l.LotCode, l.MemberOrchardId, l.SupplyRequestItemId, l.CropSeasonId,
         l.ZoneId, l.HarvestRecordId, l.SupplementaryRequestId, l.DeliveryDate, l.DeliveredQuantity, l.DeliveryInformation,
         l.DeliveredAt, l.Status, l.AcceptedQuantity, l.RejectedQuantity, l.QualityResult, l.Grade, l.RejectionReason,
-        l.InspectedAt, l.InspectedBy, l.DeliveryTripReference, l.CancellationReason, l.CancelledAt, l.RowVersion);
+        l.InspectedAt, l.InspectedBy, l.DeliveryTripReference, l.CancellationReason, l.CancelledAt, l.RowVersion)
+    {
+        ReceivedQuantity = l.ReceivedQuantity,
+        ReceivedAt = l.ReceivedAt,
+        WeighingNote = l.WeighingNote,
+        ReceiptAcknowledgedAt = l.ReceiptAcknowledgedAt,
+        ReceiptDisputeReason = l.ReceiptDisputeReason,
+        ReceiptDisputedAt = l.ReceiptDisputedAt,
+        DowngradedQuantity = l.DowngradedQuantity,
+        ReturnedQuantity = l.ReturnedQuantity,
+        DestroyedQuantity = l.DestroyedQuantity,
+        DestructionReason = l.DestructionReason
+    };
 
     public async Task<PaginatedList<DeliveryLotDetailDto>> GetPagedAsync(Guid actorId, bool representative,
         DeliveryLotStatus? status, Guid? itemId, Guid? orchardId, int pageNumber, int pageSize, CancellationToken ct)

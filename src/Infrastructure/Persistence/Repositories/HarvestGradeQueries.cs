@@ -58,4 +58,16 @@ internal sealed class HarvestGradeQueries(ApplicationDbContext context) : IHarve
 
         return await ProjectToDto(query).FirstOrDefaultAsync(ct);
     }
+
+    public async Task<IReadOnlyList<string>> GetNameSuggestionsAsync(Guid varietyId, CancellationToken ct = default)
+    {
+        var rows = await context.HarvestGrades.AsNoTracking()
+            .Where(x => x.VarietyId == varietyId && x.Status == HarvestGradeStatus.Active)
+            .Select(x => new { x.GradeName, x.GradeOrder })
+            .ToListAsync(ct);
+        return rows.GroupBy(x => x.GradeName.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new { Name = g.First().GradeName.Trim(), Order = g.Min(x => x.GradeOrder) })
+            .OrderBy(x => x.Order).ThenBy(x => x.Name, StringComparer.Ordinal)
+            .Select(x => x.Name).ToArray();
+    }
 }

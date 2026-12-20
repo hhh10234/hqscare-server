@@ -14,7 +14,8 @@ internal sealed class OutputContractCompletionReads(ApplicationDbContext db) : I
             .GroupBy(l => l.SupplyRequestItem!.ContractItemId)
             .Select(g => new { ItemId = g.Key, Total = g.Sum(l => l.AcceptedQuantity) ?? 0m })
             .ToDictionaryAsync(x => x.ItemId, x => x.Total, ct);
-        var pending = await lots.AnyAsync(l => l.Status == DeliveryLotStatus.Delivered, ct);
+        // AMENDMENT-v0.7: weighed lots still await inspection.
+        var pending = await lots.AnyAsync(l => l.Status == DeliveryLotStatus.Delivered || l.Status == DeliveryLotStatus.Received, ct);
         // Cancelled lots never block cancelling the contract (GBR-125, proposal §1).
         var any = pending || await lots.AnyAsync(l => l.Status != DeliveryLotStatus.Cancelled, ct);
         return new OutputContractCompletionState(accepted, pending, any);

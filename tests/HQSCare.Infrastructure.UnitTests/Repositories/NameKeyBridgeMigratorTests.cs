@@ -29,6 +29,7 @@ public sealed class NameKeyBridgeMigratorTests
     private const string AddCareTaskPendingScheduling = "20261206104500_AddCareTaskPendingScheduling";
     private const string MergeVietGapGovernanceAfterDevelop = "20261207082625_MergeVietGapGovernanceAfterDevelop";
     private const string AddFe02TermsVersion = "20261215193507_AddFe02TermsVersion";
+    private const string AddFe02ReceiptAndDisposition = "20261220021130_AddFe02ReceiptAndDisposition";
 
     private static readonly string[] ExpectedMigrations =
     [
@@ -48,6 +49,7 @@ public sealed class NameKeyBridgeMigratorTests
         AddCareTaskPendingScheduling,
         MergeVietGapGovernanceAfterDevelop,
         AddFe02TermsVersion,
+        AddFe02ReceiptAndDisposition,
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

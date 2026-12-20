@@ -5,17 +5,18 @@ using HQSCare.Domain.Errors;
 namespace HQSCare.Domain.Entities;
 
 public sealed record SupplyRequestDraftItem(Guid? Id, Guid ContractItemId, decimal QuantityNeeded,
-    string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice = null);
+    string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice = null,
+    decimal? DowngradedMemberPrice = null);
 
 // A post-publish change to one item (GBR-123); null fields stay as they are.
 public sealed record SupplyRequestItemChange(Guid ItemId, DateOnly? ResponseDeadline, decimal? QuantityNeeded,
-    string? QualityCriteria, decimal? MemberPurchasePrice);
+    string? QualityCriteria, decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null);
 
 public sealed record SupplyRequestItemTerms(DateOnly ResponseDeadline, decimal QuantityNeeded, string QualityCriteria,
-    decimal? MemberPurchasePrice)
+    decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null)
 {
     // GBR-131: new quality criteria or a lower member purchase price must be accepted again; raising a price, setting it for
-    // the first time, changing the quantity or extending a deadline does not.
+    // the first time, changing the quantity or extending a deadline does not. The substandard price never does (AMENDMENT-v0.7 F3).
     public static bool RequiresReconfirmation(SupplyRequestItemTerms before, SupplyRequestItemTerms after) =>
         !string.Equals(before.QualityCriteria, after.QualityCriteria, StringComparison.Ordinal) ||
         before.MemberPurchasePrice is { } oldPrice && after.MemberPurchasePrice is { } newPrice && newPrice < oldPrice;
@@ -96,7 +97,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         string qualityCriteria,
         DateOnly responseDeadline,
         DateOnly deliveryDeadline,
-        decimal? memberPurchasePrice = null)
+        decimal? memberPurchasePrice = null,
+        decimal? downgradedMemberPrice = null)
     {
         if (Status != SupplyRequestStatus.Draft)
         {
@@ -110,7 +112,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             qualityCriteria,
             responseDeadline,
             deliveryDeadline,
-            memberPurchasePrice: memberPurchasePrice);
+            memberPurchasePrice: memberPurchasePrice,
+            downgradedMemberPrice: downgradedMemberPrice);
 
         if (itemResult.IsFailure)
         {
@@ -141,7 +144,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
                 return Result.Failure(SupplyRequestItemErrors.QualityCriteriaRequired);
             }
             var created = SupplyRequestItem.Create(Id, input.ContractItemId, input.QuantityNeeded, input.QualityCriteria,
-                input.ResponseDeadline, input.DeliveryDeadline, memberPurchasePrice: input.MemberPurchasePrice);
+                input.ResponseDeadline, input.DeliveryDeadline, memberPurchasePrice: input.MemberPurchasePrice,
+                downgradedMemberPrice: input.DowngradedMemberPrice);
             if (created.IsFailure)
             {
                 return Result.Failure(created.Error);
@@ -153,7 +157,7 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             if (existingId.HasValue)
             {
                 _requestItems.Single(i => i.Id == existingId.Value).ApplyDraftUpdate(item.ContractItemId, item.QuantityNeeded,
-                    item.QualityCriteria, item.ResponseDeadline, item.DeliveryDeadline, item.MemberPurchasePrice);
+                    item.QualityCriteria, item.ResponseDeadline, item.DeliveryDeadline, item.MemberPurchasePrice, item.DowngradedMemberPrice);
             }
             else
             {
@@ -213,7 +217,7 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             var before = item.Terms;
             var after = new SupplyRequestItemTerms(change.ResponseDeadline ?? before.ResponseDeadline,
                 change.QuantityNeeded ?? before.QuantityNeeded, change.QualityCriteria?.Trim() ?? before.QualityCriteria,
-                change.MemberPurchasePrice ?? before.MemberPurchasePrice);
+                change.MemberPurchasePrice ?? before.MemberPurchasePrice, change.DowngradedMemberPrice ?? before.DowngradedMemberPrice);
             var checkedChange = Check(item, before, after, today);
             if (checkedChange.IsFailure)
             {
@@ -273,8 +277,12 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         {
             return Result.Failure(SupplyRequestItemErrors.QualityCriteriaRequired);
         }
-        return after.MemberPurchasePrice is { } price && !SupplyRequestItem.IsValidMemberPurchasePrice(price)
-            ? Result.Failure(SupplyRequestItemErrors.MemberPurchasePriceInvalid)
-            : Result.Success();
+        if (after.MemberPurchasePrice is { } price && !SupplyRequestItem.IsValidMemberPurchasePrice(price))
+        {
+            return Result.Failure(SupplyRequestItemErrors.MemberPurchasePriceInvalid);
+        }
+        return SupplyRequestItem.IsValidDowngradedPrice(after.DowngradedMemberPrice, after.MemberPurchasePrice)
+            ? Result.Success()
+            : Result.Failure(SupplyRequestItemErrors.DowngradedPriceInvalid);
     }
 }

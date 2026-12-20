@@ -19,8 +19,9 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class OpenApiErrorMappingIntegrityTests
 {
-    // FE-02 wave 1 adds Commitments_Reconfirm (AMENDMENT-v0.6 §2).
-    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2 + 1;
+    // FE-02 wave 1 adds Commitments_Reconfirm (AMENDMENT-v0.6 §2); wave 2 adds receipt, receipt correction,
+    // receipt response and grade suggestions (AMENDMENT-v0.7).
+    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2 + 1 + 4;
     private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -9371,7 +9372,8 @@ public class OpenApiErrorMappingIntegrityTests
             {
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
                     ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.InvalidStatusForInspection", "errorCode"),
-                    ("DeliveryLot.QualityResultRequired", "errorCode"), ("DeliveryLot.MassConservationViolation", "errorCode"), ("DeliveryLot.RejectionReasonRequired", "errorCode")],
+                    ("DeliveryLot.QualityResultRequired", "errorCode"), ("DeliveryLot.MassConservationViolation", "errorCode"), ("DeliveryLot.RejectionReasonRequired", "errorCode"),
+                    ("DeliveryLot.RejectionDispositionRequired", "errorCode"), ("DeliveryLot.DestructionReasonRequired", "errorCode"), ("DeliveryLot.DowngradedPriceMissing", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("DeliveryLot.NotFound", "errorCode")],
@@ -9406,10 +9408,64 @@ public class OpenApiErrorMappingIntegrityTests
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
                     ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.Reason.Required", "validationErrorItem"),
                     ("DeliveryLot.Reason.TooLong", "validationErrorItem"), ("DeliveryLot.NoChanges", "errorCode"), ("DeliveryLot.QualityResultRequired", "errorCode"),
-                    ("DeliveryLot.MassConservationViolation", "errorCode"), ("DeliveryLot.RejectionReasonRequired", "errorCode")],
+                    ("DeliveryLot.MassConservationViolation", "errorCode"), ("DeliveryLot.RejectionReasonRequired", "errorCode"),
+                    ("DeliveryLot.RejectionDispositionRequired", "errorCode"), ("DeliveryLot.DestructionReasonRequired", "errorCode"), ("DeliveryLot.DowngradedPriceMissing", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("DeliveryLot.NotInspected", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["DeliveryLots_Receive"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DeliveryLotsController), ActionMethodName = nameof(DeliveryLotsController.ReceiveAsync),
+            OperationId = "DeliveryLots_Receive", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.ReceivedQuantityInvalid", "errorCode"), ("DeliveryLot.WeighingNoteRequired", "errorCode"), ("DeliveryLot.ReceiptTextTooLong", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
+                [409] = [("DeliveryLot.NotDelivered", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["DeliveryLots_CorrectReceipt"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DeliveryLotsController), ActionMethodName = nameof(DeliveryLotsController.CorrectReceiptAsync),
+            OperationId = "DeliveryLots_CorrectReceipt", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.Reason.Required", "validationErrorItem"), ("DeliveryLot.Reason.TooLong", "validationErrorItem"), ("DeliveryLot.NoChanges", "errorCode"), ("DeliveryLot.ReceivedQuantityInvalid", "errorCode"), ("DeliveryLot.WeighingNoteRequired", "errorCode"), ("DeliveryLot.ReceiptTextTooLong", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
+                [409] = [("DeliveryLot.NotReceived", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["DeliveryLots_RespondToReceipt"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DeliveryLotsController), ActionMethodName = nameof(DeliveryLotsController.RespondToReceiptAsync),
+            OperationId = "DeliveryLots_RespondToReceipt", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.Reason.TooLong", "validationErrorItem"), ("DeliveryLot.ReceiptDisputeReasonRequired", "errorCode"), ("DeliveryLot.ReceiptTextTooLong", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
+                [409] = [("DeliveryLot.NotReceived", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["GradeSuggestions_Get"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(GradeSuggestionsController), ActionMethodName = nameof(GradeSuggestionsController.GetAsync),
+            OperationId = "GradeSuggestions_Get", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("HarvestGrade.VarietyId.Required", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("Variety.NotFound", "errorCode")]
             }
         },
         ["DeliveryLots_Cancel"] = new ExpectedOperationSpec
@@ -9686,7 +9742,7 @@ public class OpenApiErrorMappingIntegrityTests
                     ("OrchardSupplyRequest.Items.Required", "validationErrorItem"), ("OrchardSupplyRequest.Items.InvalidValue", "validationErrorItem"),
                     ("OrchardSupplyRequest.InvalidStatusTransition", "errorCode"), ("OrchardSupplyRequest.NoChanges", "errorCode"),
                     ("SupplyRequestItem.ResponseDeadlineNotExtended", "errorCode"), ("SupplyRequestItem.ResponseDeadlineInPast", "errorCode"),
-                    ("SupplyRequestItem.ResponseDeadlineExceedsDelivery", "errorCode")],
+                    ("SupplyRequestItem.ResponseDeadlineExceedsDelivery", "errorCode"), ("SupplyRequestItem.DowngradedPriceInvalid", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("OrchardSupplyRequest.NotFound", "errorCode"), ("SupplyRequestItem.NotFound", "errorCode")],
                 [409] = [("OrchardSupplyRequest.AlreadyClosed", "errorCode"),
@@ -10603,7 +10659,7 @@ public class OpenApiErrorMappingIntegrityTests
         var registry = OpenApiErrorMappingRegistry.Instance;
 
         Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(ExpectedMergedOperationCount),
-            "The oracle must retain all 281 merged operations across develop FE-02/FE-05, VietGAP/PHI/Layout/MandatoryCare and FE-02 wave 1.");
+            "The oracle must retain all 285 merged operations across develop FE-02/FE-05, VietGAP/PHI/Layout/MandatoryCare and FE-02 waves 1-2.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -10667,8 +10723,8 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 6 + 1 + 3 + 1 + 2 + 2 + 2 + 1 + 1 + 1),
-            "The 133 HEAD request-body operations plus 8 develop FE-02 request-body operations must declare request body contracts.");
+        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 6 + 1 + 3 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3),
+            "The 133 HEAD request-body operations, 8 develop FE-02 and 3 FE-02 wave 2 request-body operations must declare request body contracts.");
         Assert.That(bodyOps.Where(entry => entry.Value.ControllerType == typeof(PhiEvidenceController)).Select(entry => entry.Key),
             Is.EquivalentTo(_expectedPhiEvidenceBodyOperations));
 

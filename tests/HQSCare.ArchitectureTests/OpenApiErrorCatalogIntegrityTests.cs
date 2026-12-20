@@ -64,11 +64,12 @@ public class OpenApiErrorCatalogIntegrityTests
             // mandatory care scheduling #99 (+1 Domain duplicate-occurrence conflict)
             // FE-02 wave 1 terms reconfirmation (+2 Domain: OutputCommitment.TermsChanged, OutputCommitment.NoReconfirmationNeeded)
             // and FE-02 wave 1 harvest-bound delivery (+4 Domain: DeliveryLot.TermsReconfirmationRequired, DeliveryLot.HarvestUnitMismatch,
-            // DeliveryLot.ExceedsHarvestRemaining, HarvestRecord.BelowDeliveredQuantity).
+            // DeliveryLot.ExceedsHarvestRemaining, HarvestRecord.BelowDeliveredQuantity)
+            // and FE-02 wave 2 receipt and rejected-quantity disposition (+10 Domain: 9 DeliveryLot + SupplyRequestItem.DowngradedPriceInvalid).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4), "Merged error catalog must contain 1309 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4), "Non-G6, non-staging error catalog must contain 1298 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1 + 2 + 4), "Non-G6, non-staging Domain layer must declare 525 error codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4 + 10), "Merged error catalog must contain 1319 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4 + 10), "Non-G6, non-staging error catalog must contain 1308 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1 + 2 + 4 + 10), "Non-G6, non-staging Domain layer must declare 535 error codes.");
             Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2 + 39 + 41 + 5), "Application layer must declare 761 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
@@ -253,7 +254,17 @@ public class OpenApiErrorCatalogIntegrityTests
             (DeliveryLotErrors.TermsReconfirmationRequired, ErrorType.Conflict, 409),
             (DeliveryLotErrors.HarvestUnitMismatch, ErrorType.Validation, 400),
             (DeliveryLotErrors.ExceedsHarvestRemaining, ErrorType.Validation, 400),
-            (HarvestRecordErrors.BelowDeliveredQuantity, ErrorType.Conflict, 409)
+            (HarvestRecordErrors.BelowDeliveredQuantity, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.NotDelivered, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.NotReceived, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.ReceivedQuantityInvalid, ErrorType.Validation, 400),
+            (DeliveryLotErrors.WeighingNoteRequired, ErrorType.Validation, 400),
+            (DeliveryLotErrors.ReceiptDisputeReasonRequired, ErrorType.Validation, 400),
+            (DeliveryLotErrors.ReceiptTextTooLong, ErrorType.Validation, 400),
+            (DeliveryLotErrors.RejectionDispositionRequired, ErrorType.Validation, 400),
+            (DeliveryLotErrors.DestructionReasonRequired, ErrorType.Validation, 400),
+            (DeliveryLotErrors.DowngradedPriceMissing, ErrorType.Validation, 400),
+            (SupplyRequestItemErrors.DowngradedPriceInvalid, ErrorType.Validation, 400)
         ];
         foreach (var item in expected)
         {

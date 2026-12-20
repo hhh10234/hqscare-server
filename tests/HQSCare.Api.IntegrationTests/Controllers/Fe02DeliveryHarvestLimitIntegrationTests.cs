@@ -80,6 +80,7 @@ public class Fe02DeliveryHarvestLimitIntegrationTests
         (_, lotVersion) = await ReadLotAsync(await UpdateLotAsync(lotId, lotVersion, 9m), HttpStatusCode.OK);
 
         var pairs = new[] { new { supplyRequestItemId = contract.SupplyItemId, memberOrchardId = _hierarchy.OrchardId, quantity = 40m } };
+        await Fe02OfferTestData.CloseRegistrationForItemAsync(_factory.Services, contract.SupplyItemId);
         using var preview = await _representative.PostAsJsonAsync($"/api/output-contracts/{contract.ContractId}/allocations/preview", new { pairs });
         var previewText = await preview.Content.ReadAsStringAsync();
         Assert.That(preview.StatusCode, Is.EqualTo(HttpStatusCode.OK), previewText);
@@ -97,6 +98,7 @@ public class Fe02DeliveryHarvestLimitIntegrationTests
             rowVersion = previewJson.RootElement.GetProperty("rowVersion").GetString(), confirmBelowTarget = false, confirmAboveCommitment = false
         });
         Assert.That(apply.StatusCode, Is.EqualTo(HttpStatusCode.OK), "TermsNotReconfirmed needs no confirmation flag. " + await apply.Content.ReadAsStringAsync());
+        await Fe02OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, _hierarchy.OrchardId);
 
         using var reconfirm = await _owner.PostAsJsonAsync(
             $"/api/orchards/{_hierarchy.OrchardId}/output-commitments/{contract.CommitmentId}/reconfirm",

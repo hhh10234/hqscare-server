@@ -20,8 +20,8 @@ namespace HQSCare.ArchitectureTests;
 public class OpenApiErrorMappingIntegrityTests
 {
     // FE-02 wave 1 adds Commitments_Reconfirm (AMENDMENT-v0.6 §2); wave 2 adds receipt, receipt correction,
-    // receipt response and grade suggestions (AMENDMENT-v0.7).
-    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2 + 1 + 4;
+    // receipt response and grade suggestions (AMENDMENT-v0.7); wave 3 adds the 7 OfferResponses operations (AMENDMENT-v0.8).
+    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2 + 1 + 4 + 7;
     private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -9327,7 +9327,7 @@ public class OpenApiErrorMappingIntegrityTests
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"),
-                    ("DeliveryLot.TermsReconfirmationRequired", "errorCode")],
+                    ("DeliveryLot.TermsReconfirmationRequired", "errorCode"), ("DeliveryLot.AllocationNotAccepted", "errorCode"), ("DeliveryLot.SupplementaryNotAccepted", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -9483,6 +9483,100 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
+        ["OfferResponses_CloseRegistration"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.CloseRegistrationAsync),
+            OperationId = "OfferResponses_CloseRegistration", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OrchardSupplyRequest.Id.Required", "validationErrorItem"), ("OrchardSupplyRequest.RowVersion.Required", "validationErrorItem"), ("OrchardSupplyRequest.RowVersion.InvalidValue", "validationErrorItem"), ("OrchardSupplyRequest.InvalidStatusTransition", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OrchardSupplyRequest.NotFound", "errorCode")],
+                [409] = [("OrchardSupplyRequest.RegistrationAlreadyClosed", "errorCode"), ("OrchardSupplyRequest.AlreadyClosed", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["OfferResponses_GetOrchardAllocations"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.GetOrchardAllocationsAsync),
+            OperationId = "OfferResponses_GetOrchardAllocations", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("ContractAllocation.Response.InvalidValue", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("MemberOrchard.NotFound", "errorCode")]
+            }
+        },
+        ["OfferResponses_RespondToAllocation"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.RespondToAllocationAsync),
+            OperationId = "OfferResponses_RespondToAllocation", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("ContractAllocation.Response.InvalidValue", "validationErrorItem"), ("ContractAllocation.ResponsePeriodEnded", "errorCode"), ("ContractAllocation.DeclineReasonRequired", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("ContractAllocation.NotFound", "errorCode")],
+                [409] = [("ContractAllocation.ResponseNotPending", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["OfferResponses_RespondToSupplementary"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.RespondToSupplementaryAsync),
+            OperationId = "OfferResponses_RespondToSupplementary", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("ContractAllocation.Response.InvalidValue", "validationErrorItem"), ("ContractAllocation.ResponsePeriodEnded", "errorCode"), ("ContractAllocation.DeclineReasonRequired", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("SupplementaryRequest.NotFound", "errorCode")],
+                [409] = [("ContractAllocation.ResponseNotPending", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["OfferResponses_RequestAdjustment"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.RequestAdjustmentAsync),
+            OperationId = "OfferResponses_RequestAdjustment", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("CommitmentAdjustment.Input.InvalidValue", "validationErrorItem"), ("CommitmentAdjustment.InvalidQuantity", "errorCode"), ("CommitmentAdjustment.BelowDelivered", "errorCode"), ("CommitmentAdjustment.TextRequired", "errorCode"), ("OutputCommitment.SupplyRequestClosed", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
+                [409] = [("CommitmentAdjustment.NoAcceptedAllocation", "errorCode"), ("CommitmentAdjustment.PendingExists", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["OfferResponses_GetAdjustments"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.GetAdjustmentsAsync),
+            OperationId = "OfferResponses_GetAdjustments", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode")]
+            }
+        },
+        ["OfferResponses_DecideAdjustment"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.DecideAdjustmentAsync),
+            OperationId = "OfferResponses_DecideAdjustment", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("CommitmentAdjustment.Input.InvalidValue", "validationErrorItem"), ("CommitmentAdjustment.BelowDelivered", "errorCode"), ("CommitmentAdjustment.TextRequired", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("CommitmentAdjustment.NotFound", "errorCode")],
+                [409] = [("CommitmentAdjustment.NotPending", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
         ["Allocations_Apply"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(AllocationsController),
@@ -9495,7 +9589,7 @@ public class OpenApiErrorMappingIntegrityTests
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"), ("ContractAllocation.Pairs.Required", "validationErrorItem"),
                     ("ContractAllocation.Pairs.InvalidValue", "validationErrorItem"), ("ContractAllocation.Apply.InvalidValue", "validationErrorItem"),
-                    ("ContractAllocation.BelowDeliveredQuantity", "errorCode")],
+                    ("ContractAllocation.BelowDeliveredQuantity", "errorCode"), ("ContractAllocation.RegistrationOpen", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("OutputContract.NotFound", "errorCode"), ("ContractAllocation.NotFound", "errorCode")],
@@ -9515,7 +9609,7 @@ public class OpenApiErrorMappingIntegrityTests
             {
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"), ("ContractAllocation.Pairs.Required", "validationErrorItem"), ("ContractAllocation.Pairs.InvalidValue", "validationErrorItem"),
-                    ("ContractAllocation.BelowDeliveredQuantity", "errorCode")],
+                    ("ContractAllocation.BelowDeliveredQuantity", "errorCode"), ("ContractAllocation.RegistrationOpen", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("OutputContract.NotFound", "errorCode"), ("ContractAllocation.NotFound", "errorCode")],
@@ -9573,7 +9667,7 @@ public class OpenApiErrorMappingIntegrityTests
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
                 [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("OutputCommitment.TermsChanged", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+                    ("OutputCommitment.TermsChanged", "errorCode"), ("OutputCommitment.RegistrationClosed", "errorCode"), ("OutputCommitment.AllocationAccepted", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
         ["Commitments_Reconfirm"] = new ExpectedOperationSpec
@@ -9594,7 +9688,7 @@ public class OpenApiErrorMappingIntegrityTests
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
                 [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("OutputCommitment.TermsChanged", "errorCode"), ("OutputCommitment.NoReconfirmationNeeded", "errorCode")],
+                    ("OutputCommitment.TermsChanged", "errorCode"), ("OutputCommitment.NoReconfirmationNeeded", "errorCode"), ("OutputCommitment.RegistrationClosed", "errorCode"), ("OutputCommitment.AllocationAccepted", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -9615,7 +9709,8 @@ public class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
-                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                    ("OutputCommitment.RegistrationClosed", "errorCode"), ("OutputCommitment.AllocationAccepted", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
         ["Commitments_Submit"] = new ExpectedOperationSpec
@@ -9635,7 +9730,7 @@ public class OpenApiErrorMappingIntegrityTests
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode"), ("OutputContract.NotFound", "errorCode")],
                 [409] = [("OutputCommitment.AlreadyCommitted", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"),
-                    ("OutputCommitment.TermsChanged", "errorCode")],
+                    ("OutputCommitment.TermsChanged", "errorCode"), ("OutputCommitment.RegistrationClosed", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -10723,8 +10818,8 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 6 + 1 + 3 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3),
-            "The 133 HEAD request-body operations, 8 develop FE-02 and 3 FE-02 wave 2 request-body operations must declare request body contracts.");
+        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 6 + 1 + 3 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3 + 5),
+            "The 133 HEAD request-body operations, 8 develop FE-02, 3 FE-02 wave 2 and 5 FE-02 wave 3 request-body operations must declare request body contracts.");
         Assert.That(bodyOps.Where(entry => entry.Value.ControllerType == typeof(PhiEvidenceController)).Select(entry => entry.Key),
             Is.EquivalentTo(_expectedPhiEvidenceBodyOperations));
 

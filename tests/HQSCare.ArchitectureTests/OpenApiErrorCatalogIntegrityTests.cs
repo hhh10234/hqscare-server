@@ -65,12 +65,14 @@ public class OpenApiErrorCatalogIntegrityTests
             // FE-02 wave 1 terms reconfirmation (+2 Domain: OutputCommitment.TermsChanged, OutputCommitment.NoReconfirmationNeeded)
             // and FE-02 wave 1 harvest-bound delivery (+4 Domain: DeliveryLot.TermsReconfirmationRequired, DeliveryLot.HarvestUnitMismatch,
             // DeliveryLot.ExceedsHarvestRemaining, HarvestRecord.BelowDeliveredQuantity)
-            // and FE-02 wave 2 receipt and rejected-quantity disposition (+10 Domain: 9 DeliveryLot + SupplyRequestItem.DowngradedPriceInvalid).
+            // and FE-02 wave 2 receipt and rejected-quantity disposition (+10 Domain: 9 DeliveryLot + SupplyRequestItem.DowngradedPriceInvalid)
+            // and FE-02 wave 3 registration close, offer responses and commitment adjustments (+16 Domain: 9 OfferResponseErrors + 7 CommitmentAdjustmentErrors;
+            // +2 Application: ContractAllocation.Response.InvalidValue, CommitmentAdjustment.Input.InvalidValue).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4 + 10), "Merged error catalog must contain 1319 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4 + 10), "Non-G6, non-staging error catalog must contain 1308 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1 + 2 + 4 + 10), "Non-G6, non-staging Domain layer must declare 535 error codes.");
-            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2 + 39 + 41 + 5), "Application layer must declare 761 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4 + 10 + 18), "Merged error catalog must contain 1337 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4 + 10 + 18), "Non-G6, non-staging error catalog must contain 1326 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1 + 2 + 4 + 10 + 16), "Non-G6, non-staging Domain layer must declare 551 error codes.");
+            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2 + 39 + 41 + 5 + 2), "Application layer must declare 763 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             var duplicateCareTask = fullCatalog[CareTaskErrors.ExpectedCareTaskAlreadyExists.Code];
@@ -264,7 +266,22 @@ public class OpenApiErrorCatalogIntegrityTests
             (DeliveryLotErrors.RejectionDispositionRequired, ErrorType.Validation, 400),
             (DeliveryLotErrors.DestructionReasonRequired, ErrorType.Validation, 400),
             (DeliveryLotErrors.DowngradedPriceMissing, ErrorType.Validation, 400),
-            (SupplyRequestItemErrors.DowngradedPriceInvalid, ErrorType.Validation, 400)
+            (SupplyRequestItemErrors.DowngradedPriceInvalid, ErrorType.Validation, 400),
+            (OfferResponseErrors.RegistrationOpen, ErrorType.Validation, 400),
+            (OfferResponseErrors.RegistrationAlreadyClosed, ErrorType.Conflict, 409),
+            (OfferResponseErrors.NotPending, ErrorType.Conflict, 409),
+            (OfferResponseErrors.ResponsePeriodEnded, ErrorType.Validation, 400),
+            (OfferResponseErrors.DeclineReasonRequired, ErrorType.Validation, 400),
+            (OfferResponseErrors.AllocationNotAccepted, ErrorType.Conflict, 409),
+            (OfferResponseErrors.SupplementaryNotAccepted, ErrorType.Conflict, 409),
+            (OfferResponseErrors.CommitmentRegistrationClosed, ErrorType.Conflict, 409),
+            (OfferResponseErrors.CommitmentAllocationAccepted, ErrorType.Conflict, 409),
+            (CommitmentAdjustmentErrors.NoAcceptedAllocation, ErrorType.Conflict, 409),
+            (CommitmentAdjustmentErrors.InvalidQuantity, ErrorType.Validation, 400),
+            (CommitmentAdjustmentErrors.BelowDelivered, ErrorType.Validation, 400),
+            (CommitmentAdjustmentErrors.PendingExists, ErrorType.Conflict, 409),
+            (CommitmentAdjustmentErrors.NotPending, ErrorType.Conflict, 409),
+            (CommitmentAdjustmentErrors.TextRequired, ErrorType.Validation, 400)
         ];
         foreach (var item in expected)
         {

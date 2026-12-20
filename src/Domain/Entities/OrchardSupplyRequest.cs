@@ -68,6 +68,29 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
 
     public string? ClosureReason { get; private set; }
 
+    // AMENDMENT-v0.8 B1 (GBR-140): after registration closes no new commitment or quantity change is accepted.
+    public DateTimeOffset? RegistrationClosedAt { get; private set; }
+
+    public Guid? RegistrationClosedBy { get; private set; }
+
+    public bool RegistrationClosed => RegistrationClosedAt.HasValue;
+
+    public Result CloseRegistration(Guid closedBy, DateTimeOffset closedAt)
+    {
+        var published = EnsurePublished();
+        if (published.IsFailure)
+        {
+            return published;
+        }
+        if (RegistrationClosedAt.HasValue)
+        {
+            return Result.Failure(OfferResponseErrors.RegistrationAlreadyClosed);
+        }
+        RegistrationClosedAt = closedAt;
+        RegistrationClosedBy = closedBy;
+        return Result.Success();
+    }
+
     public OutputContract? OutputContract { get; private set; }
 
     public IReadOnlyCollection<SupplyRequestItem> SupplyRequestItems => _requestItems.AsReadOnly();

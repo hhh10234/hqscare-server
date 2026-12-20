@@ -1,0 +1,114 @@
+using System.Globalization;
+using HQSCare.Domain.Constants;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace HQSCare.Infrastructure.BackgroundJobs;
+
+// JOB-06 (GBR-144, AMENDMENT-v0.8 B5). Each reminder carries a deduplication key, so a restart on the same day sends nothing twice.
+// Messages are fixed English templates (GBR-135).
+public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
+{
+    public const int MaxResponseReminders = 3;
+
+    public async Task<int> RunAsync(DateOnly today, DateTimeOffset now, CancellationToken ct)
+    {
+        var day = today.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var pending = new List<(Notification Notice, Action? OnSent)>();
+
+        // 1. Allocations and supplementary requests awaiting the orchard's answer: daily, at most 3 times.
+        var allocations = await db.ContractAllocations
+            .Where(a => a.ResponseStatus == OfferResponseStatus.Pending && a.ResponseDeadline >= today && a.ReminderCount < MaxResponseReminders &&
+                a.MemberOrchard!.OwnerId != null && a.SupplyRequestItem!.ContractItem!.OutputContract!.Status == OutputContractStatus.Open)
+            .Select(a => new { Allocation = a, OwnerId = a.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
+        foreach (var x in allocations)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "AllocationResponseReminder",
+                $"A supply allocation awaits your response by {x.Allocation.ResponseDeadline:dd/MM/yyyy}.", now, "ContractAllocation", x.Allocation.Id,
+                $"fe02:allocation-response:{x.Allocation.Id:N}:{day}"), x.Allocation.MarkReminded));
+        }
+        var supplementary = await db.SupplementaryRequests
+            .Where(s => s.Status == SupplementaryRequestStatus.Open && s.ResponseStatus == OfferResponseStatus.Pending && s.ResponseDeadline >= today &&
+                s.ReminderCount < MaxResponseReminders && s.MemberOrchard!.OwnerId != null)
+            .Select(s => new { Request = s, OwnerId = s.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
+        foreach (var x in supplementary)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "SupplementaryResponseReminder",
+                $"A supplementary request awaits your response by {x.Request.ResponseDeadline:dd/MM/yyyy}.", now, "SupplementaryRequest", x.Request.Id,
+                $"fe02:supplementary-response:{x.Request.Id:N}:{day}"), x.Request.MarkReminded));
+        }
+
+        // 2. Orchards that have not committed, one day before the response deadline of an item still open for registration.
+        var tomorrow = today.AddDays(1);
+        var uncommitted = await (
+            from item in db.SupplyRequestItems
+            where item.ResponseDeadline == tomorrow && item.OrchardSupplyRequest!.Status == SupplyRequestStatus.Published &&
+                item.OrchardSupplyRequest.RegistrationClosedAt == null
+            from orchard in db.MemberOrchards
+            where orchard.Status == OrchardStatus.Active && orchard.OwnerId != null &&
+                !db.OutputCommitments.Any(c => c.DeletedAt == null && c.MemberOrchardId == orchard.Id && c.SupplyRequestItemId == item.Id)
+            select new { ItemId = item.Id, item.OrchardSupplyRequest!.RequestCode, OwnerId = orchard.OwnerId!.Value, OrchardId = orchard.Id })
+            .ToListAsync(ct);
+        foreach (var x in uncommitted)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "CommitmentDeadlineReminder",
+                $"Supply request {x.RequestCode} closes for commitments tomorrow.", now, "SupplyRequestItem", x.ItemId,
+                $"fe02:commitment-due:{x.ItemId:N}:{x.OrchardId:N}"), null));
+        }
+
+        // 3. Orchards that have not delivered their accepted allocation, two days before the delivery deadline.
+        var inTwoDays = today.AddDays(2);
+        var undelivered = await db.ContractAllocations
+            .Where(a => a.AcceptedQuantity > 0m && a.SupplyRequestItem!.DeliveryDeadline == inTwoDays && a.MemberOrchard!.OwnerId != null &&
+                a.SupplyRequestItem.ContractItem!.OutputContract!.Status == OutputContractStatus.Open &&
+                (db.DeliveryLots.Where(l => l.MemberOrchardId == a.MemberOrchardId && l.SupplyRequestItemId == a.SupplyRequestItemId &&
+                        l.SupplementaryRequestId == null && l.Status != DeliveryLotStatus.Cancelled)
+                    .Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m) < a.AcceptedQuantity)
+            .Select(a => new { a.Id, OwnerId = a.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
+        foreach (var x in undelivered)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "DeliveryDeadlineReminder",
+                "Your accepted allocation is not fully delivered and the delivery deadline is in 2 days.", now, "ContractAllocation", x.Id,
+                $"fe02:delivery-due:{x.Id:N}"), null));
+        }
+
+        // 4. The cooperative, once a contract item is past its delivery deadline without enough accepted quantity.
+        var overdue = await db.ContractItems
+            .Where(i => i.DeliveryDeadline < today && i.OutputContract!.Status == OutputContractStatus.Open &&
+                (db.DeliveryLots.Where(l => l.SupplyRequestItem!.ContractItemId == i.Id && l.Status == DeliveryLotStatus.Inspected)
+                    .Sum(l => l.AcceptedQuantity) ?? 0m) < i.RequiredQuantity)
+            .Select(i => new { i.Id, i.OutputContract!.ContractCode }).ToListAsync(ct);
+        if (overdue.Count > 0)
+        {
+            var representatives = await db.Users.AsNoTracking()
+                .Where(u => u.IsActive && !u.IsDeleted && u.Role == Roles.CooperativeRepresentative).Select(u => u.Id).ToListAsync(ct);
+            foreach (var item in overdue)
+            {
+                foreach (var user in representatives)
+                {
+                    pending.Add((Notification.Create(user, "ContractItemDeliveryOverdue",
+                        $"An item of contract {item.ContractCode} is past its delivery deadline without enough accepted quantity.", now, "ContractItem", item.Id,
+                        $"fe02:item-overdue:{item.Id:N}:{user:N}"), null));
+                }
+            }
+        }
+
+        if (pending.Count == 0)
+        {
+            return 0;
+        }
+        var keys = pending.Select(p => p.Notice.DeduplicationKey!).ToArray();
+        var sent = (await db.Notifications.AsNoTracking().Where(n => n.DeduplicationKey != null && keys.Contains(n.DeduplicationKey))
+            .Select(n => n.DeduplicationKey!).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        var fresh = pending.Where(p => !sent.Contains(p.Notice.DeduplicationKey!)).ToList();
+        foreach (var (notice, onSent) in fresh)
+        {
+            onSent?.Invoke();
+            await db.Notifications.AddAsync(notice, ct);
+        }
+        await db.SaveChangesAsync(ct);
+        return fresh.Count;
+    }
+}

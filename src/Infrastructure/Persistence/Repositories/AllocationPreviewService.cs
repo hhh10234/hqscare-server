@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.Allocations;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataProtectionProvider protection)
+internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataProtectionProvider protection, TimeProvider clock)
     : IAllocationPreviewService
 {
     public async Task<Result<AllocationPatchResult>> ValidateSnapshotAsync(Guid contractId, IReadOnlyList<AllocationPair> pairs,
@@ -89,6 +90,14 @@ internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataPro
             c.Quantity == p.Quantity)).ToArray();
         if (lowered.Length > 0)
         {
+            // AMENDMENT-v0.8 B1 (GBR-140): allocate only after registration closed or the response deadline passed.
+            var changedItems = lowered.Select(p => p.SupplyRequestItemId).Distinct().ToArray();
+            var today = clock.GetVietnamToday();
+            if (await db.SupplyRequestItems.AsNoTracking().AnyAsync(i => changedItems.Contains(i.Id) &&
+                    i.OrchardSupplyRequest!.RegistrationClosedAt == null && i.ResponseDeadline >= today, ct))
+            {
+                return Result.Failure<AllocationPreviewDto>(OfferResponseErrors.RegistrationOpen);
+            }
             var loweredOrchards = lowered.Select(p => p.MemberOrchardId).Distinct().ToArray();
             var loweredItems = lowered.Select(p => p.SupplyRequestItemId).Distinct().ToArray();
             // H2 + AMENDMENT-v0.7: ordinary lots only; declared until weighed, weighed until inspected, then accepted; cancelled count nothing.

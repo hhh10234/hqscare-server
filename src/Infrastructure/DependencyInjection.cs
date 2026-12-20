@@ -145,6 +145,7 @@ public static class DependencyInjection
         services.AddScoped<IContractAllocationRepository, ContractAllocationRepository>();
         services.AddScoped<IAllocationPreviewService, AllocationPreviewService>();
         services.AddScoped<IContractCommitmentQueries, ContractCommitmentQueries>();
+        services.AddScoped<HQSCare.Application.Features.OfferResponses.IOfferResponseContext, OfferResponseContext>();
         services.AddScoped<CommitmentMutationContext>();
         services.AddScoped<ICommitmentMutationContext>(sp => sp.GetRequiredService<CommitmentMutationContext>());
         services.AddScoped<IOutputCommitmentRepository>(sp => sp.GetRequiredService<CommitmentMutationContext>());
@@ -491,6 +492,8 @@ public static class DependencyInjection
 
         services.AddSingleton<ICareDueReminderCoordinationLock, RedisCareDueReminderCoordinationLock>();
         services.AddSingleton<IStageReviewReminderCoordinationLock, RedisStageReviewReminderCoordinationLock>();
+        services.AddSingleton<IFe02DeadlineReminderCoordinationLock, RedisFe02DeadlineReminderCoordinationLock>();
+        services.AddScoped<Fe02DeadlineReminderCycleExecutor>();
         services.AddSingleton<IMandatoryProtocolComplianceCoordinationLock, RedisMandatoryProtocolComplianceCoordinationLock>();
 
         // The generator builds the API host for metadata only; workers can write to external stores.
@@ -507,6 +510,7 @@ public static class DependencyInjection
             services.AddHostedService<SeasonalCarePlanEffectiveAdjustmentProcessor>();
             services.AddHostedService<CareDueReminderJob>();
             services.AddHostedService<StageReviewReminderJob>();
+            services.AddHostedService<Fe02DeadlineReminderJob>();
             services.AddHostedService<MonitorMandatoryProtocolDeadlinesJob>();
         }
 

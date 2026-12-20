@@ -10,7 +10,8 @@ internal sealed class SupplementaryRequestQueries(ApplicationDbContext db) : ISu
 {
     private static readonly Expression<Func<SupplementaryRequest, SupplementaryRequestDetailDto>> _projection = r =>
         new SupplementaryRequestDetailDto(r.Id, r.ContractItemId, r.MemberOrchardId, r.AdditionalQuantity, r.RequestDate,
-            r.DeliveryDeadline, r.Status, r.ResponseInformation, r.Notes);
+            r.DeliveryDeadline, r.Status, r.ResponseInformation, r.Notes)
+        { ResponseStatus = r.ResponseStatus, ResponseDeadline = r.ResponseDeadline, DeclineReason = r.DeclineReason };
     public Task<SupplementaryRequestDetailDto?> GetDetailAsync(Guid id, Guid actorId, bool representative, CancellationToken ct) =>
         db.SupplementaryRequests.AsNoTracking().Where(r => r.Id == id && (representative || r.MemberOrchard!.OwnerId == actorId))
             .Select(_projection).SingleOrDefaultAsync(ct);

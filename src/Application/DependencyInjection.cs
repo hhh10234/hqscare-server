@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddOptions<TokenOptions>().ValidateOnStart();
 
         services.AddScoped<HQSCare.Application.Features.Commitments.CommitmentMutationGuard>();
+        services.AddScoped<HQSCare.Application.Features.OfferResponses.OfferNotifier>();
         services.AddScoped<ISecurityLogCollector, SecurityLogCollector>();
         services.AddScoped<InputCoordinationCommandService>();
         services.AddScoped<InputCoordinationOperationContext>();

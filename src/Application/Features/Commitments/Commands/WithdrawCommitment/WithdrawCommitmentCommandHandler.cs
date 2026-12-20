@@ -21,6 +21,12 @@ internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard g
             return Result.Failure<CommitmentMutationDto>(loaded.Error);
         }
         var commitment = loaded.Value;
+        var blocked = await guard.CheckQuantityChangeAsync(commitment, true, ct,
+            commitment.NeedsReconfirmation(commitment.SupplyRequestItem!.TermsVersion));
+        if (blocked.IsFailure)
+        {
+            return Result.Failure<CommitmentMutationDto>(blocked.Error);
+        }
         var item = commitment.SupplyRequestItem!;
         var now = clock.GetUtcNow();
         // GBR-132 / D3: an orchard that has not delivered may leave terms it no longer accepts, even past the deadline.

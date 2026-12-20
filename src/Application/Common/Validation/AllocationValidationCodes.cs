@@ -11,4 +11,11 @@ public static class AllocationValidationCodes
     public const string PairsRequired = "ContractAllocation.Pairs.Required";
     [ValidationCodeMetadata(Description = "Allocation pair is invalid.", Conditions = "Duplicate pair, empty target or invalid decimal(18,4) quantity.", Distinctions = "Zero allocation is permitted.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string PairsInvalidValue = "ContractAllocation.Pairs.InvalidValue";
+
+    [ValidationCodeMetadata(Description = "Allocation or supplementary request response is invalid.", Conditions = "Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes.",
+        Distinctions = "A decline without reason uses ContractAllocation.DeclineReasonRequired.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ResponseInvalidValue = "ContractAllocation.Response.InvalidValue";
+    [ValidationCodeMetadata(Description = "Commitment adjustment input is invalid.", Conditions = "Missing identifier or quantity, decision other than Approve or Reject, reason or note over 500 characters, or row version not 8 bytes.",
+        Distinctions = "Business rules on quantity use CommitmentAdjustment.InvalidQuantity and BelowDelivered.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string AdjustmentInvalidValue = "CommitmentAdjustment.Input.InvalidValue";
 }

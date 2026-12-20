@@ -14,6 +14,9 @@ public sealed record SupplyRequestMutationDto
     public byte[] RowVersion => _rowVersion();
     public IReadOnlyList<SupplyRequestItemDto> Items { get; }
 
+    // AMENDMENT-v0.8 B1: set once the cooperative closed registration.
+    public DateTimeOffset? RegistrationClosedAt { get; init; }
+
     public SupplyRequestMutationDto(Guid id, Guid outputContractId, string requestCode, SupplyRequestStatus status,
         DateOnly? publishedDate, string? notes, IReadOnlyList<SupplyRequestItemDto> items, Func<byte[]> rowVersion)
     {

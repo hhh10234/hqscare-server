@@ -25,6 +25,12 @@ internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard 
         var previousQuantity = commitment.CommittedQuantity;
         var previous = Snapshot(commitment);
         var quantityChanges = command.Quantity is { } requested && requested != previousQuantity;
+        // F5: reconfirming terms stays open after registration closes; only a quantity change is blocked.
+        var blocked = await guard.CheckQuantityChangeAsync(commitment, quantityChanges, ct);
+        if (blocked.IsFailure)
+        {
+            return Result.Failure<CommitmentMutationDto>(blocked.Error);
+        }
         var hasActiveLots = quantityChanges && await guard.HasActiveLotsAsync(commitment, ct);
         var now = clock.GetUtcNow();
         var result = commitment.Reconfirm(command.TermsVersion!.Value, item.CurrentCommitmentTerms, command.Quantity, clock.GetVietnamToday(), now,

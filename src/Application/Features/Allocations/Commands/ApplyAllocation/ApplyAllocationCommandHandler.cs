@@ -47,7 +47,8 @@ internal sealed class ApplyAllocationCommandHandler(IAllocationPreviewService sn
             var previous = allocation?.AllocatedQuantity;
             if (allocation is null)
             {
-                var created = ContractAllocation.Create(pair.MemberOrchardId, pair.SupplyRequestItemId, pair.Quantity, clock.GetVietnamToday());
+                // AMENDMENT-v0.8 B2: a new allocation waits for the orchard's answer.
+                var created = ContractAllocation.Propose(pair.MemberOrchardId, pair.SupplyRequestItemId, pair.Quantity, clock.GetVietnamToday());
                 if (created.IsFailure)
                 {
                     return Result.Failure<AllocationBatchResultDto>(created.Error);
@@ -57,18 +58,22 @@ internal sealed class ApplyAllocationCommandHandler(IAllocationPreviewService sn
             }
             else
             {
-                var revised = allocation.Revise(pair.Quantity, clock.GetVietnamToday());
+                var revised = allocation.Offer(pair.Quantity, clock.GetVietnamToday());
                 if (revised.IsFailure)
                 {
                     return Result.Failure<AllocationBatchResultDto>(revised.Error);
                 }
             }
-            audit.Add(ChangeHistory.Create("ContractAllocation", allocation.Id, previous is null ? "Create" : "Update", "AllocatedQuantity,AllocationDate",
+            audit.Add(ChangeHistory.Create("ContractAllocation", allocation.Id, previous is null ? "Create" : "Update", "AllocatedQuantity,AcceptedQuantity,ResponseStatus,ResponseDeadline,AllocationDate",
                 previous is null ? null : JsonSerializer.Serialize(new { AllocatedQuantity = previous }),
-                JsonSerializer.Serialize(new { allocation.AllocatedQuantity, allocation.AllocationDate }), command.Reason,
+                JsonSerializer.Serialize(new { allocation.AllocatedQuantity, allocation.AcceptedQuantity, allocation.ResponseStatus,
+                    allocation.ResponseDeadline, allocation.AllocationDate }), command.Reason,
                 actor.Id, ActorType.User, now, clientIp: ip.ClientIp));
-            notices.Add(Notification.Create(owners[pair.MemberOrchardId], "AllocationChanged", "Your supply allocation has changed.", now,
-                "ContractAllocation", allocation.Id));
+            notices.Add(allocation.ResponseStatus == OfferResponseStatus.Pending
+                ? Notification.Create(owners[pair.MemberOrchardId], "AllocationOffered",
+                    "A supply allocation awaits your response within 2 days.", now, "ContractAllocation", allocation.Id)
+                : Notification.Create(owners[pair.MemberOrchardId], "AllocationChanged", "Your supply allocation has changed.", now,
+                    "ContractAllocation", allocation.Id));
         }
         await allocations.AddRangeAsync(added, ct);
         await histories.AddRangeAsync(audit, ct);

@@ -21,6 +21,11 @@ internal sealed class ReviseCommitmentCommandHandler(CommitmentMutationGuard gua
             return Result.Failure<CommitmentMutationDto>(loaded.Error);
         }
         var commitment = loaded.Value;
+        var blocked = await guard.CheckQuantityChangeAsync(commitment, command.Quantity!.Value != commitment.CommittedQuantity, ct);
+        if (blocked.IsFailure)
+        {
+            return Result.Failure<CommitmentMutationDto>(blocked.Error);
+        }
         var previousQuantity = commitment.CommittedQuantity;
         var previousVersion = commitment.AcceptedTermsVersion;
         var previous = JsonSerializer.Serialize(new { commitment.CommittedQuantity, commitment.Notes, commitment.AcceptedTermsVersion });

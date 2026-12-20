@@ -4,7 +4,11 @@ namespace HQSCare.Application.Features.SupplyRequests.DTOs;
 
 public sealed record SupplyRequestDetailDto(Guid Id, Guid OutputContractId, string RequestCode,
     SupplyRequestStatus Status, DateOnly? PublishedDate, string? Notes, byte[] RowVersion,
-    IReadOnlyList<SupplyRequestItemDto> Items);
+    IReadOnlyList<SupplyRequestItemDto> Items)
+{
+    // AMENDMENT-v0.8 B1: set once the cooperative closed registration.
+    public DateTimeOffset? RegistrationClosedAt { get; init; }
+}
 
 // Catalog fields name what the owner commits to (current catalog names, AMENDMENT-v0.4 §1); the buyer price stays out (A40);
 // MemberPurchasePrice is what the cooperative pays its members (GBR-124) and is shown to owners too.

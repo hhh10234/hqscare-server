@@ -13,7 +13,8 @@ internal sealed class ContractTransactionBehaviour<TRequest, TResponse>(
     HQSCare.Application.Features.Commitments.ICommitmentMutationContext? commitments = null,
     ICurrentUser? actor = null,
     HQSCare.Application.Features.DeliveryLots.IDeliveryMutationContext? deliveries = null,
-    HQSCare.Application.Features.DeliveryLots.IInspectionMutationContext? inspections = null)
+    HQSCare.Application.Features.DeliveryLots.IInspectionMutationContext? inspections = null,
+    HQSCare.Application.Features.OfferResponses.IOfferResponseContext? offers = null)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
     where TResponse : Result
@@ -75,6 +76,20 @@ internal sealed class ContractTransactionBehaviour<TRequest, TResponse>(
                 if (candidate is null)
                 {
                     return failureFactory.Create(HQSCare.Domain.Errors.DeliveryLotErrors.NotFound(existingLot.DeliveryLotId));
+                }
+                contractId = candidate.Value;
+            }
+            if (command is IOfferMutationCommand offer)
+            {
+                var candidate = await offers!.ResolveContractAsync(offer.Target, offer.TargetId, cancellationToken);
+                if (candidate is null)
+                {
+                    return failureFactory.Create(offer.Target switch
+                    {
+                        OfferTarget.Allocation => HQSCare.Domain.Errors.ContractAllocationErrors.NotFound(offer.TargetId),
+                        OfferTarget.Supplementary => HQSCare.Domain.Errors.SupplementaryRequestErrors.NotFound(offer.TargetId),
+                        _ => HQSCare.Domain.Errors.CommitmentAdjustmentErrors.NotFound(offer.TargetId)
+                    });
                 }
                 contractId = candidate.Value;
             }

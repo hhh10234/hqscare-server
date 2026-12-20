@@ -52,6 +52,11 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
             {
                 return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.SupplyRequestClosed);
             }
+            // AMENDMENT-v0.8 B1 (GBR-140): no new commitment after the cooperative closed registration.
+            if (item.OrchardSupplyRequest.RegistrationClosed)
+            {
+                return Result.Failure<CommitmentBatchResultDto>(OfferResponseErrors.CommitmentRegistrationClosed);
+            }
             if (input.TermsVersion is { } presented && presented != item.TermsVersion)
             {
                 return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.TermsChanged);

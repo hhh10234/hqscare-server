@@ -48,9 +48,9 @@ internal sealed class StorageTelemetryWriter(
             {
                 return;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                logger.LogWarning("Storage telemetry observation failed. The last accepted observation is retained.");
+                logger.LogWarning(ex, "Storage telemetry observation failed. The last accepted observation is retained.");
             }
         }
         while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken));

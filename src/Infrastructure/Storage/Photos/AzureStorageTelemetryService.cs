@@ -55,6 +55,8 @@ public sealed class AzureStorageTelemetryService(
 {
     private const string UsedCapacityMetricName = "UsedCapacity";
     private const string StorageAccountMetricNamespace = "Microsoft.Storage/storageAccounts";
+    private const string BlobCapacityMetricName = "BlobCapacity";
+    private const string BlobServiceMetricNamespace = "Microsoft.Storage/storageAccounts/blobServices";
     private const string AverageAggregation = "Average";
 
     public async Task<Result<PhysicalStorageTelemetryReading>> PollUsedCapacityAsync(CancellationToken ct = default)
@@ -82,49 +84,26 @@ public sealed class AzureStorageTelemetryService(
             $"/subscriptions/{opts.SubscriptionId.Trim()}/resourceGroups/{opts.ResourceGroupName.Trim()}/providers/{StorageAccountMetricNamespace}/{opts.StorageAccountName.Trim()}");
 
         var polledAt = timeProvider.GetUtcNow();
-        var windowStart = polledAt.AddHours(-6);
-
-        var queryOptions = new ArmResourceGetMonitorMetricsOptions
-        {
-            Timespan = $"{windowStart.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}/{polledAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}",
-            Interval = TimeSpan.FromHours(1),
-            Metricnames = UsedCapacityMetricName,
-            Metricnamespace = StorageAccountMetricNamespace,
-            Aggregation = AverageAggregation
-        };
+        var lookback = opts.StalenessTolerance > TimeSpan.FromHours(6)
+            ? opts.StalenessTolerance
+            : TimeSpan.FromHours(6);
+        var windowStart = polledAt - lookback;
+        var timespan = $"{windowStart.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}/{polledAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}";
 
         try
         {
-            MonitorMetricValue? latestDatapoint = null;
-
-            await foreach (var metric in armClient.GetMonitorMetricsAsync(storageAccountId, queryOptions, ct))
-            {
-                if (metric.Timeseries is null)
-                {
-                    continue;
-                }
-
-                foreach (var series in metric.Timeseries)
-                {
-                    if (series.Data is null)
-                    {
-                        continue;
-                    }
-
-                    foreach (var point in series.Data)
-                    {
-                        if (!point.Average.HasValue)
-                        {
-                            continue;
-                        }
-
-                        if (latestDatapoint is null || point.TimeStamp > latestDatapoint.TimeStamp)
-                        {
-                            latestDatapoint = point;
-                        }
-                    }
-                }
-            }
+            var latestDatapoint = await QueryLatestDatapointAsync(
+                storageAccountId,
+                timespan,
+                UsedCapacityMetricName,
+                StorageAccountMetricNamespace,
+                ct)
+                ?? await QueryLatestDatapointAsync(
+                    new ResourceIdentifier($"{storageAccountId}/blobServices/default"),
+                    timespan,
+                    BlobCapacityMetricName,
+                    BlobServiceMetricNamespace,
+                    ct);
 
             if (latestDatapoint is null)
             {
@@ -158,6 +137,56 @@ public sealed class AzureStorageTelemetryService(
 
             return Result.Failure<PhysicalStorageTelemetryReading>(StorageErrors.CapacityUnknownOrExceeded);
         }
+    }
+
+    private async Task<MonitorMetricValue?> QueryLatestDatapointAsync(
+        ResourceIdentifier resourceId,
+        string timespan,
+        string metricName,
+        string metricNamespace,
+        CancellationToken ct)
+    {
+        var queryOptions = new ArmResourceGetMonitorMetricsOptions
+        {
+            Timespan = timespan,
+            Interval = TimeSpan.FromHours(1),
+            Metricnames = metricName,
+            Metricnamespace = metricNamespace,
+            Aggregation = AverageAggregation
+        };
+
+        MonitorMetricValue? latestDatapoint = null;
+
+        await foreach (var metric in armClient.GetMonitorMetricsAsync(resourceId, queryOptions, ct))
+        {
+            if (metric.Timeseries is null)
+            {
+                continue;
+            }
+
+            foreach (var series in metric.Timeseries)
+            {
+                if (series.Data is null)
+                {
+                    continue;
+                }
+
+                foreach (var point in series.Data)
+                {
+                    if (!point.Average.HasValue)
+                    {
+                        continue;
+                    }
+
+                    if (latestDatapoint is null || point.TimeStamp > latestDatapoint.TimeStamp)
+                    {
+                        latestDatapoint = point;
+                    }
+                }
+            }
+        }
+
+        return latestDatapoint;
     }
 
     public Result ValidateCapacityGate(StorageVolumeAccounting accounting)

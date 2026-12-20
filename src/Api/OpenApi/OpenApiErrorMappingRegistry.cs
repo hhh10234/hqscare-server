@@ -101,7 +101,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
-                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryLotErrors.TermsReconfirmationRequiredCode);
+                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryLotErrors.TermsReconfirmationRequiredCode,
+                OfferResponseErrors.AllocationNotAcceptedCode, OfferResponseErrors.SupplementaryNotAcceptedCode);
         });
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.UpdateAsync), "DeliveryLots_Update", mapping =>
         {
@@ -188,13 +189,80 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
         });
+        // AMENDMENT-v0.8 B1-B4.
+        ForAction<OfferResponsesController>(nameof(OfferResponsesController.CloseRegistrationAsync), "OfferResponses_CloseRegistration", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
+                SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OfferResponseErrors.RegistrationAlreadyClosedCode, OrchardSupplyRequestErrors.AlreadyClosedCode,
+                OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<OfferResponsesController>(nameof(OfferResponsesController.GetOrchardAllocationsAsync), "OfferResponses_GetOrchardAllocations", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, AllocationValidationCodes.ResponseInvalidValue);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode);
+        });
+        ForAction<OfferResponsesController>(nameof(OfferResponsesController.RespondToAllocationAsync), "OfferResponses_RespondToAllocation", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, AllocationValidationCodes.ResponseInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OfferResponseErrors.ResponsePeriodEndedCode, OfferResponseErrors.DeclineReasonRequiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OfferResponseErrors.NotPendingCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<OfferResponsesController>(nameof(OfferResponsesController.RespondToSupplementaryAsync), "OfferResponses_RespondToSupplementary", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, AllocationValidationCodes.ResponseInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OfferResponseErrors.ResponsePeriodEndedCode, OfferResponseErrors.DeclineReasonRequiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, SupplementaryRequestErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OfferResponseErrors.NotPendingCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<OfferResponsesController>(nameof(OfferResponsesController.RequestAdjustmentAsync), "OfferResponses_RequestAdjustment", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, AllocationValidationCodes.AdjustmentInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, CommitmentAdjustmentErrors.InvalidQuantityCode, CommitmentAdjustmentErrors.BelowDeliveredCode,
+                CommitmentAdjustmentErrors.TextRequiredCode, OutputCommitmentErrors.SupplyRequestClosedCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommitmentAdjustmentErrors.NoAcceptedAllocationCode, CommitmentAdjustmentErrors.PendingExistsCode,
+                OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<OfferResponsesController>(nameof(OfferResponsesController.GetAdjustmentsAsync), "OfferResponses_GetAdjustments", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+        });
+        ForAction<OfferResponsesController>(nameof(OfferResponsesController.DecideAdjustmentAsync), "OfferResponses_DecideAdjustment", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, AllocationValidationCodes.AdjustmentInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, CommitmentAdjustmentErrors.BelowDeliveredCode, CommitmentAdjustmentErrors.TextRequiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, CommitmentAdjustmentErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommitmentAdjustmentErrors.NotPendingCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
         ForAction<AllocationsController>(nameof(AllocationsController.ApplyAsync), "Allocations_Apply", mapping =>
         {
             mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
                 AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue, AllocationValidationCodes.ApplyInvalidValue);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode, OfferResponseErrors.RegistrationOpenCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code, ContractAllocationErrors.SnapshotStaleCode, ContractAllocationErrors.ConfirmationRequiredCode);
@@ -205,7 +273,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
                 AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode, OfferResponseErrors.RegistrationOpenCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
         });
@@ -234,7 +302,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode,
-                OutputContractErrors.ContractNotOpenCode, OutputCommitmentErrors.TermsChangedCode);
+                OutputContractErrors.ContractNotOpenCode, OutputCommitmentErrors.TermsChangedCode,
+                OfferResponseErrors.CommitmentRegistrationClosedCode, OfferResponseErrors.CommitmentAllocationAcceptedCode);
         });
         ForAction<CommitmentsController>(nameof(CommitmentsController.ReconfirmAsync), "Commitments_Reconfirm", mapping =>
         {
@@ -246,7 +315,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode,
-                OutputContractErrors.ContractNotOpenCode, OutputCommitmentErrors.TermsChangedCode, OutputCommitmentErrors.NoReconfirmationNeededCode);
+                OutputContractErrors.ContractNotOpenCode, OutputCommitmentErrors.TermsChangedCode, OutputCommitmentErrors.NoReconfirmationNeededCode,
+                OfferResponseErrors.CommitmentRegistrationClosedCode, OfferResponseErrors.CommitmentAllocationAcceptedCode);
         });
         ForAction<CommitmentsController>(nameof(CommitmentsController.WithdrawAsync), "Commitments_Withdraw", mapping =>
         {
@@ -257,7 +327,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode,
                 OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                OfferResponseErrors.CommitmentRegistrationClosedCode, OfferResponseErrors.CommitmentAllocationAcceptedCode);
         });
         ForAction<CommitmentsController>(nameof(CommitmentsController.SubmitAsync), "Commitments_Submit", mapping =>
         {
@@ -274,7 +345,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputCommitmentErrors.NotFoundCode, OutputContractErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyCommittedCode,
                 OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
-                OutputCommitmentErrors.TermsChangedCode);
+                OutputCommitmentErrors.TermsChangedCode, OfferResponseErrors.CommitmentRegistrationClosedCode);
         });
         ForAction<CommitmentsController>(nameof(CommitmentsController.GetByIdAsync), "Commitments_GetById", mapping =>
         {

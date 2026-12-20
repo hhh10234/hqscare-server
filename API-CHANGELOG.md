@@ -14,6 +14,23 @@
 
 ## [Chưa phát hành]
 
+### FE-02 đợt 3 · Đóng đăng ký, xác nhận chỉ tiêu và xin điều chỉnh cam kết
+
+Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.8.md`. Bản 292 operations (thêm 7 `OfferResponses_*`).
+
+- 💥 **BREAKING** — `POST/PUT /api/output-contracts/{id}/allocations[/preview]`: mặt hàng có thay đổi phân bổ mà nhu cầu chưa đóng đăng ký và còn hạn phản hồi → 400 `ContractAllocation.RegistrationOpen`. Phải gọi đóng đăng ký trước.
+- 💥 **BREAKING** — Phân bổ mới hoặc tăng phân bổ không còn có hiệu lực ngay: `responseStatus` = `Pending`, hạn trả lời 2 ngày. Lô giao chỉ tính phần `acceptedQuantity`; vườn có phân bổ nhưng chưa nhận → `POST /api/orchards/{orchardId}/delivery-lots` trả 409 `DeliveryLot.AllocationNotAccepted`. Giảm phân bổ trong phần đã nhận có hiệu lực ngay.
+- 💥 **BREAKING** — Yêu cầu bổ sung mới chờ chủ vườn nhận (2 ngày); giao lô theo yêu cầu chưa nhận → 409 `DeliveryLot.SupplementaryNotAccepted`. Yêu cầu bị từ chối trả lại số lượng ngay.
+- 💥 **BREAKING** — Sau khi đóng đăng ký: gửi cam kết mới → 409 `OutputCommitment.RegistrationClosed`; sửa số lượng/rút cam kết → 409 `OutputCommitment.RegistrationClosed` (trừ rút khi đang chờ xác nhận lại điều khoản). Khi đã nhận chỉ tiêu > 0 → 409 `OutputCommitment.AllocationAccepted`; dùng xin điều chỉnh.
+- ➕ **ADDED** — `POST /api/supply-requests/{id}/close-registration` (`OfferResponses_CloseRegistration`, Đại diện HTX). Body `{ rowVersion }`. 409 `OrchardSupplyRequest.RegistrationAlreadyClosed`. `SupplyRequestDetailDto`/`SupplyRequestMutationDto` thêm `registrationClosedAt`.
+- ➕ **ADDED** — `GET /api/orchards/{orchardId}/allocations?responseStatus=` (`OfferResponses_GetOrchardAllocations`, Chủ vườn) trả `OrchardAllocationDto[]` (số phân bổ, số đã nhận, trạng thái, hạn, lý do từ chối, cam kết, số đang xin điều chỉnh, `rowVersion`).
+- ➕ **ADDED** — `POST /api/orchards/{orchardId}/allocations/{id}/response` (`OfferResponses_RespondToAllocation`). Body `{ action: "Accept" | "Decline", reason?, rowVersion }`; `Decline` cần `reason` (400 `ContractAllocation.DeclineReasonRequired`), quá hạn → 400 `ContractAllocation.ResponsePeriodEnded`, không chờ → 409 `ContractAllocation.ResponseNotPending`. Trả `OfferResponseResultDto`.
+- ➕ **ADDED** — `POST /api/orchards/{orchardId}/supplementary-requests/{id}/response` (`OfferResponses_RespondToSupplementary`). Body `{ action, reason? }` (bảng yêu cầu bổ sung không có `rowVersion`). Lỗi như trên. `SupplementaryRequestDetailDto` thêm `responseStatus`, `responseDeadline`, `declineReason`.
+- ➕ **ADDED** — `POST /api/orchards/{orchardId}/output-commitments/{id}/adjustment-requests` (`OfferResponses_RequestAdjustment`). Body `{ requestedQuantity, reason, rowVersion }`; chỉ được giảm, không thấp hơn lượng đã giao (400 `CommitmentAdjustment.BelowDelivered`), mỗi cam kết một yêu cầu chờ (409 `CommitmentAdjustment.PendingExists`), cần chỉ tiêu đã nhận (409 `CommitmentAdjustment.NoAcceptedAllocation`).
+- ➕ **ADDED** — `GET /api/output-contracts/{id}/adjustment-requests` (`OfferResponses_GetAdjustments`, Đại diện HTX) và `POST /api/commitment-adjustments/{id}/decision` (`OfferResponses_DecideAdjustment`) body `{ decision: "Approve" | "Reject", note?, rowVersion }`; `Reject` cần `note`. Duyệt hạ cam kết và hạ phân bổ/phần đã nhận về số mới.
+- ➕ **ADDED** — `ContractFulfillmentContributionDto` thêm `acceptedAllocation`, `allocationResponseStatus`, `allocationResponseDeadline`, `allocationDeclineReason`.
+- 🔧 **CHANGED** — Migration `AddFe02AllocationResponse`: phân bổ và yêu cầu bổ sung cũ coi như đã nhận (`acceptedQuantity` = `allocatedQuantity`). JOB-06 chạy 07:00 giờ VN: nhắc trả lời (tối đa 3 lần), nhắc cam kết trước hạn 1 ngày, nhắc giao trước hạn 2 ngày, báo HTX mặt hàng quá hạn.
+
 ### FE-02 đợt 2 · Tiếp nhận, cân lô và phân loại hàng không đạt
 
 Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.7.md`. Bản 285 operations (thêm `DeliveryLots_Receive`, `DeliveryLots_CorrectReceipt`, `DeliveryLots_RespondToReceipt`, `GradeSuggestions_Get`).

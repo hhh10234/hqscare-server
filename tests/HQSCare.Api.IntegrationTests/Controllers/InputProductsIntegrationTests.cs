@@ -42,37 +42,6 @@ public class InputProductsIntegrationTests
     [OneTimeTearDown]
     public void OneTimeTearDown() => _factory.Dispose();
 
-    [Test]
-    public async Task Categories_WhenAnonymous_ReturnsUnauthorized()
-    {
-        using var response = await _client.GetAsync($"{Route}/categories");
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-    }
-
-    [Test]
-    public async Task Categories_SharedAcrossProducts_FoldsWhitespaceAndCaseButKeepsAccents()
-    {
-        await AuthenticateAsync();
-        var suffix = Guid.NewGuid().ToString("N")[..10];
-        var label = $"Phân bón {suffix}";
-        var other = $"Phan bon {suffix}";
-        var first = await CreateAsync(NewCommand() with { Category = $"  Phân \t bón  {suffix}  " });
-        var second = await CreateAsync(NewCommand() with { Category = $"PHÂN BÓN {suffix}" });
-        await CreateAsync(NewCommand() with { Category = other });
-        var options = await _client.GetFromJsonAsync<string[]>($"{Route}/categories");
-        var encoded = Uri.EscapeDataString($" phân   BÓN {suffix} ");
-        var page = await _client.GetFromJsonAsync<PaginatedList<InputProductResponse>>(
-            $"{Route}?Category={encoded}", JsonOptions);
-        Guid[] expectedIds = [first.Id, second.Id];
-        Assert.Multiple(() =>
-        {
-            Assert.That(first.Category, Is.EqualTo(label));
-            Assert.That(options!.Count(x => x.Equals(label, StringComparison.OrdinalIgnoreCase)), Is.EqualTo(1));
-            Assert.That(options, Does.Contain(other));
-            Assert.That(page!.Items.Select(x => x.Id), Is.EquivalentTo(expectedIds));
-        });
-    }
-
     private static CreateInputProductCommand NewCommand(string? manufacturer = null) =>
         new(
             $"Prod_{Guid.NewGuid():N}",

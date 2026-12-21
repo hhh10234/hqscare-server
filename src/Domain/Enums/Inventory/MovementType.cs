@@ -9,6 +9,5 @@ public enum MovementType
     Consumption = 5,
     Return = 6,
     Adjustment = 7,
-    ToolStatusChange = 8,
-    ReceiptCorrection = 9
+    ToolStatusChange = 8
 }

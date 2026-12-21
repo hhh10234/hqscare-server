@@ -8,9 +8,6 @@ internal sealed class GetUnitNameOptionsQueryValidator : PaginatedQueryValidator
 {
     public GetUnitNameOptionsQueryValidator()
     {
-        RuleFor(x => x.InputProductId).NotEqual(Guid.Empty)
-            .WithErrorCode(UnitValidationCodes.InputProductIdInvalid)
-            .WithMessage("Input product identifier must not be empty.");
         RuleFor(x => x.SearchTerm).MaximumLength(100)
             .WithErrorCode(CommonValidationCodes.SearchTermTooLong)
             .WithMessage("Search term must not exceed 100 characters.");

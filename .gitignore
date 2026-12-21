@@ -55,6 +55,3 @@ secrets.json
 # Công cụ thử nghiệm local chưa thuộc baseline sản phẩm
 /tools/sandbox-ca-a/
 /tools/test-gateway/
-
-# Local uploaded photos
-/src/Api/storage/

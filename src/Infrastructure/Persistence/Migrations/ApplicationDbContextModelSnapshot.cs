@@ -104,10 +104,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<decimal?>("ConversionFactorSnapshot")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -141,9 +137,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
-                    b.Property<Guid?>("StockUnitIdSnapshot")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("SupplierReference")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -160,8 +153,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("InputProductId")
                         .HasDatabaseName("IX_CampaignItems_InputProductId");
 
-                    b.HasIndex("StockUnitIdSnapshot");
-
                     b.HasIndex("UnitId")
                         .HasDatabaseName("IX_CampaignItems_UnitId");
 
@@ -169,10 +160,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_CampaignItems_InputCampaignId_InputProductId");
 
-                    b.ToTable("CampaignItems", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_CampaignItems_UnitSnapshot", "([StockUnitIdSnapshot] IS NULL AND [ConversionFactorSnapshot] IS NULL) OR ([StockUnitIdSnapshot] IS NOT NULL AND [ConversionFactorSnapshot] IS NOT NULL AND [ConversionFactorSnapshot] > 0 AND ([StockUnitIdSnapshot] <> [UnitId] OR [ConversionFactorSnapshot] = 1))");
-                        });
+                    b.ToTable("CampaignItems", (string)null);
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.CareAction", b =>
@@ -1249,7 +1237,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_CropSeasons_Dates", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
 
-                            t.HasCheckConstraint("CK_CropSeasons_Status", "[Status] IN ('Active', 'Closed', 'Cancelled')");
+                            t.HasCheckConstraint("CK_CropSeasons_Status", "[Status] IN ('Active', 'Closed')");
                         });
                 });
 
@@ -1636,7 +1624,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Findings_AffectedScope", "[AffectedScope] IN ('Zone', 'Row', 'Plant')");
 
-                            t.HasCheckConstraint("CK_Findings_Status", "[Status] IN ('OpenMonitoring', 'UnderTreatment', 'Resolved', 'Cancelled')");
+                            t.HasCheckConstraint("CK_Findings_Status", "[Status] IN ('OpenMonitoring', 'UnderTreatment', 'Resolved')");
                         });
                 });
 
@@ -2198,45 +2186,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("HQSCare.Domain.Entities.InputProductUnit", b =>
-                {
-                    b.Property<Guid>("InputProductId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("UnitId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal?>("ConversionFactor")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)");
-
-                    b.Property<bool>("IsDefaultPurchase")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsPurchaseUnit")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsStockUnit")
-                        .HasColumnType("bit");
-
-                    b.HasKey("InputProductId", "UnitId");
-
-                    b.HasIndex("UnitId", "InputProductId");
-
-                    b.HasIndex(new[] { "InputProductId" }, "UX_InputProductUnits_DefaultPurchase")
-                        .IsUnique()
-                        .HasFilter("[IsDefaultPurchase] = 1");
-
-                    b.HasIndex(new[] { "InputProductId" }, "UX_InputProductUnits_Stock")
-                        .IsUnique()
-                        .HasFilter("[IsStockUnit] = 1");
-
-                    b.ToTable("InputProductUnits", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_InputProductUnits_Roles", "([IsDefaultPurchase] = 0 OR [IsPurchaseUnit] = 1) AND\n(([IsStockUnit] = 0 AND [IsPurchaseUnit] = 0 AND [ConversionFactor] IS NULL)\n  OR ([ConversionFactor] IS NOT NULL AND [ConversionFactor] > 0 AND\n      (([IsStockUnit] = 1 AND [ConversionFactor] = 1)\n       OR ([IsStockUnit] = 0 AND [IsPurchaseUnit] = 1))))");
-                        });
-                });
-
             modelBuilder.Entity("HQSCare.Domain.Entities.InspectionResult", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2272,12 +2221,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
 
                     b.Property<string>("Scope")
                         .IsRequired()
@@ -2526,7 +2469,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_InventoryMovements_Amount_NonNegative", "[Amount] IS NULL OR [Amount] >= 0");
 
-                            t.HasCheckConstraint("CK_InventoryMovements_MovementType", "[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange', 'ReceiptCorrection')");
+                            t.HasCheckConstraint("CK_InventoryMovements_MovementType", "[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange')");
 
                             t.HasCheckConstraint("CK_InventoryMovements_QuantityPerPackage_Positive", "[QuantityPerPackage] IS NULL OR [QuantityPerPackage] > 0");
 
@@ -2663,20 +2606,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(160)");
 
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(50)
                         .IsUnicode(false)
                         .HasColumnType("varchar(50)");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
 
                     b.Property<bool>("IsRead")
                         .ValueGeneratedOnAdd()
@@ -2701,8 +2635,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UQ_Notifications_DeduplicationKey")
                         .HasFilter("[DeduplicationKey] IS NOT NULL");
 
-                    b.HasIndex("UserId", "IsRead")
-                        .HasFilter("[IsDeleted] = 0");
+                    b.HasIndex("UserId", "IsRead");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId", "IsRead"), new[] { "CreatedAt" });
 
@@ -2724,17 +2657,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<DateOnly>("ExpenseDate")
                         .HasColumnType("date");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
 
                     b.Property<Guid>("MemberOrchardId")
                         .HasColumnType("uniqueidentifier");
@@ -2762,8 +2686,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ExpenseDate");
 
-                    b.HasIndex("MemberOrchardId")
-                        .HasFilter("[IsDeleted] = 0");
+                    b.HasIndex("MemberOrchardId");
 
                     b.HasIndex("RelatedCareTaskId");
 
@@ -4104,12 +4027,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -5519,11 +5436,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("HQSCare.Domain.Entities.Unit", null)
-                        .WithMany()
-                        .HasForeignKey("StockUnitIdSnapshot")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("HQSCare.Domain.Entities.Unit", "Unit")
                         .WithMany()
                         .HasForeignKey("UnitId")
@@ -6146,25 +6058,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("CampaignItem");
 
                     b.Navigation("InputHandover");
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.InputProductUnit", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.InputProduct", "InputProduct")
-                        .WithMany("UnitLinks")
-                        .HasForeignKey("InputProductId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.Unit", "Unit")
-                        .WithMany("InputProductLinks")
-                        .HasForeignKey("UnitId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("InputProduct");
-
-                    b.Navigation("Unit");
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.InspectionResult", b =>
@@ -7053,11 +6946,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("InputHandoverLines");
                 });
 
-            modelBuilder.Entity("HQSCare.Domain.Entities.InputProduct", b =>
-                {
-                    b.Navigation("UnitLinks");
-                });
-
             modelBuilder.Entity("HQSCare.Domain.Entities.InventoryItem", b =>
                 {
                     b.Navigation("Movements");
@@ -7127,11 +7015,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("DeliveryLots");
 
                     b.Navigation("OutputCommitments");
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.Unit", b =>
-                {
-                    b.Navigation("InputProductLinks");
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.User", b =>

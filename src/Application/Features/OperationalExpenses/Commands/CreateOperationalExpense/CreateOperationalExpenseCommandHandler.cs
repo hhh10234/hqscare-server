@@ -56,7 +56,7 @@ internal sealed class CreateOperationalExpenseCommandHandler(
         if (request.RelatedCropSeasonId is { } seasonId)
         {
             season = await cropSeasonRepository.GetByIdAsync(seasonId, cancellationToken);
-            if (season is null || season.Status == CropSeasonStatus.Cancelled)
+            if (season is null)
             {
                 return Result.Failure<CreateOperationalExpenseResponse>(CropSeasonErrors.NotFound(seasonId));
             }
@@ -92,10 +92,6 @@ internal sealed class CreateOperationalExpenseCommandHandler(
         }
 
         var expense = createResult.Value;
-        if (season is not null)
-        {
-            cropSeasonRepository.TrackBusinessLink(season);
-        }
         await expenseRepository.AddAsync(expense, cancellationToken);
 
         var newValues = new Dictionary<string, object?>

@@ -55,8 +55,6 @@ public sealed class InspectionResult : BaseAuditableEntity
 
     public string? Notes { get; private set; }
 
-    public byte[] RowVersion { get; private set; } = [];
-
     public MemberOrchard? MemberOrchard { get; private set; }
 
     public Zone? TargetZone { get; private set; }
@@ -66,27 +64,6 @@ public sealed class InspectionResult : BaseAuditableEntity
     public Plant? TargetPlant { get; private set; }
 
     public CareAction? PlannedCareAction { get; private set; }
-
-    public Result Correct(InspectionResult proposed, bool hasFindings)
-    {
-        if (hasFindings && (InspectionDate != proposed.InspectionDate || Scope != proposed.Scope
-            || TargetZoneId != proposed.TargetZoneId || TargetRowId != proposed.TargetRowId
-            || TargetPlantId != proposed.TargetPlantId || PlannedCareActionId != proposed.PlannedCareActionId
-            || Result != proposed.Result))
-        {
-            return DomainResult.Failure(InspectionResultErrors.LinkedFieldsLocked);
-        }
-
-        InspectionDate = proposed.InspectionDate;
-        Scope = proposed.Scope;
-        TargetZoneId = proposed.TargetZoneId;
-        TargetRowId = proposed.TargetRowId;
-        TargetPlantId = proposed.TargetPlantId;
-        PlannedCareActionId = proposed.PlannedCareActionId;
-        Result = proposed.Result;
-        Notes = proposed.Notes;
-        return DomainResult.Success();
-    }
 
     public static Result<InspectionResult> Create(
         Guid memberOrchardId,

@@ -14,8 +14,7 @@ internal sealed class UpdateInputProductCommandHandler(
     IInputProductRepository repository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock,
-    IProductUnitCatalog? catalog = null) : IRequestHandler<UpdateInputProductCommand, Result>
+    TimeProvider clock) : IRequestHandler<UpdateInputProductCommand, Result>
 {
     public async Task<Result> Handle(UpdateInputProductCommand request, CancellationToken cancellationToken)
     {
@@ -54,19 +53,6 @@ internal sealed class UpdateInputProductCommandHandler(
 
         var after = InputProductSnapshot.Of(product);
         var changed = ChangedFields(before, after);
-        if (request.UnitLinks is not null)
-        {
-            ArgumentNullException.ThrowIfNull(catalog);
-            var choices = request.UnitLinks.Select(link => new ProductUnitChoice(
-                link.UnitId, link.IsStockUnit!.Value, link.IsPurchaseUnit!.Value,
-                link.ConversionFactor, link.IsDefaultPurchase!.Value)).ToArray();
-            var result = await catalog.SetForProductAsync(product.Id, choices, cancellationToken);
-            if (result.IsFailure)
-            {
-                return result;
-            }
-        }
-
         if (changed.Count == 0)
         {
             return Result.Success();

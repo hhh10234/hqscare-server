@@ -27,9 +27,6 @@ internal sealed class InputCoordinationRepository(ApplicationDbContext context) 
     public Task<InputHandover?> GetHandoverAsync(Guid id, CancellationToken ct) => context.InputHandovers
         .Include(x => x.InputHandoverLines).FirstOrDefaultAsync(x => x.Id == id, ct);
     public async Task AddCampaignAsync(InputCampaign campaign, CancellationToken ct) => await context.InputCampaigns.AddAsync(campaign, ct);
-    public void TrackDraftItems(InputCampaign campaign) =>
-        context.CampaignItems.AddRange(campaign.CampaignItems.Where(item => context.Entry(item).State == EntityState.Detached));
-    public void RemoveDraft(InputCampaign campaign) => context.InputCampaigns.Remove(campaign);
     public async Task AddDemandAsync(InputDemand demand, CancellationToken ct) => await context.InputDemands.AddAsync(demand, ct);
     public async Task AddDeliveryAsync(SupplierDelivery delivery, CancellationToken ct) => await context.SupplierDeliveries.AddAsync(delivery, ct);
     public async Task AddHandoverAsync(InputHandover handover, CancellationToken ct) => await context.InputHandovers.AddAsync(handover, ct);

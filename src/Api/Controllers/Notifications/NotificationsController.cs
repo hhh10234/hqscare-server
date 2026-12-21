@@ -1,5 +1,4 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Notifications.Commands.DeleteNotification;
 using HQSCare.Application.Features.Notifications.Commands.OpenNotification;
 using HQSCare.Application.Features.Notifications.Contracts;
 using HQSCare.Application.Features.Notifications.Queries.GetNotifications;
@@ -38,18 +37,5 @@ public sealed class NotificationsController : ApiControllerBase
         var command = new OpenNotificationCommand(id);
         var result = await Sender.Send(command, cancellationToken);
         return HandleResult(result);
-    }
-
-    [HttpDelete("{id:guid}", Name = "Notifications_DeleteNotification")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteNotificationAsync(
-        [FromRoute] Guid id,
-        CancellationToken cancellationToken)
-    {
-        var result = await Sender.Send(new DeleteNotificationCommand(id), cancellationToken);
-        return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 }

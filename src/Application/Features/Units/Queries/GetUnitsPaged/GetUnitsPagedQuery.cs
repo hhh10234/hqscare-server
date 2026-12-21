@@ -10,5 +10,4 @@ public sealed record GetUnitsPagedQuery(
     int PageNumber = 1,
     int PageSize = 20,
     string? SearchTerm = null,
-    MasterDataStatus? Status = null,
-    Guid? InputProductId = null) : IQuery<Result<PaginatedList<UnitResponse>>>, IPaginatedQuery;
+    MasterDataStatus? Status = null) : IQuery<Result<PaginatedList<UnitResponse>>>, IPaginatedQuery;

@@ -116,7 +116,7 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
             SetRequiredProperties(document.Components.Schemas, "CreateCampaignInput", "registrationStartDate");
 
             SetRequiredProperties(document.Components.Schemas, "AdjustCarePlanRequest",
-                "careActionId", "adjustedRule", "reason", "rowVersion");
+                "careActionId", "adjustedRule", "reason", "effectiveDate", "rowVersion");
 
             SetRequiredProperties(document.Components.Schemas, "StartCareTaskRequest",
                 "rowVersion");

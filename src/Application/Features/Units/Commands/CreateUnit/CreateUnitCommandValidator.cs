@@ -18,6 +18,5 @@ internal sealed class CreateUnitCommandValidator : AbstractValidator<CreateUnitC
             .WithMessage($"Code must not exceed {Unit.MaxCodeLength} characters.");
 
         CreateUnitFieldRules.Add(this, x => x.Name, x => x.Description);
-        InputProductLinkRules.Add(this, x => x.InputProductLinks);
     }
 }

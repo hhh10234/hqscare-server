@@ -134,22 +134,6 @@ internal sealed record WorkerCompletionPhotoEvidence(
             && photo.ActorType == ActorType.User && photo.UploadedBy == ownerId
             && !context.WorkerPhotoBindings.Any(binding => binding.AttachmentId == photo.Id));
 
-    // Completion closes the session. Its identity and generation remain evidence for owner review.
-    internal static IQueryable<WorkerPhotoBinding> SubmittedWorkerPhotos(ApplicationDbContext context, Guid taskId)
-    {
-        var photos = TaskPhotos(context, taskId);
-        return WorkerPhotos(context, taskId, photos).Where(binding =>
-            context.TaskPhotoUploadReservations.Any(reservation =>
-                reservation.TaskId == taskId && reservation.AttachmentId == binding.AttachmentId
-                && reservation.ActorType == ActorType.WorkerToken
-                && reservation.CurrentUserOwnerId == binding.WorkerId
-                && reservation.WorkerSessionId == binding.WorkerSessionId
-                && reservation.InvitationGeneration == binding.InvitationGeneration
-                && reservation.Status == UploadReservationStatus.Referenced
-                && reservation.ReferencedAt != null && reservation.PurgeClaimedAt == null
-                && photos.Any(photo => photo.Id == binding.AttachmentId && photo.FileUrl == reservation.StorageKey)));
-    }
-
     private static IQueryable<WorkerPhotoBinding> WorkerPhotos(
         ApplicationDbContext context, Guid taskId, IQueryable<Attachment> taskPhotos) =>
         from photo in taskPhotos

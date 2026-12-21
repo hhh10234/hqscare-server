@@ -61,7 +61,7 @@ public class CompleteCareTaskCommandHandlerTests
 
         _zone = CreateZone(_orchard.Id);
         (_season, _stage) = CreateActiveSeason(_orchard.Id, _zone);
-        _task = CreateInProgressTask(_orchard.Id, _season, _stage, _zone, CareTaskExecutionMethod.Personal);
+        _task = CreateInProgressTask(_orchard.Id, _season, _stage, _zone, CareTaskExecutionMethod.Worker);
         _careTaskRepo.Tasks.Add(_task);
     }
 
@@ -77,32 +77,12 @@ public class CompleteCareTaskCommandHandlerTests
             _timeProvider,
             _clientIpProvider);
 
-    [Test]
-    public async Task Handle_WhenOwnerAttemptsHiredTaskCompletion_ShouldRejectWithoutChangingTheTask()
-    {
-        var hired = CreateInProgressTask(_orchard.Id, _season, _stage, _zone, CareTaskExecutionMethod.Worker);
-        _careTaskRepo.Tasks.Add(hired);
-        Assert.That(hired.ActivateInvitation("hash", "protected").IsSuccess, Is.True);
-
-        var result = await CreateHandler().Handle(
-            new CompleteCareTaskCommand(hired.Id, [Guid.NewGuid()], "Done", InitialRowVersionBase64),
-            CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error, Is.EqualTo(CareTaskErrors.OnlyWorkerCanReportCompletion));
-            Assert.That(hired.CurrentCompletion, Is.Null);
-            Assert.That(hired.IsInvitationActive, Is.True);
-            Assert.That(hired.Status, Is.EqualTo(CareTaskStatus.InProgress));
-        });
-    }
-
     [TestCase(1)]
     [TestCase(3)]
     [TestCase(10)]
-    public async Task Handle_WhenValidPhotosSubmitted_ShouldCompletePersonalTaskRecordHistoryAndStageContext(int photoCount)
+    public async Task Handle_WhenValidPhotosSubmitted_ShouldCompleteTaskDeactivateInvitationRecordHistoryAndStageContext(int photoCount)
     {
+        _task.ActivateInvitation("tokenHash123", "protectedToken123");
         var photoIds = new List<Guid>(photoCount);
         for (var i = 0; i < photoCount; i++)
         {

@@ -96,11 +96,7 @@ internal sealed class InputCoordinationQueries(ApplicationDbContext context, ICu
         await CampaignPageAsync(campaignId, pageNumber, pageSize, context.CampaignItems.AsNoTracking().Where(x => x.InputCampaignId == campaignId)
             .OrderBy(x => x.Id).Select(x => new CampaignItemResponse(x.Id, x.InputProductId, x.InputProduct!.ProductName,
                 x.UnitId, x.Unit!.Code, x.Unit.Name, x.EstimatedUnitPrice, x.OfferedQuantity, x.PurchasedQuantity,
-                x.UnitPrice, x.SupplierReference, x.ExpectedDeliveryDate)
-            {
-                StockUnitIdAtPublication = x.StockUnitIdSnapshot,
-                ConversionFactorAtPublication = x.ConversionFactorSnapshot
-            }), ct);
+                x.UnitPrice, x.SupplierReference, x.ExpectedDeliveryDate)), ct);
 
     private async Task<Result<PaginatedList<InputDemandResponse>>> DemandPageAsync(
         Guid campaignId, int pageNumber, int pageSize, Guid? campaignItemId, Guid? targetOrchardId, bool mine, CancellationToken ct)
@@ -239,12 +235,7 @@ internal sealed class InputCoordinationQueries(ApplicationDbContext context, ICu
                 x.CampaignItem.UnitId, x.CampaignItem.Unit!.Name, x.HandoverQuantity, x.ReceivedQuantity, x.DiscrepancyReason,
                 context.InventoryMovements.Where(m => m.SourceType == MovementSourceType.CooperativeHandover && m.SourceReferenceId == x.Id).OrderBy(m => m.Id).Select(m => (Guid?)m.InventoryItemId).FirstOrDefault(),
                 context.InventoryMovements.Where(m => m.SourceType == MovementSourceType.CooperativeHandover && m.SourceReferenceId == x.Id).OrderBy(m => m.Id).Select(m => (decimal?)m.Quantity).FirstOrDefault(),
-                context.InventoryMovements.Where(m => m.SourceType == MovementSourceType.CooperativeHandover && m.SourceReferenceId == x.Id).OrderBy(m => m.Id).Select(m => m.UnitPrice).FirstOrDefault())
-            {
-                InputProductId = x.CampaignItem.InputProductId,
-                StockUnitIdAtPublication = x.CampaignItem.StockUnitIdSnapshot,
-                ConversionFactorAtPublication = x.CampaignItem.ConversionFactorSnapshot
-            }), pageNumber, pageSize, ct));
+                context.InventoryMovements.Where(m => m.SourceType == MovementSourceType.CooperativeHandover && m.SourceReferenceId == x.Id).OrderBy(m => m.Id).Select(m => m.UnitPrice).FirstOrDefault())), pageNumber, pageSize, ct));
     }
 
     public async Task<Result<CampaignExportResponse>> ExportDemandSummaryAsync(Guid campaignId, CancellationToken ct)

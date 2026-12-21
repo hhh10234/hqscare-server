@@ -781,31 +781,6 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
-        ["Notifications_DeleteNotification"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(NotificationsController),
-            ActionMethodName = nameof(NotificationsController.DeleteNotificationAsync),
-            OperationId = "Notifications_DeleteNotification",
-            HasRequestBody = false,
-            Profiles = ["common-auth-challenge", "common-validation-behaviour"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.Validation", "validationErrorItem"),
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Notification.Id.Required", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [404] =
-                [
-                    ("Notification.NotFound", "errorCode")
-                ],
-            }
-        },
         ["Notifications_GetNotifications"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(NotificationsController),

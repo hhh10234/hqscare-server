@@ -17,6 +17,3 @@ tests/
 **/*.user
 **/.env
 **/.env.*
-
-# Local uploaded photos
-src/Api/storage/

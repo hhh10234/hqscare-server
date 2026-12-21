@@ -14,9 +14,7 @@ internal sealed partial class CropSeasonQueries(
 {
     public async Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default)
     {
-        var reschedules = context.CarePlanAdjustments.AsNoTracking().CurrentApprovedReschedules();
         var pendingTasks = context.CareTasks.PlanGeneratedPendingTasks();
-        var editableSeasons = context.WithoutLinkedRecords();
         return await context.CropSeasons
             .AsNoTracking()
             .AsSingleQuery()
@@ -39,14 +37,6 @@ internal sealed partial class CropSeasonQueries(
                 BaselineLifecycleVersion = x.BaselineLifecycle != null ? x.BaselineLifecycle.Version : 1,
                 InitialSeasonalStageId = x.InitialSeasonalStageId,
                 HasCarePlan = x.CarePlan != null,
-                CanEditSetup = editableSeasons.Any(season => season.Id == x.Id),
-                CanCancel = editableSeasons.Any(season => season.Id == x.Id),
-                CanClose = x.Status == CropSeasonStatus.Active && !context.CareTasks.Any(task =>
-                    task.CropSeasonId == x.Id
-                    && task.Status != CareTaskStatus.Verified
-                    && task.Status != CareTaskStatus.PendingScheduling
-                    && !(task.Status == CareTaskStatus.Cancelled && task.CancellationReason != null
-                        && task.CancellationReason.Trim() != string.Empty)),
                 Stages = x.Stages.OrderBy(s => s.StageOrder).Select(s => new CropSeasonStageResponse
                 {
                     StageId = s.Id,
@@ -67,12 +57,7 @@ internal sealed partial class CropSeasonQueries(
                             && s.Status == CropSeasonStageStatus.Active
                             && ec.EnforcementLevel == CareEnforcementLevel.Mandatory
                             && ec.ComplianceStatus != ExpectedCareComplianceStatus.Verified
-                            && ec.VerifiedCareTaskId == null
-                            && (ec.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
-                                || reschedules.Any(a => a.SeasonalCarePlan!.CropSeasonId == x.Id
-                                    && a.TargetCropSeasonStageId == ec.CropSeasonStageId
-                                    && a.CareActionId == ec.CareActionId
-                                    && a.AppliedExpectedDate == ec.ExpectedDate))
+                            && ec.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
                                 ? pendingTasks
                                     .Where(t => t.ExpectedCareId == ec.Id
                                         && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber

@@ -169,54 +169,6 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
-        ["InventoryItems_CorrectReceiptPrice"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(InventoryItemsController),
-            ActionMethodName = nameof(InventoryItemsController.CorrectReceiptPriceAsync),
-            OperationId = "InventoryItems_CorrectReceiptPrice",
-            HasRequestBody = true,
-            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("InventoryItem.ItemId.Required", "validationErrorItem"),
-                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
-                    ("InventoryItem.PackagePrice.OutOfRange", "validationErrorItem"),
-                    ("InventoryItem.Reason.InvalidValue", "validationErrorItem"),
-                    ("InventoryItem.ReceiptValueOutOfRange", "errorCode"),
-                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("InventoryItem.NotFound", "errorCode"),
-                    ("InventoryItem.ReceiptNotFound", "errorCode"),
-                    ("MemberOrchard.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("InventoryItem.ReceiptCorrectionLocked", "errorCode")
-                ],
-                [415] =
-                [
-                    ("Common.UnsupportedMediaType", "errorCode")
-                ],
-            }
-        },
         ["InventoryItems_CreateLocalMaterial"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(InventoryItemsController),
@@ -433,7 +385,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             ActionMethodName = nameof(InventoryItemsController.CreateItemAsync),
             OperationId = "InventoryItems_CreateItem",
             HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
             StatusErrors = new()
             {
                 [400] =
@@ -472,8 +424,6 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("ProductUnit.InvalidConfiguration", "errorCode"),
                     ("InventoryItem.StockUnitInactive", "errorCode"),
                     ("InventoryItem.InputProductInactive", "errorCode"),
                     ("InventoryItem.ProductAlreadyMapped", "errorCode"),
@@ -534,7 +484,6 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
-                    ("ProductUnit.InvalidConfiguration", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("InventoryItem.ItemRetired", "errorCode"),
                     ("InventoryItem.UnitCannotBeChanged", "errorCode"),
@@ -656,7 +605,6 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
-                    ("ProductUnit.InvalidConfiguration", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("InventoryItem.ItemRetired", "errorCode"),
                     ("InventoryItem.PackageUnitInactive", "errorCode")
@@ -837,98 +785,6 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
-        ["OperationalExpenses_Void"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(OperationalExpensesController),
-            ActionMethodName = nameof(OperationalExpensesController.VoidAsync),
-            OperationId = "OperationalExpenses_Void",
-            HasRequestBody = true,
-            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("OperationalExpense.Id.Required", "validationErrorItem"),
-                    ("OperationalExpense.OrchardId.Required", "validationErrorItem"),
-                    ("OperationalExpense.Reason.Invalid", "validationErrorItem"),
-                    ("OperationalExpense.RowVersion.Invalid", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("MemberOrchard.NotFound", "errorCode"),
-                    ("OperationalExpense.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode")
-                ],
-                [415] =
-                [
-                    ("Common.UnsupportedMediaType", "errorCode")
-                ],
-            }
-        },
-        ["OperationalExpenses_Correct"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(OperationalExpensesController),
-            ActionMethodName = nameof(OperationalExpensesController.CorrectAsync),
-            OperationId = "OperationalExpenses_Correct",
-            HasRequestBody = true,
-            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("OperationalExpense.Amount.OutOfRange", "validationErrorItem"),
-                    ("OperationalExpense.Category.InvalidValue", "validationErrorItem"),
-                    ("OperationalExpense.ExpenseDate.Required", "validationErrorItem"),
-                    ("OperationalExpense.Id.Required", "validationErrorItem"),
-                    ("OperationalExpense.Note.TooLong", "validationErrorItem"),
-                    ("OperationalExpense.OrchardId.Required", "validationErrorItem"),
-                    ("OperationalExpense.Reason.Invalid", "validationErrorItem"),
-                    ("OperationalExpense.RowVersion.Invalid", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("MemberOrchard.NotFound", "errorCode"),
-                    ("OperationalExpense.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode")
-                ],
-                [415] =
-                [
-                    ("Common.UnsupportedMediaType", "errorCode")
-                ],
-            }
-        },
         ["OperationalExpenses_GetList"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(OperationalExpensesController),
@@ -1142,96 +998,6 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
-        ["SupplementaryRequests_Correct"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(SupplementaryRequestsController),
-            ActionMethodName = nameof(SupplementaryRequestsController.CorrectAsync),
-            OperationId = "SupplementaryRequests_Correct",
-            HasRequestBody = true,
-            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("SupplementaryRequest.Field.InvalidValue", "validationErrorItem"),
-                    ("SupplementaryRequest.QuantityExceedsRemaining", "errorCode")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("OutputContract.NotFound", "errorCode"),
-                    ("SupplementaryRequest.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("OutputContract.ContractAlreadyCompleted", "errorCode"),
-                    ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("SupplementaryRequest.AlreadyClosed", "errorCode"),
-                    ("SupplementaryRequest.EditHasDeliveries", "errorCode")
-                ],
-                [415] =
-                [
-                    ("Common.UnsupportedMediaType", "errorCode")
-                ],
-            }
-        },
-        ["SupplementaryRequests_Close"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(SupplementaryRequestsController),
-            ActionMethodName = nameof(SupplementaryRequestsController.CloseAsync),
-            OperationId = "SupplementaryRequests_Close",
-            HasRequestBody = true,
-            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("SupplementaryRequest.Field.InvalidValue", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("OutputContract.NotFound", "errorCode"),
-                    ("SupplementaryRequest.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("OutputContract.ContractAlreadyCompleted", "errorCode"),
-                    ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("SupplementaryRequest.AlreadyClosed", "errorCode")
-                ],
-                [415] =
-                [
-                    ("Common.UnsupportedMediaType", "errorCode")
-                ],
-            }
-        },
         ["SupplementaryRequests_Create"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(SupplementaryRequestsController),

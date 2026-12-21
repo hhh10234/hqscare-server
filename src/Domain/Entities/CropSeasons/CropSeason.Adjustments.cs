@@ -180,7 +180,6 @@ public sealed partial class CropSeason
             a.CareActionId == careActionId &&
             a.TargetCropSeasonStageId == resolvedStageId &&
             a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
-            a.Status == CarePlanAdjustmentStatus.Pending && !a.LegacyScheduleApplied &&
             a.EffectiveDate == effectiveDate))
         {
             return Result.Failure<CarePlanAdjustment>(CropSeasonErrors.AdjustmentAlreadyExistsForDate);
@@ -201,7 +200,7 @@ public sealed partial class CropSeason
             a.TargetCropSeasonStageId == resolvedStageId &&
             a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
             (a.Status == CarePlanAdjustmentStatus.Applied || a.LegacyScheduleApplied) &&
-            a.EffectiveDate > effectiveDate))
+            a.EffectiveDate >= effectiveDate))
         {
             return Result.Failure<CarePlanAdjustment>(CropSeasonErrors.BackdatedAdjustmentConflict);
         }

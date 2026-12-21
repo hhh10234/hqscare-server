@@ -1691,7 +1691,7 @@ public class CareTaskEntityTests
         // Status Completed with Worker method
         var workerTask = CreateValidRoutineCareTask(orchardId, zone, season, stage, executionMethod: CareTaskExecutionMethod.Worker);
         workerTask.Start(_now);
-        Assert.That(workerTask.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done", actingWorkerId: Guid.NewGuid()).IsSuccess, Is.True);
+        workerTask.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         var failStatus = workerTask.ActivateInvitation("hash_abc", "token_abc");
         Assert.That(failStatus.IsFailure, Is.True);

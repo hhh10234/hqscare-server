@@ -96,10 +96,12 @@ public sealed class AdjustCarePlanCommandValidatorTests
     }
 
     [Test]
-    public void Validate_NullEffectiveDate_UsesServerClock()
+    public void Validate_NullEffectiveDate_ReturnsEffectiveDateRequired()
     {
-        var result = _validator.TestValidate(CreateValidRecurringCommand() with { EffectiveDate = null });
-        result.ShouldNotHaveValidationErrorFor(x => x.EffectiveDate);
+        var command = CreateValidRecurringCommand() with { EffectiveDate = null };
+        var result = _validator.TestValidate(command);
+        result.ShouldHaveValidationErrorFor(x => x.EffectiveDate)
+            .WithErrorCode(AdjustCarePlanValidationCodes.EffectiveDateRequired);
     }
 
     [Test]

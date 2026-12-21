@@ -45,9 +45,9 @@ internal sealed class AddFindingObservationCommandHandler(
             return Result.Failure<FindingObservationResponse>(CommonErrors.ConcurrencyConflict);
         }
 
-        if (finding.Status is FindingStatus.Resolved or FindingStatus.Cancelled)
+        if (finding.Status == FindingStatus.Resolved)
         {
-            return Result.Failure<FindingObservationResponse>(finding.GetReadOnlyError());
+            return Result.Failure<FindingObservationResponse>(FindingErrors.AlreadyResolved);
         }
 
         var normalizedObservation = request.Observation!.Trim();

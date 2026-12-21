@@ -15,8 +15,7 @@ internal sealed class CreateInputProductCommandHandler(
     IInputProductRepository repository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock,
-    IProductUnitCatalog? catalog = null)
+    TimeProvider clock)
     : IRequestHandler<CreateInputProductCommand, Result<CreateInputProductResponse>>
 {
     public async Task<Result<CreateInputProductResponse>> Handle(
@@ -57,19 +56,6 @@ internal sealed class CreateInputProductCommandHandler(
             actorType: ActorType.User,
             changedAt: clock.GetUtcNow());
         await repository.AddAsync(product, cancellationToken);
-        if (request.UnitLinks is not null)
-        {
-            ArgumentNullException.ThrowIfNull(catalog);
-            var choices = request.UnitLinks.Select(link => new ProductUnitChoice(
-                link.UnitId, link.IsStockUnit!.Value, link.IsPurchaseUnit!.Value,
-                link.ConversionFactor, link.IsDefaultPurchase!.Value)).ToArray();
-            var result = await catalog.SetForProductAsync(product.Id, choices, cancellationToken);
-            if (result.IsFailure)
-            {
-                return Result.Failure<CreateInputProductResponse>(result.Error);
-            }
-        }
-
         await historyRepository.AddAsync(history, cancellationToken);
         return Result.Success(new CreateInputProductResponse(product.Id));
     }

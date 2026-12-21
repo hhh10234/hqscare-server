@@ -46,11 +46,6 @@ internal sealed class UploadCareTaskPhotoCommandHandler(
             return Result.Failure<UploadCareTaskPhotoResult>(CareTaskErrors.NotFound(request.TaskId));
         }
 
-        if (task.ExecutionMethod == CareTaskExecutionMethod.Worker)
-        {
-            return Result.Failure<UploadCareTaskPhotoResult>(CareTaskErrors.OnlyWorkerCanReportCompletion);
-        }
-
         var ownerId = orchard.OwnerId.Value;
 
         var normalizedIdemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)

@@ -32,6 +32,5 @@ internal sealed class UpdateUnitCommandValidator : AbstractValidator<UpdateUnitC
             .Must(value => value is null || value.Trim().Length <= Unit.MaxDescriptionLength)
             .WithErrorCode(UnitValidationCodes.DescriptionTooLong)
             .WithMessage($"Description must not exceed {Unit.MaxDescriptionLength} characters.");
-        InputProductLinkRules.Add(this, x => x.InputProductLinks);
     }
 }

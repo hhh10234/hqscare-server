@@ -1,7 +1,6 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.AcknowledgeProtocolAdoption;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.CreateVarietyLifecycle;
-using HQSCare.Application.Features.VarietyLifecycles.Commands.DeleteVarietyLifecycleDraft;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.ReviewProtocolException;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.UpdateVarietyLifecycle;
 using HQSCare.Application.Features.VarietyLifecycles.Contracts;
@@ -90,22 +89,6 @@ public sealed class VarietyLifecyclesController : ApiControllerBase
 
         var result = await Sender.Send(command, cancellationToken);
         return HandleResult(result);
-    }
-
-    [Authorize(Roles = Roles.CooperativeRepresentative)]
-    [HttpDelete("{id:guid}/draft", Name = "VarietyLifecycles_DeleteDraft")]
-    [ActionName("DeleteDraft")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
-    public async Task<IActionResult> DeleteDraftAsync(Guid id, [FromBody] DeleteVarietyLifecycleDraftRequest request, CancellationToken ct)
-    {
-        var result = await Sender.Send(new DeleteVarietyLifecycleDraftCommand(id, request.RowVersion), ct);
-        return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
     [HttpGet("{id:guid}", Name = "VarietyLifecycles_GetById")]

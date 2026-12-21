@@ -12,15 +12,6 @@ public sealed partial class OpenApiErrorMappingRegistry
     {
         // UC-067 Manage Shared Input Product Catalog
         ForAction<InputProductsController>(
-            nameof(InputProductsController.GetCategoriesAsync),
-            expectedOperationId: "InputProducts_GetCategories",
-            configure: mapping =>
-            {
-                mapping.ApplyProfile("common-auth-challenge");
-                mapping.ApplyProfile("common-authz-forbid");
-            });
-
-        ForAction<InputProductsController>(
             nameof(InputProductsController.GetPagedAsync),
             expectedOperationId: "InputProducts_GetPaged",
             configure: mapping =>
@@ -65,18 +56,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-unique-constraint");
                 mapping.ApplyProfile("common-content-negotiation");
-                mapping.ApplyProfile("common-uow-concurrency");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    InputProductValidationCodes.UnitLinksNullItem,
-                    InputProductValidationCodes.UnitLinksDuplicate,
-                    InputProductValidationCodes.UnitIdRequired,
-                    InputProductValidationCodes.IsStockUnitRequired,
-                    InputProductValidationCodes.IsPurchaseUnitRequired,
-                    InputProductValidationCodes.IsDefaultPurchaseRequired);
-                mapping.AddOperationErrors(StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode, UnitErrors.NotFoundCode);
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
-                    ProductUnitErrors.InvalidConfiguration.Code, ProductUnitErrors.Inactive.Code, ProductUnitErrors.InUse.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     InputProductValidationCodes.ProductNameRequired,
@@ -110,17 +89,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-uow-unique-constraint");
                 mapping.ApplyProfile("common-content-negotiation");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    InputProductValidationCodes.UnitLinksNullItem,
-                    InputProductValidationCodes.UnitLinksDuplicate,
-                    InputProductValidationCodes.UnitIdRequired,
-                    InputProductValidationCodes.IsStockUnitRequired,
-                    InputProductValidationCodes.IsPurchaseUnitRequired,
-                    InputProductValidationCodes.IsDefaultPurchaseRequired);
-                mapping.AddOperationErrors(StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode, UnitErrors.NotFoundCode);
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
-                    ProductUnitErrors.InvalidConfiguration.Code, ProductUnitErrors.Inactive.Code, ProductUnitErrors.InUse.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     InputProductValidationCodes.IdRequired,
@@ -159,7 +127,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-content-negotiation");
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode, ProductUnitErrors.InUse.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     InputProductValidationCodes.IdRequired,
@@ -187,7 +154,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode, ProductUnitErrors.InUse.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     InputProductValidationCodes.IdRequired,

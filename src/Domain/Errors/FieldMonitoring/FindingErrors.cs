@@ -4,24 +4,6 @@ namespace HQSCare.Domain.Errors;
 
 public static class FindingErrors
 {
-    [ErrorMetadata(
-        Description = "The finding was cancelled.",
-        Conditions = "Attempting to change a finding that has been cancelled.",
-        Distinctions = "Resolved findings use Finding.AlreadyResolved.",
-        DefaultHttpStatus = 409,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error AlreadyCancelled =
-        Error.Conflict("Finding.AlreadyCancelled", "The finding is cancelled and cannot be modified.");
-
-    [ErrorMetadata(
-        Description = "The finding has linked corrective work.",
-        Conditions = "Attempting to cancel a finding with one or more corrective care tasks.",
-        Distinctions = "Correction of descriptive information remains available on active findings.",
-        DefaultHttpStatus = 409,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error CancelHasTasks =
-        Error.Conflict("Finding.CancelHasTasks", "A finding with corrective care tasks cannot be cancelled.");
-
     public const string NotFoundCode = "Finding.NotFound";
 
     [ErrorMetadata(NotFoundCode,

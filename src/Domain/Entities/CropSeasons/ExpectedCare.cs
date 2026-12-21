@@ -89,9 +89,6 @@ public sealed class ExpectedCare : BaseEntity
             dueWindowEnd: windowEnd);
     }
 
-    public bool IsWithinDueWindow(DateOnly date) =>
-        DueWindowStart != default && date >= DueWindowStart && date <= DueWindowEnd;
-
     public void UpdateDate(DateOnly newDate, int allowedToleranceDays = CareAction.DefaultAllowedToleranceDays)
     {
         var newDueDate = newDate.AddDays(Math.Max(0, allowedToleranceDays));

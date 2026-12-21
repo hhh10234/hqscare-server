@@ -10,9 +10,9 @@ public sealed record AdjustCarePlanContext
     public required Guid CareActionId { get; init; }
     public required DateOnly EffectiveDate { get; init; }
     public required int PendingLoadLimit { get; init; }
-    public bool HasPendingForEffectiveDate { get; init; }
+    public bool HasDuplicateForEffectiveDate { get; init; }
     public bool HasBlockingFailedPredecessor { get; init; }
-    public bool HasAppliedAfterEffectiveDate { get; init; }
+    public bool HasAppliedAtOrAfterEffectiveDate { get; init; }
     public bool HasPendingExceptionReview { get; init; }
     public int OlderPendingCount { get; init; }
     public DateTimeOffset? LatestVerifiedAtUtc { get; init; }

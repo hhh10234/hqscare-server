@@ -60,14 +60,12 @@ public sealed class UnitsController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
     public async Task<IActionResult> CreateAsync(
         [FromBody] CreateUnitRequest request, CancellationToken cancellationToken)
     {
-        var result = await Sender.Send(new CreateUnitCommand(request.Code, request.Name, request.Description,
-            request.InputProductLinks), cancellationToken);
+        var result = await Sender.Send(new CreateUnitCommand(request.Code, request.Name, request.Description), cancellationToken);
         var location = result.IsSuccess ? $"/api/units/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
     }
@@ -87,14 +85,12 @@ public sealed class UnitsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status415UnsupportedMediaType)]
     public async Task<IActionResult> CreateByNameAsync(
         [FromBody] CreateUnitByNameRequest request, CancellationToken cancellationToken)
     {
-        var result = await Sender.Send(new CreateUnitByNameCommand(request.Name, request.Description,
-            request.InputProductLinks), cancellationToken);
+        var result = await Sender.Send(new CreateUnitByNameCommand(request.Name, request.Description), cancellationToken);
         var location = result.IsSuccess ? $"/api/units/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
     }
@@ -112,7 +108,7 @@ public sealed class UnitsController : ApiControllerBase
         [FromRoute] Guid id, [FromBody] UpdateUnitRequest request, CancellationToken cancellationToken)
     {
         return HandleResult(await Sender.Send(
-            new UpdateUnitCommand(id, request.Name, request.Description, request.RowVersion, request.InputProductLinks),
+            new UpdateUnitCommand(id, request.Name, request.Description, request.RowVersion),
             cancellationToken));
     }
 }

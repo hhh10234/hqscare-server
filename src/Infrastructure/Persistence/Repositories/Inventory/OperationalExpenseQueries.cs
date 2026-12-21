@@ -79,15 +79,10 @@ internal sealed class OperationalExpenseQueries(ApplicationDbContext context) : 
         Guid expenseId,
         CancellationToken ct = default)
     {
-        var expense = await context.OperationalExpenses
+        return await context.OperationalExpenses
             .AsNoTracking()
             .Where(x => x.Id == expenseId && x.MemberOrchardId == orchardId)
             .Select(ToDto)
             .FirstOrDefaultAsync(ct);
-        return expense is null ? null : expense with
-        {
-            RecentCorrections = await context.GetRecentCorrectionsAsync(
-                nameof(OperationalExpense), expense.Id, "ExpenseDate,Amount,Category,Note", ct)
-        };
     }
 }

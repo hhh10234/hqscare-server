@@ -11,5 +11,5 @@ internal sealed class GetUnitNameOptionsQueryHandler(IUnitQueries queries)
     public async Task<Result<PaginatedList<UnitNameOptionResponse>>> Handle(
         GetUnitNameOptionsQuery request, CancellationToken cancellationToken) =>
         Result.Success(await queries.GetNameOptionsAsync(
-            request.PageNumber, request.PageSize, request.SearchTerm, request.Status, request.InputProductId, cancellationToken));
+            request.PageNumber, request.PageSize, request.SearchTerm, request.Status, cancellationToken));
 }

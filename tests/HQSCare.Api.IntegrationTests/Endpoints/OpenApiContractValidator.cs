@@ -167,7 +167,6 @@ internal static class OpenApiContractValidator
             ["put /api/member-orchards/{id}/status"] = new("put", "/api/member-orchards/{id}/status", true, 200, false),
             ["post /api/member-orchards-register"] = new("post", "/api/member-orchards-register", true, 201, true),
             ["get /api/input-products"] = new("get", "/api/input-products", false, 200, true),
-            ["get /api/input-products/categories"] = new("get", "/api/input-products/categories", false, 200, true),
             ["get /api/input-products/{id}"] = new("get", "/api/input-products/{id}", false, 200, true),
             ["post /api/input-products"] = new("post", "/api/input-products", true, 201, true),
             ["put /api/input-products/{id}"] = new("put", "/api/input-products/{id}", true, 200, false),

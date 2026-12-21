@@ -39,14 +39,9 @@ internal sealed class RoutineCareTaskScheduling(
     {
         var now = timeProvider.GetUtcNow();
         var today = now.ToVietnamDate();
-        if ((pendingTask is not null || expectedCare is not null) && request.ExecutionDate < today)
+        if (pendingTask is not null && request.ExecutionDate < today)
         {
             return Result.Failure<CreateCareTaskResponse>(CareTaskErrors.PastExecutionDateNotAllowed);
-        }
-
-        if (expectedCare is not null && !expectedCare.IsWithinDueWindow(request.ExecutionDate))
-        {
-            return Result.Failure<CreateCareTaskResponse>(CareTaskErrors.ExecutionDateOutsideDueWindow);
         }
 
         Zone? targetZone = null;

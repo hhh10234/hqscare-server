@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Text.Json;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
 using HQSCare.Application.UnitTests.Common;
-using HQSCare.Application.UnitTests.Features.InputCoordination;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -63,8 +62,7 @@ public class MaterialStockReceiptCommandTests
             _history,
             _currentUser,
             _clientIpProvider,
-            _clock,
-            new ConsumptionUnitResolver());
+            _clock);
     }
 
     private static T Valid<T>(Result<T> result)

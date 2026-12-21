@@ -30,10 +30,9 @@ public sealed class GetCropSeasonsPagedQueryValidator : PaginatedQueryValidator<
         RuleFor(x => x.Status)
             .Must(status => string.IsNullOrWhiteSpace(status) ||
                             string.Equals(status.Trim(), nameof(CropSeasonStatus.Active), StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(status.Trim(), nameof(CropSeasonStatus.Closed), StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(status.Trim(), nameof(CropSeasonStatus.Cancelled), StringComparison.OrdinalIgnoreCase))
+                            string.Equals(status.Trim(), nameof(CropSeasonStatus.Closed), StringComparison.OrdinalIgnoreCase))
             .WithErrorCode(CropSeasonValidationCodes.StatusInvalidValue)
-            .WithMessage("Status must be Active, Closed or Cancelled.")
+            .WithMessage("Status must be Active or Closed.")
             .When(x => !string.IsNullOrWhiteSpace(x.Status));
     }
 }

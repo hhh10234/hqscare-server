@@ -4,6 +4,5 @@ using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Units.Commands.CreateUnit;
 
-public sealed record CreateUnitCommand(string Code, string Name, string? Description,
-    IReadOnlyList<InputProductLinkRequest>? InputProductLinks = null)
+public sealed record CreateUnitCommand(string Code, string Name, string? Description)
     : ICommand<Result<CreateUnitResponse>>;

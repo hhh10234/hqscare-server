@@ -13,9 +13,4 @@ public sealed record CreateInspectionCommand(
     Guid? TargetPlantId,
     Guid? PlannedCareActionId,
     string? Result,
-    string? Notes) : ICommand<Result<InspectionDetailResponse>>
-{
-    public Guid? ExistingInspectionId { get; init; }
-    public string? Reason { get; init; }
-    public string? RowVersion { get; init; }
-}
+    string? Notes) : ICommand<Result<InspectionDetailResponse>>;

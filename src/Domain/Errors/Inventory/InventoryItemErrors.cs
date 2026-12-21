@@ -4,24 +4,6 @@ namespace HQSCare.Domain.Errors;
 
 public static class InventoryItemErrors
 {
-    [ErrorMetadata(
-        Description = "The purchase receipt price cannot be corrected.",
-        Conditions = "The receipt is not a private material purchase, was corrected before, or stock history prevents a cost-only correction.",
-        Distinctions = "Quantity adjustments use stock reconciliation.",
-        DefaultHttpStatus = 409,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error ReceiptCorrectionLocked =
-        Error.Conflict("InventoryItem.ReceiptCorrectionLocked", "The receipt cannot be revalued without affecting historical stock.");
-
-    [ErrorMetadata(
-        Description = "The purchase receipt does not exist.",
-        Conditions = "No receipt with the supplied movement identifier belongs to the inventory item.",
-        Distinctions = "Separate from an existing receipt that is not eligible for correction.",
-        DefaultHttpStatus = 404,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error ReceiptNotFound =
-        Error.NotFound("InventoryItem.ReceiptNotFound", "The stock receipt was not found.");
-
     public const string NotFoundCode = "InventoryItem.NotFound";
 
     [ErrorMetadata(NotFoundCode,

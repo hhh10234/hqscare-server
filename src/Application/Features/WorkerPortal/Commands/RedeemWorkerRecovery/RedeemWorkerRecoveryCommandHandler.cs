@@ -154,11 +154,6 @@ internal sealed class RedeemWorkerRecoveryCommandHandler(
                     return Result.Failure<RedeemWorkerRecoveryResult>(WorkerPortalErrors.RejoinNotReady);
                 }
 
-                if (!WorkerAssignmentPolicy.Allows(task!, rejoinRequest.RequestedPhone, rejoinRequest.SelectedWorkerId))
-                {
-                    return Result.Failure<RedeemWorkerRecoveryResult>(WorkerPortalErrors.TaskAlreadyAssigned);
-                }
-
                 var selectedWorker = await workerRepository.GetByIdAsync(rejoinRequest.SelectedWorkerId.Value, ct);
                 if (selectedWorker is null || selectedWorker.MemberOrchardId != task.MemberOrchardId)
                 {

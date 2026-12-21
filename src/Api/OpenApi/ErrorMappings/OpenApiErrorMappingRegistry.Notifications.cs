@@ -10,24 +10,6 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterNotifications()
     {
-        ForAction<NotificationsController>(
-            nameof(NotificationsController.DeleteNotificationAsync),
-            expectedOperationId: "Notifications_DeleteNotification",
-            configure: mapping =>
-            {
-                mapping.ApplyProfile("common-validation-behaviour");
-                mapping.ApplyProfile("common-auth-challenge");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest,
-                    ErrorPayloadLocation.ValidationErrorItem,
-                    NotificationValidationCodes.IdRequired);
-                mapping.AddOperationError(
-                    StatusCodes.Status404NotFound,
-                    NotificationErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The notification is unavailable to the current recipient.");
-            });
-
         // Notifications_GetNotifications
         ForAction<NotificationsController>(
             nameof(NotificationsController.GetNotificationsAsync),

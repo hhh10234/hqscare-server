@@ -71,7 +71,6 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [409] =
                 [
                     (WorkerPortalErrors.JoinIntentMismatch.Code, "errorCode"),
-                    (WorkerPortalErrors.TaskAlreadyAssigned.Code, "errorCode"),
                     (WorkerPortalErrors.AdmissionRequiresExplicitRejoin.Code, "errorCode")
                 ],
                 [413] = [("Common.InvalidInput", "errorCode")],
@@ -113,7 +112,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
-                [409] = [(WorkerPortalErrors.JoinIntentMismatch.Code, "errorCode"), (WorkerPortalErrors.TaskAlreadyAssigned.Code, "errorCode")],
+                [409] = [(WorkerPortalErrors.JoinIntentMismatch.Code, "errorCode")],
                 [413] = [("Common.InvalidInput", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")],
                 [429] = [("Common.TooManyRequests", "errorCode")],
@@ -181,7 +180,6 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
-                    (WorkerPortalErrors.TaskAlreadyAssigned.Code, "errorCode"),
                     (WorkerPortalErrors.RejoinNotReady.Code, "errorCode"),
                     (WorkerPortalErrors.RejoinDenied.Code, "errorCode"),
                     (WorkerPortalErrors.RequestExpired.Code, "errorCode")

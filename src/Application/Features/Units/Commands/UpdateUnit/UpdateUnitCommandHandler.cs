@@ -1,6 +1,5 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -14,8 +13,7 @@ internal sealed class UpdateUnitCommandHandler(
     IUnitRepository repository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock,
-    IProductUnitCatalog? catalog = null) : IRequestHandler<UpdateUnitCommand, Result>
+    TimeProvider clock) : IRequestHandler<UpdateUnitCommand, Result>
 {
     public async Task<Result> Handle(UpdateUnitCommand request, CancellationToken cancellationToken)
     {
@@ -47,19 +45,6 @@ internal sealed class UpdateUnitCommandHandler(
         if (before.Description != unit.Description)
         {
             changed.Add(nameof(HQSCare.Domain.Entities.Unit.Description));
-        }
-
-        if (request.InputProductLinks is not null)
-        {
-            ArgumentNullException.ThrowIfNull(catalog);
-            var choices = request.InputProductLinks.Select(link => new ProductUnitChoice(
-                link.InputProductId, link.IsStockUnit!.Value, link.IsPurchaseUnit!.Value,
-                link.ConversionFactor, link.IsDefaultPurchase!.Value)).ToArray();
-            var result = await catalog.SetForUnitAsync(unit.Id, choices, cancellationToken);
-            if (result.IsFailure)
-            {
-                return result;
-            }
         }
 
         if (changed.Count == 0)

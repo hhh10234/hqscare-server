@@ -15,16 +15,8 @@ internal sealed class DeleteInputProductCommandHandler(
     IInputProductRepository repository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock,
-    IProductUnitCatalog? catalog) : IRequestHandler<DeleteInputProductCommand, Result>
+    TimeProvider clock) : IRequestHandler<DeleteInputProductCommand, Result>
 {
-    internal DeleteInputProductCommandHandler(
-        IInputProductRepository repository, IChangeHistoryRepository historyRepository,
-        ICurrentUser currentUser, TimeProvider clock)
-        : this(repository, historyRepository, currentUser, clock, null)
-    {
-    }
-
     public async Task<Result> Handle(DeleteInputProductCommand request, CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersion))
@@ -41,15 +33,6 @@ internal sealed class DeleteInputProductCommandHandler(
         if (!product.RowVersion.AsSpan().SequenceEqual(rowVersion))
         {
             return Result.Failure(CommonErrors.ConcurrencyConflict);
-        }
-
-        if (catalog is not null)
-        {
-            var check = await catalog.CheckProductDeactivationAsync(product.Id, cancellationToken);
-            if (check.IsFailure)
-            {
-                return check;
-            }
         }
 
         // A reference added after this check is caught when saving (FK violation -> InputProduct.InUse in UnitOfWork).

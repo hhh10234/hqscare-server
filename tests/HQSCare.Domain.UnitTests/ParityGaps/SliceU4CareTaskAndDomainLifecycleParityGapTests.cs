@@ -901,7 +901,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var workerTask = CreateRoutineTask(orchardId, zone, season, stage, executionMethod: CareTaskExecutionMethod.Worker);
         Assert.That(workerTask.ActivateInvitation("hash", "protected").IsSuccess, Is.True);
         Assert.That(workerTask.Start(_now).IsSuccess, Is.True);
-        Assert.That(workerTask.ReportCompletion(_now.AddHours(1), [Guid.NewGuid()], "First attempt", actingWorkerId: Guid.NewGuid()).IsSuccess, Is.True);
+        Assert.That(workerTask.ReportCompletion(_now.AddHours(1), [Guid.NewGuid()], "First attempt").IsSuccess, Is.True);
         Assert.That(workerTask.IsInvitationActive, Is.False);
 
         var reworkResult = workerTask.RequestRework(ownerId, ownerId, "  Missed row 3 during spraying.  ", _now.AddHours(2));
@@ -934,7 +934,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
 
         var task = CreateRoutineTask(orchardId, zone, season, stage, executionMethod: CareTaskExecutionMethod.Worker, cycleIntervalDays: 14);
         Assert.That(task.Start(_now).IsSuccess, Is.True);
-        Assert.That(task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Completed", actingWorkerId: Guid.NewGuid()).IsSuccess, Is.True);
+        Assert.That(task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Completed").IsSuccess, Is.True);
 
         var nonOwnerResult = task.Verify(nonOwnerId, ownerId, verifiedAt, resourceVerifications: null, actualVerifiedDate: actualVerifiedDate, totalLaborCost: 250000m);
         Assert.That(nonOwnerResult.IsFailure, Is.True);
@@ -1385,7 +1385,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     }
 
     [Test]
-    public void UT_CTK_052_JoinWorker_SecondWorker_ShouldConflictAndRetainFirstWorker()
+    public void UT_CTK_052_JoinWorker_MultipleDistinctWorkers_ShouldKeepInvitationActiveAndRetainScheduled()
     {
         var today = new DateOnly(2026, 6, 1);
         var now = new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.FromHours(7));
@@ -1415,22 +1415,32 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         });
 
         var joinResult2 = task.JoinWorker(worker2, joinedAt2);
-        Assert.That(joinResult2.IsFailure, Is.True);
+        Assert.That(joinResult2.IsSuccess, Is.True);
+        var child2 = joinResult2.Value;
         Assert.Multiple(() =>
         {
-            Assert.That(joinResult2.Error, Is.EqualTo(WorkerPortalErrors.TaskAlreadyAssigned));
-            Assert.That(task.AssignedWorkers, Has.Count.EqualTo(1));
+            Assert.That(child2.Id, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(child2.Id, Is.Not.EqualTo(child1.Id));
+            Assert.That(child2.CareTaskId, Is.EqualTo(task.Id));
+            Assert.That(child2.WorkerId, Is.EqualTo(worker2.Id));
+            Assert.That(child2.JoinedAt, Is.EqualTo(joinedAt2));
+            Assert.That(child2.CompletedAt, Is.Null);
+            Assert.That(task.AssignedWorkers, Has.Count.EqualTo(2));
             var recordedChild1 = task.AssignedWorkers.Single(w => w.Id == child1.Id);
             Assert.That(recordedChild1.WorkerId, Is.EqualTo(worker1.Id));
             Assert.That(recordedChild1.JoinedAt, Is.EqualTo(joinedAt1));
             Assert.That(recordedChild1.CompletedAt, Is.Null);
+            var recordedChild2 = task.AssignedWorkers.Single(w => w.Id == child2.Id);
+            Assert.That(recordedChild2.WorkerId, Is.EqualTo(worker2.Id));
+            Assert.That(recordedChild2.JoinedAt, Is.EqualTo(joinedAt2));
+            Assert.That(recordedChild2.CompletedAt, Is.Null);
             Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Scheduled));
             Assert.That(task.IsInvitationActive, Is.True);
         });
     }
 
     [Test]
-    public void UT_CTK_053_ReportCompletion_AfterRejectedJoin_ShouldDeactivateInvitationAndRetainFirstWorker()
+    public void UT_CTK_053_ReportCompletion_WithMultipleAssignedWorkers_ShouldDeactivateInvitationAndRetainWorkerRecords()
     {
         var today = new DateOnly(2026, 6, 1);
         var now = new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.FromHours(7));
@@ -1447,12 +1457,11 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var worker2 = Worker.Create(orchardId, "Trần Thị Cần", "0987654321", now.AddMinutes(5)).Value;
 
         var join1 = task.JoinWorker(worker1, joinedAt1).Value;
-        var rejected = task.JoinWorker(worker2, joinedAt2);
-        Assert.That(rejected.IsFailure, Is.True);
-        Assert.That(rejected.Error, Is.EqualTo(WorkerPortalErrors.TaskAlreadyAssigned));
+        var join2 = task.JoinWorker(worker2, joinedAt2).Value;
         Assert.That(task.Start(startedAt).IsSuccess, Is.True);
 
         var snapChild1 = (join1.Id, join1.CareTaskId, join1.WorkerId, join1.JoinedAt, join1.CompletedAt);
+        var snapChild2 = (join2.Id, join2.CareTaskId, join2.WorkerId, join2.JoinedAt, join2.CompletedAt);
         List<Guid> photoIds = [Guid.NewGuid()];
 
         var reportResult = task.ReportCompletion(completedAt, photoIds, "Hoàn thành tỉa cành đợt 1", actingWorkerId: worker1.Id);
@@ -1467,12 +1476,17 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
             Assert.That(task.CurrentCompletion.CompletedAt, Is.EqualTo(completedAt));
             Assert.That(task.CurrentCompletion.CompletionNotes, Is.EqualTo("Hoàn thành tỉa cành đợt 1"));
             Assert.That(task.CurrentCompletion.PhotoAttachmentIds, Is.EqualTo(photoIds));
-            Assert.That(task.AssignedWorkers, Has.Count.EqualTo(1));
+            Assert.That(task.AssignedWorkers, Has.Count.EqualTo(2));
             var retained1 = task.AssignedWorkers.Single(w => w.Id == snapChild1.Id);
             Assert.That(retained1.CareTaskId, Is.EqualTo(snapChild1.CareTaskId));
             Assert.That(retained1.WorkerId, Is.EqualTo(snapChild1.WorkerId));
             Assert.That(retained1.JoinedAt, Is.EqualTo(snapChild1.JoinedAt));
             Assert.That(retained1.CompletedAt, Is.EqualTo(snapChild1.CompletedAt));
+            var retained2 = task.AssignedWorkers.Single(w => w.Id == snapChild2.Id);
+            Assert.That(retained2.CareTaskId, Is.EqualTo(snapChild2.CareTaskId));
+            Assert.That(retained2.WorkerId, Is.EqualTo(snapChild2.WorkerId));
+            Assert.That(retained2.JoinedAt, Is.EqualTo(snapChild2.JoinedAt));
+            Assert.That(retained2.CompletedAt, Is.EqualTo(snapChild2.CompletedAt));
         });
     }
 

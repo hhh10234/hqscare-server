@@ -64,50 +64,6 @@ public class TaskPhotoUploadLeaseServiceTests
     private HttpClient _client = null!;
     private TelemetrySourceStub _telemetrySource = null!;
 
-    [Order(1)]
-    [TestCase(0, 0, false, true)]
-    [TestCase(123, 0, false, false)]
-    [TestCase(0, -181, false, false)]
-    [TestCase(0, 0, true, false)]
-    public async Task StorageTelemetryWriter_EmptyLedgerRequiresFreshEmptyStorage(
-        long bytes, int minutes, bool priorIngestion, bool eligible)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        await using var scope = _testFactory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.That(await db.StorageVolumeAccountings.ExecuteDeleteAsync(timeout.Token), Is.EqualTo(1));
-        if (priorIngestion)
-        {
-            db.DailyStorageIngestionLedgers.Add(DailyStorageIngestionLedger.Create(
-                DateOnly.FromDateTime(BaseUtc.UtcDateTime), 42, TwoGiB));
-            await db.SaveChangesAsync(timeout.Token);
-        }
-
-        // A shared integration database can retain files belonging to other tests. Never delete those files.
-        var previousFiles = await db.Attachments.IgnoreQueryFilters().AnyAsync(timeout.Token)
-            || await db.WorkerPhotoBindings.IgnoreQueryFilters().AnyAsync(timeout.Token);
-        var expected = eligible && !previousFiles;
-        await TestContext.Out.WriteLineAsync($"Empty ledger initialization expected: {expected}, previous files: {previousFiles}");
-        _telemetrySource.Return(new PhysicalStorageTelemetryReading(bytes, BaseUtc.AddMinutes(minutes), BaseUtc));
-        using var writer = new StorageTelemetryWriter(
-            _testFactory.Services.GetRequiredService<IServiceScopeFactory>(), _timeProvider,
-            Microsoft.Extensions.Options.Options.Create(new StorageTelemetryWriterOptions
-            {
-                Enabled = true,
-                ExclusiveWriterConfirmed = true,
-                InitializeEmptyLedger = true
-            }), NullLogger<StorageTelemetryWriter>.Instance);
-        await writer.WriteObservationAsync(timeout.Token);
-        var ledger = await db.StorageVolumeAccountings.AsNoTracking().SingleOrDefaultAsync(timeout.Token);
-        Assert.That(ledger is not null, Is.EqualTo(expected));
-        if (expected)
-        {
-            Assert.That(ledger!.MaxVolumeBytes, Is.EqualTo(TenGiB));
-            Assert.That(ledger.LastPhysicalBytesObserved, Is.Zero);
-            Assert.That(ledger.LastObservedMetricTimestamp, Is.EqualTo(BaseUtc));
-        }
-    }
-
     [Test]
     public void StorageTelemetryWriter_IsRegisteredForTheNormalHost()
     {

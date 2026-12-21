@@ -39,6 +39,11 @@ internal sealed class AdjustCarePlanCommandHandler(
             return Result.Failure<AdjustCarePlanResponse>(CommonErrors.ConcurrencyConflict);
         }
 
+        if (!request.EffectiveDate.HasValue || request.EffectiveDate.Value == default)
+        {
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.InvalidDates);
+        }
+
         if (string.IsNullOrWhiteSpace(request.Reason))
         {
             return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.AdjustmentReasonRequired);
@@ -49,10 +54,7 @@ internal sealed class AdjustCarePlanCommandHandler(
             return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.InvalidAdjustmentPayload);
         }
 
-        // Use one instant for the Vietnam business date, audit and receipt, including near midnight.
-        var nowUtc = timeProvider.GetUtcNow();
-        var todayVn = VietnamTime.ToVietnamDate(nowUtc);
-        var effectiveDate = todayVn;
+        var effectiveDate = request.EffectiveDate.Value;
         var loadResult = await contextLoader.LoadForAdjustmentAsync(
             request.CropSeasonId,
             currentUser.Id,
@@ -172,24 +174,23 @@ internal sealed class AdjustCarePlanCommandHandler(
             return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.PendingExceptionAlreadyExists);
         }
 
-        if (context.HasPendingForEffectiveDate ||
+        if (context.HasDuplicateForEffectiveDate ||
             season.CarePlan.Adjustments.Any(a =>
                 a.CareActionId == request.CareActionId &&
                 a.TargetCropSeasonStageId == activeStage.Id &&
                 a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
-                a.Status == CarePlanAdjustmentStatus.Pending &&
                 a.EffectiveDate == effectiveDate))
         {
             return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.AdjustmentAlreadyExistsForDate);
         }
 
-        if (context.HasAppliedAfterEffectiveDate ||
+        if (context.HasAppliedAtOrAfterEffectiveDate ||
             season.CarePlan.Adjustments.Any(a =>
                 a.CareActionId == request.CareActionId &&
                 a.TargetCropSeasonStageId == activeStage.Id &&
                 a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
                 a.Status == CarePlanAdjustmentStatus.Applied &&
-                a.EffectiveDate > effectiveDate))
+                a.EffectiveDate >= effectiveDate))
         {
             return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.BackdatedAdjustmentConflict);
         }
@@ -204,6 +205,9 @@ internal sealed class AdjustCarePlanCommandHandler(
         {
             return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.AdjustmentChainBlocked);
         }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var todayVn = VietnamTime.ToVietnamDate(nowUtc);
 
         if (effectiveDate <= todayVn && context.OlderPendingCount > 50)
         {
@@ -414,11 +418,9 @@ internal sealed class AdjustCarePlanCommandHandler(
         var predecessor = carePlan.Adjustments
             .Where(a => a.CareActionId == careAction.Id
                      && a.TargetCropSeasonStageId == activeStageId
-                     && a.EffectiveDate <= effectiveDate
-                     && a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected
+                     && a.EffectiveDate < effectiveDate
                      && a.Status != CarePlanAdjustmentStatus.Superseded)
             .OrderByDescending(a => a.EffectiveDate)
-            .ThenByDescending(a => a.AppliedAt)
             .ThenByDescending(a => a.Id)
             .FirstOrDefault();
 

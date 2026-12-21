@@ -172,10 +172,6 @@ public class GetTaskLaborCostQueryHandlerTests
             CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<PaginatedList<CareTaskProgressUpdateResponse>?> GetProgressUpdatesAsync(
-            Guid id, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
         public Task<CareTaskDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, DateOnly todayInVietnam, CancellationToken ct = default)
             => throw new NotSupportedException();
     }

@@ -2,7 +2,6 @@ using HQSCare.Api.Extensions;
 using HQSCare.Api.Filters;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Findings.Commands.AddFindingObservation;
-using HQSCare.Application.Features.Findings.Commands.ChangeFinding;
 using HQSCare.Application.Features.Findings.Commands.CreateCorrectiveCareTask;
 using HQSCare.Application.Features.Findings.Commands.CreateFinding;
 using HQSCare.Application.Features.Findings.Commands.ResolveFinding;
@@ -22,37 +21,6 @@ namespace HQSCare.Api.Controllers;
 [Route("api/orchards/{orchardId}/findings")]
 public sealed class FindingsController : ApiControllerBase
 {
-    [HttpPut("{findingId:guid}", Name = "Findings_Correct")]
-    [ActionName("Correct")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
-    public async Task<IActionResult> CorrectAsync(Guid orchardId, Guid findingId, [FromBody] CorrectFindingRequest request, CancellationToken ct)
-    {
-        var result = await Sender.Send(new ChangeFindingCommand(orchardId, findingId, request.RowVersion, request.Reason, request), ct);
-        return result.IsSuccess ? NoContent() : HandleResult(result);
-    }
-
-    [HttpPost("{findingId:guid}/cancel", Name = "Findings_Cancel")]
-    [ActionName("Cancel")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
-    public async Task<IActionResult> CancelAsync(Guid orchardId, Guid findingId, [FromBody] CancelFindingRequest request, CancellationToken ct)
-    {
-        var result = await Sender.Send(new ChangeFindingCommand(orchardId, findingId, request.RowVersion, request.Reason, null), ct);
-        return result.IsSuccess ? NoContent() : HandleResult(result);
-    }
-
-
     [HttpPost(Name = "Findings_Create")]
     [ActionName("Create")]
     [ProducesResponseType(typeof(FindingDetailResponse), StatusCodes.Status201Created)]

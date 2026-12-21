@@ -26,7 +26,7 @@ public sealed class InputProduct : BaseEntity
         : base(id)
     {
         ProductName = productName.Trim();
-        Category = NormalizeCategory(category);
+        Category = category.Trim();
         PurchasePackage = purchasePackage.Trim();
         Brand = string.IsNullOrWhiteSpace(brand) ? null : brand.Trim();
         Manufacturer = string.IsNullOrWhiteSpace(manufacturer) ? null : manufacturer.Trim();
@@ -41,10 +41,6 @@ public sealed class InputProduct : BaseEntity
 
     public const int MaxProductNameLength = 150;
     public const int MaxCategoryLength = 50;
-
-    public static string NormalizeCategory(string category) =>
-        string.Join(' ', category.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-
     public const int MaxPurchasePackageLength = 100;
     public const int MaxBrandLength = 100;
     public const int MaxManufacturerLength = 150;
@@ -77,9 +73,6 @@ public sealed class InputProduct : BaseEntity
     public MasterDataStatus Status { get; private set; } = MasterDataStatus.Active;
 
     public byte[] RowVersion { get; private set; } = [];
-
-    private readonly List<InputProductUnit> _unitLinks = [];
-    public IReadOnlyCollection<InputProductUnit> UnitLinks => _unitLinks.AsReadOnly();
 
     public static InputProduct Create(
         string productName,
@@ -149,7 +142,7 @@ public sealed class InputProduct : BaseEntity
             usageRestrictionNote);
 
         ProductName = productName.Trim();
-        Category = NormalizeCategory(category);
+        Category = category.Trim();
         PurchasePackage = purchasePackage.Trim();
         Brand = string.IsNullOrWhiteSpace(brand) ? null : brand.Trim();
         Manufacturer = string.IsNullOrWhiteSpace(manufacturer) ? null : manufacturer.Trim();

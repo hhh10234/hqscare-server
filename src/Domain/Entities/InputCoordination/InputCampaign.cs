@@ -60,66 +60,6 @@ public sealed class InputCampaign : BaseAuditableEntity
 
     public IReadOnlyCollection<InputHandover> InputHandovers => _inputHandovers.AsReadOnly();
 
-    public bool IsUnusedDraft => Status == InputCampaignStatus.Draft
-        && _inputDemands.Count == 0 && _supplierDeliveries.Count == 0 && _inputHandovers.Count == 0;
-
-    public Result ApplyDraft(InputCampaign proposed)
-    {
-        if (!IsUnusedDraft)
-        {
-            return Result.Failure(InputCampaignErrors.CampaignAlreadyClosed);
-        }
-
-        var replacement = proposed.CampaignItems.ToDictionary(item => item.InputProductId);
-        _campaignItems.RemoveAll(item => !replacement.ContainsKey(item.InputProductId));
-        var remaining = _campaignItems.ToDictionary(item => item.InputProductId);
-        foreach (var item in proposed.CampaignItems)
-        {
-            if (remaining.TryGetValue(item.InputProductId, out var existing))
-            {
-                existing.ApplyDraftItem(item);
-            }
-            else
-            {
-                _campaignItems.Add(item);
-            }
-        }
-
-        CampaignName = proposed.CampaignName;
-        Mode = proposed.Mode;
-        SupplierArrangement = proposed.SupplierArrangement;
-        RegistrationStartDate = proposed.RegistrationStartDate;
-        RegistrationDeadline = proposed.RegistrationDeadline;
-        ExpectedDeliveryDate = proposed.ExpectedDeliveryDate;
-        DeliveryWindowNote = proposed.DeliveryWindowNote;
-        Notes = proposed.Notes;
-        return Result.Success();
-    }
-
-    public Result CloseRegistrationEarly()
-    {
-        if (Status != InputCampaignStatus.Open)
-        {
-            return Result.Failure(InputCampaignErrors.CampaignNotOpen);
-        }
-
-        Status = InputCampaignStatus.RegistrationClosed;
-        return Result.Success();
-    }
-
-    public Result CancelBeforePurchase()
-    {
-        if (Status is not (InputCampaignStatus.Open or InputCampaignStatus.RegistrationClosed)
-            || _supplierDeliveries.Count != 0 || _inputHandovers.Count != 0
-            || _campaignItems.Any(item => item.PurchasedQuantity.HasValue || item.UnitPrice.HasValue))
-        {
-            return Result.Failure(InputCampaignErrors.CancellationNotAllowed);
-        }
-
-        Status = InputCampaignStatus.Cancelled;
-        return Result.Success();
-    }
-
     public static Result<InputCampaign> Create(
         string campaignName,
         InputCampaignMode mode,
@@ -197,8 +137,7 @@ public sealed class InputCampaign : BaseAuditableEntity
         return itemResult;
     }
 
-    public Result Publish(DateOnly currentDate,
-        IReadOnlyDictionary<Guid, (Guid StockUnitId, decimal Factor)>? snapshots = null)
+    public Result Publish(DateOnly currentDate)
     {
         if (Status != InputCampaignStatus.Draft)
         {
@@ -208,25 +147,6 @@ public sealed class InputCampaign : BaseAuditableEntity
         if (_campaignItems.Count == 0 || RegistrationDeadline <= currentDate)
         {
             return Result.Failure(InputCampaignErrors.CannotPublishWithoutItemsOrValidDeadline);
-        }
-
-        if (snapshots is not null)
-        {
-            foreach (var item in _campaignItems)
-            {
-                if (snapshots.TryGetValue(item.Id, out var units) && !item.IsValidConversion(units.StockUnitId, units.Factor))
-                {
-                    return Result.Failure(InputCoordinationErrors.InvalidRequest);
-                }
-            }
-
-            foreach (var item in _campaignItems)
-            {
-                if (snapshots.TryGetValue(item.Id, out var units))
-                {
-                    item.FreezeUnits(units.StockUnitId, units.Factor);
-                }
-            }
         }
 
         Status = InputCampaignStatus.Open;

@@ -5,7 +5,6 @@ using HQSCare.Application.Features.InputProducts.Commands.UpdateInputProduct;
 using HQSCare.Application.Features.InputProducts.Commands.UpdateInputProductStatus;
 using HQSCare.Application.Features.InputProducts.Contracts;
 using HQSCare.Application.Features.InputProducts.Queries.GetInputProductById;
-using HQSCare.Application.Features.InputProducts.Queries.GetInputProductCategories;
 using HQSCare.Application.Features.InputProducts.Queries.GetInputProductsPaged;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
@@ -29,16 +28,6 @@ public sealed class InputProductsController : ApiControllerBase
         return HandleResult(await Sender.Send(query, cancellationToken));
     }
 
-    /// <summary>Distinct category names used by active and inactive products in the shared catalog.</summary>
-    [HttpGet("~/api/input-products/categories")]
-    [ProducesResponseType(typeof(IReadOnlyList<string>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetCategoriesAsync(CancellationToken cancellationToken)
-    {
-        return HandleResult(await Sender.Send(new GetInputProductCategoriesQuery(), cancellationToken));
-    }
-
     [HttpGet("~/api/input-products/{id:guid}")]
     [ProducesResponseType(typeof(InputProductResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -56,7 +45,6 @@ public sealed class InputProductsController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
     public async Task<IActionResult> CreateAsync(
@@ -74,8 +62,7 @@ public sealed class InputProductsController : ApiControllerBase
                 request.VietGapPermittedStatus,
                 request.PreHarvestIntervalDays,
                 request.ReEntryIntervalHours,
-                request.UsageRestrictionNote,
-                request.UnitLinks),
+                request.UsageRestrictionNote),
             cancellationToken);
         var location = result.IsSuccess ? $"/api/input-products/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
@@ -107,8 +94,7 @@ public sealed class InputProductsController : ApiControllerBase
                 request.VietGapPermittedStatus,
                 request.PreHarvestIntervalDays,
                 request.ReEntryIntervalHours,
-                request.UsageRestrictionNote,
-                request.UnitLinks),
+                request.UsageRestrictionNote),
             cancellationToken));
     }
 

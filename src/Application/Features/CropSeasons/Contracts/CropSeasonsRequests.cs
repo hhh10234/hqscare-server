@@ -5,7 +5,6 @@ public sealed record AdjustCarePlanRequest
     public Guid? CareActionId { get; init; }
     public string? AdjustedRule { get; init; }
     public string? Reason { get; init; }
-    // Accepted for older clients only. The server chooses the effective date.
     public DateOnly? EffectiveDate { get; init; }
     public int? NewCycleIntervalDays { get; init; }
     public DateOnly? NewOneTimeDate { get; init; }

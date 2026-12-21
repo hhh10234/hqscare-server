@@ -9,15 +9,9 @@ internal sealed class InspectionResultRepository(ApplicationDbContext context)
 {
     public async Task<InspectionResult?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await context.InspectionResults.AsTracking()
+        return await context.InspectionResults
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
-
-    public Task<bool> HasFindingsAsync(Guid id, CancellationToken ct = default) =>
-        context.Findings.AnyAsync(finding => finding.InspectionResultId == id, ct);
-
-    public void TrackFindingLink(InspectionResult inspection) =>
-        context.Entry(inspection).Property(value => value.InspectionDate).IsModified = true;
 
     public async Task AddAsync(InspectionResult inspectionResult, CancellationToken ct = default)
     {

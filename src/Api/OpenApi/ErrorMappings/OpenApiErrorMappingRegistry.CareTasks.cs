@@ -187,7 +187,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict,
                     ErrorPayloadLocation.ErrorCode,
                     CareTaskErrors.InvalidStatusTransition.Code,
-                    WorkerPortalErrors.TaskAlreadyAssigned.Code,
                     WorkerPortalErrors.RequestNotPending.Code,
                     WorkerPortalErrors.RequestExpired.Code);
                 mapping.AddOperationError(
@@ -424,28 +423,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     "The member orchard was not found or does not belong to the authenticated owner.");
             });
 
-        ForAction<CareTasksController>(
-            nameof(CareTasksController.GetProgressUpdatesAsync),
-            expectedOperationId: "CareTasks_GetProgressUpdates",
-            configure: mapping =>
-            {
-                mapping.ApplyProfile("common-model-binding-query");
-                mapping.ApplyProfile("common-validation-behaviour");
-                mapping.ApplyProfile("common-auth-challenge");
-                mapping.ApplyProfile("common-authz-forbid");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest,
-                    ErrorPayloadLocation.ValidationErrorItem,
-                    CareTaskValidationCodes.IdRequired,
-                    CommonValidationCodes.PageNumberOutOfRange,
-                    CommonValidationCodes.PageSizeOutOfRange);
-                mapping.AddOperationError(
-                    StatusCodes.Status404NotFound,
-                    CareTaskErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The care task was not found or does not belong to the authenticated owner's orchard.");
-            });
-
         // CareTasks_GetById
         ForAction<CareTasksController>(
             nameof(CareTasksController.GetByIdAsync),
@@ -500,8 +477,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ErrorCode,
                     CareTaskErrors.CrossOrchardTarget.Code,
-                    CareTaskErrors.PastExecutionDateNotAllowed.Code,
-                    CareTaskErrors.ExecutionDateOutsideDueWindow.Code,
                     CareTaskErrors.InvalidStructuralAdjustmentInterval.Code,
                     CareTaskErrors.AmbiguousCarePlanAdjustment.Code);
                 mapping.AddOperationErrors(
@@ -561,7 +536,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ErrorCode,
                     CareTaskErrors.CrossOrchardTarget.Code,
-                    CareTaskErrors.ExecutionDateOutsideDueWindow.Code,
                     CareTaskErrors.PastExecutionDateNotAllowed.Code,
                     CareTaskErrors.InvalidResourceQuantity.Code,
                     CareTaskErrors.InvalidStructuralAdjustmentInterval.Code,
@@ -671,11 +645,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CareTaskValidationCodes.RowVersionInvalid,
                     CareTaskValidationCodes.NewExecutionDateRequired,
                     CareTaskValidationCodes.ReasonTooLong);
-                mapping.AddOperationError(
-                    StatusCodes.Status400BadRequest,
-                    CareTaskErrors.ExecutionDateOutsideDueWindow.Code,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The new date must be inside the current linked routine care window.");
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest,
                     CareTaskErrors.PastExecutionDateNotAllowed.Code,
@@ -797,10 +766,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status403Forbidden,
-                    ErrorPayloadLocation.ErrorCode,
-                    CareTaskErrors.OnlyWorkerCanReportCompletion.Code);
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-content-negotiation");
                 mapping.AddOperationErrors(
@@ -883,10 +848,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status403Forbidden,
-                    ErrorPayloadLocation.ErrorCode,
-                    CareTaskErrors.OnlyWorkerCanReportCompletion.Code);
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-content-negotiation");
                 mapping.AddOperationErrors(
@@ -956,11 +917,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CareTaskErrors.InvalidStatusTransition.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The care task cannot be sent for rework from its current status.");
-                mapping.AddOperationError(
-                    StatusCodes.Status503ServiceUnavailable,
-                    WorkerPortalErrors.ProjectionUnavailable.Code,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The updated worker completion history cannot be published. The rework transaction is rolled back.");
             });
 
         // CareTasks_Verify (UC-058)

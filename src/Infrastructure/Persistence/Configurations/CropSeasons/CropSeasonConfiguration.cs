@@ -11,7 +11,7 @@ internal sealed class CropSeasonConfiguration : IEntityTypeConfiguration<CropSea
     {
         builder.ToTable("CropSeasons", t =>
         {
-            t.HasCheckConstraint("CK_CropSeasons_Status", "[Status] IN ('Active', 'Closed', 'Cancelled')");
+            t.HasCheckConstraint("CK_CropSeasons_Status", "[Status] IN ('Active', 'Closed')");
             t.HasCheckConstraint("CK_CropSeasons_Dates", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
         });
 

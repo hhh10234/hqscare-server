@@ -18,16 +18,4 @@ public sealed record InputProductResponse(
     VietGapPermittedStatus VietGapPermittedStatus = VietGapPermittedStatus.Permitted,
     int PreHarvestIntervalDays = 0,
     int ReEntryIntervalHours = 0,
-    string? UsageRestrictionNote = null)
-{
-    public IReadOnlyList<UnitLinkResponse> UnitLinks { get; init; } = [];
-}
-
-public sealed record UnitLinkResponse(
-    Guid UnitId,
-    bool IsStockUnit,
-    bool IsPurchaseUnit,
-    decimal? ConversionFactor,
-    bool IsDefaultPurchase,
-    string UnitName,
-    MasterDataStatus Status);
+    string? UsageRestrictionNote = null);

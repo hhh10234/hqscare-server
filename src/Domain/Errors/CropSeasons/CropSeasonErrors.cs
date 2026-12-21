@@ -4,24 +4,6 @@ namespace HQSCare.Domain.Errors;
 
 public static class CropSeasonErrors
 {
-    [ErrorMetadata(
-        Description = "Crop season setup fields are locked.",
-        Conditions = "The season already has linked business records.",
-        Distinctions = "The season remains active and can still be renamed.",
-        DefaultHttpStatus = 409,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error EditFieldsLocked =
-        Error.Conflict("CropSeason.EditFieldsLocked", "Crop season setup cannot change after linked records have been created.");
-
-    [ErrorMetadata(
-        Description = "The crop season cannot be cancelled.",
-        Conditions = "The season already has linked business records.",
-        Distinctions = "Closing a season is a separate operation that preserves its business history.",
-        DefaultHttpStatus = 409,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error CancelDependenciesExist =
-        Error.Conflict("CropSeason.CancelDependenciesExist", "A crop season with linked records cannot be cancelled.");
-
     public const string NotFoundCode = "CropSeason.NotFound";
     public const string NoCarePlanCode = "CropSeason.NoCarePlan";
 
@@ -60,15 +42,6 @@ public static class CropSeasonErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error SeasonNameRequired =
         Error.Validation("CropSeason.SeasonNameRequired", "Season name cannot be empty.");
-
-    [ErrorMetadata(
-        Description = "The normalized season name exceeds 150 characters.",
-        Conditions = "The proposed season name remains longer than the maximum after trimming.",
-        Distinctions = "A blank name uses CropSeason.SeasonNameRequired.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error SeasonNameTooLong =
-        Error.Validation("CropSeason.SeasonNameTooLong", "Season name cannot exceed 150 characters.");
 
     [ErrorMetadata(
         Description = "Season end date must be greater than or equal to start date.",

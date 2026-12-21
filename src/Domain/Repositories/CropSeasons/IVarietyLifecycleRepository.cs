@@ -17,6 +17,4 @@ public interface IVarietyLifecycleRepository
     Task AddAsync(VarietyLifecycle lifecycle, CancellationToken ct = default);
     void TrackDraftStageReplacement(VarietyLifecycle lifecycle);
     void SetOriginalRowVersion(VarietyLifecycle lifecycle, byte[] rowVersion);
-    Task<bool> HasBusinessReferencesAsync(Guid id, CancellationToken ct) => Task.FromResult(true);
-    void RemoveDraft(VarietyLifecycle lifecycle) => throw new NotSupportedException();
 }

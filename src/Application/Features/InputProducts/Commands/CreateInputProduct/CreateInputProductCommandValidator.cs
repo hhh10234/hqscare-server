@@ -20,6 +20,5 @@ internal sealed class CreateInputProductCommandValidator : AbstractValidator<Cre
             x => x.PreHarvestIntervalDays,
             x => x.ReEntryIntervalHours,
             x => x.UsageRestrictionNote);
-        UnitLinkRules.Add(this, x => x.UnitLinks);
     }
 }

@@ -4,7 +4,7 @@ using HQSCare.Domain.Errors;
 
 namespace HQSCare.Domain.Entities;
 
-public sealed class OperationalExpense : BaseEntity, ISoftDeletable
+public sealed class OperationalExpense : BaseEntity
 {
     private OperationalExpense()
     {
@@ -52,12 +52,6 @@ public sealed class OperationalExpense : BaseEntity, ISoftDeletable
 
     public byte[] RowVersion { get; private set; } = [];
 
-    public bool IsDeleted { get; private set; }
-
-    public DateTimeOffset? DeletedAt { get; private set; }
-
-    public Guid? DeletedBy { get; private set; }
-
     public MemberOrchard? MemberOrchard { get; private set; }
 
     public Zone? RelatedZone { get; private set; }
@@ -65,21 +59,6 @@ public sealed class OperationalExpense : BaseEntity, ISoftDeletable
     public CropSeason? RelatedCropSeason { get; private set; }
 
     public CareTask? RelatedCareTask { get; private set; }
-
-    public void Correct(DateOnly expenseDate, decimal amount, ExpenseCategory category, string? note)
-    {
-        ExpenseDate = expenseDate;
-        Amount = amount;
-        Category = category;
-        Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-    }
-
-    public void Void(Guid actorId, DateTimeOffset utcNow)
-    {
-        IsDeleted = true;
-        DeletedAt = utcNow;
-        DeletedBy = actorId;
-    }
 
     public static Result<OperationalExpense> Create(
         Guid memberOrchardId,

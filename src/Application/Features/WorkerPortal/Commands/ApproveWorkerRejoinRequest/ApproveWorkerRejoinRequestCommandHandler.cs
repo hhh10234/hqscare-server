@@ -64,17 +64,6 @@ internal sealed class ApproveWorkerRejoinRequestCommandHandler(
 
                 var (task, rejoinRequest, utcNow) = decision.Value;
 
-                var assignedTask = await careTaskRepository.GetWithDetailsByIdAsync(task.Id, ct);
-                if (assignedTask is null)
-                {
-                    return Result.Failure<WorkerRejoinDecisionResponse>(CareTaskErrors.NotFound(task.Id));
-                }
-
-                if (!WorkerAssignmentPolicy.Allows(assignedTask, rejoinRequest.RequestedPhone, request.SelectedWorkerId))
-                {
-                    return Result.Failure<WorkerRejoinDecisionResponse>(WorkerPortalErrors.TaskAlreadyAssigned);
-                }
-
                 var worker = await workerRepository.GetByIdAsync(request.SelectedWorkerId, ct);
                 if (worker is null || worker.MemberOrchardId != task.MemberOrchardId)
                 {

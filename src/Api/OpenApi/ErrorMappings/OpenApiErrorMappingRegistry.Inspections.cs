@@ -10,33 +10,6 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterInspections()
     {
-        ForAction<InspectionsController>(nameof(InspectionsController.CorrectAsync),
-            expectedOperationId: "Inspections_Correct", configure: mapping =>
-            {
-                mapping.ApplyProfile("common-model-binding-body");
-                mapping.ApplyProfile("common-validation-behaviour");
-                mapping.ApplyProfile("common-auth-challenge");
-                mapping.ApplyProfile("common-authz-forbid");
-                mapping.ApplyProfile("common-content-negotiation");
-                mapping.ApplyProfile("common-uow-concurrency");
-                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    CommonValidationCodes.OrchardIdInvalid, CommonValidationCodes.InspectionIdInvalid,
-                    InspectionValidationCodes.CorrectionReasonInvalid, InspectionValidationCodes.CorrectionRowVersionInvalid,
-                    InspectionValidationCodes.DateRequired, InspectionValidationCodes.ScopeRequired,
-                    InspectionValidationCodes.ScopeInvalid, InspectionValidationCodes.ResultRequired,
-                    InspectionValidationCodes.ResultInvalid, InspectionValidationCodes.TargetScopeInvalidTarget,
-                    InspectionValidationCodes.TargetZoneIdInvalid, InspectionValidationCodes.TargetRowIdInvalid,
-                    InspectionValidationCodes.TargetPlantIdInvalid, InspectionValidationCodes.PlannedCareActionIdInvalid,
-                    InspectionValidationCodes.NotesTooLong);
-                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ErrorCode,
-                    InspectionResultErrors.FutureDateNotAllowed.Code, InspectionResultErrors.InvalidScope.Code);
-                mapping.AddOperationErrors(StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
-                    MemberOrchardErrors.NotFoundCode, InspectionResultErrors.NotFoundCode, ZoneErrors.NotFoundCode,
-                    PlantingRowErrors.NotFoundCode, PlantErrors.NotFoundCode, CareActionErrors.NotFoundCode);
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
-                    InspectionResultErrors.LinkedFieldsLocked.Code);
-            });
-
         // Inspections_Create (UC-063)
         ForAction<InspectionsController>(
             nameof(InspectionsController.CreateAsync),

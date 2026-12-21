@@ -113,7 +113,6 @@ public class OpenApiContractIntegrationTests
         ["put /api/fruit-types/{id}"] = "FruitTypes_Update",
         ["put /api/fruit-types/{id}/status"] = "FruitTypes_UpdateStatus",
         ["get /api/input-products"] = "InputProducts_GetPaged",
-        ["get /api/input-products/categories"] = "InputProducts_GetCategories",
         ["get /api/input-products/{id}"] = "InputProducts_GetById",
         ["post /api/input-products"] = "InputProducts_Create",
         ["put /api/input-products/{id}"] = "InputProducts_Update",

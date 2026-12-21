@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.Findings.Contracts;
@@ -69,10 +67,6 @@ public sealed class FindingDetailResponse
     public bool IsCorrectiveTaskListTruncated { get; init; }
     public IReadOnlyList<LinkedTaskItem> LinkedCorrectiveTasks { get; init; } = [];
     public IReadOnlyList<FindingPhotoItemResponse> Photos { get; init; } = [];
-
-    /// <summary>The 20 most recent corrections, newest first. Included on detail reads.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<CorrectionHistoryEntryResponse>? RecentCorrections { get; init; }
 
     public FindingDetailResponse()
     {

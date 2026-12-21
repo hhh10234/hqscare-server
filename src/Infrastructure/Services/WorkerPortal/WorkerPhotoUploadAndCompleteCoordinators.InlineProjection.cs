@@ -9,20 +9,9 @@ namespace HQSCare.Infrastructure.Persistence.Services;
 
 internal sealed partial class WorkerPhotoUploadAndCompleteCoordinators
 {
-    public Task<Result> PublishReworkAsync(CareTask task, DateTimeOffset now, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(task);
-        if (task.CurrentCompletion is not null || task.CompletionHistory.Count == 0)
-        {
-            return Task.FromResult(Result.Failure(WorkerPortalErrors.ProjectionUnavailable));
-        }
-
-        return PublishInlineCompletionProjectionAsync(task, null, now, ct);
-    }
-
     private async Task<Result> PublishInlineCompletionProjectionAsync(
         CareTask task,
-        Guid? currentWorkerSessionId,
+        Guid currentWorkerSessionId,
         DateTimeOffset now,
         CancellationToken ct)
     {

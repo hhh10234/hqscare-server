@@ -654,7 +654,7 @@ public sealed class ReviewCropSeasonStageCommandHandlerTests
                 _season.Id,
                 _stage1.Id,
                 CareTaskTargetScope.Zone,
-                care?.ExpectedDate ?? ReviewDate,
+                ReviewDate,
                 cropSeason: _season,
                 cropSeasonStage: _stage1,
                 expectedCareId: care?.Id,

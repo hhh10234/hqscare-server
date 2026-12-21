@@ -75,18 +75,4 @@ internal sealed class VarietyLifecycleRepository(ApplicationDbContext context)
     {
         context.Entry(lifecycle).Property(x => x.RowVersion).OriginalValue = rowVersion;
     }
-
-    public Task<bool> HasBusinessReferencesAsync(Guid id, CancellationToken ct) =>
-        context.VarietyLifecycles.AnyAsync(protocol => protocol.Id == id
-            && (protocol.Adoptions.Any()
-                || context.CropSeasons.Any(season => season.BaselineLifecycleId == id
-                    || season.CurrentLifecycleStage!.VarietyLifecycleId == id
-                    || season.InitialSeasonalStage!.LifecycleStage!.VarietyLifecycleId == id)
-                || context.Set<SeasonalCarePlan>().Any(plan => plan.VarietyLifecycleId == id)
-                || context.CropSeasonStages.Any(stage => stage.SeasonalStage!.LifecycleStage!.VarietyLifecycleId == id)
-                || context.InspectionResults.Any(inspection => inspection.PlannedCareAction!.SeasonalStage!.LifecycleStage!.VarietyLifecycleId == id)
-                || context.Set<ExpectedCare>().Any(care => care.CareAction!.SeasonalStage!.LifecycleStage!.VarietyLifecycleId == id)
-                || context.Set<CarePlanAdjustment>().Any(adjustment => adjustment.CareAction!.SeasonalStage!.LifecycleStage!.VarietyLifecycleId == id)), ct);
-
-    public void RemoveDraft(VarietyLifecycle lifecycle) => context.VarietyLifecycles.Remove(lifecycle);
 }

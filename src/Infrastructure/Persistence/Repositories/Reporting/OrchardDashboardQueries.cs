@@ -328,7 +328,7 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
 
         // UnresolvedFindings
         var findingsQuery = context.Findings.AsNoTracking()
-            .Where(f => f.MemberOrchardId == orchardId && f.Status != FindingStatus.Resolved && f.Status != FindingStatus.Cancelled);
+            .Where(f => f.MemberOrchardId == orchardId && f.Status != FindingStatus.Resolved);
         var findingsCount = await findingsQuery.CountAsync(ct);
         var findingItems = await findingsQuery
             .OrderByDescending(f => f.RecordedDate)
@@ -508,7 +508,7 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
         CancellationToken ct)
     {
         var query = context.Findings.AsNoTracking()
-            .Where(f => f.MemberOrchardId == orchardId && f.Status != FindingStatus.Resolved && f.Status != FindingStatus.Cancelled);
+            .Where(f => f.MemberOrchardId == orchardId && f.Status != FindingStatus.Resolved);
 
         var total = await query.CountAsync(ct);
         var skip = (int)Math.Min((long)(pageNumber - 1) * pageSize, int.MaxValue);

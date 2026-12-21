@@ -12,7 +12,7 @@ internal sealed class FindingConfiguration : IEntityTypeConfiguration<Finding>
         builder.ToTable("Findings", t =>
         {
             t.HasCheckConstraint("CK_Findings_AffectedScope", "[AffectedScope] IN ('Zone', 'Row', 'Plant')");
-            t.HasCheckConstraint("CK_Findings_Status", "[Status] IN ('OpenMonitoring', 'UnderTreatment', 'Resolved', 'Cancelled')");
+            t.HasCheckConstraint("CK_Findings_Status", "[Status] IN ('OpenMonitoring', 'UnderTreatment', 'Resolved')");
             t.HasCheckConstraint("CHK_Finding_SingleTarget",
                 "([AffectedScope] = 'Zone' AND [AffectedZoneId] IS NOT NULL AND [AffectedRowId] IS NULL AND [AffectedPlantId] IS NULL) OR " +
                 "([AffectedScope] = 'Row' AND [AffectedRowId] IS NOT NULL AND [AffectedZoneId] IS NULL AND [AffectedPlantId] IS NULL) OR " +

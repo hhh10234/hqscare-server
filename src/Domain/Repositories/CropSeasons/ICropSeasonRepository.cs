@@ -8,11 +8,6 @@ public interface ICropSeasonRepository
     Task<CropSeason?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<CropSeason?> GetWithZoneByIdAsNoTrackingAsync(Guid id, CancellationToken ct = default) => GetWithPlanAndStagesByIdAsync(id, ct);
     Task<CropSeason?> GetWithPlanAndStagesByIdAsync(Guid id, CancellationToken ct = default);
-    Task<CropSeason?> GetForRenameAsync(Guid id, CancellationToken ct = default)
-        => GetWithPlanAndStagesByIdAsync(id, ct);
-    Task<bool> CanChangeSetupAsync(Guid id, CancellationToken ct = default)
-        => Task.FromResult(false);
-    void TrackBusinessLink(CropSeason season) { }
     Task<CropSeason?> GetForRoutineCareTaskAsync(Guid id, Guid stageId, Guid? expectedCareId, CancellationToken ct = default)
         => GetWithPlanAndStagesByIdAsync(id, ct);
     Task<CropSeason?> GetForCarePlanApplicationAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)

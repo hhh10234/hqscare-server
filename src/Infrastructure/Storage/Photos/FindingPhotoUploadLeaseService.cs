@@ -129,10 +129,10 @@ public sealed class FindingPhotoUploadLeaseService(
             }
         }
 
-        if (finding.Status is FindingStatus.Resolved or FindingStatus.Cancelled)
+        if (finding.Status == FindingStatus.Resolved)
         {
             await tx.RollbackAsync(CancellationToken.None);
-            return Result.Failure<UploadLeaseResult>(finding.GetReadOnlyError());
+            return Result.Failure<UploadLeaseResult>(FindingErrors.AlreadyResolved);
         }
 
         var existingByAttempt = await db.TaskPhotoUploadReservations
@@ -651,10 +651,10 @@ public sealed class FindingPhotoUploadLeaseService(
             return Result.Failure<FinalizeUploadResult>(FindingErrors.NotFound(findingId));
         }
 
-        if (finding.Status is FindingStatus.Resolved or FindingStatus.Cancelled)
+        if (finding.Status == FindingStatus.Resolved)
         {
             await tx.RollbackAsync(CancellationToken.None);
-            return Result.Failure<FinalizeUploadResult>(finding.GetReadOnlyError());
+            return Result.Failure<FinalizeUploadResult>(FindingErrors.AlreadyResolved);
         }
 
         var committedPhotoCount = await db.Attachments

@@ -60,7 +60,7 @@ internal sealed class ReviewProtocolExceptionCommandHandler(
 
         var approve = string.Equals(request.Decision, "Approve", StringComparison.Ordinal);
         var nowUtc = timeProvider.GetUtcNow();
-        var todayVn = VietnamTime.ToVietnamDate(nowUtc);
+        var todayVn = timeProvider.GetVietnamToday();
         var stage = season.Stages.FirstOrDefault(s => s.Id == adjustment.TargetCropSeasonStageId);
         var expectedCare = stage?.ExpectedCares.FirstOrDefault(e => e.CareActionId == adjustment.CareActionId);
         DateOnly? latestVerification = null;

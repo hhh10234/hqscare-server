@@ -19,7 +19,7 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public partial class OpenApiErrorMappingIntegrityTests
 {
-    private const int ExpectedMergedOperationCount = 302;
+    private const int ExpectedMergedOperationCount = 236 + 4 + 9 + 11 + 5 + 5 + 1 + 2 + 2 + 2 + 1 + 2 + 2;
     private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -90,7 +90,7 @@ public partial class OpenApiErrorMappingIntegrityTests
         var registry = OpenApiErrorMappingRegistry.Instance;
 
         Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(ExpectedMergedOperationCount),
-            "The oracle must cover all 302 reviewed operations.");
+            "The oracle must include the two crop catalog operations and retain the 280 existing operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -154,8 +154,8 @@ public partial class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(158),
-            "All 158 operations with a structured request body must declare the content negotiation profile.");
+        Assert.That(bodyOps, Has.Count.EqualTo(117 + 1 + 4 + 6 + 1 + 3 + 1 + 2 + 2 + 2 + 1 + 1),
+            "The 133 HEAD request-body operations plus 8 develop FE-02 request-body operations must declare request body contracts.");
         Assert.That(bodyOps.Where(entry => entry.Value.ControllerType == typeof(PhiEvidenceController)).Select(entry => entry.Key),
             Is.EquivalentTo(_expectedPhiEvidenceBodyOperations));
 
@@ -247,12 +247,12 @@ public partial class OpenApiErrorMappingIntegrityTests
             "CareTaskActionResponse",
             "AttachmentResponse"
         ];
-        string[] legacyDateTypes = ["string", "null"];
         string[] expectedRequiredFields =
         [
             "careActionId",
             "adjustedRule",
             "reason",
+            "effectiveDate",
             "rowVersion"
         ];
 
@@ -314,10 +314,6 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
 
             var requestSchema = schemas.GetProperty("AdjustCarePlanRequest");
-            var legacyDate = requestSchema.GetProperty("properties").GetProperty("effectiveDate");
-            Assert.That(legacyDate.GetProperty("format").GetString(), Is.EqualTo("date"));
-            Assert.That(legacyDate.GetProperty("type").EnumerateArray().Select(t => t.GetString()),
-                Is.EquivalentTo(legacyDateTypes));
             var actualRequired = requestSchema.GetProperty("required")
                 .EnumerateArray()
                 .Select(e => e.GetString()!)

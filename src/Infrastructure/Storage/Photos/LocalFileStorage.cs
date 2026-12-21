@@ -12,8 +12,6 @@ public sealed class LocalFileStorage : IFileStorage
 {
     private readonly string _normalizedRoot;
 
-    internal string RootPath => _normalizedRoot;
-
     public LocalFileStorage(IOptions<LocalFileStorageOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);

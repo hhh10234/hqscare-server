@@ -50,31 +50,6 @@ public sealed class InspectionsController : ApiControllerBase
         return HandleCreatedResult(result, location);
     }
 
-    [HttpPut("{inspectionId:guid}", Name = "Inspections_Correct")]
-    [ActionName("Correct")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
-    public async Task<IActionResult> CorrectAsync(Guid orchardId, Guid inspectionId,
-        [FromBody] CorrectOrchardInspectionRequest request, CancellationToken ct)
-    {
-        var command = new CreateInspectionCommand(orchardId, request.InspectionDate, request.Scope,
-            request.TargetZoneId, request.TargetRowId, request.TargetPlantId,
-            request.PlannedCareActionId, request.Result, request.Notes)
-        {
-            ExistingInspectionId = inspectionId,
-            Reason = request.Reason,
-            RowVersion = request.RowVersion
-        };
-        var result = await Sender.Send(command, ct);
-        return result.IsSuccess ? NoContent()
-            : TryCreateBusinessRootValidationProblem(this, result.Error) ?? HandleResult(result);
-    }
-
     [HttpGet(Name = "Inspections_GetPaged")]
     [ActionName("GetPaged")]
     [ProducesResponseType(typeof(PaginatedList<InspectionSummaryResponse>), StatusCodes.Status200OK)]

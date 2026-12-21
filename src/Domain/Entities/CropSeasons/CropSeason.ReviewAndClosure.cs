@@ -282,7 +282,7 @@ public sealed partial class CropSeason
             }
         }
 
-        var approveResult = adjustment.ApproveException(reviewerUserId, reviewerCredentialRef, reviewDecisionNote, nowUtc, asOfDateVn);
+        var approveResult = adjustment.ApproveException(reviewerUserId, reviewerCredentialRef, reviewDecisionNote, nowUtc);
         if (approveResult.IsFailure)
         {
             return approveResult;

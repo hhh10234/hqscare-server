@@ -24,7 +24,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CommonValidationCodes.PageNumberOutOfRange,
                     CommonValidationCodes.PageSizeOutOfRange,
                     CommonValidationCodes.SearchTermTooLong,
-                    UnitValidationCodes.InputProductIdInvalid,
                     UnitValidationCodes.StatusInvalidValue);
 
             });
@@ -57,18 +56,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-unique-constraint");
                 mapping.ApplyProfile("common-content-negotiation");
-                mapping.ApplyProfile("common-uow-concurrency");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    UnitValidationCodes.InputProductLinksNullItem,
-                    UnitValidationCodes.InputProductLinksDuplicate,
-                    UnitValidationCodes.InputProductIdRequired,
-                    UnitValidationCodes.IsStockUnitRequired,
-                    UnitValidationCodes.IsPurchaseUnitRequired,
-                    UnitValidationCodes.IsDefaultPurchaseRequired);
-                mapping.AddOperationErrors(StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode, InputProductErrors.NotFoundCode);
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
-                    ProductUnitErrors.InvalidConfiguration.Code, ProductUnitErrors.Inactive.Code, ProductUnitErrors.InUse.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     UnitValidationCodes.CodeRequired,
@@ -98,7 +85,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CommonValidationCodes.PageNumberOutOfRange,
                     CommonValidationCodes.PageSizeOutOfRange,
                     CommonValidationCodes.SearchTermTooLong,
-                    UnitValidationCodes.InputProductIdInvalid,
                     UnitValidationCodes.StatusInvalidValue);
             });
 
@@ -113,18 +99,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-unique-constraint");
                 mapping.ApplyProfile("common-content-negotiation");
-                mapping.ApplyProfile("common-uow-concurrency");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    UnitValidationCodes.InputProductLinksNullItem,
-                    UnitValidationCodes.InputProductLinksDuplicate,
-                    UnitValidationCodes.InputProductIdRequired,
-                    UnitValidationCodes.IsStockUnitRequired,
-                    UnitValidationCodes.IsPurchaseUnitRequired,
-                    UnitValidationCodes.IsDefaultPurchaseRequired);
-                mapping.AddOperationErrors(StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode, InputProductErrors.NotFoundCode);
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
-                    ProductUnitErrors.InvalidConfiguration.Code, ProductUnitErrors.Inactive.Code, ProductUnitErrors.InUse.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     UnitValidationCodes.NameRequired,
@@ -149,17 +123,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-content-negotiation");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    UnitValidationCodes.InputProductLinksNullItem,
-                    UnitValidationCodes.InputProductLinksDuplicate,
-                    UnitValidationCodes.InputProductIdRequired,
-                    UnitValidationCodes.IsStockUnitRequired,
-                    UnitValidationCodes.IsPurchaseUnitRequired,
-                    UnitValidationCodes.IsDefaultPurchaseRequired);
-                mapping.AddOperationErrors(StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode, InputProductErrors.NotFoundCode);
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
-                    ProductUnitErrors.InvalidConfiguration.Code, ProductUnitErrors.Inactive.Code, ProductUnitErrors.InUse.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     UnitValidationCodes.IdRequired,
@@ -187,7 +150,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-content-negotiation");
-                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode, ProductUnitErrors.InUse.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     UnitValidationCodes.IdRequired,

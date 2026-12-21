@@ -57,8 +57,7 @@ internal sealed class CreateInputHandoverCommandHandler(
         foreach (var input in body.Lines!)
         {
             var demand = campaign.InputDemands.FirstOrDefault(x => x.RequestedQuantity > 0m && x.MemberOrchardId == orchard.Id && x.CampaignItemId == input.CampaignItemId);
-            var source = campaign.CampaignItems.FirstOrDefault(x => x.Id == input.CampaignItemId);
-            if (demand is null || !demand.AllocatedQuantity.HasValue || source is null || !source.HasValidUnitsForHandover())
+            if (demand is null || !demand.AllocatedQuantity.HasValue)
             {
                 return Result.Failure<CoordinationResourceResponse>(InputCoordinationErrors.InvalidRequest);
             }

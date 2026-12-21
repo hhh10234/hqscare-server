@@ -106,7 +106,6 @@ public sealed partial class WorkerPortalPhotoAndCompleteIntegrationTests
             {
                 services.AddSingleton<IStartupFilter>(new LocalRemoteIpStartupFilter(IPAddress.Parse("127.0.0.1")));
                 services.AddSingleton<IInterceptor>(_sqlTxObserver);
-                DecorateService<HQSCare.Application.Features.WorkerPortal.IWorkerReworkProjection>(services, (inner, _) => new ProjectionFault(inner, () => _simulatePublicationFault && ++_injectedFaults > 0));
                 DecorateService<IFileStorage>(services, (inner, _) => new HookableFileStorage(inner, _harness));
                 DecorateService<IWorkerPortalTransactionFactory>(services, (inner, _) => new SpyTransactionFactory(inner, _harness));
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
@@ -799,14 +798,7 @@ public sealed partial class WorkerPortalPhotoAndCompleteIntegrationTests
             await db.Attachments.AddRangeAsync(ownerRefAtt, ownerStagingAtt, brokenAtt);
 
             var dbTask = await db.CareTasks.SingleAsync(t => t.Id == taskAId);
-            // A new owner report is forbidden for hired work. Reconstruct a pre-existing
-            // owner report from a personal task before representing the legacy handoff.
-            var blocked = dbTask.ReportCompletion(_baseUtc.AddHours(-2), [ownerRefAtt.Id], "Owner round 1");
-            Assert.That(blocked.Error.Code, Is.EqualTo(CareTaskErrors.OnlyWorkerCanReportCompletion.Code));
-            var method = db.Entry(dbTask).Property(t => t.ExecutionMethod);
-            method.CurrentValue = CareTaskExecutionMethod.Personal;
             Assert.That(dbTask.ReportCompletion(_baseUtc.AddHours(-2), [ownerRefAtt.Id], "Owner round 1").IsSuccess, Is.True);
-            method.CurrentValue = CareTaskExecutionMethod.Worker;
             await db.SaveChangesAsync();
             Assert.That(dbTask.RequestRework(ownerIdA, ownerIdA, "Retake closeups", _baseUtc.AddHours(-1)).IsSuccess, Is.True);
             await db.SaveChangesAsync();

@@ -47,11 +47,6 @@ internal sealed class CompleteCareTaskCommandHandler(
             return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
-        if (task.ExecutionMethod == CareTaskExecutionMethod.Worker)
-        {
-            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.OnlyWorkerCanReportCompletion);
-        }
-
         var ownerId = orchard.OwnerId.Value;
 
         if (!task.RowVersion.SequenceEqual(originalRowVersion))

@@ -44,9 +44,13 @@ public sealed class AdjustCarePlanCommandValidator : AbstractValidator<AdjustCar
             .WithMessage("Adjustment reason cannot exceed 500 characters.");
 
         RuleFor(x => x.EffectiveDate)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .WithErrorCode(AdjustCarePlanValidationCodes.EffectiveDateRequired)
+            .WithMessage("Effective date is required.")
             .Must(date => !date.HasValue || date.Value != default)
             .WithErrorCode(AdjustCarePlanValidationCodes.EffectiveDateRequired)
-            .WithMessage("A supplied legacy effective date must be valid.");
+            .WithMessage("Effective date is required.");
 
         RuleFor(x => x.NewCycleIntervalDays)
             .GreaterThan(0)

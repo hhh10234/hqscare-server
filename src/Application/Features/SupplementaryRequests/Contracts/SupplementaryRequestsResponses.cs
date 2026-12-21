@@ -8,10 +8,4 @@ public sealed record SupplementaryBatchResultResponse(IReadOnlyList<Supplementar
 
 public sealed record SupplementaryRequestDetailResponse(Guid Id, Guid ContractItemId, Guid MemberOrchardId,
     decimal AdditionalQuantity, DateOnly RequestDate, DateOnly DeliveryDeadline, SupplementaryRequestStatus Status,
-    string ResponseInformation, string? Notes)
-{
-    public Guid OutputContractId { get; init; }
-    public byte[] RowVersion { get; init; } = [];
-    public DateTimeOffset? ClosedAt { get; init; }
-    public bool HasDeliveryLots { get; init; }
-}
+    string ResponseInformation, string? Notes);

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.Inspections.Contracts;
@@ -22,9 +20,7 @@ public sealed class InspectionSummaryResponse
 public sealed class InspectionDetailResponse
 {
     private readonly Func<DateTimeOffset>? _createdAtProvider;
-    private readonly Func<string>? _rowVersionProvider;
     private DateTimeOffset _createdAt;
-    private string _rowVersion = string.Empty;
 
     public Guid Id { get; init; }
     public Guid MemberOrchardId { get; init; }
@@ -39,16 +35,6 @@ public sealed class InspectionDetailResponse
     public Guid? PlannedCareActionId { get; init; }
     public InspectionOutcome Result { get; init; }
     public string? Notes { get; init; }
-    public string RowVersion
-    {
-        get => _rowVersionProvider is null ? _rowVersion : _rowVersionProvider();
-        init => _rowVersion = value;
-    }
-    public bool HasFindings { get; init; }
-
-    /// <summary>The 20 most recent corrections, newest first. Included on detail reads.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<CorrectionHistoryEntryResponse>? RecentCorrections { get; init; }
 
     public DateTimeOffset CreatedAt
     {
@@ -60,9 +46,8 @@ public sealed class InspectionDetailResponse
     {
     }
 
-    public InspectionDetailResponse(Func<DateTimeOffset> createdAtProvider, Func<string>? rowVersionProvider = null)
+    public InspectionDetailResponse(Func<DateTimeOffset> createdAtProvider)
     {
         _createdAtProvider = createdAtProvider;
-        _rowVersionProvider = rowVersionProvider;
     }
 }

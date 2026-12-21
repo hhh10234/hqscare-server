@@ -8,17 +8,7 @@ internal sealed class CampaignItemConfiguration : IEntityTypeConfiguration<Campa
 {
     public void Configure(EntityTypeBuilder<CampaignItem> builder)
     {
-        builder.ToTable("CampaignItems", table => table.HasCheckConstraint(
-            "CK_CampaignItems_UnitSnapshot",
-            "([StockUnitIdSnapshot] IS NULL AND [ConversionFactorSnapshot] IS NULL) OR " +
-            "([StockUnitIdSnapshot] IS NOT NULL AND [ConversionFactorSnapshot] IS NOT NULL " +
-            "AND [ConversionFactorSnapshot] > 0 AND ([StockUnitIdSnapshot] <> [UnitId] OR [ConversionFactorSnapshot] = 1))"));
-
-        builder.Property(x => x.ConversionFactorSnapshot).HasPrecision(18, 4);
-        builder.HasIndex(x => x.StockUnitIdSnapshot);
-        builder.HasOne<Unit>().WithMany()
-            .HasForeignKey(x => x.StockUnitIdSnapshot)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable("CampaignItems");
 
         builder.HasKey(x => x.Id);
 

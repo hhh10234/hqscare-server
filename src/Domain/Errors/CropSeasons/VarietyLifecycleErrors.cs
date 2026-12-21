@@ -4,15 +4,6 @@ namespace HQSCare.Domain.Errors;
 
 public static class VarietyLifecycleErrors
 {
-    [ErrorMetadata(
-        Description = "The protocol draft cannot be deleted.",
-        Conditions = "The protocol is not a draft or another record references its definition.",
-        Distinctions = "Published protocol versions remain available for historical records.",
-        DefaultHttpStatus = 409,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error DraftDeletionNotAllowed =
-        Error.Conflict("VarietyLifecycle.DraftDeletionNotAllowed", "Only an unused protocol draft may be deleted.");
-
     public const string NotFoundCode = "VarietyLifecycle.NotFound";
 
     [ErrorMetadata(NotFoundCode,

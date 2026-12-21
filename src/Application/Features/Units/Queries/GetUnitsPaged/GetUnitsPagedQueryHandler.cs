@@ -12,7 +12,7 @@ internal sealed class GetUnitsPagedQueryHandler(IUnitQueries queries)
         GetUnitsPagedQuery request, CancellationToken cancellationToken)
     {
         var page = await queries.GetPagedListAsync(
-            request.PageNumber, request.PageSize, request.SearchTerm, request.Status, request.InputProductId, cancellationToken);
+            request.PageNumber, request.PageSize, request.SearchTerm, request.Status, cancellationToken);
         return Result.Success(page);
     }
 }

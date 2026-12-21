@@ -114,7 +114,7 @@ internal sealed class ZoneRepository(ApplicationDbContext context)
             return true;
         }
 
-        if (await context.OperationalExpenses.IgnoreQueryFilters().AnyAsync(x => x.RelatedZoneId == zoneId, ct))
+        if (await context.OperationalExpenses.AnyAsync(x => x.RelatedZoneId == zoneId, ct))
         {
             return true;
         }
@@ -840,7 +840,7 @@ internal sealed class ZoneRepository(ApplicationDbContext context)
             .AsNoTracking()
             .Where(f =>
                 f.MemberOrchardId == orchardId &&
-                f.Status != FindingStatus.Resolved && f.Status != FindingStatus.Cancelled);
+                f.Status != FindingStatus.Resolved);
 
     private static async Task AccumulateCountsAsync(
         IQueryable<Guid> targetIds,

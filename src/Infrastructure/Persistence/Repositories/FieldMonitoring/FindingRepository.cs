@@ -7,9 +7,6 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 internal sealed class FindingRepository(ApplicationDbContext context)
     : IFindingRepository
 {
-    public Task<bool> HasCorrectiveTasksAsync(Guid id, CancellationToken ct) =>
-        context.CareTasks.AnyAsync(task => task.FindingId == id, ct);
-
     public async Task<Finding?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await context.Findings

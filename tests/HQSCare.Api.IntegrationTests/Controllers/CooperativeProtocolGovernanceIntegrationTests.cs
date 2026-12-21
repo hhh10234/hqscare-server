@@ -402,7 +402,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         using var proposal = await _client.PostAsJsonAsync($"/api/crop-seasons/{season.Id}/care-plan/adjustments", new AdjustCarePlanRequest
         {
             CareActionId = actionId, AdjustedRule = "Reschedule pest control", Reason = "Agronomist visit",
-            NewOneTimeDate = today.AddDays(5), RowVersion = applied.RowVersion
+            EffectiveDate = today.AddDays(1), NewOneTimeDate = today.AddDays(5), RowVersion = applied.RowVersion
         }, JsonOptions);
         Assert.That(proposal.StatusCode, Is.EqualTo(HttpStatusCode.OK), await proposal.Content.ReadAsStringAsync());
         var proposed = (await proposal.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(JsonOptions))!;
@@ -413,18 +413,6 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             Assert.That(proposed.ApprovalStatus, Is.EqualTo(CarePlanAdjustmentApprovalStatus.PendingExceptionReview));
             Assert.That(proposed.PhiDecision.CanApprove, Is.True);
         });
-
-        Assert.That(proposed.EffectiveDate, Is.EqualTo(today));
-        // Exercise the deferred PHI job with an existing legacy request. The owner API
-        // can no longer create a future effective date.
-        using (var legacyScope = scopeFactory.CreateScope())
-        {
-            var legacyDb = legacyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var changed = await legacyDb.CarePlanAdjustments
-                .Where(a => a.Id == proposed.AdjustmentId && a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview)
-                .ExecuteUpdateAsync(update => update.SetProperty(a => a.EffectiveDate, today.AddDays(1)));
-            Assert.That(changed, Is.EqualTo(1));
-        }
 
         var reviewUrl = $"/api/variety-lifecycles/exceptions/{proposed.AdjustmentId}/review";
         var review = new { decision = "Approve", reviewDecisionNote = "Checked work schedule", reviewerCredentialRef = "HTX-019", rowVersion = proposed.NewRowVersion };

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -14,16 +13,8 @@ internal sealed class UpdateUnitStatusCommandHandler(
     IUnitRepository repository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock,
-    IProductUnitCatalog? catalog) : IRequestHandler<UpdateUnitStatusCommand, Result>
+    TimeProvider clock) : IRequestHandler<UpdateUnitStatusCommand, Result>
 {
-    internal UpdateUnitStatusCommandHandler(
-        IUnitRepository repository, IChangeHistoryRepository historyRepository,
-        ICurrentUser currentUser, TimeProvider clock)
-        : this(repository, historyRepository, currentUser, clock, null)
-    {
-    }
-
     public async Task<Result> Handle(UpdateUnitStatusCommand request, CancellationToken cancellationToken)
     {
         var active = request.IsActive ?? throw new InvalidOperationException("Active status is required.");
@@ -36,15 +27,6 @@ internal sealed class UpdateUnitStatusCommandHandler(
         if (!unit.RowVersion.AsSpan().SequenceEqual(request.RowVersion))
         {
             return Result.Failure(CommonErrors.ConcurrencyConflict);
-        }
-
-        if (!active && unit.Status == MasterDataStatus.Active && catalog is not null)
-        {
-            var check = await catalog.CheckUnitDeactivationAsync(unit.Id, cancellationToken);
-            if (check.IsFailure)
-            {
-                return check;
-            }
         }
 
         var previous = unit.Status;

@@ -1,5 +1,7 @@
+using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.CropSeasons.Contracts;
+using HQSCare.Application.Features.CropSeasons.Validation;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -65,6 +67,7 @@ internal sealed partial class CropSeasonQueries
             var activeStageId = seasonHeader.ActiveStage.StageId;
             var memberOrchardId = seasonHeader.MemberOrchardId;
             var isSeasonActive = seasonHeader.SeasonStatusEnum == CropSeasonStatus.Active;
+            var reschedules = context.CarePlanAdjustments.AsNoTracking().CurrentApprovedReschedules();
             var pendingTasks = context.CareTasks.PlanGeneratedPendingTasks();
 
             var rows = await context.ExpectedCares
@@ -83,7 +86,12 @@ internal sealed partial class CropSeasonQueries
                     PendingCareTaskId = isSeasonActive
                         && ec.EnforcementLevel == CareEnforcementLevel.Mandatory
                         && ec.ComplianceStatus != ExpectedCareComplianceStatus.Verified
-                        && ec.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                        && ec.VerifiedCareTaskId == null
+                        && (ec.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                            || reschedules.Any(a => a.SeasonalCarePlan!.CropSeasonId == cropSeasonId
+                                && a.TargetCropSeasonStageId == ec.CropSeasonStageId
+                                && a.CareActionId == ec.CareActionId
+                                && a.AppliedExpectedDate == ec.ExpectedDate))
                         && ec.CropSeasonStage != null
                         && ec.CropSeasonStage.Status == CropSeasonStageStatus.Active
                         && ec.CropSeasonStage.CropSeasonId == cropSeasonId
@@ -105,6 +113,8 @@ internal sealed partial class CropSeasonQueries
                                      && a.Status == CarePlanAdjustmentStatus.Applied
                                      && a.NewCycleIntervalDays != null)
                             .OrderByDescending(a => a.EffectiveDate)
+                            .ThenByDescending(a => a.AppliedAt)
+                            .ThenByDescending(a => EF.Property<DateTimeOffset>(a, "CreatedAt"))
                             .ThenByDescending(a => a.Id)
                             .Select(a => a.NewCycleIntervalDays)
                             .FirstOrDefault()
@@ -180,13 +190,30 @@ internal sealed partial class CropSeasonQueries
         {
             var cursorDate = cursor.EffectiveDate;
             var cursorId = cursor.AdjustmentId;
+            // Resolve the timestamp within this plan, preserving the public date/id cursor.
+            var createdAt = await baseQuery
+                .Where(a => a.Id == cursorId && a.EffectiveDate == cursorDate)
+                .Select(a => (DateTimeOffset?)EF.Property<DateTimeOffset>(a, "CreatedAt"))
+                .SingleOrDefaultAsync(ct);
+            if (!createdAt.HasValue)
+            {
+                return Result.Failure<PagedAdjustmentsResponse>(ValidationError.FromItems([
+                    new ValidationErrorItem("cursor", AdjustCarePlanValidationCodes.CursorInvalidFormat,
+                        "Pagination cursor does not match this history.")
+                ]));
+            }
+
+            var cursorTime = createdAt.Value;
             baseQuery = baseQuery.Where(a =>
                 a.EffectiveDate < cursorDate ||
-                (a.EffectiveDate == cursorDate && a.Id.CompareTo(cursorId) < 0));
+                (a.EffectiveDate == cursorDate &&
+                 (EF.Property<DateTimeOffset>(a, "CreatedAt") < cursorTime ||
+                  (EF.Property<DateTimeOffset>(a, "CreatedAt") == cursorTime && a.Id.CompareTo(cursorId) < 0))));
         }
 
         var rows = await baseQuery
             .OrderByDescending(a => a.EffectiveDate)
+            .ThenByDescending(a => EF.Property<DateTimeOffset>(a, "CreatedAt"))
             .ThenByDescending(a => a.Id)
             .Take(limit + 1)
             .Select(a => new CarePlanAdjustmentResponse

@@ -21,7 +21,11 @@ public sealed record CampaignDetailResponse(Guid Id, string CampaignName, InputC
 
 public sealed record CampaignItemResponse(Guid Id, Guid InputProductId, string ProductName, Guid UnitId,
     string UnitCode, string UnitName, decimal EstimatedUnitPrice, decimal? OfferedQuantity,
-    decimal? PurchasedQuantity, decimal? UnitPrice, string? SupplierReference, DateOnly? ExpectedDeliveryDate);
+    decimal? PurchasedQuantity, decimal? UnitPrice, string? SupplierReference, DateOnly? ExpectedDeliveryDate)
+{
+    public Guid? StockUnitIdAtPublication { get; init; }
+    public decimal? ConversionFactorAtPublication { get; init; }
+}
 
 public sealed record InputDemandResponse(Guid Id, Guid CampaignItemId, Guid TargetOrchardId,
     string OrchardName, decimal RequestedQuantity, decimal? AllocatedQuantity, DateOnly RegistrationDate, byte[] Version);
@@ -42,4 +46,9 @@ public sealed record InputHandoverResponse(Guid Id, Guid CampaignId, Guid Target
 
 public sealed record InputHandoverLineResponse(Guid Id, Guid CampaignItemId, string ProductName, Guid UnitId,
     string UnitName, decimal HandoverQuantity, decimal? ReceivedQuantity, string? DiscrepancyReason,
-    Guid? InventoryItemId, decimal? StockQuantity, decimal? StockUnitPrice);
+    Guid? InventoryItemId, decimal? StockQuantity, decimal? StockUnitPrice)
+{
+    public Guid InputProductId { get; init; }
+    public Guid? StockUnitIdAtPublication { get; init; }
+    public decimal? ConversionFactorAtPublication { get; init; }
+}

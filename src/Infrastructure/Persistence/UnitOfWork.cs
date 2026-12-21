@@ -17,11 +17,40 @@ internal sealed class UnitOfWork(
     ApplicationDbContext context,
     InputCoordinationOperationContext? coordination = null,
     CareTaskPhotoCompletionContext? photoCompletionContext = null,
-    TimeProvider? timeProvider = null) : IUnitOfWork
+    TimeProvider? timeProvider = null,
+    ProductUnitTransaction? productUnits = null) : IUnitOfWork
 {
     private readonly UnitOfWorkConflictResolver _conflicts = new(context);
 
     public async Task<Result> SaveChangesAsync(CancellationToken ct = default)
+    {
+        if (productUnits is not { IsActive: true })
+        {
+            return await SaveCoreAsync(ct);
+        }
+
+        try
+        {
+            productUnits.EnsureActive();
+            var saved = await SaveCoreAsync(ct);
+            if (saved.IsSuccess)
+            {
+                await productUnits.CommitOwnedAsync(ct);
+            }
+
+            return saved;
+        }
+        catch (Exception ex) when (productUnits.IsConflict(ex))
+        {
+            return Result.Failure(CommonErrors.ConcurrencyConflict);
+        }
+        finally
+        {
+            await productUnits.AbortAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task<Result> SaveCoreAsync(CancellationToken ct)
     {
         if (photoCompletionContext is { HasPendingCompletion: true })
         {

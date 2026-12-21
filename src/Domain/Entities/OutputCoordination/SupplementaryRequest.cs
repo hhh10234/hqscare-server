@@ -52,11 +52,32 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
 
     public DateTimeOffset? ClosedAt { get; private set; }
 
+    public byte[] RowVersion { get; private set; } = [];
+
     public ContractItem? ContractItem { get; private set; }
 
     public MemberOrchard? MemberOrchard { get; private set; }
 
     public IReadOnlyCollection<DeliveryLot> DeliveryLots => _deliveryLots.AsReadOnly();
+
+    public Result Correct(decimal additionalQuantity, DateOnly deliveryDeadline, string responseInformation, string? notes)
+    {
+        if (Status != SupplementaryRequestStatus.Open)
+        {
+            return Result.Failure(SupplementaryRequestErrors.AlreadyClosed);
+        }
+
+        if (_deliveryLots.Count != 0)
+        {
+            return Result.Failure(SupplementaryRequestErrors.EditHasDeliveries);
+        }
+
+        AdditionalQuantity = additionalQuantity;
+        DeliveryDeadline = deliveryDeadline;
+        ResponseInformation = responseInformation.Trim();
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        return Result.Success();
+    }
 
     public static Result<SupplementaryRequest> Create(
         Guid contractItemId,

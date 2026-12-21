@@ -8,6 +8,10 @@ public sealed record CreateCampaignInput(string? CampaignName, InputCampaignMode
 
 public sealed record CampaignVersionInput(byte[]? ExpectedVersion);
 
+public sealed record UpdateInputCampaignDraftRequest(byte[]? ExpectedVersion, CreateCampaignInput? Campaign);
+
+public sealed record ChangeInputCampaignStatusRequest(byte[]? ExpectedVersion, string? Reason);
+
 public sealed record RegisterDemandInput(Guid TargetOrchardId, Guid CampaignItemId, decimal? RequestedQuantity);
 
 public sealed record UpdateDemandInput(decimal? RequestedQuantity, string? Reason, byte[]? ExpectedVersion);

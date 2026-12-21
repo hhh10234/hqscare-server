@@ -1,6 +1,6 @@
 namespace HQSCare.Application.Features.Inspections.Contracts;
 
-public sealed record CreateInspectionRequest
+public record CreateInspectionRequest
 {
     public DateOnly? InspectionDate { get; init; }
     public string? Scope { get; init; }
@@ -10,4 +10,10 @@ public sealed record CreateInspectionRequest
     public Guid? PlannedCareActionId { get; init; }
     public string? Result { get; init; }
     public string? Notes { get; init; }
+}
+
+public sealed record CorrectOrchardInspectionRequest : CreateInspectionRequest
+{
+    public string Reason { get; init; } = string.Empty;
+    public string RowVersion { get; init; } = string.Empty;
 }

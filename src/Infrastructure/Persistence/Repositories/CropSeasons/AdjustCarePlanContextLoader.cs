@@ -73,14 +73,15 @@ internal sealed class AdjustCarePlanContextLoader(ApplicationDbContext context)
         var hasPendingExceptionReview = await targetAdjustments
             .AnyAsync(a => a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview, ct);
 
-        var hasDuplicateForEffectiveDate = await targetAdjustments
+        var hasPendingForEffectiveDate = await targetAdjustments
             .AnyAsync(a => a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected
+                        && a.Status == CarePlanAdjustmentStatus.Pending
                         && a.EffectiveDate == effectiveDate, ct);
 
-        var hasAppliedAtOrAfterEffectiveDate = await targetAdjustments
+        var hasAppliedAfterEffectiveDate = await targetAdjustments
             .AnyAsync(a => a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected
                         && a.Status == CarePlanAdjustmentStatus.Applied
-                        && a.EffectiveDate >= effectiveDate, ct);
+                        && a.EffectiveDate > effectiveDate, ct);
 
         var hasBlockingFailedPredecessor = await targetAdjustments
             .AnyAsync(a => a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected
@@ -95,8 +96,11 @@ internal sealed class AdjustCarePlanContextLoader(ApplicationDbContext context)
 
         var observedOriginalRule = await targetAdjustments
             .AsNoTracking()
-            .Where(a => a.EffectiveDate < effectiveDate && a.Status != CarePlanAdjustmentStatus.Superseded)
+            .Where(a => a.EffectiveDate <= effectiveDate && a.Status != CarePlanAdjustmentStatus.Superseded
+                     && a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected)
             .OrderByDescending(a => a.EffectiveDate)
+            .ThenByDescending(a => a.AppliedAt)
+            .ThenByDescending(a => EF.Property<DateTimeOffset>(a, "CreatedAt"))
             .ThenByDescending(a => a.Id)
             .Select(a => a.AdjustedRule)
             .FirstOrDefaultAsync(ct);
@@ -137,9 +141,9 @@ internal sealed class AdjustCarePlanContextLoader(ApplicationDbContext context)
             CareActionId = careActionId,
             EffectiveDate = effectiveDate,
             PendingLoadLimit = maxPendingToLoad,
-            HasDuplicateForEffectiveDate = hasDuplicateForEffectiveDate,
+            HasPendingForEffectiveDate = hasPendingForEffectiveDate,
             HasBlockingFailedPredecessor = hasBlockingFailedPredecessor,
-            HasAppliedAtOrAfterEffectiveDate = hasAppliedAtOrAfterEffectiveDate,
+            HasAppliedAfterEffectiveDate = hasAppliedAfterEffectiveDate,
             HasPendingExceptionReview = hasPendingExceptionReview,
             OlderPendingCount = olderPendingCount,
             LatestVerifiedAtUtc = latestVerifiedAtUtc,

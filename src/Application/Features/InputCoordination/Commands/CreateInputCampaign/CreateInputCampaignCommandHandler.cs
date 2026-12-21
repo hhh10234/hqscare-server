@@ -1,5 +1,6 @@
 using HQSCare.Application.Features.InputCoordination.Common;
 using HQSCare.Application.Features.InputCoordination.Contracts;
+using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -10,6 +11,7 @@ using MediatR;
 namespace HQSCare.Application.Features.InputCoordination.Commands.CreateInputCampaign;
 
 internal sealed class CreateInputCampaignCommandHandler(
+    IProductUnitResolver resolver,
     IInputCoordinationRepository repository,
     InputCoordinationOperationContext operation)
     : IRequestHandler<CreateInputCampaignCommand, Result<CoordinationResourceResponse>>
@@ -53,6 +55,13 @@ internal sealed class CreateInputCampaignCommandHandler(
                 return Result.Failure<CoordinationResourceResponse>(item.Error);
             }
         }
+        var catalog = await resolver.LoadAsync(products.Select(x => x.Id).ToArray(), ct);
+        var validation = CampaignUnitRules.Validate(campaign, catalog);
+        if (validation.IsFailure)
+        {
+            return Result.Failure<CoordinationResourceResponse>(validation.Error);
+        }
+
         await repository.AddCampaignAsync(campaign, ct);
         return Result.Success(new CoordinationResourceResponse(campaign.Id));
     }

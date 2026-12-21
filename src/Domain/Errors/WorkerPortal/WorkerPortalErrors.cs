@@ -5,6 +5,15 @@ namespace HQSCare.Domain.Errors;
 public static class WorkerPortalErrors
 {
     [ErrorMetadata(
+        Description = "This care task has already been assigned.",
+        Conditions = "A new worker tries to join an assigned task or a recovery request does not match an existing participant.",
+        Distinctions = "The original worker can request access again with owner approval. No participant details are disclosed.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error TaskAlreadyAssigned =
+        Error.Conflict("WorkerPortal.TaskAlreadyAssigned", "This care task has already been assigned.");
+
+    [ErrorMetadata(
         Description = "The worker invitation token is rejected.",
         Conditions = "Bootstrap received a token that is missing, fails canonical 43-char base64url validation, does not match any active invitation, belongs to a closed/cancelled/personal task, or precedes the active RestoreEpoch.",
         Distinctions = "Uniform failure response preventing invitation existence or status oracle leaks.",

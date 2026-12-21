@@ -115,6 +115,15 @@ public static class CareTaskErrors
         Error.Validation("CareTask.PastExecutionDateNotAllowed", "Rescheduled execution date cannot be in the past.");
 
     [ErrorMetadata(
+        Description = "The execution date must fall inside the linked care occurrence's inclusive due window.",
+        Conditions = "The requested date is outside the current window or the linked occurrence no longer has a usable window.",
+        Distinctions = "Only linked routine tasks use this rule. Past execution dates are rejected separately.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ExecutionDateOutsideDueWindow =
+        Error.Validation("CareTask.ExecutionDateOutsideDueWindow", "Choose a date within the current care window or reload the care plan.");
+
+    [ErrorMetadata(
         Description = "Care task execution details are locked after the task has started.",
         Conditions = "Attempting to modify ExecutionDate, TargetScope, Targets, WorkInstructions, or planned resources when Status is no longer Scheduled.",
         Distinctions = "Enforces UC-053:26-28 in-progress details lock.",
@@ -194,6 +203,15 @@ public static class CareTaskErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InsufficientMaterialReservation =
         Error.Validation("CareTask.InsufficientMaterialReservation", "Cannot release more reserved material quantity than is currently reserved.");
+
+    [ErrorMetadata(
+        Description = "Only a worker on this task may submit completion evidence.",
+        Conditions = "The orchard owner tries to upload a completion photo or complete a worker-executed task.",
+        Distinctions = "The owner can review evidence and verify or request rework, but cannot report for a worker.",
+        DefaultHttpStatus = 403,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OnlyWorkerCanReportCompletion =
+        Error.Forbidden("CareTask.OnlyWorkerCanReportCompletion", "Only the assigned worker can report completion for this task.");
 
     [ErrorMetadata(
         Description = "Only the orchard owner can verify or request rework on a care task.",

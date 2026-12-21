@@ -47,6 +47,40 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
+        ["CareTasks_GetProgressUpdates"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetProgressUpdatesAsync),
+            OperationId = "CareTasks_GetProgressUpdates",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CommonValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (CommonValidationCodes.PageSizeOutOfRange, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
+
         ["CareTasks_GetById"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(CareTasksController),
@@ -110,6 +144,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                     (CareTaskValidationCodes.PlannedResourcesInvalidQuantity, "validationErrorItem"),
                     (CareTaskValidationCodes.PlannedResourcesDuplicateItem, "validationErrorItem"),
                     (CareTaskErrors.CrossOrchardTarget.Code, "errorCode"),
+                    (CareTaskErrors.PastExecutionDateNotAllowed.Code, "errorCode"),
+                    (CareTaskErrors.ExecutionDateOutsideDueWindow.Code, "errorCode"),
                     (CareTaskErrors.InvalidStructuralAdjustmentInterval.Code, "errorCode"),
                     (CareTaskErrors.AmbiguousCarePlanAdjustment.Code, "errorCode")
                 ],
@@ -179,6 +215,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     (CareTaskValidationCodes.PlannedResourcesItemIdRequired, "validationErrorItem"),
                     (CareTaskValidationCodes.PlannedResourcesInvalidQuantity, "validationErrorItem"),
                     (CareTaskValidationCodes.PlannedResourcesDuplicateItem, "validationErrorItem"),
+                    (CareTaskErrors.ExecutionDateOutsideDueWindow.Code, "errorCode"),
                     (CareTaskErrors.PastExecutionDateNotAllowed.Code, "errorCode"),
                     (CareTaskErrors.CrossOrchardTarget.Code, "errorCode"),
                     (CareTaskErrors.InvalidResourceQuantity.Code, "errorCode"),
@@ -324,6 +361,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     (CareTaskValidationCodes.RowVersionInvalid, "validationErrorItem"),
                     (CareTaskValidationCodes.NewExecutionDateRequired, "validationErrorItem"),
                     (CareTaskValidationCodes.ReasonTooLong, "validationErrorItem"),
+                    (CareTaskErrors.ExecutionDateOutsideDueWindow.Code, "errorCode"),
                     (CareTaskErrors.PastExecutionDateNotAllowed.Code, "errorCode")
                 ],
                 [401] =
@@ -509,6 +547,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [403] =
                 [
+                    (CareTaskErrors.OnlyWorkerCanReportCompletion.Code, "errorCode"),
                     ("Auth.Forbidden", "errorCode")
                 ],
                 [404] =
@@ -595,6 +634,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [403] =
                 [
+                    (CareTaskErrors.OnlyWorkerCanReportCompletion.Code, "errorCode"),
                     ("Auth.Forbidden", "errorCode")
                 ],
                 [404] =
@@ -660,7 +700,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [415] =
                 [
                     ("Common.UnsupportedMediaType", "errorCode")
-                ]
+                ],
+                [503] = [(WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode")]
             }
         },
 
@@ -1005,6 +1046,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [
                     ("Common.ConcurrencyConflict", "errorCode"),
                     (CareTaskErrors.InvalidStatusTransition.Code, "errorCode"),
+                    (WorkerPortalErrors.TaskAlreadyAssigned.Code, "errorCode"),
                     (WorkerPortalErrors.RequestNotPending.Code, "errorCode"),
                     (WorkerPortalErrors.RequestExpired.Code, "errorCode")
                 ],

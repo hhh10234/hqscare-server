@@ -27,6 +27,19 @@ internal sealed class CropSeasonRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
+    public Task<CropSeason?> GetForRenameAsync(Guid id, CancellationToken ct = default) =>
+        context.CropSeasons
+            .AsTracking()
+            .Include(season => season.Zone)
+                .ThenInclude(zone => zone!.MemberOrchard)
+            .SingleOrDefaultAsync(season => season.Id == id, ct);
+
+    public Task<bool> CanChangeSetupAsync(Guid id, CancellationToken ct = default) =>
+        context.WithoutLinkedRecords().AnyAsync(season => season.Id == id, ct);
+
+    public void TrackBusinessLink(CropSeason season) =>
+        context.Entry(season).Property(value => value.Status).IsModified = true;
+
     public async Task<CropSeason?> GetWithPlanAndStagesByIdAsync(Guid id, CancellationToken ct = default)
     {
         DetachSeasonGraphIfUnchanged(id);

@@ -47,6 +47,9 @@ public sealed record CropSeasonDetailResponse
     public int BaselineLifecycleVersion { get; init; }
     public Guid InitialSeasonalStageId { get; init; }
     public bool HasCarePlan { get; init; }
+    public bool CanEditSetup { get; init; }
+    public bool CanCancel { get; init; }
+    public bool CanClose { get; init; }
     public IReadOnlyList<CropSeasonStageResponse> Stages { get; init; } = [];
     public string RowVersion { get; init; } = string.Empty;
 }

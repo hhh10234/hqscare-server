@@ -185,7 +185,8 @@ public sealed class CarePlanAdjustment : BaseEntity
         Guid reviewedByUserId,
         string reviewerCredentialRef,
         string reviewDecisionNote,
-        DateTimeOffset reviewedAt)
+        DateTimeOffset reviewedAt,
+        DateOnly? approvalDateVn = null)
     {
         if (DeviationClassification != CarePlanDeviationClassification.MajorExceptionRequired
             || ApprovalStatus != CarePlanAdjustmentApprovalStatus.PendingExceptionReview
@@ -202,6 +203,12 @@ public sealed class CarePlanAdjustment : BaseEntity
         if (string.IsNullOrWhiteSpace(reviewDecisionNote))
         {
             return Result.Failure(CropSeasonErrors.AdjustmentReasonRequired);
+        }
+
+        // A review cannot make an exception retroactive or bring a legacy future rule forward.
+        if (approvalDateVn.HasValue && approvalDateVn.Value > EffectiveDate)
+        {
+            EffectiveDate = approvalDateVn.Value;
         }
 
         ApprovalStatus = CarePlanAdjustmentApprovalStatus.ApprovedException;

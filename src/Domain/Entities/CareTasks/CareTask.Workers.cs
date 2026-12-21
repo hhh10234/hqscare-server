@@ -56,6 +56,11 @@ public sealed partial class CareTask
             return Result.Failure<CareTaskWorker>(CareTaskErrors.DuplicateAssignment);
         }
 
+        if (_assignedWorkers.Count != 0)
+        {
+            return Result.Failure<CareTaskWorker>(WorkerPortalErrors.TaskAlreadyAssigned);
+        }
+
         var careTaskWorker = CareTaskWorker.Create(Id, worker.Id, joinedAt);
         _assignedWorkers.Add(careTaskWorker);
         return Result.Success(careTaskWorker);

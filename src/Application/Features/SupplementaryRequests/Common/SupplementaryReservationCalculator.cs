@@ -4,7 +4,8 @@ internal sealed record SupplementaryReservationSnapshot(
     decimal AdditionalQuantity,
     decimal DeliveredQuantity,
     decimal PendingInspectionQuantity,
-    DateOnly DeliveryDeadline);
+    DateOnly DeliveryDeadline,
+    bool IsOpen = true);
 
 internal sealed record SupplementaryReservationTotals(decimal ReservedQuantity, decimal AvailableQuantity);
 
@@ -31,7 +32,7 @@ internal static class SupplementaryReservationCalculator
                 throw new ArgumentOutOfRangeException(nameof(requests), "Pending inspection quantity cannot exceed delivered quantity.");
             }
 
-            var undelivered = currentDateVietnam <= request.DeliveryDeadline
+            var undelivered = request.IsOpen && currentDateVietnam <= request.DeliveryDeadline
                 ? Math.Max(request.AdditionalQuantity - request.DeliveredQuantity, 0m)
                 : 0m;
             // Expiry releases only undelivered obligations, never goods still awaiting QC.

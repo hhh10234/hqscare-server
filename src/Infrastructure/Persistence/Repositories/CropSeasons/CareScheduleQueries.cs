@@ -566,6 +566,7 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
         DateOnly asOfDate,
         CancellationToken ct)
     {
+        var reschedules = context.CarePlanAdjustments.AsNoTracking().CurrentApprovedReschedules();
         var pendingTasks = context.CareTasks.PlanGeneratedPendingTasks();
         var projected = await context.ExpectedCares
             .AsNoTracking()
@@ -576,7 +577,12 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
                 ScheduledDate = e.ExpectedDate,
                 PendingCareTaskId = e.EnforcementLevel == CareEnforcementLevel.Mandatory
                     && e.ComplianceStatus != ExpectedCareComplianceStatus.Verified
-                    && e.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                    && e.VerifiedCareTaskId == null
+                    && (e.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+                        || reschedules.Any(a => a.SeasonalCarePlan!.CropSeasonId == e.CropSeasonStage!.CropSeasonId
+                            && a.TargetCropSeasonStageId == e.CropSeasonStageId
+                            && a.CareActionId == e.CareActionId
+                            && a.AppliedExpectedDate == e.ExpectedDate))
                     && e.CropSeasonStage != null
                     && e.CropSeasonStage.Status == CropSeasonStageStatus.Active
                     && e.CropSeasonStage.CropSeason != null

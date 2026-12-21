@@ -44,9 +44,9 @@ internal sealed class UploadFindingPhotoCommandHandler(
             return Result.Failure<UploadFindingPhotoResult>(FindingErrors.NotFound(request.FindingId));
         }
 
-        if (finding.Status == FindingStatus.Resolved)
+        if (finding.Status is FindingStatus.Resolved or FindingStatus.Cancelled)
         {
-            return Result.Failure<UploadFindingPhotoResult>(FindingErrors.AlreadyResolved);
+            return Result.Failure<UploadFindingPhotoResult>(finding.GetReadOnlyError());
         }
 
         var normalizedIdemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)

@@ -16,4 +16,5 @@ public sealed record CreateInputProductCommand(
     VietGapPermittedStatus VietGapPermittedStatus = VietGapPermittedStatus.Permitted,
     int PreHarvestIntervalDays = 0,
     int ReEntryIntervalHours = 0,
-    string? UsageRestrictionNote = null) : ICommand<Result<CreateInputProductResponse>>;
+    string? UsageRestrictionNote = null,
+    IReadOnlyList<UnitLinkRequest>? UnitLinks = null) : ICommand<Result<CreateInputProductResponse>>;

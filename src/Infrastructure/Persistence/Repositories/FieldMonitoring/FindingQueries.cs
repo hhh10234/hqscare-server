@@ -27,7 +27,7 @@ internal sealed class FindingQueries(ApplicationDbContext context) : IFindingQue
 
         if (isUnresolved == true)
         {
-            query = query.Where(x => x.Status != FindingStatus.Resolved);
+            query = query.Where(x => x.Status != FindingStatus.Resolved && x.Status != FindingStatus.Cancelled);
         }
 
         if (statuses is { Count: > 0 })
@@ -231,7 +231,8 @@ internal sealed class FindingQueries(ApplicationDbContext context) : IFindingQue
             TotalCorrectiveTaskCount = row.TotalCorrectiveTaskCount,
             IsCorrectiveTaskListTruncated = row.TotalCorrectiveTaskCount > 20,
             LinkedCorrectiveTasks = linkedTasks,
-            Photos = photos
+            Photos = photos,
+            RecentCorrections = await context.GetRecentCorrectionsAsync("Finding", row.Id, "Description,Notes", ct)
         };
     }
 }

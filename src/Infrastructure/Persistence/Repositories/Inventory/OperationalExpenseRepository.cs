@@ -9,7 +9,7 @@ internal sealed class OperationalExpenseRepository(ApplicationDbContext context)
 {
     public async Task<OperationalExpense?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await context.OperationalExpenses
+        return await context.OperationalExpenses.AsTracking()
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 

@@ -117,9 +117,9 @@ public sealed class AdjustCarePlanCommandHandlerTests
         DateOnly effectiveDate,
         DateTimeOffset? latestVerifiedAtUtc = null,
         string? observedOriginalRule = null,
-        bool hasDuplicate = false,
+        bool hasPending = false,
         bool hasBlockingFailed = false,
-        bool hasAppliedAtOrAfter = false,
+        bool hasAppliedAfter = false,
         int olderPendingCount = 0,
         int pendingLoadLimit = IAdjustCarePlanContextLoader.BoundedPendingTakeLimit)
     {
@@ -131,9 +131,9 @@ public sealed class AdjustCarePlanCommandHandlerTests
             CareActionId = careActionId,
             EffectiveDate = effectiveDate,
             PendingLoadLimit = pendingLoadLimit,
-            HasDuplicateForEffectiveDate = hasDuplicate,
+            HasPendingForEffectiveDate = hasPending,
             HasBlockingFailedPredecessor = hasBlockingFailed,
-            HasAppliedAtOrAfterEffectiveDate = hasAppliedAtOrAfter,
+            HasAppliedAfterEffectiveDate = hasAppliedAfter,
             OlderPendingCount = olderPendingCount,
             LatestVerifiedAtUtc = latestVerifiedAtUtc,
             ObservedOriginalRule = observedOriginalRule
@@ -557,43 +557,26 @@ public sealed class AdjustCarePlanCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_FutureEffectiveDate_RemainsPendingWithoutMutatingExpectedCare()
+    public async Task Handle_LegacyFutureDateUsesServerDateAndAppliesToday()
     {
         var (season, activeStage, recAction, _) = CreateOwnedSeason(_ownerId);
-        var initialExpectedDate = activeStage.ExpectedCares.First(e => e.CareActionId == recAction.Id).ExpectedDate;
-        var futureDate = _todayVn.AddDays(10);
-
         _contextLoader.NextResult = Result.Success(BuildContext(
-            season,
-            _ownerId,
-            activeStage.Id,
-            recAction.Id,
-            futureDate,
+            season, _ownerId, activeStage.Id, recAction.Id, _todayVn,
             observedOriginalRule: "Water every 5 days"));
-
         var command = new AdjustCarePlanCommand(
-            season.Id,
-            recAction.Id,
-            "Water every 3 days",
-            "Scheduled future change",
-            futureDate,
-            3,
-            null,
-            Convert.ToBase64String(_initialRowVersion));
+            season.Id, recAction.Id, "Water every 3 days", "Dry weather",
+            _todayVn.AddDays(10), 3, null, Convert.ToBase64String(_initialRowVersion));
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
+        Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
-            Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value.Status, Is.EqualTo("Pending"));
+            Assert.That(result.Value.Status, Is.EqualTo("Applied"));
+            Assert.That(result.Value.EffectiveDate, Is.EqualTo(_todayVn));
             Assert.That(result.Value.OriginalRule, Is.EqualTo("Water every 5 days"));
-            Assert.That(result.Value.AppliedAt, Is.Null);
-            Assert.That(result.Value.AppliedExpectedDate, Is.Null);
-            Assert.That(result.Value.AnchorVerifiedDate, Is.Null);
-            Assert.That(activeStage.ExpectedCares.First(e => e.CareActionId == recAction.Id).ExpectedDate, Is.EqualTo(initialExpectedDate));
+            Assert.That(result.Value.AppliedAt, Is.EqualTo(_nowUtc));
             Assert.That(_historyRepo.Histories, Has.Count.EqualTo(1));
-            Assert.That(_historyRepo.Histories[0].ChangedFields, Is.EqualTo("CarePlanAdjustments"));
         });
     }
 
@@ -652,7 +635,7 @@ public sealed class AdjustCarePlanCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_DuplicateSameEffectiveDate_TakesPrecedenceOverBackdateAndFailed()
+    public async Task Handle_LegacyPendingSameDate_TakesPrecedenceOverBackdateAndFailed()
     {
         var (season, activeStage, recAction, _) = CreateOwnedSeason(_ownerId);
         _contextLoader.NextResult = Result.Success(BuildContext(
@@ -661,8 +644,8 @@ public sealed class AdjustCarePlanCommandHandlerTests
             activeStage.Id,
             recAction.Id,
             _todayVn,
-            hasDuplicate: true,
-            hasAppliedAtOrAfter: true,
+            hasPending: true,
+            hasAppliedAfter: true,
             hasBlockingFailed: true));
 
         var command = new AdjustCarePlanCommand(
@@ -696,7 +679,7 @@ public sealed class AdjustCarePlanCommandHandlerTests
             activeStage.Id,
             recAction.Id,
             _todayVn,
-            hasAppliedAtOrAfter: true));
+            hasAppliedAfter: true));
 
         var command = new AdjustCarePlanCommand(
             season.Id,
@@ -937,33 +920,17 @@ public sealed class AdjustCarePlanCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_DirectCallWithMissingEffectiveDateOrReason_FailsWithoutCallingLoader()
+    public async Task Handle_DirectCallWithMissingReason_FailsWithoutCallingLoader()
     {
-        var missingDateCommand = new AdjustCarePlanCommand(
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            "Water every 3 days",
-            "Valid reason",
-            null,
-            3,
-            null,
-            Convert.ToBase64String(_initialRowVersion));
+        var command = new AdjustCarePlanCommand(
+            Guid.NewGuid(), Guid.NewGuid(), "Water every 3 days", "   ", null,
+            3, null, Convert.ToBase64String(_initialRowVersion));
 
-        var missingReasonCommand = missingDateCommand with
-        {
-            EffectiveDate = _todayVn,
-            Reason = "   "
-        };
-
-        var dateResult = await CreateHandler().Handle(missingDateCommand, CancellationToken.None);
-        var reasonResult = await CreateHandler().Handle(missingReasonCommand, CancellationToken.None);
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
-            Assert.That(dateResult.IsFailure, Is.True);
-            Assert.That(dateResult.Error, Is.EqualTo(CropSeasonErrors.InvalidDates));
-            Assert.That(reasonResult.IsFailure, Is.True);
-            Assert.That(reasonResult.Error, Is.EqualTo(CropSeasonErrors.AdjustmentReasonRequired));
+            Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.AdjustmentReasonRequired));
             Assert.That(_contextLoader.CallCount, Is.EqualTo(0));
             Assert.That(_historyRepo.Histories, Is.Empty);
         });

@@ -79,6 +79,12 @@ public sealed partial class InventoryMovement : BaseEntity
 
     public Unit? PackageUnit { get; private set; }
 
+    internal static InventoryMovement CreateReceiptCorrection(InventoryMovement receipt, DateTimeOffset utcNow,
+        decimal unitPrice, decimal amount, string reason) =>
+        new(Guid.NewGuid(), receipt.InventoryItemId, MovementType.ReceiptCorrection, utcNow, 0m,
+            receipt.PackageQuantity, unitPrice, amount, MovementSourceType.StockCorrection,
+            receipt.Id, null, null, reason, null, receipt.QuantityPerPackage, receipt.PackageUnitId);
+
     internal static InventoryMovement CreateReceipt(
         Guid inventoryItemId,
         DateTimeOffset movementDate,

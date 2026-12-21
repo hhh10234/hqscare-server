@@ -137,6 +137,17 @@ public static partial class DependencyInjection
                 }
             });
             services.AddSingleton<IFileStorage, LocalFileStorage>();
+            if (environment.IsDevelopment())
+            {
+                services.Replace(ServiceDescriptor.Singleton<IStorageTelemetrySource, LocalStorageTelemetry>());
+                var settings = configuration.GetSection(StorageTelemetryWriterOptions.SectionName);
+                services.PostConfigure<StorageTelemetryWriterOptions>(writer =>
+                {
+                    writer.Enabled = settings.GetValue<bool?>(nameof(writer.Enabled)) ?? true;
+                    writer.ExclusiveWriterConfirmed = settings.GetValue<bool?>(nameof(writer.ExclusiveWriterConfirmed)) ?? true;
+                    writer.InitializeEmptyLedger = settings.GetValue<bool?>(nameof(writer.InitializeEmptyLedger)) ?? true;
+                });
+            }
         }
     }
 

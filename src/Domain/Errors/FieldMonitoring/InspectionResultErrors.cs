@@ -4,6 +4,15 @@ namespace HQSCare.Domain.Errors;
 
 public static class InspectionResultErrors
 {
+    [ErrorMetadata(
+        Description = "Inspection fields are locked by a linked finding.",
+        Conditions = "Trying to change inspection data other than notes after a finding was created.",
+        Distinctions = "A notes correction preserves the existing inspection and finding links.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error LinkedFieldsLocked =
+        Error.Conflict("Inspection.LinkedFieldsLocked", "Only notes may change once a finding refers to the inspection.");
+
     public const string NotFoundCode = "Inspection.NotFound";
 
     [ErrorMetadata(NotFoundCode,

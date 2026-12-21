@@ -10,7 +10,7 @@ internal sealed class InventoryMovementConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("InventoryMovements", t =>
         {
-            t.HasCheckConstraint("CK_InventoryMovements_MovementType", "[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange')");
+            t.HasCheckConstraint("CK_InventoryMovements_MovementType", "[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange', 'ReceiptCorrection')");
             t.HasCheckConstraint("CK_InventoryMovements_UnitPrice_NonNegative", "[UnitPrice] IS NULL OR [UnitPrice] >= 0");
             t.HasCheckConstraint("CK_InventoryMovements_Amount_NonNegative", "[Amount] IS NULL OR [Amount] >= 0");
             t.HasCheckConstraint("CK_InventoryMovements_QuantityPerPackage_Positive", "[QuantityPerPackage] IS NULL OR [QuantityPerPackage] > 0");

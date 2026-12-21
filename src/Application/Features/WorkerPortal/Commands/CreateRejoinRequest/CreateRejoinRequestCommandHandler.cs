@@ -73,7 +73,7 @@ internal sealed class CreateRejoinRequestCommandHandler(
                 var bootstrapSession = await securityRepository.GetSessionByIdAsync(joinActor.SessionId, ct);
                 var root = await securityRepository.GetSecurityRootAsync(ct);
                 var state = await securityRepository.GetTaskSecurityStateAsync(joinActor.TaskId, ct);
-                var task = await careTaskRepository.GetByIdAsync(joinActor.TaskId, ct);
+                var task = await careTaskRepository.GetWithDetailsByIdAsync(joinActor.TaskId, ct);
 
                 if (!WorkerInvitationCredentialPolicy.IsBootstrapCredentialValid(bootstrapSession, task, state, root, joinActor, now))
                 {
@@ -123,6 +123,11 @@ internal sealed class CreateRejoinRequestCommandHandler(
                             existingReq.ExpiresAt,
                             $"/api/worker-portal/tasks/{task.Id}/rejoin-requests/{existingReq.Id}"));
                     }
+                }
+
+                if (!WorkerAssignmentPolicy.Allows(task!, trimmedPhone))
+                {
+                    return Result.Failure<WorkerRecoveryReceiptResponse>(WorkerPortalErrors.TaskAlreadyAssigned);
                 }
 
                 var activeReservation = await securityRepository.GetActiveReservationByBootstrapSidAsync(

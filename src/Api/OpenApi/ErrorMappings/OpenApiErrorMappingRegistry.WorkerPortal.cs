@@ -82,7 +82,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict,
                     ErrorPayloadLocation.ErrorCode,
                     WorkerPortalErrors.JoinIntentMismatch.Code,
-                    WorkerPortalErrors.AdmissionRequiresExplicitRejoin.Code);
+                    WorkerPortalErrors.AdmissionRequiresExplicitRejoin.Code,
+                    WorkerPortalErrors.TaskAlreadyAssigned.Code);
                 mapping.AddOperationError(
                     StatusCodes.Status413PayloadTooLarge,
                     "Common.InvalidInput",
@@ -137,6 +138,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     WorkerPortalErrors.JoinIntentMismatch.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "Join/rejoin attempt conflicts with an earlier intent on the same bootstrap session.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    WorkerPortalErrors.TaskAlreadyAssigned.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The task already has a worker and this request cannot join it.");
                 mapping.AddOperationError(
                     StatusCodes.Status413PayloadTooLarge,
                     "Common.InvalidInput",
@@ -224,6 +230,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status409Conflict,
                     ErrorPayloadLocation.ErrorCode,
+                    WorkerPortalErrors.TaskAlreadyAssigned.Code,
                     WorkerPortalErrors.RejoinNotReady.Code,
                     WorkerPortalErrors.RejoinDenied.Code,
                     WorkerPortalErrors.RequestExpired.Code);

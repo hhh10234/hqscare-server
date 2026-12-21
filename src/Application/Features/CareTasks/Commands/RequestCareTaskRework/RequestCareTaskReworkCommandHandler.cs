@@ -2,6 +2,7 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.WorkerPortal;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -19,7 +20,8 @@ internal sealed class RequestCareTaskReworkCommandHandler(
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
     IWorkerSecurityRepository? workerSecurityRepository = null,
-    IWorkerPortalCoordinator? workerPortalCoordinator = null)
+    IWorkerPortalCoordinator? workerPortalCoordinator = null,
+    IWorkerReworkProjection? reworkProjection = null)
     : IRequestHandler<RequestCareTaskReworkCommand, Result<CareTaskActionResponse>>
 {
     public async Task<Result<CareTaskActionResponse>> Handle(
@@ -73,6 +75,22 @@ internal sealed class RequestCareTaskReworkCommandHandler(
         if (reworkResult.IsFailure)
         {
             return Result.Failure<CareTaskActionResponse>(reworkResult.Error);
+        }
+
+        // Publish the history-only projection before committing the status change.
+        // The coordinator rolls back the task and the projection together on failure.
+        if (task.ExecutionMethod == CareTaskExecutionMethod.Worker)
+        {
+            if (reworkProjection is null)
+            {
+                return Result.Failure<CareTaskActionResponse>(WorkerPortalErrors.ProjectionUnavailable);
+            }
+
+            var published = await reworkProjection.PublishReworkAsync(task, now, cancellationToken);
+            if (published.IsFailure)
+            {
+                return Result.Failure<CareTaskActionResponse>(published.Error);
+            }
         }
 
         var history = ChangeHistory.Create(

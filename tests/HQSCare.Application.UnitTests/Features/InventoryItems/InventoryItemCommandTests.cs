@@ -7,6 +7,7 @@ using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItems;
 using HQSCare.Application.UnitTests.Common;
+using HQSCare.Application.UnitTests.Features.InputCoordination;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -62,8 +63,9 @@ public class InventoryItemCommandTests
         _items.Items.Add(_material);
 
         var currentUser = new FakeCurrentUser(_owner);
-        _create = new(_orchards, _items, _units, _products, _history, currentUser, _clock);
-        _update = new(_orchards, _items, _units, _products, _history, currentUser, _clock);
+        var resolver = new ConsumptionUnitResolver();
+        _create = new(_orchards, _items, _units, _products, _history, currentUser, _clock, resolver);
+        _update = new(_orchards, _items, _units, _products, _history, currentUser, _clock, resolver);
         _status = new(_orchards, _items, _history, currentUser, _clock);
     }
 

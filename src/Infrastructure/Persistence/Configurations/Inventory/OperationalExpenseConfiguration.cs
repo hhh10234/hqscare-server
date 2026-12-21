@@ -43,7 +43,8 @@ internal sealed class OperationalExpenseConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
 
-        builder.HasIndex(x => x.MemberOrchardId);
+        builder.HasQueryFilter(x => !x.IsDeleted);
+        builder.HasIndex(x => x.MemberOrchardId).HasFilter("[IsDeleted] = 0");
         builder.HasIndex(x => x.RelatedZoneId);
         builder.HasIndex(x => x.ExpenseDate);
         builder.HasIndex(x => x.RelatedCropSeasonId);

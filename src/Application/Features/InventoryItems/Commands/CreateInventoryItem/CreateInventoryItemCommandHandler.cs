@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
@@ -18,7 +19,8 @@ internal sealed class CreateInventoryItemCommandHandler(
     IInputProductRepository productRepository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock)
+    TimeProvider clock,
+    IProductUnitResolver resolver)
     : IRequestHandler<CreateInventoryItemCommand, Result<CreateInventoryItemResponse>>
 {
     public async Task<Result<CreateInventoryItemResponse>> Handle(
@@ -68,6 +70,14 @@ internal sealed class CreateInventoryItemCommandHandler(
             {
                 return Result.Failure<CreateInventoryItemResponse>(productCheck.Error);
             }
+        }
+
+        var units = await InventoryProductUnitRules.CheckAsync(resolver, request.InputProductId,
+            request.StockUnitId, request.PurchasePackageUnitId, request.ConversionFactor ?? 1m,
+            receipt: false, cancellationToken);
+        if (units.IsFailure)
+        {
+            return Result.Failure<CreateInventoryItemResponse>(units.Error);
         }
 
         var created = itemType == InventoryItemType.ReusableTool

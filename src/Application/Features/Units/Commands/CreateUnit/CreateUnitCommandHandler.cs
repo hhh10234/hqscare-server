@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Application.Features.Units.Common;
 using HQSCare.Application.Features.Units.Contracts;
 using HQSCare.Domain.Common;
@@ -11,7 +12,8 @@ internal sealed class CreateUnitCommandHandler(
     IUnitRepository repository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock)
+    TimeProvider clock,
+    IProductUnitCatalog? catalog = null)
     : IRequestHandler<CreateUnitCommand, Result<CreateUnitResponse>>
 {
     public Task<Result<CreateUnitResponse>> Handle(
@@ -24,5 +26,7 @@ internal sealed class CreateUnitCommandHandler(
             request.Name,
             request.Description,
             request.Code,
+            request.InputProductLinks,
+            catalog,
             cancellationToken);
 }

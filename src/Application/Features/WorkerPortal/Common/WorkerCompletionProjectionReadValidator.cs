@@ -28,6 +28,11 @@ public static class WorkerCompletionProjectionReadValidator
             return Result.Failure(WorkerPortalErrors.ProjectionUnavailable);
         }
 
+        return ValidateRowVersion(actualTaskRowVersion, requestedHistoryRowVersion);
+    }
+
+    public static Result ValidateRowVersion(byte[] actualTaskRowVersion, string? requestedHistoryRowVersion)
+    {
         if (!string.IsNullOrWhiteSpace(requestedHistoryRowVersion))
         {
             if (!RowVersionHelper.TryParse(requestedHistoryRowVersion, out var requestedBytes))

@@ -37,6 +37,9 @@ public sealed class Unit : BaseEntity
 
     public byte[] RowVersion { get; private set; } = [];
 
+    private readonly List<InputProductUnit> _inputProductLinks = [];
+    public IReadOnlyCollection<InputProductUnit> InputProductLinks => _inputProductLinks.AsReadOnly();
+
     public static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
 
     public static Unit Create(string code, string name, string? description = null)

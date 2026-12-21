@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Application.Features.Units.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -19,6 +20,8 @@ internal static class UnitCreationHelper
         string name,
         string? description,
         string? suppliedCode,
+        IReadOnlyList<InputProductLinkRequest>? links,
+        IProductUnitCatalog? catalog,
         CancellationToken cancellationToken)
     {
         var code = HQSCare.Domain.Entities.Unit.NormalizeCode(suppliedCode ?? $"UNIT_{Guid.NewGuid():N}");
@@ -58,6 +61,19 @@ internal static class UnitCreationHelper
             actorType: ActorType.User,
             changedAt: clock.GetUtcNow());
         await repository.AddAsync(unit, cancellationToken);
+        if (links is not null)
+        {
+            ArgumentNullException.ThrowIfNull(catalog);
+            var choices = links.Select(link => new ProductUnitChoice(
+                link.InputProductId, link.IsStockUnit!.Value, link.IsPurchaseUnit!.Value,
+                link.ConversionFactor, link.IsDefaultPurchase!.Value)).ToArray();
+            var result = await catalog.SetForUnitAsync(unit.Id, choices, cancellationToken);
+            if (result.IsFailure)
+            {
+                return Result.Failure<CreateUnitResponse>(result.Error);
+            }
+        }
+
         await historyRepository.AddAsync(history, cancellationToken);
         return Result.Success(new CreateUnitResponse(unit.Id));
     }

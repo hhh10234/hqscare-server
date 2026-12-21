@@ -35,7 +35,7 @@ internal sealed class CreateSupplementaryRequestsCommandHandler(ISupplementaryRe
         }
         var totals = SupplementaryReservationCalculator.Calculate(loaded.Item.RequiredQuantity, loaded.AcceptedQuantity,
             loaded.Reservations.Select(r => new SupplementaryReservationSnapshot(r.AdditionalQuantity, r.DeliveredQuantity,
-                r.PendingInspectionQuantity, r.DeliveryDeadline)).ToArray(), today);
+                r.PendingInspectionQuantity, r.DeliveryDeadline, r.IsOpen)).ToArray(), today);
         var available = totals.AvailableQuantity;
         foreach (var recipient in command.Recipients)
         {

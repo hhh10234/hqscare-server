@@ -63,6 +63,10 @@ public sealed class FakeCareTaskQueries : ICareTaskQueries
         return Task.FromResult(PagedResponse ?? new PaginatedList<CareTaskSummaryResponse>([], 0, pageNumber, pageSize));
     }
 
+    public Task<PaginatedList<CareTaskProgressUpdateResponse>?> GetProgressUpdatesAsync(
+        Guid id, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
     public Task<CareTaskDetailResponse?> GetByIdAsync(
         Guid id,
         Guid ownerId,

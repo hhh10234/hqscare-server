@@ -10,6 +10,22 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterVarietyLifecycles()
     {
+        ForAction<VarietyLifecyclesController>(nameof(VarietyLifecyclesController.DeleteDraftAsync),
+            expectedOperationId: "VarietyLifecycles_DeleteDraft", configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.IdRequired, VarietyLifecycleValidationCodes.RowVersionInvalid);
+                mapping.AddOperationErrors(StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode, VarietyLifecycleErrors.NotFoundCode);
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    VarietyLifecycleErrors.DraftDeletionNotAllowed.Code);
+            });
+
         // VarietyLifecycles_AcknowledgeAdoption
         ForAction<VarietyLifecyclesController>(
             nameof(VarietyLifecyclesController.AcknowledgeAdoptionAsync),

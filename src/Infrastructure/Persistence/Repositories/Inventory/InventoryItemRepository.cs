@@ -60,6 +60,43 @@ internal sealed class InventoryItemRepository(ApplicationDbContext context)
             .AnyAsync(m => m.InventoryItemId == id && m.MovementType == MovementType.Receipt, ct);
     }
 
+    public async Task<ReceiptCorrectionBasis?> GetReceiptCorrectionBasisAsync(Guid itemId, Guid receiptId, CancellationToken ct)
+    {
+        var movements = context.InventoryMovements.AsNoTracking().Where(movement => movement.InventoryItemId == itemId);
+        var receipts = movements.Where(movement => movement.MovementType == MovementType.Receipt);
+        var receipt = await receipts.SingleOrDefaultAsync(movement => movement.Id == receiptId, ct);
+        if (receipt is null)
+        {
+            return null;
+        }
+
+        var corrections = movements.Where(movement => movement.MovementType == MovementType.ReceiptCorrection);
+        var locked = await movements.AnyAsync(movement => movement.MovementType != MovementType.Receipt
+            && movement.MovementType != MovementType.ReceiptCorrection && movement.MovementType != MovementType.Reservation
+            && movement.MovementType != MovementType.Release, ct)
+            || await corrections.AnyAsync(movement => movement.SourceReferenceId == receiptId, ct)
+            || await receipts.AnyAsync(movement => movement.Amount == null || movement.Quantity <= 0, ct);
+        if (locked)
+        {
+            return new ReceiptCorrectionBasis(receipt, 0m, 0m, true);
+        }
+
+        var totals = await (from original in receipts
+                join correction in corrections on (Guid?)original.Id equals correction.SourceReferenceId into matches
+                from correction in matches.DefaultIfEmpty()
+                group new { original, correction } by original.InventoryItemId into grouped
+                select new
+                {
+                    Quantity = grouped.Sum(line => line.original.Quantity),
+                    Amount = grouped.Sum(line => line.correction != null ? line.correction.Amount!.Value : line.original.Amount!.Value)
+                })
+            .SingleAsync(ct);
+        return new ReceiptCorrectionBasis(receipt, totals.Quantity, totals.Amount, false);
+    }
+
+    public void TouchReceiptCorrection(InventoryItem item) =>
+        context.Entry(item).Property(current => current.WeightedAverageCost).IsModified = true;
+
     // Equality runs in SQL so the database collation decides case-insensitivity (SPEC §22.6).
     public async Task<bool> ExistsActiveWithNameAsync(
         Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default)

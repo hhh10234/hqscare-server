@@ -27,6 +27,7 @@ public sealed record CareTaskDetailResponse
     public required DateOnly? ExecutionDate { get; init; }
     public required CareTaskExecutionMethod? ExecutionMethod { get; init; }
     public bool CanSchedule { get; init; }
+    public string? CareActionName { get; init; }
     public string? WorkInstructions { get; init; }
     public string? Notes { get; init; }
     public Guid? CropSeasonId { get; init; }
@@ -56,6 +57,7 @@ public sealed record CareTaskSummaryResponse
     public required DateOnly? ExecutionDate { get; init; }
     public required CareTaskExecutionMethod? ExecutionMethod { get; init; }
     public bool CanSchedule { get; init; }
+    public string? CareActionName { get; init; }
     public Guid? ExpectedCareId { get; init; }
     public int? ExpectedCareOccurrenceNumber { get; init; }
     public DateOnly? ExpectedDate { get; init; }

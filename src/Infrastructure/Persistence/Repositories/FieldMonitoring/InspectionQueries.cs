@@ -136,7 +136,9 @@ internal sealed class InspectionQueries(ApplicationDbContext context) : IInspect
                 x.PlannedCareActionId,
                 x.Result,
                 x.Notes,
-                x.CreatedAt
+                x.CreatedAt,
+                x.RowVersion,
+                HasFindings = context.Findings.Any(finding => finding.InspectionResultId == x.Id)
             })
             .FirstOrDefaultAsync(ct);
 
@@ -162,7 +164,10 @@ internal sealed class InspectionQueries(ApplicationDbContext context) : IInspect
             PlannedCareActionId = row.PlannedCareActionId,
             Result = row.Result,
             Notes = row.Notes,
-            CreatedAt = row.CreatedAt
+            CreatedAt = row.CreatedAt,
+            RowVersion = Convert.ToBase64String(row.RowVersion),
+            HasFindings = row.HasFindings,
+            RecentCorrections = await context.GetRecentCorrectionsAsync("InspectionResult", row.Id, "InspectionDetails", ct)
         };
     }
 }

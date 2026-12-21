@@ -17,19 +17,19 @@ internal sealed class UnitQueries(ApplicationDbContext context, IMapper mapper) 
     }
 
     public async Task<PaginatedList<UnitResponse>> GetPagedListAsync(
-        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status,
+        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? inputProductId,
         CancellationToken ct = default) =>
-        await GetPageAsync(pageNumber, pageSize, searchTerm, status, includeCodeInSearch: true,
+        await GetPageAsync(pageNumber, pageSize, searchTerm, status, inputProductId, includeCodeInSearch: true,
             query => query.ProjectTo<UnitResponse>(mapper.ConfigurationProvider), ct);
 
     public async Task<PaginatedList<UnitNameOptionResponse>> GetNameOptionsAsync(
-        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status,
+        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? inputProductId,
         CancellationToken ct = default) =>
-        await GetPageAsync(pageNumber, pageSize, searchTerm, status, includeCodeInSearch: false,
+        await GetPageAsync(pageNumber, pageSize, searchTerm, status, inputProductId, includeCodeInSearch: false,
             query => query.ProjectTo<UnitNameOptionResponse>(mapper.ConfigurationProvider), ct);
 
     private async Task<PaginatedList<T>> GetPageAsync<T>(
-        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status,
+        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? inputProductId,
         bool includeCodeInSearch,
         Func<IQueryable<Domain.Entities.Unit>, IQueryable<T>> project,
         CancellationToken ct)
@@ -44,6 +44,11 @@ internal sealed class UnitQueries(ApplicationDbContext context, IMapper mapper) 
         }
 
         var query = context.Units.AsNoTracking();
+        if (inputProductId.HasValue)
+        {
+            query = query.Where(unit => unit.InputProductLinks.Any(link => link.InputProductId == inputProductId.Value));
+        }
+
         if (status.HasValue)
         {
             query = query.Where(f => f.Status == status.Value);

@@ -1507,6 +1507,94 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         await AssertProblemErrorAsync(stalePage2Resp, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task GetCompletionReads_WhenNoHeadExists_ReturnsEmptyOnlyForUnusedRevisionZero(bool hasOrphanDataset)
+    {
+        var (_, _, _, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
+        var phone = hasOrphanDataset ? "0901001968" : "0901001967";
+        var (token, _, _, _) = await JoinNewWorkerWithIdAsync(taskId, "Worker Empty History", phone);
+        var version = await GetLatestTaskRowVersionAsync(taskId);
+        var route = $"/api/worker-portal/tasks/{taskId}";
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.That(await db.CareTaskCompletionProjectionHeads.AnyAsync(h => h.CareTaskId == taskId), Is.False);
+            if (hasOrphanDataset)
+            {
+                db.CareTaskCompletionDatasets.Add(CareTaskCompletionDataset.CreateBuilding(taskId, 0, _baseUtc));
+                await db.SaveChangesAsync();
+            }
+        }
+
+        async Task<HttpResponseMessage> GetAsync(string suffix)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, route + suffix);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return await _client.SendAsync(request);
+        }
+
+        using var current = await GetAsync("/current-completion");
+        using var history = await GetAsync("/completion-history");
+        if (hasOrphanDataset)
+        {
+            await AssertProblemErrorAsync(current, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+            await AssertProblemErrorAsync(history, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+            return;
+        }
+
+        var currentBody = await current.Content.ReadAsStringAsync();
+        var historyBody = await history.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(
+            TestJsonOptions.CaseInsensitive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(current.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(current.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/json"));
+            Assert.That(currentBody, Is.EqualTo("null"));
+            Assert.That(current.Headers.GetValues("X-History-RowVersion").Single(), Is.EqualTo(version));
+            Assert.That(history.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(historyBody!.Items, Is.Empty);
+            Assert.That(historyBody.Metadata.TotalCount, Is.Zero);
+            Assert.That(history.Headers.GetValues("X-History-RowVersion").Single(), Is.EqualTo(version));
+        });
+
+        var staleVersion = Uri.EscapeDataString(Convert.ToBase64String(new byte[8]));
+        using var stale = await GetAsync($"/completion-history?pageNumber=2&historyRowVersion={staleVersion}");
+        await AssertProblemErrorAsync(stale, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
+
+        var encodedVersion = Uri.EscapeDataString(version);
+        using var page2 = await GetAsync($"/completion-history?pageNumber=2&historyRowVersion={encodedVersion}");
+        var page2Body = await page2.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(
+            TestJsonOptions.CaseInsensitive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(page2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(page2Body!.Items, Is.Empty);
+            Assert.That(page2Body.Metadata.PageNumber, Is.EqualTo(2));
+            Assert.That(page2.Headers.GetValues("X-History-RowVersion").Single(), Is.EqualTo(version));
+        });
+
+        using var invalidPage = await GetAsync($"/completion-history?pageNumber=9007199254740992&historyRowVersion={encodedVersion}");
+        await AssertValidationProblemAsync(invalidPage, HttpStatusCode.BadRequest, WorkerPortalValidationCodes.PageNumberOutOfRange);
+
+        using var photos = await GetAsync($"/current-completion/photos?historyRowVersion={encodedVersion}");
+        await AssertProblemErrorAsync(photos, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var task = await db.CareTasks.SingleAsync(t => t.Id == taskId);
+            db.Entry(task).Property(t => t.CompletionRevision).CurrentValue = 1;
+            await db.SaveChangesAsync();
+        }
+
+        using var missingCurrent = await GetAsync("/current-completion");
+        using var missingHistory = await GetAsync("/completion-history");
+        await AssertProblemErrorAsync(missingCurrent, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+        await AssertProblemErrorAsync(missingHistory, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+    }
+
     [Test]
     public async Task IT_WPT_037_GetWorkerCurrentCompletion_ReturnsSummaryOrJsonNull200_AndPhotosSubresourceEnforcesVersionAndMasking()
     {
@@ -1656,7 +1744,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
     public async Task IT_WPT_042_ProgressForcedRowVersionRotationRacingOwnerRevoke_AndC2WorkerOperationalQuotas()
     {
         var (_, _, ownerToken, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
-        var (workerToken, workerSid, rawInviteToken) = await JoinNewWorkerViaPortalAsync(
+        var (workerToken, workerSid, _) = await JoinNewWorkerViaPortalAsync(
             taskId, "Worker C2Race", "0901001015");
 
         // Start task to InProgress so progress update must perform forced parent RowVersion rotation
@@ -1716,12 +1804,13 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             Assert.That(dbTask.IsInvitationActive, Is.True, "Failed Owner revoke must leave invitation active.");
         }
 
-        // Advance past previous 60s window for clean C2 quota test on same task (use separate WorkerTask sessions)
+        // A task has one worker. Exercise the independent session on a second task.
         _timeProvider.Advance(TimeSpan.FromSeconds(61));
-        var (workerQuotaToken, _, _) = await JoinNewWorkerFromInviteAsync(
-            taskId, rawInviteToken, "Worker QuotaA", "0901001016");
-        var (workerOtherToken, _, _) = await JoinNewWorkerFromInviteAsync(
-            taskId, rawInviteToken, "Worker QuotaB", "0901001017");
+        var workerQuotaToken = workerToken;
+        var (_, _, _, _, otherTask, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
+        var (workerOtherToken, otherSid, _) = await JoinNewWorkerViaPortalAsync(
+            otherTask, "Worker QuotaB", "0901001017");
+        Assert.That(otherSid, Is.Not.EqualTo(workerSid));
 
         // C2 Progress bucket: 10 / WorkerTask sid / 60s
         var chainRv = v1;
@@ -1759,8 +1848,8 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         using var read31Resp = await _client.SendAsync(read31Req);
         await AssertTooManyRequestsWithRetryAfterAsync(read31Resp);
 
-        // Separate WorkerTask sid on same task has independent budget
-        using var otherSidReq = new HttpRequestMessage(HttpMethod.Get, $"/api/worker-portal/tasks/{taskId}");
+        // The other worker session still has its own budget.
+        using var otherSidReq = new HttpRequestMessage(HttpMethod.Get, $"/api/worker-portal/tasks/{otherTask}");
         otherSidReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerOtherToken);
         using var otherSidResp = await _client.SendAsync(otherSidReq);
         Assert.That(otherSidResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));

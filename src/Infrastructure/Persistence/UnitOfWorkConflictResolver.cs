@@ -60,6 +60,13 @@ internal sealed class UnitOfWorkConflictResolver(ApplicationDbContext context)
     internal async Task<Error> ResolveUniqueConflictAsync(DbUpdateException exception, CancellationToken ct)
     {
         var sqlException = (SqlException)exception.InnerException!;
+        if (sqlException.Message.Contains("'PK_InputProductUnits'", StringComparison.Ordinal)
+            || sqlException.Message.Contains("'UX_InputProductUnits_Stock'", StringComparison.Ordinal)
+            || sqlException.Message.Contains("'UX_InputProductUnits_DefaultPurchase'", StringComparison.Ordinal))
+        {
+            return CommonErrors.ConcurrencyConflict;
+        }
+
         if (sqlException.Message.Contains(VerifiedCareOccurrenceConfiguration.ExpectedCareOccurrenceIndex, StringComparison.Ordinal)
             || sqlException.Message.Contains(CareTaskConfiguration.PlanGeneratedOccurrenceIndex, StringComparison.Ordinal))
         {

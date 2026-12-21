@@ -6,6 +6,14 @@ namespace HQSCare.Application.Features.Findings.Validation;
 public static class FindingValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "A reason is required to change a finding.",
+        Conditions = "The trimmed reason is empty or exceeds 500 characters.",
+        Distinctions = "Applies to a corrective edit or cancellation.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ChangeReasonInvalid = "Finding.Reason.Invalid";
+
+    [ValidationCodeMetadata(
         Description = "Recorded date is required.",
         Conditions = "recordedDate is null or omitted.",
         Distinctions = "Field-level presence guard for finding recorded date.",

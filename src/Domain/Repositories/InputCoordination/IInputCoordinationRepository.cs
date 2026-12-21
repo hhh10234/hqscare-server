@@ -11,6 +11,8 @@ public interface IInputCoordinationRepository
     Task<IReadOnlyList<InventoryItem>> GetInventoryItemsAsync(IReadOnlyList<Guid> ids, CancellationToken ct);
     Task<InputHandover?> GetHandoverAsync(Guid id, CancellationToken ct);
     Task AddCampaignAsync(InputCampaign campaign, CancellationToken ct);
+    void TrackDraftItems(InputCampaign campaign) => throw new NotSupportedException();
+    void RemoveDraft(InputCampaign campaign) => throw new NotSupportedException();
     Task AddDemandAsync(InputDemand demand, CancellationToken ct);
     Task AddDeliveryAsync(SupplierDelivery delivery, CancellationToken ct);
     Task AddHandoverAsync(InputHandover handover, CancellationToken ct);

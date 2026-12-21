@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -13,8 +14,16 @@ internal sealed class UpdateInputProductStatusCommandHandler(
     IInputProductRepository repository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock) : IRequestHandler<UpdateInputProductStatusCommand, Result>
+    TimeProvider clock,
+    IProductUnitCatalog? catalog) : IRequestHandler<UpdateInputProductStatusCommand, Result>
 {
+    internal UpdateInputProductStatusCommandHandler(
+        IInputProductRepository repository, IChangeHistoryRepository historyRepository,
+        ICurrentUser currentUser, TimeProvider clock)
+        : this(repository, historyRepository, currentUser, clock, null)
+    {
+    }
+
     public async Task<Result> Handle(UpdateInputProductStatusCommand request, CancellationToken cancellationToken)
     {
         var active = request.IsActive ?? throw new InvalidOperationException("Active status is required.");
@@ -27,6 +36,15 @@ internal sealed class UpdateInputProductStatusCommandHandler(
         if (!product.RowVersion.AsSpan().SequenceEqual(request.RowVersion))
         {
             return Result.Failure(CommonErrors.ConcurrencyConflict);
+        }
+
+        if (!active && product.Status == MasterDataStatus.Active && catalog is not null)
+        {
+            var check = await catalog.CheckProductDeactivationAsync(product.Id, cancellationToken);
+            if (check.IsFailure)
+            {
+                return check;
+            }
         }
 
         var previous = product.Status;

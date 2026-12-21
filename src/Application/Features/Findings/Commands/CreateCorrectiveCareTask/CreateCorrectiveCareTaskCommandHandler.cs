@@ -47,9 +47,9 @@ internal sealed class CreateCorrectiveCareTaskCommandHandler(
             return Result.Failure<CareTaskCreatedResponse>(CommonErrors.ConcurrencyConflict);
         }
 
-        if (finding.Status == FindingStatus.Resolved)
+        if (finding.Status is FindingStatus.Resolved or FindingStatus.Cancelled)
         {
-            return Result.Failure<CareTaskCreatedResponse>(FindingErrors.AlreadyResolved);
+            return Result.Failure<CareTaskCreatedResponse>(finding.GetReadOnlyError());
         }
 
         var requestedResources = request.PlannedResources ?? [];

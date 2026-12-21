@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.OperationalExpenses.Commands.ChangeOperationalExpense;
 using HQSCare.Application.Features.OperationalExpenses.Commands.CreateOperationalExpense;
 using HQSCare.Application.Features.OperationalExpenses.Contracts;
 using HQSCare.Application.Features.OperationalExpenses.Queries.GetOperationalExpense;
@@ -47,6 +48,40 @@ public sealed class OperationalExpensesController : ApiControllerBase
         CancellationToken ct)
     {
         return HandleResult(await Sender.Send(new GetOperationalExpenseQuery(orchardId, expenseId), ct));
+    }
+
+    [HttpPut("{expenseId:guid}", Name = "OperationalExpenses_Correct")]
+    [ActionName("Correct")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CorrectAsync(Guid orchardId, Guid expenseId,
+        [FromBody] CorrectOperationalExpenseRequest request, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ChangeOperationalExpenseCommand(
+            orchardId, expenseId, request.Reason, request.RowVersion, request), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    [HttpPost("{expenseId:guid}/void", Name = "OperationalExpenses_Void")]
+    [ActionName("Void")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> VoidAsync(Guid orchardId, Guid expenseId,
+        [FromBody] VoidOperationalExpenseRequest request, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ChangeOperationalExpenseCommand(
+            orchardId, expenseId, request.Reason, request.RowVersion, null), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
     [HttpPost(Name = "OperationalExpenses_Create")]

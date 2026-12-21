@@ -41,14 +41,17 @@ internal sealed class DeliveryMutationContext(ApplicationDbContext db) : IDelive
         var harvest = harvestId is null ? null : await db.HarvestRecords.SingleOrDefaultAsync(h => h.Id == harvestId && h.CropSeasonId == cropSeasonId && h.ZoneId == zoneId, ct);
         var supplementary = supplementaryId is null ? null : await db.SupplementaryRequests.SingleOrDefaultAsync(s =>
             s.Id == supplementaryId && s.MemberOrchardId == orchardId && s.ContractItemId == supply!.ContractItemId, ct);
-        if (supply?.ContractItem?.OutputContract is null || zone is null || season?.Variety is null ||
-            harvestId.HasValue && harvest is null || supplementaryId.HasValue && supplementary is null)
+        if (supply?.ContractItem?.OutputContract is null || zone is null || season?.Variety is null
+            || season.Status == CropSeasonStatus.Cancelled
+            || (harvestId.HasValue && harvest is null)
+            || (supplementaryId.HasValue && supplementary is null))
         {
             return Result.Failure<DeliverySourceContext>(DeliveryLotErrors.NotFound(Guid.Empty));
         }
         var allocation = await db.ContractAllocations.SingleOrDefaultAsync(a => a.MemberOrchardId == orchardId && a.SupplyRequestItemId == supplyItemId, ct);
         var delivered = supplementaryId is null ? 0m : await SupplementaryDeliveredAsync(supplementaryId.Value, null, ct);
         var orchardDelivered = await OrchardDeliveredAsync(orchardId, supplyItemId, null, ct);
+        db.Entry(season).Property(value => value.Status).IsModified = true;
         return Result.Success(new DeliverySourceContext(season, zone, supply.ContractItem.OutputContract, supply,
             supply.ContractItem, allocation, supplementary, harvest, delivered, orchardDelivered));
     }

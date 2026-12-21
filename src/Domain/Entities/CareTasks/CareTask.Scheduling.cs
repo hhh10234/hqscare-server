@@ -176,6 +176,11 @@ public sealed partial class CareTask
             return Result.Failure<CareTask>(CareTaskErrors.CrossOrchardTarget);
         }
 
+        if (taskType == CareTaskType.RoutineCare && expectedCare is not null && !expectedCare.IsWithinDueWindow(executionDate))
+        {
+            return Result.Failure<CareTask>(CareTaskErrors.ExecutionDateOutsideDueWindow);
+        }
+
         if (taskType == CareTaskType.Corrective && (!findingId.HasValue || string.IsNullOrWhiteSpace(chosenTreatment)))
         {
             return Result.Failure<CareTask>(CareTaskErrors.TreatmentRequired);
@@ -188,7 +193,7 @@ public sealed partial class CareTask
                 return Result.Failure<CareTask>(CareTaskErrors.CrossOrchardTarget);
             }
 
-            if (finding.Status == FindingStatus.Resolved)
+            if (finding.Status is FindingStatus.Resolved or FindingStatus.Cancelled)
             {
                 return Result.Failure<CareTask>(CareTaskErrors.TreatmentRequired);
             }
@@ -232,6 +237,7 @@ public sealed partial class CareTask
             normalizedNotes,
             cycleIntervalDays)
         {
+            ExpectedCare = expectedCare,
             ExpectedCareOccurrenceNumber = expectedCare?.OccurrenceNumber
         };
 
@@ -316,6 +322,11 @@ public sealed partial class CareTask
             return Result.Failure(CareTaskErrors.PastExecutionDateNotAllowed);
         }
 
+        if (!expectedCare.IsWithinDueWindow(executionDate))
+        {
+            return Result.Failure(CareTaskErrors.ExecutionDateOutsideDueWindow);
+        }
+
         if (!Enum.IsDefined(executionMethod) || (targetZone?.Id ?? targetPlant?.PlantPosition?.PlantingRow?.ZoneId) != season.ZoneId)
         {
             return Result.Failure(CareTaskErrors.CrossOrchardTarget);
@@ -328,6 +339,7 @@ public sealed partial class CareTask
             return target;
         }
 
+        ExpectedCare = expectedCare;
         ExecutionDate = executionDate;
         ExecutionMethod = executionMethod;
         TargetScope = targetScope;
@@ -343,6 +355,9 @@ public sealed partial class CareTask
             _targetPlants.AddRange(specificPlants.Select(plant => CareTaskPlant.Create(Id, plant.Id)));
         }
 
+        // Only the validated, rescheduled occurrence resumes the ordinary task lifecycle.
+        // The approved adjustment remains intact for audit.
+        expectedCare.HoldApprovedException();
         Status = CareTaskStatus.Scheduled;
         return Result.Success();
     }
@@ -353,7 +368,32 @@ public sealed partial class CareTask
         && stage.Id == CropSeasonStageId && stage.CropSeasonId == season.Id && stage.Status == CropSeasonStageStatus.Active
         && expectedCare.Id == ExpectedCareId && expectedCare.CropSeasonStageId == stage.Id
         && expectedCare.OccurrenceNumber == ExpectedCareOccurrenceNumber && expectedCare.EnforcementLevel == CareEnforcementLevel.Mandatory
-        && expectedCare.ComplianceStatus is not (ExpectedCareComplianceStatus.Verified or ExpectedCareComplianceStatus.ExceptionApproved);
+        && expectedCare.VerifiedCareTaskId is null
+        && expectedCare.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+        && (expectedCare.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved
+            || HasApprovedReschedule(season, expectedCare));
+
+    private static bool HasApprovedReschedule(CropSeason season, ExpectedCare expectedCare)
+    {
+        if (season.CarePlan is not { } plan || plan.CropSeasonId != season.Id)
+        {
+            return false;
+        }
+
+        var changes = plan.Adjustments.Where(a => a.SeasonalCarePlanId == plan.Id
+            && a.TargetCropSeasonStageId == expectedCare.CropSeasonStageId
+            && a.CareActionId == expectedCare.CareActionId && a.Status == CarePlanAdjustmentStatus.Applied
+            && a.AppliedAt.HasValue && (a.NewOneTimeDate.HasValue || a.NewCycleIntervalDays.HasValue))
+            .OrderByDescending(a => a.AppliedAt)
+            .Take(2)
+            .ToArray();
+
+        return changes.Length > 0 && (changes.Length == 1 || changes[0].AppliedAt > changes[1].AppliedAt)
+            && changes[0].ApprovalStatus == CarePlanAdjustmentApprovalStatus.ApprovedException
+            && changes[0].ReviewedAt.HasValue && changes[0].ReviewedByUserId.HasValue
+            && changes[0].AppliedExpectedDate == expectedCare.ExpectedDate
+            && (changes[0].NewOneTimeDate == expectedCare.ExpectedDate || changes[0].NewCycleIntervalDays > 0);
+    }
 
     private static Result ValidateTarget(
         Guid memberOrchardId,
@@ -464,6 +504,14 @@ public sealed partial class CareTask
         if (validation.IsFailure)
         {
             return validation;
+        }
+
+        // Never borrow the next occurrence's window for a previously scheduled task.
+        if (TaskType == CareTaskType.RoutineCare && ExpectedCareId.HasValue &&
+            (ExpectedCare is null || ExpectedCare.Id != ExpectedCareId || ExpectedCare.CropSeasonStageId != CropSeasonStageId ||
+             ExpectedCare.OccurrenceNumber != ExpectedCareOccurrenceNumber || !ExpectedCare.IsWithinDueWindow(newExecutionDate)))
+        {
+            return Result.Failure(CareTaskErrors.ExecutionDateOutsideDueWindow);
         }
 
         ExecutionDate = newExecutionDate;

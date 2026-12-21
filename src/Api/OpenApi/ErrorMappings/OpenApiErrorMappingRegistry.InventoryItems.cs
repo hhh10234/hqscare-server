@@ -10,6 +10,24 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterInventoryItems()
     {
+        ForAction<InventoryItemsController>(nameof(InventoryItemsController.CorrectReceiptPriceAsync),
+            "InventoryItems_CorrectReceiptPrice", mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.ItemIdRequired, InventoryItemValidationCodes.RowVersionInvalidFormat,
+                    InventoryItemValidationCodes.PackagePriceOutOfRange, InventoryItemValidationCodes.ReasonInvalidValue);
+                mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, InventoryItemErrors.ReceiptValueOutOfRange.Code);
+                mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode, InventoryItemErrors.ReceiptNotFound.Code);
+                mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, InventoryItemErrors.ReceiptCorrectionLocked.Code);
+            });
+
         // UC-068 Manage Orchard Inventory Items
         ForAction<InventoryItemsController>(
             nameof(InventoryItemsController.GetItemsAsync),
@@ -94,6 +112,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-content-negotiation");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    ProductUnitErrors.InvalidConfiguration.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     InventoryItemValidationCodes.OrchardIdRequired,
@@ -154,6 +175,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    ProductUnitErrors.InvalidConfiguration.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     InventoryItemValidationCodes.OrchardIdRequired,
@@ -266,6 +289,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    ProductUnitErrors.InvalidConfiguration.Code);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     InventoryItemValidationCodes.OrchardIdRequired,

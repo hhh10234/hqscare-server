@@ -116,6 +116,7 @@ internal sealed class RecordHarvestCommandHandler(
         record.SetPhiAssessment(phiAssessment.Status == PhiAssessmentStatus.Violation,
             PhiAssessmentPresentation.WarningDetails(phiAssessment));
 
+        cropSeasonRepository.TrackBusinessLink(season);
         await recordRepository.AddAsync(record, cancellationToken);
 
         var history = ChangeHistory.Create(

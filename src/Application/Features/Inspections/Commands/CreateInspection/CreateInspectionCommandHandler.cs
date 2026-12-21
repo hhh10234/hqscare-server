@@ -10,6 +10,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
 using HQSCare.Application.Features.Inspections.Common;
+using HQSCare.Application.Features.Orchards.Common;
 
 namespace HQSCare.Application.Features.Inspections.Commands.CreateInspection;
 
@@ -45,6 +46,21 @@ internal sealed class CreateInspectionCommandHandler(
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
             return Result.Failure<InspectionDetailResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
+        }
+
+        InspectionResult? existing = null;
+        if (request.ExistingInspectionId is { } inspectionId)
+        {
+            existing = await inspectionResultRepository.GetByIdAsync(inspectionId, cancellationToken);
+            if (existing is null || existing.MemberOrchardId != orchard.Id)
+            {
+                return Result.Failure<InspectionDetailResponse>(InspectionResultErrors.NotFound(inspectionId));
+            }
+
+            if (!RowVersionHelper.TryParse(request.RowVersion, out var original) || !existing.RowVersion.AsSpan().SequenceEqual(original))
+            {
+                return Result.Failure<InspectionDetailResponse>(CommonErrors.ConcurrencyConflict);
+            }
         }
 
         if (!WireEnumParser.TryParseExact<InspectionScope>(request.Scope, out var scope) ||
@@ -146,29 +162,50 @@ internal sealed class CreateInspectionCommandHandler(
         }
 
         var entity = inspectionResult.Value;
-        await inspectionResultRepository.AddAsync(entity, cancellationToken);
-
-        var history = ChangeHistory.Create(
-            "InspectionResult",
-            entity.Id,
-            "Create",
-            null,
-            null,
-            JsonSerializer.Serialize(new
+        var before = existing is null ? null : Snapshot(existing);
+        var hasFindings = existing is not null
+            && await inspectionResultRepository.HasFindingsAsync(existing.Id, cancellationToken);
+        if (existing is null)
+        {
+            await inspectionResultRepository.AddAsync(entity, cancellationToken);
+        }
+        else
+        {
+            var corrected = existing.Correct(entity, hasFindings);
+            if (corrected.IsFailure)
             {
-                entity.InspectionDate,
-                Scope = entity.Scope.ToString(),
-                Result = entity.Result.ToString(),
-                entity.PlannedCareActionId
-            }),
-            null,
-            currentUser.Id,
-            ActorType.User,
-            utcNow,
-            clientIpProvider.ClientIp);
-        await changeHistoryRepository.AddAsync(history, cancellationToken);
+                return Result.Failure<InspectionDetailResponse>(corrected.Error);
+            }
+            entity = existing;
+        }
 
-        return Result.Success(new InspectionDetailResponse(() => entity.CreatedAt != default ? entity.CreatedAt : utcNow)
+        var after = Snapshot(entity);
+        if (before != after)
+        {
+            var history = ChangeHistory.Create(
+                "InspectionResult",
+                entity.Id,
+                existing is null ? "Create" : "Update",
+                existing is null ? null : "InspectionDetails",
+                before,
+                existing is null ? JsonSerializer.Serialize(new
+                {
+                    entity.InspectionDate,
+                    Scope = entity.Scope.ToString(),
+                    Result = entity.Result.ToString(),
+                    entity.PlannedCareActionId
+                }) : after,
+                request.Reason?.Trim(),
+                currentUser.Id,
+                ActorType.User,
+                utcNow,
+                clientIpProvider.ClientIp);
+            await changeHistoryRepository.AddAsync(history, cancellationToken);
+        }
+
+        return Result.Success(new InspectionDetailResponse(
+            () => entity.CreatedAt != default ? entity.CreatedAt : utcNow,
+            () => Convert.ToBase64String(entity.RowVersion))
         {
             Id = entity.Id,
             MemberOrchardId = entity.MemberOrchardId,
@@ -182,7 +219,20 @@ internal sealed class CreateInspectionCommandHandler(
             TargetPlantCode = targetPlantCode,
             PlannedCareActionId = entity.PlannedCareActionId,
             Result = entity.Result,
-            Notes = entity.Notes
+            Notes = entity.Notes,
+            HasFindings = hasFindings
         });
     }
+
+    private static string Snapshot(InspectionResult entity) => JsonSerializer.Serialize(new
+    {
+        entity.InspectionDate,
+        Scope = entity.Scope.ToString(),
+        Result = entity.Result.ToString(),
+        entity.PlannedCareActionId,
+        entity.TargetZoneId,
+        entity.TargetRowId,
+        entity.TargetPlantId,
+        entity.Notes
+    });
 }

@@ -6,6 +6,14 @@ namespace HQSCare.Application.Features.CropSeasons.Validation;
 public static class CropSeasonValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "A cancellation reason is required.",
+        Conditions = "The trimmed reason is empty or exceeds 500 characters.",
+        Distinctions = "Required only when cancelling a crop season.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string CancelReasonInvalid = "CropSeason.Reason.Invalid";
+
+    [ValidationCodeMetadata(
         Description = "Crop season identifier is required.",
         Conditions = "Crop season identifier is missing, null, or empty GUID.",
         Distinctions = "Field-level validation error for crop season identifier reference.",

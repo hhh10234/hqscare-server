@@ -11,6 +11,39 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterFindings()
     {
+        ForAction<FindingsController>(nameof(FindingsController.CorrectAsync), "Findings_Correct", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.ApplyProfile("common-uow-concurrency");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                CommonValidationCodes.OrchardIdInvalid, CommonValidationCodes.FindingIdInvalid,
+                FindingValidationCodes.RowVersionInvalidFormat, FindingValidationCodes.ChangeReasonInvalid,
+                FindingValidationCodes.DescriptionRequired, FindingValidationCodes.NotesTooLong);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, FindingErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, FindingErrors.AlreadyResolved.Code,
+                FindingErrors.AlreadyCancelled.Code);
+        });
+
+        ForAction<FindingsController>(nameof(FindingsController.CancelAsync), "Findings_Cancel", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.ApplyProfile("common-uow-concurrency");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                CommonValidationCodes.OrchardIdInvalid, CommonValidationCodes.FindingIdInvalid,
+                FindingValidationCodes.RowVersionInvalidFormat, FindingValidationCodes.ChangeReasonInvalid);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, FindingErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, FindingErrors.AlreadyResolved.Code,
+                FindingErrors.AlreadyCancelled.Code, FindingErrors.CancelHasTasks.Code);
+        });
+
         // Findings_Create (UC-064)
         ForAction<FindingsController>(
             nameof(FindingsController.CreateAsync),

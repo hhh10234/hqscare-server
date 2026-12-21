@@ -19,6 +19,7 @@ internal sealed class InspectionResultConfiguration : IEntityTypeConfiguration<I
         });
 
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.Property(x => x.MemberOrchardId)
             .IsRequired();

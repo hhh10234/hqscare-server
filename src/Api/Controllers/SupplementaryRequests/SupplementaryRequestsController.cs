@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.SupplementaryRequests.Commands.CreateSupplementaryRequests;
+using HQSCare.Application.Features.SupplementaryRequests.Commands.ChangeSupplementaryRequest;
 using HQSCare.Application.Features.SupplementaryRequests.Contracts;
 using HQSCare.Application.Features.SupplementaryRequests.Queries.GetSupplementaryRequest;
 using HQSCare.Application.Features.SupplementaryRequests.Queries.GetSupplementaryRequests;
@@ -23,6 +24,39 @@ public sealed class SupplementaryRequestsController : ApiControllerBase
     public async Task<IActionResult> CreateAsync(Guid id, Guid itemId, CreateSupplementaryRequestsBody body, CancellationToken ct) =>
         HandleCreatedResult(await Sender.Send(new CreateSupplementaryRequestsCommand(id, itemId, body.Recipients,
             body.DeliveryDeadline, body.ResponseInformation, body.Notes), ct), "/api/supplementary-requests");
+
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPut("/api/output-contracts/{contractId:guid}/supplementary-requests/{id:guid}", Name = "SupplementaryRequests_Correct")]
+    [ActionName("Correct")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CorrectAsync(Guid contractId, Guid id, [FromBody] CorrectSupplementaryRequestBody body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ChangeSupplementaryRequestCommand(contractId, id, body.ExpectedVersion, body.Reason, body), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("/api/output-contracts/{contractId:guid}/supplementary-requests/{id:guid}/close", Name = "SupplementaryRequests_Close")]
+    [ActionName("Close")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CloseAsync(Guid contractId, Guid id, [FromBody] CloseSupplementaryRequestBody body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ChangeSupplementaryRequestCommand(contractId, id, body.ExpectedVersion, body.Reason, null), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
 
     [HttpGet("/api/supplementary-requests/{id:guid}")]
     [ProducesResponseType<SupplementaryRequestDetailResponse>(StatusCodes.Status200OK)]

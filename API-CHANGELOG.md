@@ -12,6 +12,16 @@
 
 ---
 
+## 2026-12-21 · Ảnh công việc và đồng bộ API với web
+
+- Hợp đồng BE tại [src/Api/openapi.json](src/Api/openapi.json) có SHA-256 `4639D0C49BEF6E8F12EDEF7D1F711D3234DA3AC9448100181156D8ED6A02376D`. Bản FE tương thích có SHA-256 `05BDE79BE4F47F0E85B5A5F8C4CCE192F1183F17ECE0A02CE440D40E593C8411`. Tổng cộng 302 thao tác.
+- **CHANGED** Development đo định kỳ kho ảnh cục bộ. Azure tiếp tục lấy số đo có thời gian thực từ Monitor. Khi có quyền ghi độc quyền, hệ thống chỉ khởi tạo sổ thiếu từ số đo mới cho kho trống và khi không có dữ liệu tệp, giữ chỗ hay sổ nhập trước đó. Giữ mã 503 `Storage.CapacityUnknownOrExceeded` khi không thể xác nhận dung lượng hoặc vượt ngưỡng.
+- **ADDED** Chủ vườn đọc nhật ký tiến độ và sự cố qua `GET /api/care-tasks/{id}/progress-updates`. Chủ xem được ảnh có bằng chứng liên kết với báo cáo. Với công việc thuê thợ, chủ tải ảnh hoặc nộp thay nhận 403 `CareTask.OnlyWorkerCanReportCompletion`.
+- **CHANGED** Nhận việc và vào lại bảo vệ người đã nhận phiếu bằng 409 `WorkerPortal.TaskAlreadyAssigned`. Yêu cầu làm lại trả 503 `WorkerPortal.ProjectionUnavailable` và hoàn tác nếu không cập nhật được lịch sử. Người cũ vào lại qua lời mời mới có chủ vườn phê duyệt.
+- **CHANGED** Ngày thực hiện chăm sóc gắn lịch phải nằm trong cả hai biên đã duyệt. Lỗi 400 dùng `CareTask.ExecutionDateOutsideDueWindow` và `CareTask.PastExecutionDateNotAllowed`. Chủ vườn có thể điều chỉnh nhiều lần trong ngày. Ngày hiệu lực tính tự động.
+- **ADDED** Đọc nhóm vật tư qua `GET /api/input-products/categories`. Hỗ trợ liên kết nhiều đơn vị theo vật tư, mặc định mua, hệ số quy đổi và quy cách chốt khi công bố đợt mua. Dữ liệu cũ giữ quy tắc cũ.
+- **ADDED** Cập nhật, kết thúc, hủy mùa vụ và đổi tên với kiểm tra phiên bản. Hỗ trợ đính chính chi phí, kiểm tra, bất thường, giá nhập và yêu cầu bổ sung. Bổ sung lịch sử đính chính, quản lý bản nháp quy trình và đợt mua, đóng hoặc hủy đợt, xóa thông báo cá nhân. Các thay đổi lược đồ bổ sung cột và quan hệ, giữ dữ liệu hiện có.
+
 ## [Chưa phát hành]
 
 ### FE-CROP-CATALOG-1214 · Danh mục cây trồng (2026-12-14)

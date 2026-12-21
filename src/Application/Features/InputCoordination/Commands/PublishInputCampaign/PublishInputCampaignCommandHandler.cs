@@ -1,6 +1,8 @@
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.InputCoordination.Common;
+using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
@@ -8,6 +10,7 @@ using MediatR;
 namespace HQSCare.Application.Features.InputCoordination.Commands.PublishInputCampaign;
 
 internal sealed class PublishInputCampaignCommandHandler(
+    IProductUnitResolver resolver,
     IInputCoordinationRepository repository,
     TimeProvider clock,
     InputCoordinationOperationContext operation)
@@ -27,7 +30,14 @@ internal sealed class PublishInputCampaignCommandHandler(
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
 
-        var result = campaign.Publish(clock.GetVietnamToday());
+        if (campaign.Status != InputCampaignStatus.Draft)
+        {
+            return Result.Failure(InputCampaignErrors.CampaignAlreadyClosed);
+        }
+
+        var productIds = campaign.CampaignItems.Select(x => x.InputProductId).Distinct().ToArray();
+        var catalog = await resolver.LoadAsync(productIds, ct);
+        var result = CampaignUnitRules.Validate(campaign, catalog, clock.GetVietnamToday());
         if (result.IsFailure)
         {
             return result;

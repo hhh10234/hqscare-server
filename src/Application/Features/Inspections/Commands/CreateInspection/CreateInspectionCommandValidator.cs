@@ -4,6 +4,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Application.Features.Inspections.Common;
 using HQSCare.Application.Features.Inspections.Validation;
+using HQSCare.Application.Features.Orchards.Common;
 
 namespace HQSCare.Application.Features.Inspections.Commands.CreateInspection;
 
@@ -11,6 +12,15 @@ public sealed class CreateInspectionCommandValidator : AbstractValidator<CreateI
 {
     public CreateInspectionCommandValidator()
     {
+        When(x => x.ExistingInspectionId.HasValue, () =>
+        {
+            RuleFor(x => x.ExistingInspectionId).NotEqual(Guid.Empty)
+                .WithErrorCode(CommonValidationCodes.InspectionIdInvalid);
+            RuleFor(x => x.Reason).Must(reason => reason?.Trim().Length is > 0 and <= ChangeHistory.MaxReasonLength)
+                .WithErrorCode(InspectionValidationCodes.CorrectionReasonInvalid);
+            RuleFor(x => x.RowVersion).Must(RowVersionHelper.IsValidRowVersion)
+                .WithErrorCode(InspectionValidationCodes.CorrectionRowVersionInvalid);
+        });
         RuleFor(x => x.OrchardId)
             .NotEmpty()
             .WithErrorCode(CommonValidationCodes.OrchardIdInvalid)

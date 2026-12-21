@@ -5,6 +5,42 @@ namespace HQSCare.Application.Features.InputProducts.Validation;
 public static class InputProductValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "A link cannot be null.",
+        Conditions = "An array contains a null item.",
+        Distinctions = "An empty array is allowed.")]
+    public const string UnitLinksNullItem = "InputProduct.UnitLinks.NullItem";
+
+    [ValidationCodeMetadata(
+        Description = "Each linked identifier must be unique.",
+        Conditions = "Multiple items reference the same target.",
+        Distinctions = "Role differences do not allow duplicate targets.")]
+    public const string UnitLinksDuplicate = "InputProduct.UnitLinks.Duplicate";
+
+    [ValidationCodeMetadata(
+        Description = "A linked identifier is required.",
+        Conditions = "The target identifier is missing or empty.",
+        Distinctions = "The target must identify a catalog record.")]
+    public const string UnitIdRequired = "InputProduct.UnitId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "IsStockUnit is required.",
+        Conditions = "The IsStockUnit flag is missing or null.",
+        Distinctions = "False is a valid explicit value.")]
+    public const string IsStockUnitRequired = "InputProduct.IsStockUnit.Required";
+
+    [ValidationCodeMetadata(
+        Description = "IsPurchaseUnit is required.",
+        Conditions = "The IsPurchaseUnit flag is missing or null.",
+        Distinctions = "False is a valid explicit value.")]
+    public const string IsPurchaseUnitRequired = "InputProduct.IsPurchaseUnit.Required";
+
+    [ValidationCodeMetadata(
+        Description = "IsDefaultPurchase is required.",
+        Conditions = "The IsDefaultPurchase flag is missing or null.",
+        Distinctions = "False is a valid explicit value.")]
+    public const string IsDefaultPurchaseRequired = "InputProduct.IsDefaultPurchase.Required";
+
+    [ValidationCodeMetadata(
         Description = "Product name is required.",
         Conditions = "Product name is missing, empty, or whitespace.",
         Distinctions = "Product name and manufacturer combination uniqueness is checked by the command handler.")]

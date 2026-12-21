@@ -24,6 +24,7 @@ internal sealed partial class WorkerPhotoUploadAndCompleteCoordinators(
     IClientIpProvider clientIpProvider)
     : IWorkerPhotoUploadCoordinator,
       IWorkerTaskCompletionCoordinator,
+      IWorkerReworkProjection,
       IWorkerPhotoReadAuthorizer
 {
     private async Task<Result<(CareTask Task, WorkerTaskSecurityState SecurityState, WorkerPortalSession Session)>>

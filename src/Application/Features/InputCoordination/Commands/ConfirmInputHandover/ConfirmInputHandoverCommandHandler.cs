@@ -71,15 +71,8 @@ internal sealed class ConfirmInputHandoverCommandHandler(
             }
 
             var line = handover.InputHandoverLines.Single(x => x.Id == input.HandoverLineId);
-            var source = campaign.CampaignItems.Single(x => x.Id == line.CampaignItemId);
-            var matchesPackage = stock.PurchasePackageUnitId is { } packageUnitId
-                ? packageUnitId == source.UnitId
-                : source.Unit is not null &&
-                    (string.Equals(stock.PurchasePackage, source.Unit.Code, StringComparison.OrdinalIgnoreCase) ||
-                     string.Equals(stock.PurchasePackage, source.Unit.Name, StringComparison.OrdinalIgnoreCase));
-            if (stock.ItemType != InventoryItemType.ConsumableMaterial || stock.Status != InventoryItemStatus.Active ||
-                (stock.StockUnitId != source.UnitId && !matchesPackage) ||
-                (stock.InputProductId.HasValue && stock.InputProductId != source.InputProductId))
+            var source = campaign.CampaignItems.FirstOrDefault(x => x.Id == line.CampaignItemId);
+            if (source is null || !source.HasValidUnitsForHandover() || !source.CanReceiveInto(stock))
             {
                 return Result.Failure(InputCoordinationErrors.IncompatibleInventoryItem);
             }
@@ -96,8 +89,7 @@ internal sealed class ConfirmInputHandoverCommandHandler(
             var input = inputs[line.Id];
             var source = campaign.CampaignItems.Single(x => x.Id == line.CampaignItemId);
             var stock = items[input.InventoryItemId!.Value];
-            var received = stock.RecordCooperativeReceipt(line.ReceivedQuantity!.Value, source.UnitPrice!.Value, clock.GetUtcNow(), line.Id,
-                stock.StockUnitId == source.UnitId ? null : stock.ConversionFactor);
+            var received = source.ReceiveInto(stock, line.ReceivedQuantity!.Value, clock.GetUtcNow(), line.Id);
             if (received.IsFailure)
             {
                 return received;

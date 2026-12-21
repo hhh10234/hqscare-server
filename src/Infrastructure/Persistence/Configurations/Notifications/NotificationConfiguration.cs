@@ -11,6 +11,7 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.ToTable("Notifications");
 
         builder.HasKey(x => x.Id);
+        builder.HasQueryFilter(x => !x.IsDeleted);
 
         builder.Property(x => x.UserId)
             .IsRequired();
@@ -47,7 +48,8 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
             .HasFilter("[DeduplicationKey] IS NOT NULL");
 
         builder.HasIndex(x => new { x.UserId, x.IsRead })
-            .IncludeProperties(x => x.CreatedAt);
+            .IncludeProperties(x => x.CreatedAt)
+            .HasFilter("[IsDeleted] = 0");
 
         builder.HasOne(x => x.User)
             .WithMany()

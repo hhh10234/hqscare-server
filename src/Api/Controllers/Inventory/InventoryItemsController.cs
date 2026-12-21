@@ -2,6 +2,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalMaterial;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalTool;
+using HQSCare.Application.Features.InventoryItems.Commands.CorrectMaterialReceiptPrice;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordStockAdjustment;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordToolPurchase;
@@ -205,6 +206,23 @@ public sealed class InventoryItemsController : ApiControllerBase
             orchardId, itemId, request.ReceivedAt, request.PackageQuantity, request.PackagePrice,
             request.SourceType, request.Note, request.PackageUnitId, request.QuantityPerPackage, request.RowVersion);
         return HandleResult(await Sender.Send(command, ct));
+    }
+
+    [HttpPost("{itemId:guid}/receipts/{receiptId:guid}/price-correction", Name = "InventoryItems_CorrectReceiptPrice")]
+    [ActionName("CorrectReceiptPrice")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CorrectReceiptPriceAsync(Guid orchardId, Guid itemId, Guid receiptId,
+        [FromBody] CorrectMaterialReceiptPriceRequest request, CancellationToken ct)
+    {
+        var result = await Sender.Send(new CorrectMaterialReceiptPriceCommand(
+            orchardId, itemId, receiptId, request.PackagePrice, request.Reason, request.RowVersion), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
     [HttpPost("{itemId:guid}/tool-purchases", Name = "InventoryItems_RecordToolPurchase")]

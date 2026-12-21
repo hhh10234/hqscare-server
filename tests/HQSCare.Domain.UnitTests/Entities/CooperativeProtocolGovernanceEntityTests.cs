@@ -209,6 +209,45 @@ public class CooperativeProtocolGovernanceEntityTests
     }
 
     [Test]
+    public void SameDayRevision_LeavesPendingWorkUnchangedUntilCooperativeApproval()
+    {
+        var protocol = CreatePublishedProtocol(CareEnforcementLevel.Mandatory, allowedToleranceDays: 2);
+        var lifecycle = protocol.Stages.Single();
+        var phase = lifecycle.SeasonalStages.First();
+        var action = phase.CareActions.Single();
+        var zone = CreateZone(Guid.NewGuid());
+        var season = CropSeason.Create(zone.Id, protocol.VarietyId, lifecycle.Id, protocol.Id, phase.Id,
+            "Early season", _today, _today.AddDays(90), protocol, zone).Value;
+        season.ApplyCarePlan(protocol, _today, null, new Dictionary<Guid, DateOnly> { [phase.Id] = _today.AddDays(30) });
+        var stage = season.Stages.Single(s => s.Status == CropSeasonStageStatus.Active);
+        var expected = stage.ExpectedCares.Single();
+        var first = season.AdjustCarePlan(action.Id, "10 days", "11 days", "Cooler weather",
+            _today, _today, _nowUtc, 11, null, _today, stage.Id, protocol);
+        Assert.That(first.IsSuccess, Is.True);
+        var previous = expected.ExpectedDate;
+        var pending = season.AdjustCarePlan(action.Id, "11 days", "16 days", "Heavy rain",
+            _today, _today, _nowUtc.AddMinutes(1), 16, null, _today, stage.Id, protocol);
+        Assert.That(pending.IsSuccess, Is.True);
+        Assert.That(pending.Value.ApprovalStatus, Is.EqualTo(CarePlanAdjustmentApprovalStatus.PendingExceptionReview));
+        Assert.That(expected.ExpectedDate, Is.EqualTo(previous));
+        var duplicate = season.AdjustCarePlan(action.Id, "11 days", "17 days", "More rain",
+            _today, _today, _nowUtc.AddMinutes(2), 17, null, _today, stage.Id, protocol);
+        Assert.That(duplicate.Error, Is.EqualTo(CropSeasonErrors.PendingExceptionAlreadyExists));
+
+        var result = season.ReviewExceptionRequest(pending.Value.Id, true, Guid.NewGuid(), "AGRO-CERT-1",
+            "Rain confirmed", _today.AddDays(1), _nowUtc.AddDays(1), _today, protocol);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(pending.Value.EffectiveDate, Is.EqualTo(_today.AddDays(1)));
+            Assert.That(first.Value.EffectiveDate, Is.EqualTo(_today));
+            Assert.That(pending.Value.Status, Is.EqualTo(CarePlanAdjustmentStatus.Applied));
+            Assert.That(expected.ExpectedDate, Is.EqualTo(_today.AddDays(16)));
+            Assert.That(season.CarePlan!.Adjustments, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
     public void CarePlanAdjustment_MajorExceptionApprovalAndRejection_RespectsComplianceAndGbr77()
     {
         var lifecycle = CreatePublishedProtocol(CareEnforcementLevel.Mandatory, allowedToleranceDays: 2);

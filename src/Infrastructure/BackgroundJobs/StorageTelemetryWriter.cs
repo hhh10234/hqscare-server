@@ -56,6 +56,12 @@ internal sealed class StorageTelemetryWriter(
         while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken));
     }
 
+    private static async Task<bool> IsEmptyAsync(ApplicationDbContext db, CancellationToken ct) =>
+        !await db.Attachments.IgnoreQueryFilters().AnyAsync(ct)
+        && !await db.TaskPhotoUploadReservations.IgnoreQueryFilters().AnyAsync(ct)
+        && !await db.WorkerPhotoBindings.IgnoreQueryFilters().AnyAsync(ct)
+        && !await db.DailyStorageIngestionLedgers.IgnoreQueryFilters().AnyAsync(ct);
+
     internal async Task WriteObservationAsync(CancellationToken ct)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -69,17 +75,24 @@ internal sealed class StorageTelemetryWriter(
         }
 
         var accounting = db.StorageVolumeAccountings.Where(row => row.Id == StorageVolumeAccounting.SingletonId);
-        if (!await accounting.AnyAsync(ct))
+        var missing = !await accounting.AnyAsync(ct);
+        if (missing && (!options.Value.InitializeEmptyLedger || !options.Value.Enabled || !options.Value.ExclusiveWriterConfirmed))
         {
             logger.LogWarning("Storage telemetry writer could not find the accounting singleton.");
             return;
         }
 
         var source = scope.ServiceProvider.GetRequiredService<IStorageTelemetrySource>();
+        if (missing && source is LocalStorageTelemetry local && await IsEmptyAsync(db, ct))
+        {
+            local.PrepareEmptyRoot();
+        }
+
         var reading = await source.PollUsedCapacityAsync(ct);
         if (reading.IsFailure || reading.Value.ObservedBytes is not >= 0
             || reading.Value.ObservedTimestamp is not { } observedAt || observedAt > reading.Value.PolledAt)
         {
+            logger.LogWarning("Storage telemetry unavailable or invalid. Last accepted timestamp retained.");
             return;
         }
 
@@ -89,6 +102,26 @@ internal sealed class StorageTelemetryWriter(
         if ((await SqlServerAppLockHelper.AcquireAsync(db, transaction, _ownerUploadLock, 0, timeProvider, logger, ct)).IsFailure
             || (await SqlServerAppLockHelper.AcquireAsync(db, transaction, _workerUploadLock, 0, timeProvider, logger, ct)).IsFailure)
         {
+            return;
+        }
+
+        if (missing)
+        {
+            var limits = scope.ServiceProvider.GetRequiredService<IOptions<PhotoStorageOptions>>().Value;
+            if (bytes != 0 || observedAt > timeProvider.GetUtcNow()
+                || timeProvider.GetUtcNow() - observedAt > limits.TelemetryStalenessTolerance
+                || await accounting.AnyAsync(ct) || !await IsEmptyAsync(db, ct))
+            {
+                logger.LogWarning("Storage ledger missing. Empty storage could not be confirmed. Reconcile before accepting uploads.");
+                return;
+            }
+
+            db.StorageVolumeAccountings.Add(StorageVolumeAccounting.CreateSingleton(
+                limits.MaxLogicalVolumeBytes, lastPhysicalBytesObserved: bytes,
+                lastObservedMetricTimestamp: observedAt, lastTelemetryPolledAt: polledAt));
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            logger.LogInformation("Initialized empty photo storage ledger from verified capacity.");
             return;
         }
 

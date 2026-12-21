@@ -748,6 +748,8 @@ public sealed partial class WorkerPortalPhotoAndCompleteIntegrationTests
 
     private async Task<Guid> CompleteOwnerPhotoP0Async(Guid taskId, string ownerToken, byte[] bytes)
     {
+        // Model a historical owner report without permitting owner uploads on hired tasks.
+        await SetFixtureMethodAsync(CareTaskExecutionMethod.Personal);
         using var form = new MultipartFormDataContent();
         using var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
@@ -767,7 +769,17 @@ public sealed partial class WorkerPortalPhotoAndCompleteIntegrationTests
             Assert.That(completion.StatusCode, Is.EqualTo(HttpStatusCode.OK), await completion.Content.ReadAsStringAsync());
         }
 
+        await SetFixtureMethodAsync(CareTaskExecutionMethod.Worker);
         return ownerPhoto;
+
+        async Task SetFixtureMethodAsync(CareTaskExecutionMethod method)
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var task = await db.CareTasks.SingleAsync(row => row.Id == taskId);
+            db.Entry(task).Property(row => row.ExecutionMethod).CurrentValue = method;
+            await db.SaveChangesAsync();
+        }
     }
 
     private async Task<string> JoinP0WithOwnerInvitationAsync(Guid taskId, string ownerToken, string name, string phone)
@@ -790,7 +802,7 @@ public sealed partial class WorkerPortalPhotoAndCompleteIntegrationTests
         await CompleteP0Async(taskId, tokenA, photo.Id);
         _timeProvider.SetUtcNow(_baseUtc.AddMinutes(2));
         await ReworkP0Async(taskId, ownerToken);
-        var tokenB = await JoinP0WithOwnerInvitationAsync(taskId, ownerToken, "Photo Reader", "0901001325");
+        var (tokenB, _) = await RejoinP0Async(taskId, ownerToken, workerId, "Photo Origin", "0901001324");
         await PublishP0Async(taskId);
         var exported = await ReadP0ProjectionAsync(taskId);
         AssertP0Photo(exported.Photos.Single(), 0, photo.Id, sidA);

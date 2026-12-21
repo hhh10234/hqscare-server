@@ -756,6 +756,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         Assert.That(hA.Season.AdjustCarePlan(hA.RecurringAction.Id, "14d", "7d", "Structural 7", today.AddDays(-5), 7).IsSuccess, Is.True);
         Assert.That(hA.Season.AdjustCarePlan(hA.RecurringAction.Id, "7d", "Text note", "Text only", today, null).IsSuccess, Is.True);
 
+        hA.RecurringExpectedCare.UpdateDate(today);
         var resA = await hA.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hA.Zone.Id, null, null, null,
@@ -766,6 +767,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var hB = CareTaskAppHarness.Create(seasonStart, utcNow, recurringCycleIntervalDays: 14, recurringUsesDefaultMaterial: false);
         Assert.That(hB.Season.AdjustCarePlan(hB.RecurringAction.Id, "14d", "Text note", "Text only", today.AddDays(-3), null).IsSuccess, Is.True);
 
+        hB.RecurringExpectedCare.UpdateDate(today);
         var resB = await hB.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hB.Zone.Id, null, null, null,
@@ -774,6 +776,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
             CancellationToken.None);
 
         var hC = CareTaskAppHarness.Create(seasonStart, utcNow, recurringCycleIntervalDays: 14);
+        hC.OneTimeExpectedCare.UpdateDate(today);
         var resC = await hC.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hC.Zone.Id, null, null, null,
@@ -805,6 +808,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         Assert.That(atMidnightHarness.Season.AdjustCarePlan(atMidnightHarness.RecurringAction.Id, "14d", "10d", "Effective Nov 1", new DateOnly(2026, 11, 1), 10).IsSuccess, Is.True);
         Assert.That(atMidnightHarness.Season.AdjustCarePlan(atMidnightHarness.RecurringAction.Id, "10d", "30d", "Effective Nov 2", new DateOnly(2026, 11, 2), 30).IsSuccess, Is.True);
 
+        atMidnightHarness.RecurringExpectedCare.UpdateDate(new DateOnly(2026, 11, 1));
         var midnightResult = await atMidnightHarness.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, atMidnightHarness.Zone.Id, null, null, null,
@@ -820,6 +824,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
             recurringUsesDefaultMaterial: false);
         Assert.That(beforeMidnightHarness.Season.AdjustCarePlan(beforeMidnightHarness.RecurringAction.Id, "14d", "10d", "Effective Nov 1", new DateOnly(2026, 11, 1), 10).IsSuccess, Is.True);
 
+        beforeMidnightHarness.RecurringExpectedCare.UpdateDate(new DateOnly(2026, 10, 31));
         var beforeMidnightResult = await beforeMidnightHarness.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, beforeMidnightHarness.Zone.Id, null, null, null,
@@ -849,6 +854,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
 
         var hNeg = CareTaskAppHarness.Create(seasonStart, utcNow, 14, recurringUsesDefaultMaterial: false);
         AddAdjustment(hNeg.Season.CarePlan!, hNeg.RecurringAction.Id, "14d", "-1d", "Negative", today, -1);
+        hNeg.RecurringExpectedCare.UpdateDate(today);
         var negRes = await hNeg.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hNeg.Zone.Id, null, null, null,
@@ -859,6 +865,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var hZeroWithPositiveTie = CareTaskAppHarness.Create(seasonStart, utcNow, 14, recurringUsesDefaultMaterial: false);
         AddAdjustment(hZeroWithPositiveTie.Season.CarePlan!, hZeroWithPositiveTie.RecurringAction.Id, "14d", "0d", "Zero", today, 0);
         AddAdjustment(hZeroWithPositiveTie.Season.CarePlan!, hZeroWithPositiveTie.RecurringAction.Id, "14d", "14d", "Positive", today, 14);
+        hZeroWithPositiveTie.RecurringExpectedCare.UpdateDate(today);
         var zeroRes = await hZeroWithPositiveTie.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hZeroWithPositiveTie.Zone.Id, null, null, null,
@@ -869,6 +876,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var hTie = CareTaskAppHarness.Create(seasonStart, utcNow, 14, recurringUsesDefaultMaterial: false);
         AddAdjustment(hTie.Season.CarePlan!, hTie.RecurringAction.Id, "14d", "14d", "Tie 1", today, 14);
         AddAdjustment(hTie.Season.CarePlan!, hTie.RecurringAction.Id, "14d", "21d", "Tie 2", today, 21);
+        hTie.RecurringExpectedCare.UpdateDate(today);
         var tieRes = await hTie.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hTie.Zone.Id, null, null, null,
@@ -879,6 +887,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var hFutureInvalid = CareTaskAppHarness.Create(seasonStart, utcNow, 14, recurringUsesDefaultMaterial: false);
         Assert.That(hFutureInvalid.Season.AdjustCarePlan(hFutureInvalid.RecurringAction.Id, "14d", "7d", "Valid today", today, 7).IsSuccess, Is.True);
         AddAdjustment(hFutureInvalid.Season.CarePlan!, hFutureInvalid.RecurringAction.Id, "7d", "0d", "Invalid future", today.AddDays(1), 0);
+        hFutureInvalid.RecurringExpectedCare.UpdateDate(today);
         var futureRes = await hFutureInvalid.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hFutureInvalid.Zone.Id, null, null, null,

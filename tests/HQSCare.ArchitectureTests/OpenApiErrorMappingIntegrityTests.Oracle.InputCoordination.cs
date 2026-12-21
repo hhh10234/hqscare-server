@@ -7,6 +7,134 @@ public partial class OpenApiErrorMappingIntegrityTests
 {
     private static Dictionary<string, ExpectedOperationSpec> CreateInputCoordinationOracle() => new()
     {
+        ["InputCampaigns_DeleteDraft"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.DeleteDraftAsync),
+            OperationId = "InputCampaigns_DeleteDraft",
+            HasRequestBody = true,
+            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignAlreadyClosed", "errorCode"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputCampaigns_CloseRegistration"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.CloseRegistrationAsync),
+            OperationId = "InputCampaigns_CloseRegistration",
+            HasRequestBody = true,
+            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignNotOpen", "errorCode"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.Id.Required", "validationErrorItem"),
+                    ("InputCampaign.Reason.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputCampaigns_Cancel"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.CancelAsync),
+            OperationId = "InputCampaigns_Cancel",
+            HasRequestBody = true,
+            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.Id.Required", "validationErrorItem"),
+                    ("InputCampaign.Reason.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InputCampaign.CancellationNotAllowed", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
         ["InputCampaigns_ExportDemandSummary"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(InputCampaignsController),
@@ -418,6 +546,68 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
+        ["InputCampaigns_UpdateDraft"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.UpdateDraftAsync),
+            OperationId = "InputCampaigns_UpdateDraft",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignAlreadyClosed", "errorCode"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.Id.Required", "validationErrorItem"),
+                    ("InputCampaign.InactiveReference", "errorCode"),
+                    ("InputCampaign.InvalidOfferedQuantity", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignName.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignName.TooLong", "validationErrorItem"),
+                    ("InputCampaign.DeliveryWindowNote.TooLong", "validationErrorItem"),
+                    ("InputCampaign.EstimatedUnitPrice.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.EstimatedUnitPrice.Required", "validationErrorItem"),
+                    ("InputCampaign.InputProductId.Required", "validationErrorItem"),
+                    ("InputCampaign.Items.Duplicate", "validationErrorItem"),
+                    ("InputCampaign.Items.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Items.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.Items.Required", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Notes.TooLong", "validationErrorItem"),
+                    ("InputCampaign.OfferedQuantity.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.RegistrationDeadline.Required", "validationErrorItem"),
+                    ("InputCampaign.RegistrationStartDate.Required", "validationErrorItem"),
+                    ("InputCampaign.RegistrationStartDate.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SupplierArrangement.Required", "validationErrorItem"),
+                    ("InputCampaign.SupplierArrangement.TooLong", "validationErrorItem"),
+                    ("InputCampaign.UnitId.Required", "validationErrorItem"),
+                    ("InputCampaign.InvalidRequest", "errorCode"),
+                    ("InputCampaign.InvalidRegistrationPeriod", "errorCode")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode"),
+                    ("InputProduct.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("ProductUnit.InvalidConfiguration", "errorCode")
+                ],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+
         ["InputCampaigns_Create"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(InputCampaignsController),
@@ -476,6 +666,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
+                    ("ProductUnit.InvalidConfiguration", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode")
                 ],
@@ -507,6 +698,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("InputCampaign.CampaignAlreadyClosed", "errorCode"),
                     ("InputCampaign.CampaignId.Required", "validationErrorItem"),
                     ("InputCampaign.CannotPublishWithoutItemsOrValidDeadline", "errorCode"),
+                    ("InputCampaign.InvalidRequest", "errorCode"),
                     ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
                     ("InputCampaign.ExpectedVersion.Required", "validationErrorItem")
                 ],
@@ -524,6 +716,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
+                    ("ProductUnit.InvalidConfiguration", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode")
                 ],
@@ -960,6 +1153,26 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
+        ["InputProducts_GetCategories"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.GetCategoriesAsync),
+            OperationId = "InputProducts_GetCategories",
+            HasRequestBody = false,
+            Profiles = ["common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ]
+            }
+        },
+
         ["InputProducts_GetPaged"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(InputProductsController),
@@ -1028,11 +1241,17 @@ public partial class OpenApiErrorMappingIntegrityTests
             ActionMethodName = nameof(InputProductsController.CreateAsync),
             OperationId = "InputProducts_Create",
             HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-uow-concurrency", "common-content-negotiation"],
             StatusErrors = new()
             {
                 [400] =
                 [
+                    ("InputProduct.UnitLinks.NullItem", "validationErrorItem"),
+                    ("InputProduct.UnitLinks.Duplicate", "validationErrorItem"),
+                    ("InputProduct.UnitId.Required", "validationErrorItem"),
+                    ("InputProduct.IsStockUnit.Required", "validationErrorItem"),
+                    ("InputProduct.IsPurchaseUnit.Required", "validationErrorItem"),
+                    ("InputProduct.IsDefaultPurchase.Required", "validationErrorItem"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidJsonFormat", "validationErrorItem"),
                     ("Common.InvalidInputType", "validationErrorItem"),
@@ -1061,8 +1280,16 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [
                     ("Auth.Forbidden", "errorCode")
                 ],
+                [404] =
+                [
+                    ("Unit.NotFound", "errorCode")
+                ],
                 [409] =
                 [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("ProductUnit.InvalidConfiguration", "errorCode"),
+                    ("ProductUnit.Inactive", "errorCode"),
+                    ("ProductUnit.InUse", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode"),
                     ("InputProduct.NameAlreadyExists", "errorCode")
                 ],
@@ -1084,6 +1311,12 @@ public partial class OpenApiErrorMappingIntegrityTests
             {
                 [400] =
                 [
+                    ("InputProduct.UnitLinks.NullItem", "validationErrorItem"),
+                    ("InputProduct.UnitLinks.Duplicate", "validationErrorItem"),
+                    ("InputProduct.UnitId.Required", "validationErrorItem"),
+                    ("InputProduct.IsStockUnit.Required", "validationErrorItem"),
+                    ("InputProduct.IsPurchaseUnit.Required", "validationErrorItem"),
+                    ("InputProduct.IsDefaultPurchase.Required", "validationErrorItem"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidJsonFormat", "validationErrorItem"),
                     ("Common.InvalidInputType", "validationErrorItem"),
@@ -1117,10 +1350,14 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [404] =
                 [
+                    ("Unit.NotFound", "errorCode"),
                     ("InputProduct.NotFound", "errorCode")
                 ],
                 [409] =
                 [
+                    ("ProductUnit.InvalidConfiguration", "errorCode"),
+                    ("ProductUnit.Inactive", "errorCode"),
+                    ("ProductUnit.InUse", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode"),
                     ("InputProduct.NameAlreadyExists", "errorCode")
@@ -1167,6 +1404,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
+                    ("ProductUnit.InUse", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("InputProduct.AlreadyActive", "errorCode"),
                     ("InputProduct.AlreadyInactive", "errorCode")
@@ -1211,6 +1449,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
+                    ("ProductUnit.InUse", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("InputProduct.InUse", "errorCode")
                 ]

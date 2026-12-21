@@ -2,7 +2,7 @@ using HQSCare.Domain.Common;
 
 namespace HQSCare.Domain.Entities;
 
-public sealed class Notification : BaseEntity
+public sealed class Notification : BaseEntity, ISoftDeletable
 {
     private Notification()
     {
@@ -41,6 +41,12 @@ public sealed class Notification : BaseEntity
     public string Content { get; private set; } = string.Empty;
 
     public bool IsRead { get; private set; }
+
+    public bool IsDeleted { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public Guid? DeletedBy { get; private set; }
 
     public string? ReferenceRecordType { get; private set; }
 
@@ -104,5 +110,12 @@ public sealed class Notification : BaseEntity
     public void MarkAsRead()
     {
         IsRead = true;
+    }
+
+    public void SoftDelete(DateTimeOffset deletedAt)
+    {
+        IsDeleted = true;
+        DeletedAt = deletedAt;
+        DeletedBy = UserId;
     }
 }

@@ -577,6 +577,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             {
                 [400] =
                 [
+                    ("Unit.InputProductId.Invalid", "validationErrorItem"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),
@@ -633,11 +634,17 @@ public partial class OpenApiErrorMappingIntegrityTests
             ActionMethodName = nameof(UnitsController.CreateAsync),
             OperationId = "Units_Create",
             HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-uow-concurrency", "common-content-negotiation"],
             StatusErrors = new()
             {
                 [400] =
                 [
+                    ("Unit.InputProductLinks.NullItem", "validationErrorItem"),
+                    ("Unit.InputProductLinks.Duplicate", "validationErrorItem"),
+                    ("Unit.InputProductId.Required", "validationErrorItem"),
+                    ("Unit.IsStockUnit.Required", "validationErrorItem"),
+                    ("Unit.IsPurchaseUnit.Required", "validationErrorItem"),
+                    ("Unit.IsDefaultPurchase.Required", "validationErrorItem"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidJsonFormat", "validationErrorItem"),
                     ("Common.InvalidInputType", "validationErrorItem"),
@@ -657,8 +664,16 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [
                     ("Auth.Forbidden", "errorCode")
                 ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ],
                 [409] =
                 [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("ProductUnit.InvalidConfiguration", "errorCode"),
+                    ("ProductUnit.Inactive", "errorCode"),
+                    ("ProductUnit.InUse", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode"),
                     ("Unit.CodeAlreadyExists", "errorCode"),
                     ("Unit.NameAlreadyExists", "errorCode")
@@ -681,6 +696,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             {
                 [400] =
                 [
+                    ("Unit.InputProductId.Invalid", "validationErrorItem"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),
@@ -701,11 +717,17 @@ public partial class OpenApiErrorMappingIntegrityTests
             ActionMethodName = nameof(UnitsController.CreateByNameAsync),
             OperationId = "Units_CreateByName",
             HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-uow-concurrency", "common-content-negotiation"],
             StatusErrors = new()
             {
                 [400] =
                 [
+                    ("Unit.InputProductLinks.NullItem", "validationErrorItem"),
+                    ("Unit.InputProductLinks.Duplicate", "validationErrorItem"),
+                    ("Unit.InputProductId.Required", "validationErrorItem"),
+                    ("Unit.IsStockUnit.Required", "validationErrorItem"),
+                    ("Unit.IsPurchaseUnit.Required", "validationErrorItem"),
+                    ("Unit.IsDefaultPurchase.Required", "validationErrorItem"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidJsonFormat", "validationErrorItem"),
                     ("Common.InvalidInputType", "validationErrorItem"),
@@ -717,8 +739,16 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ],
                 [409] =
                 [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("ProductUnit.InvalidConfiguration", "errorCode"),
+                    ("ProductUnit.Inactive", "errorCode"),
+                    ("ProductUnit.InUse", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode"),
                     ("Unit.CodeAlreadyExists", "errorCode"),
                     ("Unit.NameAlreadyExists", "errorCode")
@@ -738,6 +768,12 @@ public partial class OpenApiErrorMappingIntegrityTests
             {
                 [400] =
                 [
+                    ("Unit.InputProductLinks.NullItem", "validationErrorItem"),
+                    ("Unit.InputProductLinks.Duplicate", "validationErrorItem"),
+                    ("Unit.InputProductId.Required", "validationErrorItem"),
+                    ("Unit.IsStockUnit.Required", "validationErrorItem"),
+                    ("Unit.IsPurchaseUnit.Required", "validationErrorItem"),
+                    ("Unit.IsDefaultPurchase.Required", "validationErrorItem"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidJsonFormat", "validationErrorItem"),
                     ("Common.InvalidInputType", "validationErrorItem"),
@@ -760,10 +796,14 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [404] =
                 [
+                    ("InputProduct.NotFound", "errorCode"),
                     ("Unit.NotFound", "errorCode")
                 ],
                 [409] =
                 [
+                    ("ProductUnit.InvalidConfiguration", "errorCode"),
+                    ("ProductUnit.Inactive", "errorCode"),
+                    ("ProductUnit.InUse", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("Unit.NameAlreadyExists", "errorCode")
                 ],
@@ -809,6 +849,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
+                    ("ProductUnit.InUse", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("Unit.AlreadyActive", "errorCode"),
                     ("Unit.AlreadyInactive", "errorCode")

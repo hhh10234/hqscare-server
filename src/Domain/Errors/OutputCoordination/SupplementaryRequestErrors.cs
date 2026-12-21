@@ -4,6 +4,15 @@ namespace HQSCare.Domain.Errors;
 
 public static class SupplementaryRequestErrors
 {
+    [ErrorMetadata(
+        Description = "The supplementary request has linked delivery lots.",
+        Conditions = "Attempting to correct a request after a lot has been recorded against it.",
+        Distinctions = "Closing remains available and preserves all linked lots.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error EditHasDeliveries =
+        Error.Conflict("SupplementaryRequest.EditHasDeliveries", "A supplementary request with linked delivery lots cannot be corrected.");
+
     public const string QuantityExceedsRemainingCode = "SupplementaryRequest.QuantityExceedsRemaining";
     [ErrorMetadata(Description = "Supplementary quantity exceeds the available remaining quantity.", Conditions = "Batch quantity exceeds required minus accepted and per-request reservations.", Distinctions = "Pending QC remains reserved even after deadline; contract required quantity does not increase.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error QuantityExceedsRemaining = Error.Validation(QuantityExceedsRemainingCode, "Supplementary quantity exceeds the available remaining quantity.");

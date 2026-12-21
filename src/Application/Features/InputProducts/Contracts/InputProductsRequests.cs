@@ -13,7 +13,8 @@ public sealed record CreateInputProductRequest(
     VietGapPermittedStatus VietGapPermittedStatus = VietGapPermittedStatus.Permitted,
     int PreHarvestIntervalDays = 0,
     int ReEntryIntervalHours = 0,
-    string? UsageRestrictionNote = null);
+    string? UsageRestrictionNote = null,
+    IReadOnlyList<UnitLinkRequest>? UnitLinks = null);
 
 public sealed record UpdateInputProductRequest(
     string ProductName,
@@ -27,6 +28,14 @@ public sealed record UpdateInputProductRequest(
     VietGapPermittedStatus VietGapPermittedStatus = VietGapPermittedStatus.Permitted,
     int PreHarvestIntervalDays = 0,
     int ReEntryIntervalHours = 0,
-    string? UsageRestrictionNote = null);
+    string? UsageRestrictionNote = null,
+    IReadOnlyList<UnitLinkRequest>? UnitLinks = null);
 
 public sealed record UpdateInputProductStatusRequest(bool? IsActive, byte[] RowVersion);
+
+public sealed record UnitLinkRequest(
+    Guid UnitId,
+    bool? IsStockUnit,
+    bool? IsPurchaseUnit,
+    decimal? ConversionFactor,
+    bool? IsDefaultPurchase);

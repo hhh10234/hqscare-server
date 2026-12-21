@@ -14,6 +14,7 @@ using HQSCare.Application.Features.HarvestGrades;
 using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Application.Features.InputCoordination;
 using HQSCare.Application.Features.InputProducts;
+using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Application.Features.Inspections;
 using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.MaterialConsumption;
@@ -100,6 +101,10 @@ public static partial class DependencyInjection
         services.AddScoped<ICropCatalogCursor, Security.CropCatalogCursor>();
         services.AddScoped<IFruitTypeQueries, FruitTypeQueries>();
         services.AddScoped<IInputProductRepository, InputProductRepository>();
+        services.AddScoped<ProductUnitTransaction>();
+        services.AddScoped<IProductUnitTransaction>(provider => provider.GetRequiredService<ProductUnitTransaction>());
+        services.AddScoped<IInputProductUnitRepository, InputProductUnitRepository>();
+        services.AddScoped<IProductUnitResolver, ProductUnitResolver>();
         services.AddScoped<IInputProductQueries, InputProductQueries>();
         services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
         services.AddScoped<IInventoryItemQueries, InventoryItemQueries>();

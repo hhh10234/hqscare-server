@@ -354,7 +354,14 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                     paged,
                     taskRowVersionBase64));
             },
-            ct);
+            ct,
+            emptyPayload: () =>
+            {
+                var range = WorkerCompletionOrdinalRangeCalculator.CalculateDescendingRange(0, pageNumber, pageSize);
+                return range.IsFailure
+                    ? Result.Failure<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(range.Error)
+                    : Result.Success(new WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>([], 0, pageNumber, pageSize));
+            });
 
     public Task<Result<WorkerCompletionReadResult<WorkerCurrentCompletionResponse?>>> GetCurrentCompletionAsync(
         WorkerTaskActorContext actor,
@@ -395,7 +402,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                     current,
                     taskRowVersionBase64));
             },
-            ct);
+            ct,
+            emptyPayload: static () => Result.Success<WorkerCurrentCompletionResponse?>(null));
 
     public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemResponse>>>> GetCurrentCompletionPhotosAsync(
         WorkerTaskActorContext actor,
@@ -706,7 +714,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
         WorkerTaskActorContext actor,
         string? requestedHistoryRowVersion,
         Func<string, CareTaskCompletionProjectionHead, CancellationToken, Task<Result<WorkerCompletionReadResult<T>>>> callback,
-        CancellationToken ct)
+        CancellationToken ct,
+        Func<Result<T>>? emptyPayload = null)
         => ExecuteReadPinnedAsync(
             actor,
             async (_, task, innerCt) =>
@@ -714,6 +723,30 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                 var head = await context.CareTaskCompletionProjectionHeads
                     .AsNoTracking()
                     .SingleOrDefaultAsync(h => h.CareTaskId == actor.TaskId, innerCt);
+
+                // A task that has never had a completion does not yet have a projection to validate.
+                if (emptyPayload is not null
+                    && head is null
+                    && task.CompletionRevision == 0
+                    && task.CompletionPayload is null
+                    && task.CompletedAt is null
+                    && !await context.CareTaskCompletionDatasets.AnyAsync(d => d.CareTaskId == task.Id, innerCt))
+                {
+                    var versionValidation = WorkerCompletionProjectionReadValidator.ValidateRowVersion(
+                        task.RowVersion,
+                        requestedHistoryRowVersion);
+                    if (versionValidation.IsFailure)
+                    {
+                        return Result.Failure<WorkerCompletionReadResult<T>>(versionValidation.Error);
+                    }
+
+                    var payload = emptyPayload();
+                    return payload.IsFailure
+                        ? Result.Failure<WorkerCompletionReadResult<T>>(payload.Error)
+                        : Result.Success(new WorkerCompletionReadResult<T>(
+                            payload.Value,
+                            RowVersionHelper.ToBase64(task.RowVersion)));
+                }
 
                 var validation = WorkerCompletionProjectionReadValidator.ValidateHead(
                     task.CompletionRevision,

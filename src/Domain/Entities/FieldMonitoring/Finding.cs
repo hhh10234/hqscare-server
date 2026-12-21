@@ -8,6 +8,9 @@ public sealed class Finding : BaseAuditableEntity
 {
     private readonly List<FindingObservation> _observations = [];
 
+    public Error GetReadOnlyError() =>
+        Status == FindingStatus.Cancelled ? FindingErrors.AlreadyCancelled : FindingErrors.AlreadyResolved;
+
     private Finding()
     {
     }
@@ -76,6 +79,34 @@ public sealed class Finding : BaseAuditableEntity
     public Plant? AffectedPlant { get; private set; }
 
     public IReadOnlyCollection<FindingObservation> Observations => _observations.AsReadOnly();
+
+    public Result CorrectDescription(string description, string? notes)
+    {
+        if (Status is FindingStatus.Resolved or FindingStatus.Cancelled)
+        {
+            return Result.Failure(GetReadOnlyError());
+        }
+
+        Description = description.Trim();
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        return Result.Success();
+    }
+
+    public Result Cancel(bool hasCorrectiveTasks)
+    {
+        if (Status is FindingStatus.Resolved or FindingStatus.Cancelled)
+        {
+            return Result.Failure(GetReadOnlyError());
+        }
+
+        if (hasCorrectiveTasks)
+        {
+            return Result.Failure(FindingErrors.CancelHasTasks);
+        }
+
+        Status = FindingStatus.Cancelled;
+        return Result.Success();
+    }
 
     public static Result<Finding> Create(
         Guid memberOrchardId,
@@ -217,9 +248,9 @@ public sealed class Finding : BaseAuditableEntity
 
     public Result<FindingObservation> AddObservation(DateOnly observationDate, string observation)
     {
-        if (Status == FindingStatus.Resolved)
+        if (Status is FindingStatus.Resolved or FindingStatus.Cancelled)
         {
-            return Result.Failure<FindingObservation>(FindingErrors.AlreadyResolved);
+            return Result.Failure<FindingObservation>(GetReadOnlyError());
         }
 
         var obsResult = FindingObservation.Create(Id, observationDate, observation);
@@ -234,9 +265,9 @@ public sealed class Finding : BaseAuditableEntity
 
     public Result MarkUnderTreatment()
     {
-        if (Status == FindingStatus.Resolved)
+        if (Status is FindingStatus.Resolved or FindingStatus.Cancelled)
         {
-            return Result.Failure(FindingErrors.AlreadyResolved);
+            return Result.Failure(GetReadOnlyError());
         }
 
         Status = FindingStatus.UnderTreatment;
@@ -245,9 +276,9 @@ public sealed class Finding : BaseAuditableEntity
 
     public Result MarkOpenMonitoring()
     {
-        if (Status == FindingStatus.Resolved)
+        if (Status is FindingStatus.Resolved or FindingStatus.Cancelled)
         {
-            return Result.Failure(FindingErrors.AlreadyResolved);
+            return Result.Failure(GetReadOnlyError());
         }
 
         Status = FindingStatus.OpenMonitoring;
@@ -256,9 +287,9 @@ public sealed class Finding : BaseAuditableEntity
 
     public Result Resolve(DateOnly resolvedDate, string? concludingObservation = null)
     {
-        if (Status == FindingStatus.Resolved)
+        if (Status is FindingStatus.Resolved or FindingStatus.Cancelled)
         {
-            return Result.Failure(FindingErrors.AlreadyResolved);
+            return Result.Failure(GetReadOnlyError());
         }
 
         if (!string.IsNullOrWhiteSpace(concludingObservation))

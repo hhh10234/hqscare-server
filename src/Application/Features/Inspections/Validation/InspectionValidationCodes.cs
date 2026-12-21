@@ -6,6 +6,22 @@ namespace HQSCare.Application.Features.Inspections.Validation;
 public static class InspectionValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "A correction reason is required.",
+        Conditions = "The trimmed reason is empty or exceeds 500 characters.",
+        Distinctions = "Field-level validation for an inspection correction.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string CorrectionReasonInvalid = "Inspection.Reason.Invalid";
+
+    [ValidationCodeMetadata(
+        Description = "The inspection version is invalid.",
+        Conditions = "The token is missing or is not an eight-byte base64 value.",
+        Distinctions = "Field-level validation for an inspection correction.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string CorrectionRowVersionInvalid = "Inspection.RowVersion.Invalid";
+
+    [ValidationCodeMetadata(
         Description = "Inspection date is required.",
         Conditions = "inspectionDate is null or omitted.",
         Distinctions = "Distinct from Inspection.FutureDateNotAllowed which is evaluated pre-DB as a business root error.",

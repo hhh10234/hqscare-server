@@ -41,12 +41,13 @@ internal sealed class CreateOrchardLayoutVersionCommandHandler(
         string? cropSeasonName = null;
         if (request.CropSeasonId.HasValue)
         {
-            var season = await cropSeasonRepository.GetWithZoneByIdAsNoTrackingAsync(request.CropSeasonId.Value, ct);
-            if (season is null || season.Zone?.MemberOrchardId != orchard.Id)
+            var season = await cropSeasonRepository.GetForRenameAsync(request.CropSeasonId.Value, ct);
+            if (season is null || season.Zone?.MemberOrchardId != orchard.Id || season.Status == CropSeasonStatus.Cancelled)
             {
                 return Result.Failure<OrchardLayoutVersionSummaryResponse>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
             }
 
+            cropSeasonRepository.TrackBusinessLink(season);
             cropSeasonName = season.SeasonName;
         }
 

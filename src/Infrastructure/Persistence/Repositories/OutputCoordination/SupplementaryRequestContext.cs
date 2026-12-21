@@ -20,8 +20,13 @@ internal sealed class SupplementaryRequestContext(ApplicationDbContext db) : ISu
             .Select(s => new SupplementaryReservationData(s.AdditionalQuantity,
                 db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id && l.Status != DeliveryLotStatus.Cancelled).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
                 db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id && l.Status == DeliveryLotStatus.Delivered).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
-                s.DeliveryDeadline)).ToListAsync(ct);
+                s.DeliveryDeadline, s.Id, s.Status == SupplementaryRequestStatus.Open)).ToListAsync(ct);
         return new SupplementaryItemContext(item, item.OutputContract, accepted, reservations, owners);
     }
+    public Task<SupplementaryRequest?> GetForChangeAsync(Guid contractId, Guid id, CancellationToken ct) =>
+        db.SupplementaryRequests.AsTracking()
+            .Include(request => request.ContractItem).ThenInclude(item => item!.OutputContract)
+            .Include(request => request.DeliveryLots)
+            .SingleOrDefaultAsync(request => request.Id == id && request.ContractItem!.OutputContractId == contractId, ct);
     public Task AddRangeAsync(IReadOnlyList<SupplementaryRequest> requests, CancellationToken ct) => db.SupplementaryRequests.AddRangeAsync(requests, ct);
 }

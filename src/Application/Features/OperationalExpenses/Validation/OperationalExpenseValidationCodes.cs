@@ -6,6 +6,22 @@ namespace HQSCare.Application.Features.OperationalExpenses.Validation;
 public static class OperationalExpenseValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "An expense change reason is required.",
+        Conditions = "The trimmed reason is empty or exceeds 500 characters.",
+        Distinctions = "Required for an expense correction or void.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string CorrectionReasonInvalid = "OperationalExpense.Reason.Invalid";
+
+    [ValidationCodeMetadata(
+        Description = "The expense row version is invalid.",
+        Conditions = "The token is missing or is not an eight-byte base64 value.",
+        Distinctions = "A valid stale token produces a concurrency conflict.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string CorrectionRowVersionInvalid = "OperationalExpense.RowVersion.Invalid";
+
+    [ValidationCodeMetadata(
         Description = "Orchard identifier is required.",
         Conditions = "The route orchard identifier is missing, null, or an empty GUID.",
         Distinctions = "Field-level validation error for route orchard identifier in operational expense commands and queries.",

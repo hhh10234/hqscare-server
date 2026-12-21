@@ -48,6 +48,11 @@ public sealed class NameKeyBridgeMigratorTests
         AddCareTaskPendingScheduling,
         MergeVietGapGovernanceAfterDevelop,
         SeedCommonInventoryUnits,
+        "20261220102143_AddPersonalNotificationSoftDelete",
+        "20261220102713_AddCropSeasonCancellationStatus",
+        "20261220103331_AddOperationalExpenseVoidAndInspectionVersion",
+        "20261220105250_AddFindingCancellationReceiptCorrectionAndSupplementaryVersion",
+        "20261220192129_AddInputProductUnitsAndPublicationSnapshot",
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

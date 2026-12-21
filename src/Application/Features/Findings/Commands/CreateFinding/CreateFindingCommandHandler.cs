@@ -127,6 +127,10 @@ internal sealed class CreateFindingCommandHandler(
         }
 
         var finding = findingResult.Value;
+        if (linkedInspection is not null)
+        {
+            inspectionResultRepository.TrackFindingLink(linkedInspection);
+        }
         await findingRepository.AddAsync(finding, cancellationToken);
 
         var history = ChangeHistory.Create(

@@ -5,6 +5,48 @@ namespace HQSCare.Application.Features.Units.Validation;
 public static class UnitValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "A link cannot be null.",
+        Conditions = "An array contains a null item.",
+        Distinctions = "An empty array is allowed.")]
+    public const string InputProductLinksNullItem = "Unit.InputProductLinks.NullItem";
+
+    [ValidationCodeMetadata(
+        Description = "Each linked identifier must be unique.",
+        Conditions = "Multiple items reference the same target.",
+        Distinctions = "Role differences do not allow duplicate targets.")]
+    public const string InputProductLinksDuplicate = "Unit.InputProductLinks.Duplicate";
+
+    [ValidationCodeMetadata(
+        Description = "A linked identifier is required.",
+        Conditions = "The target identifier is missing or empty.",
+        Distinctions = "The target must identify a catalog record.")]
+    public const string InputProductIdRequired = "Unit.InputProductId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "IsStockUnit is required.",
+        Conditions = "The IsStockUnit flag is missing or null.",
+        Distinctions = "False is a valid explicit value.")]
+    public const string IsStockUnitRequired = "Unit.IsStockUnit.Required";
+
+    [ValidationCodeMetadata(
+        Description = "IsPurchaseUnit is required.",
+        Conditions = "The IsPurchaseUnit flag is missing or null.",
+        Distinctions = "False is a valid explicit value.")]
+    public const string IsPurchaseUnitRequired = "Unit.IsPurchaseUnit.Required";
+
+    [ValidationCodeMetadata(
+        Description = "IsDefaultPurchase is required.",
+        Conditions = "The IsDefaultPurchase flag is missing or null.",
+        Distinctions = "False is a valid explicit value.")]
+    public const string IsDefaultPurchaseRequired = "Unit.IsDefaultPurchase.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Input product identifier must not be empty.",
+        Conditions = "The filter contains an empty GUID.",
+        Distinctions = "Omit the filter to include all units.")]
+    public const string InputProductIdInvalid = "Unit.InputProductId.Invalid";
+
+    [ValidationCodeMetadata(
         Description = "Active status is required.",
         Conditions = "The isActive field is missing or null.",
         Distinctions = "False requests retirement and true requests activation.")]

@@ -6,6 +6,7 @@ namespace HQSCare.Application.Features.InputProducts;
 
 public interface IInputProductQueries
 {
+    Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken ct = default);
     Task<InputProductResponse?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<PaginatedList<InputProductResponse>> GetPagedListAsync(
         int pageNumber, int pageSize, string? searchTerm, string? category, MasterDataStatus? status,

@@ -3,8 +3,12 @@ using HQSCare.Application.Features.CareSchedule.Contracts;
 using HQSCare.Application.Features.CareSchedule.Queries.GetCareSchedule;
 using HQSCare.Application.Features.CropSeasons.Commands.AdjustCarePlan;
 using HQSCare.Application.Features.CropSeasons.Commands.ApplySeasonalCarePlan;
+using HQSCare.Application.Features.CropSeasons.Commands.CancelCropSeason;
+using HQSCare.Application.Features.CropSeasons.Commands.CloseCropSeason;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
+using HQSCare.Application.Features.CropSeasons.Commands.RenameCropSeason;
 using HQSCare.Application.Features.CropSeasons.Commands.ReviewCropSeasonStage;
+using HQSCare.Application.Features.CropSeasons.Commands.UpdateCropSeason;
 using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.CompareCropSeasons;
 using HQSCare.Application.Features.CropSeasons.Queries.GetAdjustmentsHistory;
@@ -53,6 +57,74 @@ public sealed class CropSeasonsController : ApiControllerBase
             cancellationToken);
         var location = result.IsSuccess ? $"/api/crop-seasons/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPatch("{id:guid}", Name = "CropSeasons_Rename")]
+    [ActionName("Rename")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> RenameAsync(
+        Guid id,
+        [FromBody] RenameCropSeasonRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(
+            new RenameCropSeasonCommand(id, request.SeasonName, request.RowVersion), cancellationToken);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPut("{id:guid}", Name = "CropSeasons_Update")]
+    [ActionName("Update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateCropSeasonRequest request, CancellationToken ct)
+    {
+        var result = await Sender.Send(new UpdateCropSeasonCommand(id, request), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPost("{id:guid}/close", Name = "CropSeasons_Close")]
+    [ActionName("Close")]
+    [ProducesResponseType(typeof(CloseCropSeasonResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CloseAsync(Guid id, [FromBody] CloseCropSeasonRequest request, CancellationToken ct)
+    {
+        var result = await Sender.Send(new CloseCropSeasonCommand(id, request.EndDate, request.RowVersion), ct);
+        return result.IsSuccess ? Ok(new CloseCropSeasonResponse(result.Value)) : HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPost("{id:guid}/cancel", Name = "CropSeasons_Cancel")]
+    [ActionName("Cancel")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CancelAsync(Guid id, [FromBody] CancelCropSeasonRequest request, CancellationToken ct)
+    {
+        var result = await Sender.Send(new CancelCropSeasonCommand(id, request.Reason, request.RowVersion), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
     [Authorize(Roles = Roles.OrchardOwner)]

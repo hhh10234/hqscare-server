@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -17,7 +18,8 @@ internal sealed class UpdateInventoryItemCommandHandler(
     IInputProductRepository productRepository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock) : IRequestHandler<UpdateInventoryItemCommand, Result>
+    TimeProvider clock,
+    IProductUnitResolver resolver) : IRequestHandler<UpdateInventoryItemCommand, Result>
 {
     public async Task<Result> Handle(UpdateInventoryItemCommand request, CancellationToken cancellationToken)
     {
@@ -88,6 +90,13 @@ internal sealed class UpdateInventoryItemCommandHandler(
             {
                 return productCheck;
             }
+        }
+
+        var units = await InventoryProductUnitRules.CheckAsync(resolver, item.InputProductId,
+            item.StockUnitId, item.PurchasePackageUnitId, item.ConversionFactor, receipt: false, cancellationToken);
+        if (units.IsFailure)
+        {
+            return units;
         }
 
         if (nameChanged)

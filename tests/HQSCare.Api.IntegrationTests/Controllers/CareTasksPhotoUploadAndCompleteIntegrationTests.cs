@@ -867,11 +867,37 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
     #region CompleteCareTask, Projection Isolation, CAS SQL Atomicity & Anti-Reuse
 
     [Test]
-    public async Task CompleteCareTask_HappyPath_ShouldTransitionTaskMarkReferencedAndHideUnsubmittedStagingInGetById()
+    public async Task HiredTask_OwnerCannotUploadOrReportOnBehalfOfWorker()
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var taskId = await SeedInProgressTaskAsync(ownerId, executionMethod: CareTaskExecutionMethod.Worker, activateInvitation: true);
+        var before = await GetTaskRowVersionBase64Async(taskId);
+        using var photo = await PostPhotoMultipartAsync(taskId, CreateValidStaticPngBytes(48, 48),
+            "worker.png", "image/png", Guid.NewGuid().ToString("N"));
+        using var report = await _client.PostAsJsonAsync(
+            $"/api/care-tasks/{taskId}/complete",
+            new CompleteCareTaskPayload([Guid.NewGuid()], "Owner cannot file a worker report", before));
+        HttpResponseMessage[] rejected = [photo, report];
+        foreach (var response in rejected)
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain(CareTaskErrors.OnlyWorkerCanReportCompletion.Code));
+        }
+
+        Assert.That(await GetTaskRowVersionBase64Async(taskId), Is.EqualTo(before));
+        using var scope = _testFactory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.TaskPhotoUploadReservations.AnyAsync(x => x.TaskId == taskId), Is.False);
+        Assert.That(await db.CareTasks.AnyAsync(x => x.Id == taskId && x.IsInvitationActive), Is.True);
+    }
+
+    [Test]
+    public async Task CompleteCareTask_HappyPath_ShouldTransitionTaskMarkReferencedAndHideUnsubmittedStagingInGetById()
+    {
+        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var taskId = await SeedInProgressTaskAsync(ownerId);
 
         var png1 = CreateValidStaticPngBytes(64, 64);
         var png2 = CreateValidStaticPngBytes(32, 32);

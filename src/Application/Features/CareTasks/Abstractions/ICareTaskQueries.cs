@@ -20,6 +20,9 @@ public interface ICareTaskQueries
         DateOnly todayInVietnam,
         CancellationToken ct = default);
 
+    Task<PaginatedList<CareTaskProgressUpdateResponse>?> GetProgressUpdatesAsync(
+        Guid id, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default);
+
     Task<CareTaskDetailResponse?> GetByIdAsync(
         Guid id,
         Guid ownerId,

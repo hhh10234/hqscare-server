@@ -4,6 +4,15 @@ namespace HQSCare.Domain.Errors;
 
 public static class InputCampaignErrors
 {
+    [ErrorMetadata(
+        Description = "The input campaign cannot be cancelled.",
+        Conditions = "The campaign is outside registration or purchase activity already exists.",
+        Distinctions = "Draft campaigns use the draft deletion operation.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CancellationNotAllowed =
+        Error.Conflict("InputCampaign.CancellationNotAllowed", "Only open or registration-closed campaigns without purchase activity can be cancelled.");
+
     public const string RegistrationNotStartedCode = "InputCampaign.RegistrationNotStarted";
     public const string InvalidRegistrationPeriodCode = "InputCampaign.InvalidRegistrationPeriod";
 

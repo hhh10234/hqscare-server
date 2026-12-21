@@ -9,6 +9,10 @@ public interface IAttachmentRepository
 
     Task<Attachment?> GetByIdAndTaskIdAsync(Guid id, Guid taskId, CancellationToken ct = default);
 
+    // Implementations without worker evidence must never authorize worker downloads.
+    Task<Guid?> GetSubmittedPhotoWorkerIdAsync(Guid id, Guid taskId, CancellationToken ct = default)
+        => Task.FromResult<Guid?>(null);
+
     Task<IReadOnlyList<Attachment>> GetByIdsAndTaskIdAsync(IEnumerable<Guid> ids, Guid taskId, CancellationToken ct = default);
 
     Task<Attachment?> GetByIdAndEntityAsync(

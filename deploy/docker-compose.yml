@@ -74,6 +74,7 @@ services:
       AzureStorageTelemetry__StorageAccountName: ${AZURE_STORAGE_ACCOUNT:-}
       AzureStorageTelemetry__StalenessTolerance: ${AZURE_TELEMETRY_STALENESS_TOLERANCE:-12:00:00}
       StorageTelemetryWriter__Enabled: ${AZURE_TELEMETRY_ENABLED:-false}
+      StorageTelemetryWriter__InitializeEmptyLedger: ${AZURE_TELEMETRY_ENABLED:-false}
       StorageTelemetryWriter__ExclusiveWriterConfirmed: ${AZURE_TELEMETRY_ENABLED:-false}
       ContractStorage__ServiceUri: ${AZURE_BLOB_SERVICE_URI:-}
       ContractStorage__Container: ${AZURE_CONTRACT_CONTAINER:-contract-documents}

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.OperationalExpenses.Contracts;
@@ -17,4 +19,9 @@ public sealed record OperationalExpenseResponse(
     string? RelatedZoneName,
     Guid? RelatedCropSeasonId,
     string? RelatedCropSeasonName,
-    byte[] RowVersion);
+    byte[] RowVersion)
+{
+    /// <summary>The 20 most recent corrections, newest first. Included on detail reads.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CorrectionHistoryEntryResponse>? RecentCorrections { get; init; }
+}

@@ -58,6 +58,12 @@ public sealed partial class CareTask
             return Result.Failure(CareTaskErrors.InvalidStatusTransition);
         }
 
+        if (ExecutionMethod == CareTaskExecutionMethod.Worker &&
+            (!actingWorkerId.HasValue || actingWorkerId.Value == Guid.Empty))
+        {
+            return Result.Failure(CareTaskErrors.OnlyWorkerCanReportCompletion);
+        }
+
         var recordResult = TaskCompletionRecord.Create(
             completedAt,
             actingWorkerId,

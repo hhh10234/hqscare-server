@@ -8,6 +8,9 @@ public sealed class InputProductMappingProfile : Profile
 {
     public InputProductMappingProfile()
     {
+        CreateMap<InputProductUnit, UnitLinkResponse>()
+            .ForCtorParam(nameof(UnitLinkResponse.UnitName), opt => opt.MapFrom(link => link.Unit.Name))
+            .ForCtorParam(nameof(UnitLinkResponse.Status), opt => opt.MapFrom(link => link.Unit.Status));
         CreateMap<InputProduct, InputProductResponse>();
     }
 }

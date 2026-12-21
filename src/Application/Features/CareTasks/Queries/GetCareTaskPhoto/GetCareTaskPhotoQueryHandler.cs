@@ -2,9 +2,11 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
+using HQSCare.Domain.ValueObjects;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -40,11 +42,12 @@ internal sealed class GetCareTaskPhotoQueryHandler(
             return Result.Failure<CareTaskPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
-        if (attachment.EntityType != "CareTask" ||
+        if (attachment.Id != request.PhotoId ||
+            attachment.EntityType != "CareTask" ||
             attachment.EntityId != request.TaskId ||
             attachment.FileType != FileType.Photo ||
             attachment.DocumentKind != DocumentKind.CompletionPhoto ||
-            attachment.ActorType != ActorType.User)
+            !await CanReadPhotoAsync(task, attachment, ct))
         {
             return Result.Failure<CareTaskPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
@@ -102,5 +105,29 @@ internal sealed class GetCareTaskPhotoQueryHandler(
                 await stream.DisposeAsync();
             }
         }
+    }
+
+    private async Task<bool> CanReadPhotoAsync(CareTask task, Attachment photo, CancellationToken ct)
+    {
+        if (photo.ActorType == ActorType.User)
+        {
+            return photo.UploadedBy == currentUser.Id;
+        }
+
+        if (photo.ActorType != ActorType.WorkerToken || photo.UploadedBy is not null || task.CompletionPayload is null)
+        {
+            return false;
+        }
+
+        var author = await attachmentRepository.GetSubmittedPhotoWorkerIdAsync(photo.Id, task.Id, ct);
+        if (author is null || author == Guid.Empty)
+        {
+            return false;
+        }
+
+        bool Matches(TaskCompletionRecord report) =>
+            report.CompletedByWorkerId == author && report.PhotoAttachmentIds.Contains(photo.Id);
+
+        return (task.CurrentCompletion is { } current && Matches(current)) || task.CompletionHistory.Any(Matches);
     }
 }

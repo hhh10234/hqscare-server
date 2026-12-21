@@ -16,6 +16,7 @@ using HQSCare.Application.Features.CareTasks.Commands.VerifyCareTask;
 using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTaskById;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTaskPhoto;
+using HQSCare.Application.Features.CareTasks.Queries.GetCareTaskProgressUpdates;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTasksPaged;
 using HQSCare.Application.Features.CareTasks.Queries.GetExecutedCareTasks;
 using HQSCare.Application.Features.CareTasks.Queries.GetTaskLaborCost;
@@ -87,6 +88,23 @@ public sealed class CareTasksController : ApiControllerBase
     {
         var query = new GetCareTaskByIdQuery(id);
         var result = await Sender.Send(query, ct);
+        return HandleResult(result);
+    }
+
+    [HttpGet("{id:guid}/progress-updates", Name = "CareTasks_GetProgressUpdates")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(PaginatedList<CareTaskProgressUpdateResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProgressUpdatesAsync(
+        [FromRoute] Guid id,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 12,
+        CancellationToken ct = default)
+    {
+        var result = await Sender.Send(new GetCareTaskProgressUpdatesQuery(id, pageNumber, pageSize), ct);
         return HandleResult(result);
     }
 

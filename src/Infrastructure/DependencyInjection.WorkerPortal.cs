@@ -47,6 +47,8 @@ public static partial class DependencyInjection
         services.AddScoped<WorkerPhotoUploadAndCompleteCoordinators>();
         services.AddScoped<IWorkerPhotoUploadCoordinator>(
             sp => sp.GetRequiredService<WorkerPhotoUploadAndCompleteCoordinators>());
+        services.AddScoped<IWorkerReworkProjection>(
+            sp => sp.GetRequiredService<WorkerPhotoUploadAndCompleteCoordinators>());
         services.AddScoped<IWorkerTaskCompletionCoordinator>(
             sp => sp.GetRequiredService<WorkerPhotoUploadAndCompleteCoordinators>());
         services.AddScoped<IWorkerPhotoReadAuthorizer>(

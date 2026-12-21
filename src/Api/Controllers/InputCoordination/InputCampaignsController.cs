@@ -6,6 +6,7 @@ using HQSCare.Application.Features.InputCoordination.Queries.GetCampaignItems;
 using HQSCare.Application.Features.InputCoordination.Queries.GetCampaignDemandSummary;
 using HQSCare.Application.Features.InputCoordination.Queries.ExportCampaignDemandSummary;
 using HQSCare.Application.Features.InputCoordination.Commands.CreateInputCampaign;
+using HQSCare.Application.Features.InputCoordination.Commands.ChangeInputCampaign;
 using HQSCare.Application.Features.InputCoordination.Commands.PublishInputCampaign;
 using HQSCare.Application.Features.InputCoordination.Commands.ConfirmInputPurchase;
 using HQSCare.Domain.Constants;
@@ -114,6 +115,70 @@ public sealed class InputCampaignsController : ApiControllerBase
         }
 
         return HandleCreatedResult(result, $"/api/input-campaigns/{result.Value.Id}");
+    }
+
+    [HttpPut("{campaignId:guid}/draft", Name = "InputCampaigns_UpdateDraft")]
+    [ActionName("UpdateDraft")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> UpdateDraftAsync(Guid campaignId, [FromBody] UpdateInputCampaignDraftRequest body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ChangeInputCampaignCommand(campaignId, body.ExpectedVersion, CampaignChange.UpdateDraft, Campaign: body.Campaign), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    [HttpDelete("{campaignId:guid}/draft", Name = "InputCampaigns_DeleteDraft")]
+    [ActionName("DeleteDraft")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> DeleteDraftAsync(Guid campaignId, [FromBody] CampaignVersionInput body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ChangeInputCampaignCommand(campaignId, body.ExpectedVersion, CampaignChange.DeleteDraft), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    [HttpPost("{campaignId:guid}/close-registration", Name = "InputCampaigns_CloseRegistration")]
+    [ActionName("CloseRegistration")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CloseRegistrationAsync(Guid campaignId, [FromBody] ChangeInputCampaignStatusRequest body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ChangeInputCampaignCommand(campaignId, body.ExpectedVersion, CampaignChange.CloseRegistration, body.Reason), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    [HttpPost("{campaignId:guid}/cancel", Name = "InputCampaigns_Cancel")]
+    [ActionName("Cancel")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CancelAsync(Guid campaignId, [FromBody] ChangeInputCampaignStatusRequest body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ChangeInputCampaignCommand(campaignId, body.ExpectedVersion, CampaignChange.Cancel, body.Reason), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
     [HttpPost("{campaignId:guid}/publish", Name = "InputCampaigns_Publish")]

@@ -119,6 +119,12 @@ internal sealed class RescheduleCareTaskCommandHandler(
                 return Result.Failure<RescheduleCareTaskResponse>(CropSeasonErrors.PhiEvidenceInsufficient);
             }
 
+            if (task.ExpectedCareOccurrenceNumber != expectedCare.OccurrenceNumber ||
+                !expectedCare.IsWithinDueWindow(request.NewExecutionDate))
+            {
+                return Result.Failure<RescheduleCareTaskResponse>(CareTaskErrors.ExecutionDateOutsideDueWindow);
+            }
+
             var action = RoutineCareTaskScheduling.ResolvePinnedAction(season, expectedCare);
             var error = await scheduling.AssessPhiAsync(
                 season, stageId.Value, expectedCare, action, previousExecutionDate ?? expectedCare.ExpectedDate,

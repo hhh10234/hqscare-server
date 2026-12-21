@@ -22,7 +22,7 @@ internal sealed class CampaignPublicationEmailDelivery(ApplicationDbContext cont
         const int batchSize = 100;
         for (var offset = 0; ; offset += batchSize)
         {
-            var recipients = await context.Notifications.AsNoTracking()
+            var recipients = await context.Notifications.IgnoreQueryFilters().AsNoTracking()
                 .Where(n => n.EventType == "InputCampaignPublished" && n.ReferenceRecordType == nameof(InputCampaign) &&
                     n.ReferenceRecordId == campaignId && n.User != null && n.User.IsActive && !n.User.IsDeleted && n.User.Role == Roles.OrchardOwner)
                 .OrderBy(n => n.Id).Skip(offset).Take(batchSize).Select(n => n.User!.Email).ToListAsync(ct);

@@ -23,9 +23,9 @@ public sealed class GetFindingsPagedQueryValidator : PaginatedQueryValidator<Get
             .Must((query, raw) =>
                 query.IsUnresolved != true ||
                 !FindingStatusListParser.TryParseList(raw, out var statuses) ||
-                !statuses.Contains(FindingStatus.Resolved))
+                !statuses.Any(status => status is FindingStatus.Resolved or FindingStatus.Cancelled))
             .WithErrorCode(FindingValidationCodes.StatusFilterConflicting)
-            .WithMessage("Status filter cannot include Resolved when isUnresolved is true.")
+            .WithMessage("Status filter cannot include Resolved or Cancelled when isUnresolved is true.")
             .When(x => x.Status is not null);
 
         RuleFor(x => x.AffectedScope)

@@ -1,6 +1,7 @@
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
+using HQSCare.Infrastructure.Persistence.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -18,6 +19,12 @@ internal sealed class AttachmentRepository(ApplicationDbContext context) : IAtta
         return await context.Attachments
             .FirstOrDefaultAsync(a => a.Id == id && a.EntityType == "CareTask" && a.EntityId == taskId, ct);
     }
+
+    public Task<Guid?> GetSubmittedPhotoWorkerIdAsync(Guid id, Guid taskId, CancellationToken ct = default)
+        => WorkerCompletionPhotoEvidence.SubmittedWorkerPhotos(context, taskId)
+            .Where(binding => binding.AttachmentId == id)
+            .Select(binding => (Guid?)binding.WorkerId)
+            .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<Attachment>> GetByIdsAndTaskIdAsync(
         IEnumerable<Guid> ids,

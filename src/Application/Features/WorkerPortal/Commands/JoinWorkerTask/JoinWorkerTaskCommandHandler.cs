@@ -170,6 +170,11 @@ internal sealed class JoinWorkerTaskCommandHandler(
                     }
                 }
 
+                if (!WorkerAssignmentPolicy.Allows(task!, trimmedPhone))
+                {
+                    return Result.Failure<JoinWorkerTaskResult>(WorkerPortalErrors.TaskAlreadyAssigned);
+                }
+
                 var activeHold = await securityRepository.GetActiveReservationByBootstrapSidAsync(
                     task!.Id,
                     bootstrapSession.Id,

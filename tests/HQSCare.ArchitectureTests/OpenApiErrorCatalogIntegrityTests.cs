@@ -90,10 +90,10 @@ public class OpenApiErrorCatalogIntegrityTests
             // InputCoordination flat query pagination normalization (-4 redundant pagination validation codes),
             // four calendar boundary Domain codes from RF-26–31 and four catalog validation codes.
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 - 10 + 4 + 4), "Merged error catalog must contain 1301 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 - 10 + 4 + 4), "Non-G6, non-staging error catalog must contain 1290 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1 + 4), "Non-G6, non-staging Domain layer must declare 523 error codes.");
-            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2 + 39 + 41 + 5 - 10 + 4), "Application layer must declare 755 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1337), "Merged error catalog must contain 1337 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1326), "Non-G6, non-staging error catalog must contain 1326 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(540), "Non-G6, non-staging Domain layer must declare 540 error codes.");
+            Assert.That(appCount, Is.EqualTo(774), "Application layer must declare 774 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             var duplicateCareTask = fullCatalog[CareTaskErrors.ExpectedCareTaskAlreadyExists.Code];
@@ -175,7 +175,8 @@ public class OpenApiErrorCatalogIntegrityTests
             "SupplementaryRequest.NotFound", "SupplementaryRequest.ShortageConditionNotMet",
             "SupplementaryRequest.AdditionalQuantityMustBePositive", "SupplementaryRequest.ResponseInformationRequired",
             "SupplementaryRequest.ResponseInformationTooLong", "SupplementaryRequest.QuantityExceedsRemaining",
-            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue", "SupplementaryRequest.AlreadyClosed"
+            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue", "SupplementaryRequest.AlreadyClosed",
+            "SupplementaryRequest.EditHasDeliveries"
         ];
         Assert.That(catalog.Values.Where(entry => entry.Code.StartsWith("SupplementaryRequest.", StringComparison.Ordinal))
             .Select(entry => entry.Code), Is.EquivalentTo(expectedCodes));
@@ -490,6 +491,13 @@ public class OpenApiErrorCatalogIntegrityTests
             ],
             [("Application", "Unit")] =
             [
+                "Unit.InputProductLinks.NullItem",
+                "Unit.InputProductLinks.Duplicate",
+                "Unit.InputProductId.Required",
+                "Unit.IsStockUnit.Required",
+                "Unit.IsPurchaseUnit.Required",
+                "Unit.IsDefaultPurchase.Required",
+                "Unit.InputProductId.Invalid",
                 "Unit.IsActive.Required",
                 "Unit.Code.Required",
                 "Unit.Code.TooLong",
@@ -1192,6 +1200,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "CareTask.CrossOrchardTarget",
             "CareTask.InvitationNotAllowed",
             "CareTask.InvitationInvalid",
+            "CareTask.ExecutionDateOutsideDueWindow",
             "CareTask.PastExecutionDateNotAllowed",
             "CareTask.DetailsLockedAfterStart",
             "CareTask.CropSeasonRequired",
@@ -1202,6 +1211,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "CareTask.CompletionReportRequired",
             "CareTask.DuplicateAssignment",
             "CareTask.InsufficientMaterialReservation",
+            "CareTask.OnlyWorkerCanReportCompletion",
             "CareTask.OnlyOwnerCanVerify",
             "CareTask.InvalidStructuralAdjustmentInterval",
             "CareTask.AmbiguousCarePlanAdjustment",
@@ -1597,6 +1607,7 @@ public class OpenApiErrorCatalogIntegrityTests
 
         string[] domainCodes =
         [
+            WorkerPortalErrors.TaskAlreadyAssigned.Code,
             WorkerPortalErrors.InvitationRejected.Code,
             WorkerPortalErrors.InvitationNotFound.Code,
             WorkerPortalErrors.CredentialRejected.Code,

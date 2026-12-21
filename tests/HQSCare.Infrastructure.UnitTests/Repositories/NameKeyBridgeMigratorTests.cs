@@ -28,9 +28,9 @@ public sealed class NameKeyBridgeMigratorTests
     private const string ContractAmendments = "20261205185035_AddContractAmendments";
     private const string AddCareTaskPendingScheduling = "20261206104500_AddCareTaskPendingScheduling";
     private const string MergeVietGapGovernanceAfterDevelop = "20261207082625_MergeVietGapGovernanceAfterDevelop";
-    private const string AddFe02TermsVersion = "20261215193507_AddFe02TermsVersion";
-    private const string AddFe02ReceiptAndDisposition = "20261220021130_AddFe02ReceiptAndDisposition";
-    private const string AddFe02AllocationResponse = "20261220041218_AddFe02AllocationResponse";
+    private const string AddSupplyRequestTermsVersion = "20261221100000_AddSupplyRequestTermsVersion";
+    private const string AddDeliveryLotReceiptAndDisposition = "20261221100100_AddDeliveryLotReceiptAndDisposition";
+    private const string AddAllocationResponseAndAdjustment = "20261221100200_AddAllocationResponseAndAdjustment";
 
     private static readonly string[] ExpectedMigrations =
     [
@@ -49,9 +49,9 @@ public sealed class NameKeyBridgeMigratorTests
         ContractAmendments,
         AddCareTaskPendingScheduling,
         MergeVietGapGovernanceAfterDevelop,
-        AddFe02TermsVersion,
-        AddFe02ReceiptAndDisposition,
-        AddFe02AllocationResponse,
+        AddSupplyRequestTermsVersion,
+        AddDeliveryLotReceiptAndDisposition,
+        AddAllocationResponseAndAdjustment,
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

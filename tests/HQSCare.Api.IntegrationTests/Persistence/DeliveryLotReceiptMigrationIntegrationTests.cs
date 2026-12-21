@@ -12,9 +12,9 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 // AMENDMENT-v0.7 §A2 migration: lots inspected before the receipt step count as received in full; lots awaiting receipt stay Delivered.
 [TestFixture]
 [NonParallelizable]
-public class Fe02ReceiptMigrationIntegrationTests
+public class DeliveryLotReceiptMigrationIntegrationTests
 {
-    private const string PreviousMigration = "20261215193507_AddFe02TermsVersion";
+    private const string PreviousMigration = "20261221100000_AddSupplyRequestTermsVersion";
 
     [Test]
     public async Task Upgrade_BackfillsReceiptOfInspectedLotsOnly()

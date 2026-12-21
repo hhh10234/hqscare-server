@@ -9,7 +9,7 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 // AMENDMENT-v0.6 §9: existing items start at terms version 1; only active commitments get the accepted-terms snapshot.
 [TestFixture]
 [NonParallelizable]
-public class Fe02TermsVersionMigrationIntegrationTests
+public class SupplyRequestTermsVersionMigrationIntegrationTests
 {
     private const string PreviousMigration = "20261207082625_MergeVietGapGovernanceAfterDevelop";
 

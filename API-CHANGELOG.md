@@ -29,7 +29,7 @@ Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.8.md`. Bản 292 ope
 - ➕ **ADDED** — `POST /api/orchards/{orchardId}/output-commitments/{id}/adjustment-requests` (`OfferResponses_RequestAdjustment`). Body `{ requestedQuantity, reason, rowVersion }`; chỉ được giảm, không thấp hơn lượng đã giao (400 `CommitmentAdjustment.BelowDelivered`), mỗi cam kết một yêu cầu chờ (409 `CommitmentAdjustment.PendingExists`), cần chỉ tiêu đã nhận (409 `CommitmentAdjustment.NoAcceptedAllocation`).
 - ➕ **ADDED** — `GET /api/output-contracts/{id}/adjustment-requests` (`OfferResponses_GetAdjustments`, Đại diện HTX) và `POST /api/commitment-adjustments/{id}/decision` (`OfferResponses_DecideAdjustment`) body `{ decision: "Approve" | "Reject", note?, rowVersion }`; `Reject` cần `note`. Duyệt hạ cam kết và hạ phân bổ/phần đã nhận về số mới.
 - ➕ **ADDED** — `ContractFulfillmentContributionDto` thêm `acceptedAllocation`, `allocationResponseStatus`, `allocationResponseDeadline`, `allocationDeclineReason`.
-- 🔧 **CHANGED** — Migration `AddFe02AllocationResponse`: phân bổ và yêu cầu bổ sung cũ coi như đã nhận (`acceptedQuantity` = `allocatedQuantity`). JOB-06 chạy 07:00 giờ VN: nhắc trả lời (tối đa 3 lần), nhắc cam kết trước hạn 1 ngày, nhắc giao trước hạn 2 ngày, báo HTX mặt hàng quá hạn.
+- 🔧 **CHANGED** — Migration `AddAllocationResponseAndAdjustment`: phân bổ và yêu cầu bổ sung cũ coi như đã nhận (`acceptedQuantity` = `allocatedQuantity`). JOB-06 chạy 07:00 giờ VN: nhắc trả lời (tối đa 3 lần), nhắc cam kết trước hạn 1 ngày, nhắc giao trước hạn 2 ngày, báo HTX mặt hàng quá hạn.
 
 ### FE-02 đợt 2 · Tiếp nhận, cân lô và phân loại hàng không đạt
 
@@ -43,7 +43,7 @@ Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.7.md`. Bản 285 ope
 - ➕ **ADDED** — `DeliveryLotDetailDto` thêm `receivedQuantity`, `receivedAt`, `weighingNote`, `shrinkage` (= khai − cân), `receiptAcknowledgedAt`, `receiptDisputeReason`, `receiptDisputedAt`, `downgradedQuantity`, `returnedQuantity`, `destroyedQuantity`, `destructionReason`. Lượng tính cho hợp đồng/phân bổ: `Delivered` = khai, `Received` = cân, `Inspected` = đạt; lô `Received` tính vào phần chờ kiểm định. Phần thu hoạch đã dùng tính theo `receivedQuantity` nếu có.
 - ➕ **ADDED** — Giá mua hàng dưới chuẩn: tạo/sửa nháp nhận `items[].downgradedMemberPrice` (tùy chọn, > 0, tối đa 2 chữ số thập phân, thấp hơn giá thu mua; sai → 400 `OrchardSupplyRequest.Items.InvalidValue`). `POST /api/supply-requests/{id}/changes` nhận `items[].downgradedMemberPrice`; không thấp hơn giá thu mua → 400 `SupplyRequestItem.DowngradedPriceInvalid`. Đổi giá này không tăng `termsVersion`. `SupplyRequestItemDto.downgradedMemberPrice` có ở mọi phản hồi.
 - ➕ **ADDED** — `GET /api/grade-suggestions?varietyId=` (`GradeSuggestions_Get`, Đại diện HTX) trả mảng tên hạng đang dùng của giống (gộp các vườn, theo thứ tự hạng). Giống không tồn tại → 404 `Variety.NotFound`.
-- 🔧 **CHANGED** — Migration `AddFe02ReceiptAndDisposition`: lô đã kiểm định có `receivedQuantity` = `deliveredQuantity`, `receivedAt`/`receivedBy` = lúc/người kiểm định; phần phân loại để trống.
+- 🔧 **CHANGED** — Migration `AddDeliveryLotReceiptAndDisposition`: lô đã kiểm định có `receivedQuantity` = `deliveredQuantity`, `receivedAt`/`receivedBy` = lúc/người kiểm định; phần phân loại để trống.
 
 ### FE-02 đợt 1 · Phiên bản điều khoản và xác nhận lại cam kết
 

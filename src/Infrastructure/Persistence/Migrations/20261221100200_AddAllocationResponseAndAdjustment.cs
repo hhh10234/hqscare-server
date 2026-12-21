@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace HQSCare.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class AddFe02AllocationResponse : Migration
+    public partial class AddAllocationResponseAndAdjustment : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

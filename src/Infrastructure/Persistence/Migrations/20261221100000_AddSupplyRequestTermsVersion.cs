@@ -5,7 +5,7 @@
 namespace HQSCare.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class AddFe02TermsVersion : Migration
+    public partial class AddSupplyRequestTermsVersion : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

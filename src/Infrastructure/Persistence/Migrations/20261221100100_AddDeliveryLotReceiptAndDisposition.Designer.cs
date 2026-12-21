@@ -13,8 +13,8 @@ using NetTopologySuite.Geometries;
 namespace HQSCare.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261220041218_AddFe02AllocationResponse")]
-    partial class AddFe02AllocationResponse
+    [Migration("20261221100100_AddDeliveryLotReceiptAndDisposition")]
+    partial class AddDeliveryLotReceiptAndDisposition
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1000,84 +1000,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("HQSCare.Domain.Entities.CommitmentAdjustmentRequest", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("DecidedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("DecidedBy")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("DecisionNote")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<DateTimeOffset?>("ModifiedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("OutputCommitmentId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("PreviousQuantity")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<decimal>("RequestedQuantity")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OutputCommitmentId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_CommitmentAdjustmentRequests_Pending")
-                        .HasFilter("[Status] = 1");
-
-                    b.HasIndex("OutputCommitmentId", "CreatedAt")
-                        .HasDatabaseName("IX_CommitmentAdjustmentRequests_Commitment");
-
-                    b.ToTable("CommitmentAdjustmentRequests", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_CommitmentAdjustmentRequests_Quantity", "[RequestedQuantity] >= 0 AND [RequestedQuantity] < [PreviousQuantity]");
-
-                            t.HasCheckConstraint("CK_CommitmentAdjustmentRequests_Status", "[Status] IN (1,2,3)");
-                        });
-                });
-
             modelBuilder.Entity("HQSCare.Domain.Entities.ContractAllocation", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("AcceptedQuantity")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("AllocatedQuantity")
                         .HasPrecision(18, 4)
@@ -1092,10 +1018,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("DeclineReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
                     b.Property<Guid>("MemberOrchardId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1108,22 +1030,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
-
-                    b.Property<int>("ReminderCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
-                    b.Property<DateTimeOffset?>("RespondedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateOnly?>("ResponseDeadline")
-                        .HasColumnType("date");
-
-                    b.Property<int>("ResponseStatus")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(2);
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1146,10 +1052,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_ContractAllocations_MemberOrchardId_SupplyRequestItemId");
 
-                    b.ToTable("ContractAllocations", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_ContractAllocations_ResponseStatus", "[ResponseStatus] IN (1,2,3)");
-                        });
+                    b.ToTable("ContractAllocations", (string)null);
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.ContractAmendment", b =>
@@ -2961,12 +2864,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("PublishedDate")
                         .HasColumnType("date");
 
-                    b.Property<DateTimeOffset?>("RegistrationClosedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("RegistrationClosedBy")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("RequestCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -4170,10 +4067,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("DeclineReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
                     b.Property<DateOnly>("DeliveryDeadline")
                         .HasColumnType("date");
 
@@ -4190,29 +4083,13 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<int>("ReminderCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
                     b.Property<DateOnly>("RequestDate")
-                        .HasColumnType("date");
-
-                    b.Property<DateTimeOffset?>("RespondedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateOnly?>("ResponseDeadline")
                         .HasColumnType("date");
 
                     b.Property<string>("ResponseInformation")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
-
-                    b.Property<int>("ResponseStatus")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(2);
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -4225,10 +4102,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("MemberOrchardId")
                         .HasDatabaseName("IX_SupplementaryRequests_MemberOrchardId");
 
-                    b.ToTable("SupplementaryRequests", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_SupplementaryRequests_ResponseStatus", "[ResponseStatus] IN (1,2,3)");
-                        });
+                    b.ToTable("SupplementaryRequests", (string)null);
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.SupplierDelivery", b =>
@@ -5870,17 +5744,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Changer");
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.CommitmentAdjustmentRequest", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.OutputCommitment", "OutputCommitment")
-                        .WithMany()
-                        .HasForeignKey("OutputCommitmentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("OutputCommitment");
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.ContractAllocation", b =>

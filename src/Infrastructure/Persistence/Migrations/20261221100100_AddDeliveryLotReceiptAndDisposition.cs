@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace HQSCare.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class AddFe02ReceiptAndDisposition : Migration
+    public partial class AddDeliveryLotReceiptAndDisposition : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

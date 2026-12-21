@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-and-test:
     name: Build and Test (.NET 10)
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
 
     env:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'

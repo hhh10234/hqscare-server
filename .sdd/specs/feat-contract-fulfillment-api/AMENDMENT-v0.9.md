@@ -88,3 +88,7 @@ B5 từ chối yêu cầu bổ sung thì đóng yêu cầu, sửa yêu cầu th�
 (mỗi ngày, tối đa 3 lần); B8 thêm lượng cân nhận, hao hụt, đã xuất, bị trả vào tiến độ; B10 số vườn tham gia;
 C1 điều khoản đổi mà chưa giao lô nào thì được rút cam kết dù đã nhận chỉ tiêu, chỉ tiêu về 0 cùng lúc.
 B9 (câu chữ tiếng Việt của thông báo) sửa ở FE.
+
+Hai chỗ giữ nguyên code, SRS sửa theo (người dùng duyệt “Sửa SRS” 22/12/2026):
+- **C3** (GBR-140): đóng đăng ký chặn cả sửa và rút cam kết → 409 `OutputCommitment.RegistrationClosed`. Ngoại lệ duy nhất là rút khi điều khoản đổi (GBR-132). Vườn vẫn từ chối được chỉ tiêu (UC-092).
+- **C6** (UC-027 bước 6): chỉ cảnh báo dưới mục tiêu và vượt cam kết phải xác nhận. `ContractAllocation.TermsNotReconfirmed` chỉ để HTX biết, vì vườn chưa xác nhận lại thì chưa giao được.

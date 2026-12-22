@@ -66,6 +66,10 @@ public class OfferResponseIntegrationTests
         var revise = await _client.PutAsJsonAsync($"/api/orchards/{s.OrchardId}/output-commitments/{commitmentId}",
             new { quantity = 25m, notes = (string?)null, reason = "More fruit", rowVersion = await CommitmentRowVersionAsync(commitmentId) });
         await AssertErrorAsync(revise, HttpStatusCode.Conflict, "OutputCommitment.RegistrationClosed");
+        // GBR-140: an existing commitment can no longer be withdrawn either; declining the allocation stays possible (UC-092).
+        var withdraw = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/output-commitments/{commitmentId}/withdraw",
+            new { reason = "Leaving", rowVersion = await CommitmentRowVersionAsync(commitmentId) });
+        await AssertErrorAsync(withdraw, HttpStatusCode.Conflict, "OutputCommitment.RegistrationClosed");
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

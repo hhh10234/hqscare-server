@@ -7,6 +7,10 @@ public sealed class ContractItem : BaseAuditableEntity
 {
     private readonly List<SupplyRequestItem> _supplyRequestItems = [];
     private readonly List<SupplementaryRequest> _supplementaryRequests = [];
+    private readonly List<ContractDeliveryTranche> _deliveryTranches = [];
+
+    // AMENDMENT-v0.9 §1 (GBR-147).
+    public const decimal MaxTolerancePercent = 20m;
 
     private ContractItem()
     {
@@ -22,7 +26,8 @@ public sealed class ContractItem : BaseAuditableEntity
         decimal agreedUnitPrice,
         DateOnly deliveryDeadline,
         Guid? varietyId,
-        string? grade)
+        string? grade,
+        decimal tolerancePercent)
         : base(id)
     {
         OutputContractId = outputContractId;
@@ -34,6 +39,7 @@ public sealed class ContractItem : BaseAuditableEntity
         DeliveryDeadline = deliveryDeadline;
         VarietyId = varietyId;
         Grade = grade;
+        TolerancePercent = tolerancePercent;
         QuantityDeliveredToBuyer = 0m;
     }
 
@@ -49,7 +55,15 @@ public sealed class ContractItem : BaseAuditableEntity
 
     public decimal RequiredQuantity { get; private set; }
 
+    // AMENDMENT-v0.9 §2: shipped minus returned, kept by RecordShipment and RecordReturn.
     public decimal QuantityDeliveredToBuyer { get; private set; }
+
+    public decimal TolerancePercent { get; private set; }
+
+    // GBR-147: the contract can be completed from this net shipped quantity; above the maximum a shipment needs confirmation.
+    public decimal MinimumToComplete => RequiredQuantity * (100m - TolerancePercent) / 100m;
+
+    public decimal MaximumWithoutConfirmation => RequiredQuantity * (100m + TolerancePercent) / 100m;
 
     public decimal AgreedUnitPrice { get; private set; }
 
@@ -69,6 +83,8 @@ public sealed class ContractItem : BaseAuditableEntity
 
     public IReadOnlyCollection<SupplementaryRequest> SupplementaryRequests => _supplementaryRequests.AsReadOnly();
 
+    public IReadOnlyCollection<ContractDeliveryTranche> DeliveryTranches => _deliveryTranches.AsReadOnly();
+
     public static Result<ContractItem> Create(
         Guid outputContractId,
         Guid fruitTypeId,
@@ -79,7 +95,8 @@ public sealed class ContractItem : BaseAuditableEntity
         DateOnly deliveryDeadline,
         Guid? varietyId = null,
         string? grade = null,
-        Guid? id = null)
+        Guid? id = null,
+        decimal tolerancePercent = 0m)
     {
         if (string.IsNullOrWhiteSpace(qualityCriteria))
         {
@@ -96,6 +113,11 @@ public sealed class ContractItem : BaseAuditableEntity
             throw new ArgumentOutOfRangeException(nameof(agreedUnitPrice), "Agreed unit price cannot be negative.");
         }
 
+        if (tolerancePercent is < 0m or > MaxTolerancePercent || decimal.Round(tolerancePercent, 2) != tolerancePercent)
+        {
+            throw new ArgumentOutOfRangeException(nameof(tolerancePercent), "Tolerance must be between 0 and 20 percent with at most two decimals.");
+        }
+
         var item = new ContractItem(
             id ?? Guid.NewGuid(),
             outputContractId,
@@ -106,41 +128,10 @@ public sealed class ContractItem : BaseAuditableEntity
             agreedUnitPrice,
             deliveryDeadline,
             varietyId,
-            string.IsNullOrWhiteSpace(grade) ? null : grade.Trim());
+            string.IsNullOrWhiteSpace(grade) ? null : grade.Trim(),
+            tolerancePercent);
 
         return Result.Success(item);
-    }
-
-    public Result UpdateBuyerDelivery(decimal quantityDeliveredToBuyer, OutputContract? contract = null)
-    {
-        if (contract is not null && contract.Id != OutputContractId)
-        {
-            return Result.Failure(OutputContractErrors.NotFound(contract.Id));
-        }
-
-        var effectiveContract = contract ?? OutputContract;
-        if (effectiveContract is null)
-        {
-            return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
-        }
-
-        if (effectiveContract.Status != Enums.OutputContractStatus.Open)
-        {
-            return Result.Failure(OutputContract.NotOpenError(effectiveContract.Status));
-        }
-
-        if (OutputContract is not null && OutputContract.Status != Enums.OutputContractStatus.Open)
-        {
-            return Result.Failure(OutputContract.NotOpenError(OutputContract.Status));
-        }
-
-        if (quantityDeliveredToBuyer < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(quantityDeliveredToBuyer), "Delivered quantity to buyer cannot be negative.");
-        }
-
-        QuantityDeliveredToBuyer = quantityDeliveredToBuyer;
-        return Result.Success();
     }
 
     internal bool ChangesIdentity(ContractItemAmendment input) =>
@@ -148,7 +139,8 @@ public sealed class ContractItem : BaseAuditableEntity
 
     internal bool Differs(ContractItemAmendment input) => ChangesIdentity(input) ||
         input.QualityCriteria.Trim() != QualityCriteria || NormalizeGrade(input.Grade) != Grade ||
-        input.RequiredQuantity != RequiredQuantity || input.AgreedUnitPrice != AgreedUnitPrice || input.DeliveryDeadline != DeliveryDeadline;
+        input.RequiredQuantity != RequiredQuantity || input.AgreedUnitPrice != AgreedUnitPrice || input.DeliveryDeadline != DeliveryDeadline ||
+        input.TolerancePercent != TolerancePercent;
 
     internal void Apply(ContractItemAmendment input)
     {
@@ -160,12 +152,83 @@ public sealed class ContractItem : BaseAuditableEntity
         RequiredQuantity = input.RequiredQuantity;
         AgreedUnitPrice = input.AgreedUnitPrice;
         DeliveryDeadline = input.DeliveryDeadline;
+        TolerancePercent = input.TolerancePercent;
+        // AMENDMENT-v0.9 §7 (D14): a schedule that no longer fits the amended item is dropped and has to be entered again.
+        if (_deliveryTranches.Count > 0 && (_deliveryTranches.Sum(t => t.Quantity) != RequiredQuantity ||
+            _deliveryTranches.Max(t => t.Deadline) > DeliveryDeadline))
+        {
+            _deliveryTranches.Clear();
+        }
+    }
+
+    // UC-095, UC-096: only BuyerShipment and BuyerReturn handlers call these, under the contract lock.
+    public void RecordShipment(decimal quantity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        QuantityDeliveredToBuyer += quantity;
+    }
+
+    public void RecordReturn(decimal quantity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(quantity, QuantityDeliveredToBuyer);
+        QuantityDeliveredToBuyer -= quantity;
+    }
+
+    // UC-101, GBR-155: replaces the whole schedule; the net shipped quantity fills the tranches in order.
+    public Result ReplaceSchedule(IReadOnlyList<DeliveryTrancheInput> tranches)
+    {
+        var current = _deliveryTranches.OrderBy(t => t.Sequence).ToArray();
+        var cumulative = 0m;
+        for (var i = 0; i < current.Length; i++)
+        {
+            cumulative += current[i].Quantity;
+            if (QuantityDeliveredToBuyer < cumulative)
+            {
+                break;
+            }
+            if (i >= tranches.Count || tranches[i].Quantity != current[i].Quantity || tranches[i].Deadline != current[i].Deadline)
+            {
+                return Result.Failure(ContractItemErrors.TrancheLocked);
+            }
+        }
+
+        if (tranches.Count > 0)
+        {
+            if (tranches.Any(t => t.Quantity <= 0m) || tranches.Sum(t => t.Quantity) != RequiredQuantity)
+            {
+                return Result.Failure(ContractItemErrors.ScheduleQuantityMismatch);
+            }
+            for (var i = 1; i < tranches.Count; i++)
+            {
+                if (tranches[i].Deadline <= tranches[i - 1].Deadline)
+                {
+                    return Result.Failure(ContractItemErrors.ScheduleDeadlineInvalid);
+                }
+            }
+            if (tranches[^1].Deadline > DeliveryDeadline)
+            {
+                return Result.Failure(ContractItemErrors.ScheduleDeadlineInvalid);
+            }
+        }
+
+        for (var i = 0; i < tranches.Count; i++)
+        {
+            if (i < current.Length)
+            {
+                current[i].Change(tranches[i]);
+            }
+            else
+            {
+                _deliveryTranches.Add(new ContractDeliveryTranche(Id, i + 1, tranches[i]));
+            }
+        }
+        foreach (var extra in current.Skip(tranches.Count))
+        {
+            _deliveryTranches.Remove(extra);
+        }
+        return Result.Success();
     }
 
     private static string? NormalizeGrade(string? grade) => string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
-
-    internal void ApplyBuyerDelivery(decimal quantityDeliveredToBuyer)
-    {
-        QuantityDeliveredToBuyer = quantityDeliveredToBuyer;
-    }
 }

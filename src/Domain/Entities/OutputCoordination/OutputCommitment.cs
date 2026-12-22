@@ -4,7 +4,7 @@ using HQSCare.Domain.Errors;
 namespace HQSCare.Domain.Entities;
 
 // The supply terms an orchard agrees to (GBR-131): the item's terms version and the values shown as "previous terms" later.
-public sealed record CommitmentTerms(int Version, string QualityCriteria, decimal? MemberPurchasePrice);
+public sealed record CommitmentTerms(int Version, string QualityCriteria, decimal? MemberPurchasePrice, decimal ServiceFeePerUnit = 0m);
 
 public sealed class OutputCommitment : BaseAuditableEntity
 {
@@ -52,6 +52,14 @@ public sealed class OutputCommitment : BaseAuditableEntity
     public string? AcceptedQualityCriteria { get; private set; }
 
     public decimal? AcceptedMemberPurchasePrice { get; private set; }
+
+    // AMENDMENT-v0.9 D2: the settlement uses the price and fee the orchard agreed to.
+    public decimal AcceptedServiceFeePerUnit { get; private set; }
+
+    // B7: reminders sent while the commitment awaits reconfirmation (JOB-06, at most 3 until the orchard answers).
+    public int ReconfirmationReminderCount { get; private set; }
+
+    public void MarkReconfirmationReminded() => ReconfirmationReminderCount++;
 
     public MemberOrchard? MemberOrchard { get; private set; }
 
@@ -167,6 +175,8 @@ public sealed class OutputCommitment : BaseAuditableEntity
         AcceptedTermsVersion = terms.Version;
         AcceptedQualityCriteria = terms.QualityCriteria;
         AcceptedMemberPurchasePrice = terms.MemberPurchasePrice;
+        AcceptedServiceFeePerUnit = terms.ServiceFeePerUnit;
+        ReconfirmationReminderCount = 0;
     }
 
     private static Result ValidateQuantity(decimal quantity)

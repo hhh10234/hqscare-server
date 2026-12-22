@@ -61,6 +61,19 @@ public sealed class OutputContract : BaseAuditableEntity
 
     public string? Notes { get; private set; }
 
+    public const int MaxPenaltyTermsLength = 2000;
+
+    // AMENDMENT-v0.9 §1: kept as text only; the system calculates no penalty.
+    public string? PenaltyTerms { get; private set; }
+
+    // The moment a contract that delivered goods ended (GBR-148); null while open or when cancelled.
+    public DateTimeOffset? DeliveryEndedAt => Status switch
+    {
+        OutputContractStatus.Completed => CompletedAt,
+        OutputContractStatus.ClosedShort => ClosedAt,
+        _ => null
+    };
+
     public IReadOnlyCollection<ContractItem> ContractItems => _contractItems.AsReadOnly();
 
     public IReadOnlyCollection<OrchardSupplyRequest> OrchardSupplyRequests => _supplyRequests.AsReadOnly();
@@ -71,7 +84,8 @@ public sealed class OutputContract : BaseAuditableEntity
         DateOnly signingDate,
         DateOnly expiryDate,
         string? notes = null,
-        Guid? id = null)
+        Guid? id = null,
+        string? penaltyTerms = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contractCode);
         ArgumentException.ThrowIfNullOrWhiteSpace(buyerName);
@@ -90,7 +104,10 @@ public sealed class OutputContract : BaseAuditableEntity
             OutputContractStatus.Open,
             null,
             null,
-            string.IsNullOrWhiteSpace(notes) ? null : notes.Trim());
+            string.IsNullOrWhiteSpace(notes) ? null : notes.Trim())
+        {
+            PenaltyTerms = string.IsNullOrWhiteSpace(penaltyTerms) ? null : penaltyTerms.Trim()
+        };
 
         return Result.Success(contract);
     }
@@ -103,7 +120,8 @@ public sealed class OutputContract : BaseAuditableEntity
         decimal agreedUnitPrice,
         DateOnly deliveryDeadline,
         Guid? varietyId = null,
-        string? grade = null)
+        string? grade = null,
+        decimal tolerancePercent = 0m)
     {
         if (Status != OutputContractStatus.Open)
         {
@@ -119,7 +137,8 @@ public sealed class OutputContract : BaseAuditableEntity
             agreedUnitPrice,
             deliveryDeadline,
             varietyId,
-            grade);
+            grade,
+            tolerancePercent: tolerancePercent);
 
         if (itemResult.IsFailure)
         {
@@ -131,11 +150,10 @@ public sealed class OutputContract : BaseAuditableEntity
         return itemResult;
     }
 
+    // GBR-32, GBR-147: every item must have a net shipped quantity within tolerance and no lot may still await inspection.
     public Result Complete(
         DateOnly handoverDate,
         string? finalHandoverDocumentRef,
-        IDictionary<Guid, decimal> buyerDeliveries,
-        IDictionary<Guid, decimal> itemAcceptedTotals,
         bool hasPendingLots,
         Guid primaryFinalAttachmentId,
         DateTimeOffset completedAt)
@@ -150,34 +168,9 @@ public sealed class OutputContract : BaseAuditableEntity
             return Result.Failure(OutputContractErrors.FinalHandoverDocumentRequired);
         }
 
-        if (hasPendingLots || _contractItems.Count == 0 || buyerDeliveries.Count != _contractItems.Count)
+        if (hasPendingLots || _contractItems.Count == 0 || _contractItems.Any(i => i.QuantityDeliveredToBuyer < i.MinimumToComplete))
         {
             return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
-        }
-
-        foreach (var item in _contractItems)
-        {
-            if (!itemAcceptedTotals.TryGetValue(item.Id, out var accepted) || accepted < item.RequiredQuantity)
-            {
-                return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
-            }
-
-            if (!buyerDeliveries.TryGetValue(item.Id, out var delivered) || delivered < 0 ||
-                delivered > 99_999_999_999_999.9999m || decimal.Round(delivered, 4) != delivered)
-            {
-                return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
-            }
-
-            if (delivered > accepted)
-            {
-                return Result.Failure(OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity);
-            }
-        }
-
-        foreach (var item in _contractItems)
-        {
-            var delivered = buyerDeliveries[item.Id];
-            item.ApplyBuyerDelivery(delivered);
         }
 
         Status = OutputContractStatus.Completed;
@@ -199,7 +192,8 @@ public sealed class OutputContract : BaseAuditableEntity
         IReadOnlyList<ContractItemAmendment> items,
         IReadOnlyList<Guid> removedItemIds,
         IReadOnlyDictionary<Guid, ContractItemUsage> usage,
-        bool hasAppendix)
+        bool hasAppendix,
+        string? penaltyTerms = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(buyerName);
         if (Status != OutputContractStatus.Open)
@@ -266,7 +260,9 @@ public sealed class OutputContract : BaseAuditableEntity
 
         var trimmedBuyer = buyerName.Trim();
         var trimmedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-        var headerChanged = trimmedBuyer != BuyerName || signingDate != SigningDate || expiryDate != ExpiryDate || trimmedNotes != Notes;
+        var trimmedPenalty = string.IsNullOrWhiteSpace(penaltyTerms) ? null : penaltyTerms.Trim();
+        var headerChanged = trimmedBuyer != BuyerName || signingDate != SigningDate || expiryDate != ExpiryDate || trimmedNotes != Notes ||
+            trimmedPenalty != PenaltyTerms;
         var additions = items.Where(i => i.Id is null).ToList();
         if (!headerChanged && changed.Count == 0 && additions.Count == 0 && removedItemIds.Count == 0 && !hasAppendix)
         {
@@ -277,7 +273,7 @@ public sealed class OutputContract : BaseAuditableEntity
         foreach (var input in additions)
         {
             var created = ContractItem.Create(Id, input.FruitTypeId, input.UnitId, input.QualityCriteria, input.RequiredQuantity,
-                input.AgreedUnitPrice, input.DeliveryDeadline, input.VarietyId, input.Grade);
+                input.AgreedUnitPrice, input.DeliveryDeadline, input.VarietyId, input.Grade, tolerancePercent: input.TolerancePercent);
             if (created.IsFailure)
             {
                 return Result.Failure<ContractAmendmentChanges>(created.Error);
@@ -306,6 +302,7 @@ public sealed class OutputContract : BaseAuditableEntity
         SigningDate = signingDate;
         ExpiryDate = expiryDate;
         Notes = trimmedNotes;
+        PenaltyTerms = trimmedPenalty;
         return Result.Success(new ContractAmendmentChanges(headerChanged, changed.Select(c => c.Item.Id).ToArray(),
             preparedAdditions.Select(item => item.Id).ToArray(), removedItemIds.ToArray()));
     }
@@ -314,12 +311,10 @@ public sealed class OutputContract : BaseAuditableEntity
     public static Error NotOpenError(OutputContractStatus status) =>
         status == OutputContractStatus.Completed ? OutputContractErrors.ContractAlreadyCompleted : OutputContractErrors.ContractNotOpen;
 
-    // UC-031 Alt 1.1, GBR-121: ends a contract that cannot be fully fulfilled; buyer quantities may be zero up to the accepted total.
+    // UC-031 Alt 1.1, GBR-121: ends a contract that cannot be fully fulfilled; the buyer quantity is what the shipments recorded.
     public Result CloseShort(
         DateOnly handoverDate,
         string reason,
-        IDictionary<Guid, decimal> buyerDeliveries,
-        IDictionary<Guid, decimal> itemAcceptedTotals,
         bool hasPendingLots,
         Guid? primaryFinalAttachmentId,
         DateTimeOffset closedAt)
@@ -333,30 +328,6 @@ public sealed class OutputContract : BaseAuditableEntity
         if (hasPendingLots)
         {
             return Result.Failure(OutputContractErrors.DeliveryLotAwaitingInspection);
-        }
-
-        if (buyerDeliveries.Count != _contractItems.Count || _contractItems.Any(i => !buyerDeliveries.ContainsKey(i.Id)))
-        {
-            return Result.Failure(OutputContractErrors.BuyerDeliveriesMismatch);
-        }
-
-        foreach (var item in _contractItems)
-        {
-            var delivered = buyerDeliveries[item.Id];
-            if (delivered < 0 || decimal.Round(delivered, 4) != delivered)
-            {
-                return Result.Failure(OutputContractErrors.BuyerDeliveriesMismatch);
-            }
-
-            if (delivered > (itemAcceptedTotals.TryGetValue(item.Id, out var accepted) ? accepted : 0m))
-            {
-                return Result.Failure(OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity);
-            }
-        }
-
-        foreach (var item in _contractItems)
-        {
-            item.ApplyBuyerDelivery(buyerDeliveries[item.Id]);
         }
 
         Status = OutputContractStatus.ClosedShort;

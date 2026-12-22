@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
@@ -11,6 +11,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using HQSCare.Domain.Services;
 using MediatR;
+using HQSCare.Application.Features.CropSeasons.Common;
 
 namespace HQSCare.Application.Features.CropSeasons.Commands.AdjustCarePlan;
 
@@ -24,11 +25,10 @@ internal sealed class AdjustCarePlanCommandHandler(
     INotificationRepository? notificationRepository = null,
     PhiScheduleEvidence? phiEvidence = null,
     IPhiDecisionAudit? phiAudit = null)
-    : IRequestHandler<AdjustCarePlanCommand, Result<AdjustCarePlanResponseDto>>
+    : IRequestHandler<AdjustCarePlanCommand, Result<AdjustCarePlanResponse>>
 {
-    private static readonly TimeZoneInfo _vietnamTimeZone = TimeZoneInfo.FindSystemTimeZoneById(VietnamTime.TimeZoneId);
 
-    public async Task<Result<AdjustCarePlanResponseDto>> Handle(
+    public async Task<Result<AdjustCarePlanResponse>> Handle(
         AdjustCarePlanCommand request,
         CancellationToken cancellationToken)
     {
@@ -36,25 +36,23 @@ internal sealed class AdjustCarePlanCommandHandler(
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CommonErrors.ConcurrencyConflict);
-        }
-
-        if (!request.EffectiveDate.HasValue || request.EffectiveDate.Value == default)
-        {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.InvalidDates);
+            return Result.Failure<AdjustCarePlanResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (string.IsNullOrWhiteSpace(request.Reason))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.AdjustmentReasonRequired);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.AdjustmentReasonRequired);
         }
 
         if (string.IsNullOrWhiteSpace(request.AdjustedRule))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.InvalidAdjustmentPayload);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.InvalidAdjustmentPayload);
         }
 
-        var effectiveDate = request.EffectiveDate.Value;
+        // Use one instant for the Vietnam business date, audit and receipt, including near midnight.
+        var nowUtc = timeProvider.GetUtcNow();
+        var todayVn = VietnamTime.ToVietnamDate(nowUtc);
+        var effectiveDate = todayVn;
         var loadResult = await contextLoader.LoadForAdjustmentAsync(
             request.CropSeasonId,
             currentUser.Id,
@@ -66,7 +64,7 @@ internal sealed class AdjustCarePlanCommandHandler(
 
         if (loadResult.IsFailure)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(loadResult.Error);
+            return Result.Failure<AdjustCarePlanResponse>(loadResult.Error);
         }
 
         var context = loadResult.Value;
@@ -76,83 +74,83 @@ internal sealed class AdjustCarePlanCommandHandler(
             season.Zone?.MemberOrchard is null ||
             season.Zone.MemberOrchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         if (context.PendingLoadLimit < IAdjustCarePlanContextLoader.BoundedPendingTakeLimit ||
             context.CareActionId != request.CareActionId ||
             context.EffectiveDate != effectiveDate)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.InvalidAdjustmentPayload);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.InvalidAdjustmentPayload);
         }
 
         if (!season.RowVersion.AsSpan().SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<AdjustCarePlanResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (season.CarePlan is null)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.NoCarePlan);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.NoCarePlan);
         }
 
         if (season.Status != CropSeasonStatus.Active)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.SeasonNotActive);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.SeasonNotActive);
         }
 
         var activeStage = season.Stages.FirstOrDefault(s => s.Status == CropSeasonStageStatus.Active);
         if (activeStage is null)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.StageNotFound);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.StageNotFound);
         }
 
         if (context.ActiveStageId != Guid.Empty && context.ActiveStageId != activeStage.Id)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.TargetStageMismatch);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.TargetStageMismatch);
         }
 
         var expectedCare = activeStage.ExpectedCares.FirstOrDefault(e => e.CareActionId == request.CareActionId);
         if (expectedCare is null)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.CareActionNotFound);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.CareActionNotFound);
         }
 
         var careActionResult = ResolveAuthoritativeCareAction(season, activeStage, request.CareActionId);
         if (careActionResult.IsFailure)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(careActionResult.Error);
+            return Result.Failure<AdjustCarePlanResponse>(careActionResult.Error);
         }
 
         var careAction = careActionResult.Value;
 
         if (effectiveDate < season.StartDate || (season.EndDate.HasValue && effectiveDate > season.EndDate.Value))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.InvalidDates);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.InvalidDates);
         }
 
         if (request.NewCycleIntervalDays.HasValue && request.NewOneTimeDate.HasValue)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.InvalidAdjustmentPayload);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.InvalidAdjustmentPayload);
         }
 
         if (careAction.Recurrence == CareActionRecurrence.Recurring)
         {
             if (request.NewOneTimeDate.HasValue)
             {
-                return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.OneTimeDateNotAllowedForRecurring);
+                return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.OneTimeDateNotAllowedForRecurring);
             }
 
             if (request.NewCycleIntervalDays.HasValue && request.NewCycleIntervalDays.Value <= 0)
             {
-                return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.InvalidCycleIntervalDays);
+                return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.InvalidCycleIntervalDays);
             }
         }
         else if (careAction.Recurrence == CareActionRecurrence.OneTime)
         {
             if (request.NewCycleIntervalDays.HasValue)
             {
-                return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.CycleIntervalNotAllowedForOneTime);
+                return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.CycleIntervalNotAllowedForOneTime);
             }
 
             if (request.NewOneTimeDate.HasValue)
@@ -160,7 +158,7 @@ internal sealed class AdjustCarePlanCommandHandler(
                 if ((activeStage.StartDate.HasValue && request.NewOneTimeDate.Value < activeStage.StartDate.Value) ||
                     (season.EndDate.HasValue && request.NewOneTimeDate.Value > season.EndDate.Value))
                 {
-                    return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.InvalidDates);
+                    return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.InvalidDates);
                 }
             }
         }
@@ -171,28 +169,29 @@ internal sealed class AdjustCarePlanCommandHandler(
                 a.TargetCropSeasonStageId == activeStage.Id &&
                 a.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.PendingExceptionAlreadyExists);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.PendingExceptionAlreadyExists);
         }
 
-        if (context.HasDuplicateForEffectiveDate ||
+        if (context.HasPendingForEffectiveDate ||
             season.CarePlan.Adjustments.Any(a =>
                 a.CareActionId == request.CareActionId &&
                 a.TargetCropSeasonStageId == activeStage.Id &&
                 a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
+                a.Status == CarePlanAdjustmentStatus.Pending &&
                 a.EffectiveDate == effectiveDate))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.AdjustmentAlreadyExistsForDate);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.AdjustmentAlreadyExistsForDate);
         }
 
-        if (context.HasAppliedAtOrAfterEffectiveDate ||
+        if (context.HasAppliedAfterEffectiveDate ||
             season.CarePlan.Adjustments.Any(a =>
                 a.CareActionId == request.CareActionId &&
                 a.TargetCropSeasonStageId == activeStage.Id &&
                 a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected &&
                 a.Status == CarePlanAdjustmentStatus.Applied &&
-                a.EffectiveDate >= effectiveDate))
+                a.EffectiveDate > effectiveDate))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.BackdatedAdjustmentConflict);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.BackdatedAdjustmentConflict);
         }
 
         if (context.HasBlockingFailedPredecessor ||
@@ -203,19 +202,16 @@ internal sealed class AdjustCarePlanCommandHandler(
                 a.Status == CarePlanAdjustmentStatus.Failed &&
                 a.EffectiveDate <= effectiveDate))
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.AdjustmentChainBlocked);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.AdjustmentChainBlocked);
         }
-
-        var nowUtc = timeProvider.GetUtcNow();
-        var todayVn = ToVietnamDate(nowUtc);
 
         if (effectiveDate <= todayVn && context.OlderPendingCount > 50)
         {
-            return Result.Failure<AdjustCarePlanResponseDto>(CropSeasonErrors.AdjustmentBacklogPending);
+            return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.AdjustmentBacklogPending);
         }
 
         DateOnly? latestVerifiedDateVn = context.LatestVerifiedAtUtc.HasValue
-            ? ToVietnamDate(context.LatestVerifiedAtUtc.Value)
+            ? VietnamTime.ToVietnamDate(context.LatestVerifiedAtUtc.Value)
             : null;
 
         var originalRule = DeriveOriginalRule(context, season.CarePlan, activeStage.Id, careAction, effectiveDate);
@@ -234,7 +230,8 @@ internal sealed class AdjustCarePlanCommandHandler(
             var proposedDates = season.CarePlan.Adjustments
                 .Where(a => effectiveDate <= todayVn && pendingIdsBefore.Contains(a.Id))
                 .Select(a => PhiScheduleRules.ProposedDate(activeStage, expectedCare, a.NewCycleIntervalDays, a.NewOneTimeDate, latestVerifiedDateVn))
-                .Append(PhiScheduleRules.ProposedDate(activeStage, expectedCare, request.NewCycleIntervalDays, request.NewOneTimeDate, latestVerifiedDateVn));
+                .Append(PhiScheduleRules.ProposedDate(activeStage, expectedCare, request.NewCycleIntervalDays, request.NewOneTimeDate, latestVerifiedDateVn))
+                .OfType<DateOnly>();
             phiBasis = await phiEvidence.ReadAsync(season, careAction, proposedDates, cancellationToken);
         }
 
@@ -264,7 +261,7 @@ internal sealed class AdjustCarePlanCommandHandler(
                     reason: adjustResult.Error.Code, changedBy: currentUser.Id, actorType: ActorType.User, changedAt: nowUtc,
                     clientIp: clientIpProvider.ClientIp), cancellationToken);
             }
-            return Result.Failure<AdjustCarePlanResponseDto>(adjustResult.Error);
+            return Result.Failure<AdjustCarePlanResponse>(adjustResult.Error);
         }
 
         var adjustment = adjustResult.Value;
@@ -341,7 +338,7 @@ internal sealed class AdjustCarePlanCommandHandler(
             }
         }
 
-        return Result.Success(new AdjustCarePlanResponseDto(() => RowVersionHelper.ToBase64(season.RowVersion))
+        return Result.Success(new AdjustCarePlanResponse(() => RowVersionHelper.ToBase64(season.RowVersion))
         {
             AdjustmentId = adjustment.Id,
             CropSeasonId = season.Id,
@@ -357,18 +354,13 @@ internal sealed class AdjustCarePlanCommandHandler(
             Status = adjustment.Status.ToString(),
             DeviationClassification = adjustment.DeviationClassification,
             ApprovalStatus = adjustment.ApprovalStatus,
-            PhiDecision = PhiDecisionDto.From(Error.None, adjustment.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview),
+            PhiDecision = PhiDecisionResponse.From(Error.None, adjustment.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview),
             AppliedAt = adjustment.AppliedAt,
             AppliedExpectedDate = adjustment.AppliedExpectedDate,
             AnchorVerifiedDate = adjustment.AnchorVerifiedDate
         });
     }
 
-    private static DateOnly ToVietnamDate(DateTimeOffset utcTimestamp)
-    {
-        var local = TimeZoneInfo.ConvertTime(utcTimestamp, _vietnamTimeZone);
-        return DateOnly.FromDateTime(local.DateTime);
-    }
 
     private static Result<CareAction> ResolveAuthoritativeCareAction(
         CropSeason season,
@@ -422,9 +414,11 @@ internal sealed class AdjustCarePlanCommandHandler(
         var predecessor = carePlan.Adjustments
             .Where(a => a.CareActionId == careAction.Id
                      && a.TargetCropSeasonStageId == activeStageId
-                     && a.EffectiveDate < effectiveDate
+                     && a.EffectiveDate <= effectiveDate
+                     && a.ApprovalStatus != CarePlanAdjustmentApprovalStatus.Rejected
                      && a.Status != CarePlanAdjustmentStatus.Superseded)
             .OrderByDescending(a => a.EffectiveDate)
+            .ThenByDescending(a => a.AppliedAt)
             .ThenByDescending(a => a.Id)
             .FirstOrDefault();
 

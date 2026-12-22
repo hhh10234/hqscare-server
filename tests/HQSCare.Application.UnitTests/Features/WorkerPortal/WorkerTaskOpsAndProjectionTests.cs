@@ -4,11 +4,12 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.WorkerPortal;
+using HQSCare.Application.Features.WorkerPortal.Common;
 using HQSCare.Application.Features.WorkerPortal.Commands.CreateWorkerProgressUpdate;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
-using HQSCare.Application.Features.WorkerPortal.Projection;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Application.Features.WorkerPortal.Queries.GetOwnerRejoinRequests;
 using HQSCare.Application.Features.WorkerPortal.Queries.GetWorkerCompletionHistory;
 using HQSCare.Application.Features.WorkerPortal.Queries.GetWorkerCurrentCompletion;
@@ -29,6 +30,7 @@ using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.WorkerPortal;
 
@@ -163,8 +165,8 @@ public sealed class WorkerTaskOpsAndProjectionTests
     public async Task UT_WPT_016_UT_WPT_017_UT_WPT_018_GetWorkerTaskDetail_ProjectsScalarAllowlistBoundedTargetAndOmitsFinancialFields()
     {
         var rowId = Guid.NewGuid();
-        var target = new WorkerTaskTargetDto("Row", _zoneAlpha.Id, "Zone 1", rowId, "Row 2", null, null);
-        var expectedDetail = new WorkerTaskDetailDto(
+        var target = new WorkerTaskTargetResponse("Row", _zoneAlpha.Id, "Zone 1", rowId, "Row 2", null, null);
+        var expectedDetail = new WorkerTaskDetailResponse(
             Id: _taskA.Id,
             TaskType: "RoutineCare",
             Status: "InProgress",
@@ -457,27 +459,27 @@ public sealed class WorkerTaskOpsAndProjectionTests
         var idTieB = Guid.Parse("22222222-2222-2222-2222-222222222222");
         var progressHandler = new GetWorkerProgressUpdatesQueryHandler(_taskQueries, _currentUser);
 
-        _taskQueries.ProgressUpdatesResult = Result.Success(new PaginatedList<WorkerProgressUpdateItemDto>([], 0, 1, 20));
+        _taskQueries.ProgressUpdatesResult = Result.Success(new PaginatedList<WorkerProgressUpdateItemResponse>([], 0, 1, 20));
         var emptyPage = await progressHandler.Handle(new GetWorkerProgressUpdatesQuery(_taskA.Id, 1, 20), CancellationToken.None);
 
-        WorkerProgressUpdateItemDto[] page2Items =
+        WorkerProgressUpdateItemResponse[] page2Items =
         [
             new(idTieA, "Tie A", "None", _now),
             new(idTieB, "Tie B", "ToolIssue", _now)
         ];
-        _taskQueries.ProgressUpdatesResult = Result.Success(new PaginatedList<WorkerProgressUpdateItemDto>(page2Items, 55, 2, 20));
+        _taskQueries.ProgressUpdatesResult = Result.Success(new PaginatedList<WorkerProgressUpdateItemResponse>(page2Items, 55, 2, 20));
         var multiPage = await progressHandler.Handle(new GetWorkerProgressUpdatesQuery(_taskA.Id, 2, 20), CancellationToken.None);
 
-        _taskQueries.ProgressUpdatesResult = Result.Success(new PaginatedList<WorkerProgressUpdateItemDto>([], 55, 5, 20));
+        _taskQueries.ProgressUpdatesResult = Result.Success(new PaginatedList<WorkerProgressUpdateItemResponse>([], 55, 5, 20));
         var outOfRange = await progressHandler.Handle(new GetWorkerProgressUpdatesQuery(_taskA.Id, 5, 20), CancellationToken.None);
 
         // UT-WPT-038: Resources allowlist ordered by inventoryItemId ASC without cost/stock fields
         var itemLow = Guid.Parse("10000000-0000-0000-0000-000000000001");
         var itemHigh = Guid.Parse("20000000-0000-0000-0000-000000000002");
-        _taskQueries.ResourcesResult = Result.Success(new PaginatedList<WorkerResourceItemDto>(
+        _taskQueries.ResourcesResult = Result.Success(new PaginatedList<WorkerResourceItemResponse>(
         [
-            new WorkerResourceItemDto(itemLow, "NPK", "kg", 5.5m),
-            new WorkerResourceItemDto(itemHigh, "Pruning Shears", "piece", 2m)
+            new WorkerResourceItemResponse(itemLow, "NPK", "kg", 5.5m),
+            new WorkerResourceItemResponse(itemHigh, "Pruning Shears", "piece", 2m)
         ], 2, 1, 20));
 
         var resourcesHandler = new GetWorkerResourcesQueryHandler(_taskQueries, _currentUser);
@@ -490,10 +492,10 @@ public sealed class WorkerTaskOpsAndProjectionTests
         // UT-WPT-039: Target plants allowlist ordered by plantId ASC
         var plantLow = Guid.Parse("30000000-0000-0000-0000-000000000001");
         var plantHigh = Guid.Parse("40000000-0000-0000-0000-000000000002");
-        _taskQueries.TargetPlantsResult = Result.Success(new PaginatedList<WorkerTargetPlantItemDto>(
+        _taskQueries.TargetPlantsResult = Result.Success(new PaginatedList<WorkerTargetPlantItemResponse>(
         [
-            new WorkerTargetPlantItemDto(plantLow, "POS-01", "ROW-01", "Zone 1"),
-            new WorkerTargetPlantItemDto(plantHigh, "POS-02", "ROW-01", "Zone 1")
+            new WorkerTargetPlantItemResponse(plantLow, "POS-01", "ROW-01", "Zone 1"),
+            new WorkerTargetPlantItemResponse(plantHigh, "POS-02", "ROW-01", "Zone 1")
         ], 2, 1, 20));
 
         var plantsHandler = new GetWorkerTargetPlantsQueryHandler(_taskQueries, _currentUser);
@@ -546,7 +548,7 @@ public sealed class WorkerTaskOpsAndProjectionTests
         var ownerUser = new FakeOwnerUser(_ownerAlphaId, Guid.NewGuid());
         var handler = new GetOwnerRejoinRequestsQueryHandler(
             _careTaskRepo,
-            _orchardRepo,
+            new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards },
             new OutOfRangeOwnerQueries(_securityRepo),
             ownerUser,
             _timeProvider);
@@ -589,7 +591,7 @@ public sealed class WorkerTaskOpsAndProjectionTests
         var ascRange = WorkerCompletionOrdinalRangeCalculator.CalculateAscendingRange(25_000, 502, 20);
 
         // Large safe Int64 pagination metadata (<= 2^53 - 1) without Int32 cast
-        var maxSafePaged = new WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>(
+        var maxSafePaged = new WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>(
             [],
             totalCount: _maxSafeInt,
             pageNumber: 500_000_000_000L,
@@ -598,26 +600,26 @@ public sealed class WorkerTaskOpsAndProjectionTests
         // Handler returns bounded projection ordered historyOrdinal DESC with HistoryRowVersion
         var items = new[]
         {
-            new WorkerCompletionHistoryItemDto(
+            new WorkerCompletionHistoryItemResponse(
                 HistoryOrdinal: 1,
                 CompletedAt: _now.AddDays(-1),
                 CompletedByWorkerId: _workerId,
                 ReworkRequestedAt: _now.AddHours(-12),
                 PhotoCount: 2,
-                CompletionNotes: new WorkerCompletionTextDescriptorDto(false, 1),
-                ReworkReason: new WorkerCompletionTextDescriptorDto(false, 1)),
-            new WorkerCompletionHistoryItemDto(
+                CompletionNotes: new WorkerCompletionTextDescriptorResponse(false, 1),
+                ReworkReason: new WorkerCompletionTextDescriptorResponse(false, 1)),
+            new WorkerCompletionHistoryItemResponse(
                 HistoryOrdinal: 0,
                 CompletedAt: _now.AddDays(-2),
                 CompletedByWorkerId: _workerId,
                 ReworkRequestedAt: _now.AddDays(-1),
                 PhotoCount: 1,
-                CompletionNotes: new WorkerCompletionTextDescriptorDto(true, 0),
-                ReworkReason: new WorkerCompletionTextDescriptorDto(false, 1))
+                CompletionNotes: new WorkerCompletionTextDescriptorResponse(true, 0),
+                ReworkReason: new WorkerCompletionTextDescriptorResponse(false, 1))
         };
         _projectionQueries.HistoryResult = Result.Success(
-            new WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>>(
-                new WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>(items, 2, 1, 20),
+            new WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(
+                new WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>(items, 2, 1, 20),
                 _initialRowVersionBase64));
 
         var handler = new GetWorkerCompletionHistoryQueryHandler(_projectionQueries, _currentUser);
@@ -681,32 +683,32 @@ public sealed class WorkerTaskOpsAndProjectionTests
         var histTooLargeOrdinal = histTextValidator.TestValidate(new GetWorkerHistoryCompletionTextChunksQuery(_taskA.Id, _maxSafeInt + 1, "reworkReason", _initialRowVersionBase64, 1, 20));
 
         // UT-WPT-043 Case 1: Current completion with descriptors
-        var summaryDto = new WorkerCurrentCompletionDto(
+        var summaryDto = new WorkerCurrentCompletionResponse(
             CompletedAt: _now,
             CompletedByWorkerId: _workerId,
             PhotoCount: 3,
-            CompletionNotes: new WorkerCompletionTextDescriptorDto(IsNull: false, ChunkCount: 2),
-            ReworkReason: new WorkerCompletionTextDescriptorDto(IsNull: false, ChunkCount: 1));
+            CompletionNotes: new WorkerCompletionTextDescriptorResponse(IsNull: false, ChunkCount: 2),
+            ReworkReason: new WorkerCompletionTextDescriptorResponse(IsNull: false, ChunkCount: 1));
         _projectionQueries.CurrentCompletionResult = Result.Success(
-            new WorkerCompletionReadResult<WorkerCurrentCompletionDto?>(summaryDto, _initialRowVersionBase64));
+            new WorkerCompletionReadResult<WorkerCurrentCompletionResponse?>(summaryDto, _initialRowVersionBase64));
 
         var currentHandler = new GetWorkerCurrentCompletionQueryHandler(_projectionQueries, _currentUser);
         var resSummary = await currentHandler.Handle(new GetWorkerCurrentCompletionQuery(_taskA.Id), CancellationToken.None);
 
         // Case 2: Null vs empty string descriptor
-        var nullVsEmptyDto = new WorkerCurrentCompletionDto(
+        var nullVsEmptyDto = new WorkerCurrentCompletionResponse(
             CompletedAt: _now,
             CompletedByWorkerId: _workerId,
             PhotoCount: 1,
-            CompletionNotes: new WorkerCompletionTextDescriptorDto(IsNull: true, ChunkCount: 0),
-            ReworkReason: new WorkerCompletionTextDescriptorDto(IsNull: false, ChunkCount: 0));
+            CompletionNotes: new WorkerCompletionTextDescriptorResponse(IsNull: true, ChunkCount: 0),
+            ReworkReason: new WorkerCompletionTextDescriptorResponse(IsNull: false, ChunkCount: 0));
         _projectionQueries.CurrentCompletionResult = Result.Success(
-            new WorkerCompletionReadResult<WorkerCurrentCompletionDto?>(nullVsEmptyDto, _initialRowVersionBase64));
+            new WorkerCompletionReadResult<WorkerCurrentCompletionResponse?>(nullVsEmptyDto, _initialRowVersionBase64));
         var resNullVsEmpty = await currentHandler.Handle(new GetWorkerCurrentCompletionQuery(_taskA.Id), CancellationToken.None);
 
         // Case 3: Absent current completion on Ready dataset -> 200 OK with null payload
         _projectionQueries.CurrentCompletionResult = Result.Success(
-            new WorkerCompletionReadResult<WorkerCurrentCompletionDto?>(null, _initialRowVersionBase64));
+            new WorkerCompletionReadResult<WorkerCurrentCompletionResponse?>(null, _initialRowVersionBase64));
         var resAbsent = await currentHandler.Handle(new GetWorkerCurrentCompletionQuery(_taskA.Id), CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -727,8 +729,8 @@ public sealed class WorkerTaskOpsAndProjectionTests
 
             Assert.That(resSummary.IsSuccess, Is.True);
             Assert.That(resSummary.Value.Payload!.PhotoCount, Is.EqualTo(3));
-            Assert.That(resSummary.Value.Payload.CompletionNotes, Is.EqualTo(new WorkerCompletionTextDescriptorDto(false, 2)));
-            Assert.That(resSummary.Value.Payload.ReworkReason, Is.EqualTo(new WorkerCompletionTextDescriptorDto(false, 1)));
+            Assert.That(resSummary.Value.Payload.CompletionNotes, Is.EqualTo(new WorkerCompletionTextDescriptorResponse(false, 2)));
+            Assert.That(resSummary.Value.Payload.ReworkReason, Is.EqualTo(new WorkerCompletionTextDescriptorResponse(false, 1)));
 
             Assert.That(resNullVsEmpty.IsSuccess, Is.True);
             Assert.That(resNullVsEmpty.Value.Payload!.CompletionNotes.IsNull, Is.True);
@@ -767,7 +769,7 @@ public sealed class WorkerTaskOpsAndProjectionTests
         Assert.That(task.CompletionRevision, Is.EqualTo(2L));
 
         // Handler propagates ProjectionUnavailable when head is NotReady or revision mismatched
-        _projectionQueries.HistoryResult = Result.Failure<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>>>(
+        _projectionQueries.HistoryResult = Result.Failure<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>>(
             WorkerPortalErrors.ProjectionUnavailable);
         var historyHandler = new GetWorkerCompletionHistoryQueryHandler(_projectionQueries, _currentUser);
         var unreadyRes = await historyHandler.Handle(new GetWorkerCompletionHistoryQuery(_taskA.Id, 1, 20, null), CancellationToken.None);
@@ -866,6 +868,31 @@ public sealed class WorkerTaskOpsAndProjectionTests
             Assert.That(abortedDataset.State, Is.EqualTo(CompletionDatasetState.Aborted));
             Assert.That(abortedDataset.Publish(_taskA.Id, "digest-2", _now).IsFailure, Is.True);
         });
+    }
+
+    [TestCase("current", "PhotoAttachmentIds")]
+    [TestCase("Current", "photoAttachmentIds")]
+    public void RawCompletionPayloadValidator_RejectsNamesThatTheConverterWouldIgnore(string current, string photos)
+    {
+        var json = $$"""{"{{current}}":{"CompletedAt":"2026-11-25T10:00:00+00:00","{{photos}}":[]},"History":[]}""";
+
+        var report = RawCompletionPayloadValidator.ValidateRawJson(json);
+
+        Assert.That(report.IsValid, Is.False);
+        Assert.That(report.Defects, Does.Contain(RawCompletionValidationDefectKind.SchemaOrTypeMismatch));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RawCompletionPayloadValidator_RejectsInvalidUnicodeWithoutThrowing(bool escaped)
+    {
+        var invalid = escaped ? "\\uD800" : new string('\uD800', 1);
+        var json = $$"""{"Current":{"CompletedAt":"2026-11-25T10:00:00+00:00","CompletionNotes":"{{invalid}}","PhotoAttachmentIds":[]},"History":[]}""";
+
+        var report = RawCompletionPayloadValidator.ValidateRawJson(json);
+
+        Assert.That(report.IsValid, Is.False);
+        Assert.That(report.Defects, Does.Contain(RawCompletionValidationDefectKind.InvalidTextSurrogate));
     }
 
     [Test]
@@ -994,7 +1021,7 @@ public sealed class WorkerTaskOpsAndProjectionTests
 
     private sealed class OutOfRangeOwnerQueries(FakeWorkerSecurityRepository securityRepo) : IWorkerPortalQueries
     {
-        public Task<PaginatedList<WorkerRejoinRequestItemDto>> GetOwnerRejoinRequestsAsync(
+        public Task<PaginatedList<WorkerRejoinRequestItemResponse>> GetOwnerRejoinRequestsAsync(
             Guid taskId,
             Guid ownerId,
             int pageNumber,
@@ -1008,79 +1035,79 @@ public sealed class WorkerTaskOpsAndProjectionTests
                 restoreEpoch: "epoch-1",
                 utcNow).Count();
 
-            return Task.FromResult(new PaginatedList<WorkerRejoinRequestItemDto>([], filteredCount, pageNumber, pageSize));
+            return Task.FromResult(new PaginatedList<WorkerRejoinRequestItemResponse>([], filteredCount, pageNumber, pageSize));
         }
     }
 
     private sealed class FakeWorkerPortalTaskQueries : IWorkerPortalTaskQueries
     {
-        public Result<WorkerTaskDetailDto> TaskDetailResult { get; set; } =
-            Result.Failure<WorkerTaskDetailDto>(WorkerPortalErrors.ProjectionUnavailable);
+        public Result<WorkerTaskDetailResponse> TaskDetailResult { get; set; } =
+            Result.Failure<WorkerTaskDetailResponse>(WorkerPortalErrors.ProjectionUnavailable);
 
-        public Result<PaginatedList<WorkerProgressUpdateItemDto>> ProgressUpdatesResult { get; set; } =
-            Result.Success(new PaginatedList<WorkerProgressUpdateItemDto>([], 0, 1, 20));
+        public Result<PaginatedList<WorkerProgressUpdateItemResponse>> ProgressUpdatesResult { get; set; } =
+            Result.Success(new PaginatedList<WorkerProgressUpdateItemResponse>([], 0, 1, 20));
 
-        public Result<PaginatedList<WorkerResourceItemDto>> ResourcesResult { get; set; } =
-            Result.Success(new PaginatedList<WorkerResourceItemDto>([], 0, 1, 20));
+        public Result<PaginatedList<WorkerResourceItemResponse>> ResourcesResult { get; set; } =
+            Result.Success(new PaginatedList<WorkerResourceItemResponse>([], 0, 1, 20));
 
-        public Result<PaginatedList<WorkerTargetPlantItemDto>> TargetPlantsResult { get; set; } =
-            Result.Success(new PaginatedList<WorkerTargetPlantItemDto>([], 0, 1, 20));
+        public Result<PaginatedList<WorkerTargetPlantItemResponse>> TargetPlantsResult { get; set; } =
+            Result.Success(new PaginatedList<WorkerTargetPlantItemResponse>([], 0, 1, 20));
 
-        public Task<Result<WorkerTaskDetailDto>> GetTaskDetailAsync(WorkerTaskActorContext actor, CancellationToken ct = default)
+        public Task<Result<WorkerTaskDetailResponse>> GetTaskDetailAsync(WorkerTaskActorContext actor, CancellationToken ct = default)
             => Task.FromResult(TaskDetailResult);
 
-        public Task<Result<PaginatedList<WorkerProgressUpdateItemDto>>> GetProgressUpdatesAsync(
+        public Task<Result<PaginatedList<WorkerProgressUpdateItemResponse>>> GetProgressUpdatesAsync(
             WorkerTaskActorContext actor, int pageNumber, int pageSize, CancellationToken ct = default)
             => Task.FromResult(ProgressUpdatesResult);
 
-        public Task<Result<PaginatedList<WorkerResourceItemDto>>> GetResourcesAsync(
+        public Task<Result<PaginatedList<WorkerResourceItemResponse>>> GetResourcesAsync(
             WorkerTaskActorContext actor, int pageNumber, int pageSize, CancellationToken ct = default)
             => Task.FromResult(ResourcesResult);
 
-        public Task<Result<PaginatedList<WorkerTargetPlantItemDto>>> GetTargetPlantsAsync(
+        public Task<Result<PaginatedList<WorkerTargetPlantItemResponse>>> GetTargetPlantsAsync(
             WorkerTaskActorContext actor, int pageNumber, int pageSize, CancellationToken ct = default)
             => Task.FromResult(TargetPlantsResult);
     }
 
     private sealed class FakeWorkerCompletionProjectionQueries : IWorkerCompletionProjectionQueries
     {
-        public Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>>> HistoryResult { get; set; } =
-            Result.Failure<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>>>(
+        public Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>> HistoryResult { get; set; } =
+            Result.Failure<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>>(
                 WorkerPortalErrors.ProjectionUnavailable);
 
-        public Result<WorkerCompletionReadResult<WorkerCurrentCompletionDto?>> CurrentCompletionResult { get; set; } =
-            Result.Failure<WorkerCompletionReadResult<WorkerCurrentCompletionDto?>>(
+        public Result<WorkerCompletionReadResult<WorkerCurrentCompletionResponse?>> CurrentCompletionResult { get; set; } =
+            Result.Failure<WorkerCompletionReadResult<WorkerCurrentCompletionResponse?>>(
                 WorkerPortalErrors.ProjectionUnavailable);
 
-        public Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemDto>>> PhotosResult { get; set; } =
-            Result.Failure<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemDto>>>(
+        public Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemResponse>>> PhotosResult { get; set; } =
+            Result.Failure<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemResponse>>>(
                 WorkerPortalErrors.ProjectionUnavailable);
 
-        public Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionTextChunkDto>>> TextChunksResult { get; set; } =
-            Result.Failure<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionTextChunkDto>>>(
+        public Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionTextChunkResponse>>> TextChunksResult { get; set; } =
+            Result.Failure<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionTextChunkResponse>>>(
                 WorkerPortalErrors.ProjectionUnavailable);
 
-        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>>>> GetCompletionHistoryAsync(
+        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>>> GetCompletionHistoryAsync(
             WorkerTaskActorContext actor, long pageNumber, int pageSize, string? historyRowVersion, CancellationToken ct = default)
             => Task.FromResult(HistoryResult);
 
-        public Task<Result<WorkerCompletionReadResult<WorkerCurrentCompletionDto?>>> GetCurrentCompletionAsync(
+        public Task<Result<WorkerCompletionReadResult<WorkerCurrentCompletionResponse?>>> GetCurrentCompletionAsync(
             WorkerTaskActorContext actor, CancellationToken ct = default)
             => Task.FromResult(CurrentCompletionResult);
 
-        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemDto>>>> GetCurrentCompletionPhotosAsync(
+        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemResponse>>>> GetCurrentCompletionPhotosAsync(
             WorkerTaskActorContext actor, long pageNumber, int pageSize, string historyRowVersion, CancellationToken ct = default)
             => Task.FromResult(PhotosResult);
 
-        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionTextChunkDto>>>> GetCurrentCompletionTextChunksAsync(
+        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionTextChunkResponse>>>> GetCurrentCompletionTextChunksAsync(
             WorkerTaskActorContext actor, string field, long pageNumber, int pageSize, string historyRowVersion, CancellationToken ct = default)
             => Task.FromResult(TextChunksResult);
 
-        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemDto>>>> GetHistoryCompletionPhotosAsync(
+        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionPhotoItemResponse>>>> GetHistoryCompletionPhotosAsync(
             WorkerTaskActorContext actor, long historyOrdinal, long pageNumber, int pageSize, string historyRowVersion, CancellationToken ct = default)
             => Task.FromResult(PhotosResult);
 
-        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionTextChunkDto>>>> GetHistoryCompletionTextChunksAsync(
+        public Task<Result<WorkerCompletionReadResult<WorkerPortalPaginatedList<WorkerCompletionTextChunkResponse>>>> GetHistoryCompletionTextChunksAsync(
             WorkerTaskActorContext actor, long historyOrdinal, string field, long pageNumber, int pageSize, string historyRowVersion, CancellationToken ct = default)
             => Task.FromResult(TextChunksResult);
     }

@@ -15,7 +15,7 @@ internal sealed class WorkerInvitationProtector(
     IDataProtectionProvider dataProtectionProvider,
     IConfiguration configuration) : IWorkerInvitationProtector
 {
-    private const string DefaultPortalBaseUrl = "https://app.hqscare.local/worker-portal";
+    private const string DefaultPortalBaseUrl = "https://hqscare.id.vn/worker-portal";
 
     public string GenerateRawToken()
     {

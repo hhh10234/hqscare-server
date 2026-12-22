@@ -7,17 +7,16 @@ using System.Text;
 using System.Text.Json;
 #if !NAME_KEY_DROP
 using System.Text.RegularExpressions;
+using HQSCare.Application.Common.Helpers;
 #endif
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
 #if !NAME_KEY_DROP
 using HQSCare.Application.Features.MemberOrchards;
 #endif
 using HQSCare.Application.Features.Orchards;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -34,6 +33,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -85,7 +86,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             new Coordinate(x2, y2)
         ]);
 
-    private static GeoJsonPolygonDto CreateGeoJsonPolygon(double minX, double minY, double maxX, double maxY) =>
+    private static GeoJsonPolygon CreateGeoJsonPolygon(double minX, double minY, double maxX, double maxY) =>
         new(
             "Polygon",
             [
@@ -137,7 +138,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
 
         // Act
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var dto = await response.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -159,7 +160,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
 
         // Act
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var dto = await response.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -181,7 +182,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var (client, orchard, ownerId) = await SetupOwnerAndOrchardAsync(withBoundary: false);
 
         var initialGet = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
         var initialToken = initialDto!.RowVersion;
 
         var polygonDto = CreateGeoJsonPolygon(105.70, 10.00, 105.80, 10.10);
@@ -189,7 +190,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/boundary", request);
-        var resultDto = await response.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var resultDto = await response.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -229,14 +230,14 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var initialGet = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         var largerPolygon = CreateGeoJsonPolygon(105.69, 9.99, 105.81, 10.11);
         var request = new ConfigureBoundaryRequest(largerPolygon, initialDto!.RowVersion);
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/boundary", request);
-        var resultDto = await response.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var resultDto = await response.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -262,7 +263,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var initialGet = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         var request = new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.80, 10.10), initialDto!.RowVersion);
 
@@ -296,7 +297,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var initialGet = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
         var shrunkenPolygon = CreateGeoJsonPolygon(105.70, 10.00, 105.75, 10.05);
         var request = new ConfigureBoundaryRequest(shrunkenPolygon, initialDto!.RowVersion);
@@ -321,9 +322,9 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: false);
 
         var initialGet = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
-        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryDto>(JsonOptions);
+        var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
-        var selfIntersecting = new GeoJsonPolygonDto(
+        var selfIntersecting = new GeoJsonPolygon(
             "Polygon",
             [
                 [
@@ -376,7 +377,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
-        var zoneDto = await response.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await response.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var locationHeader = response.Headers.Location?.ToString();
 
         using var scope = _factory.Services.CreateScope();
@@ -562,7 +563,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
 
         // Act
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones?pageNumber=1&pageSize=10");
-        var pagedResult = await response.Content.ReadFromJsonAsync<PaginatedList<ZoneDto>>(JsonOptions);
+        var pagedResult = await response.Content.ReadFromJsonAsync<PaginatedList<ZoneResponse>>(JsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -596,7 +597,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
 
         // Act
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await response.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await response.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -627,14 +628,14 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var initialZoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var initialZoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         var updatedPolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.75, 10.05);
         var request = new UpdateZoneRequest("Khu Đã Sửa Tên", updatedPolygon, initialZoneDto!.RowVersion);
 
         // Act
         var response = await client.PutAsJsonAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}", request);
-        var updatedDto = await response.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var updatedDto = await response.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -675,7 +676,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zone1Id}");
-        var initialZone1Dto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var initialZone1Dto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         var overlappingWithZone2 = CreateGeoJsonPolygon(105.74, 10.01, 105.76, 10.03);
         var request = new UpdateZoneRequest("Khu 1 Mở Rộng", overlappingWithZone2, initialZone1Dto!.RowVersion);
@@ -712,7 +713,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var initialDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var initialDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         var slightlyShifted = CreateGeoJsonPolygon(105.72, 10.02, 105.75, 10.05);
         var request = new UpdateZoneRequest("Khu Đã Dịch Chuyển", slightlyShifted, initialDto!.RowVersion);
@@ -750,7 +751,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         // Updated polygon shrinks to western half: 105.71 to 105.72, excluding the planting row at 105.73
         var excludedPolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.72, 10.04);
@@ -876,7 +877,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -922,7 +923,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -978,7 +979,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1034,7 +1035,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1090,7 +1091,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1147,7 +1148,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1217,7 +1218,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1289,7 +1290,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1371,7 +1372,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1457,7 +1458,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1563,7 +1564,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var getResponse = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/{zoneId}");
-        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var zoneDto = await getResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         var encodedToken = Uri.EscapeDataString(zoneDto!.RowVersion);
 
         // Act
@@ -1672,7 +1673,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
 
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all");
-        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1688,7 +1689,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: false);
 
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all");
-        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1745,7 +1746,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all");
-        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1800,7 +1801,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         using var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all");
-        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1849,7 +1850,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         client.DefaultRequestHeaders.Authorization = ownerClient.DefaultRequestHeaders.Authorization;
         using var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all", ct);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions, ct);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListResponse>(JsonOptions, ct);
         Assert.That(dto, Is.Not.Null);
         using (Assert.EnterMultipleScope())
         {
@@ -1898,7 +1899,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all");
-        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -2116,7 +2117,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         gateInterceptor.ReleaseMaterialization.TrySetResult(true);
 
         var readResponse = await readTask.WaitAsync(TimeSpan.FromSeconds(10));
-        var readDto = await readResponse.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions);
+        var readDto = await readResponse.Content.ReadFromJsonAsync<ZoneMapListResponse>(JsonOptions);
         await concurrentInsertTask.WaitAsync(TimeSpan.FromSeconds(10));
 
         using var verifyScope = _factory.Services.CreateScope();
@@ -2185,7 +2186,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         Assert.That(responses.Select(response => response.StatusCode), Is.EquivalentTo(expectedStatuses));
         using var created = responses.Single(response => response.StatusCode == HttpStatusCode.Created);
         using var conflict = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
-        var winner = await created.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var winner = await created.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
         using var problem = await conflict.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(ZoneErrors.NameAlreadyExists.Code));
         Assert.That(winner, Is.Not.Null);
@@ -2209,8 +2210,8 @@ public class OrchardBoundaryAndZonesIntegrationTests
 #endif
         });
 #else
-        var dto1 = await responses[0].Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
-        var dto2 = await responses[1].Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var dto1 = await responses[0].Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
+        var dto2 = await responses[1].Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2254,7 +2255,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             "application/json");
 
         var omittedResponse = await client.PostAsync($"/api/orchards/{orchard.Id}/zones", omittedJsonContent);
-        var omittedDto = await omittedResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var omittedDto = await omittedResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         var nullRequest = new
         {
@@ -2264,7 +2265,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         };
 
         var nullResponse = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", nullRequest);
-        var nullDto = await nullResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        var nullDto = await nullResponse.Content.ReadFromJsonAsync<ZoneResponse>(JsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2692,7 +2693,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
 
     private sealed class RejectingZoneMapPayloadBudgetGuard : IZoneMapPayloadBudgetGuard
     {
-        public Result EnsureWithinBudget(ZoneMapListDto payload, CancellationToken ct = default) =>
+        public Result EnsureWithinBudget(ZoneMapListResponse payload, CancellationToken ct = default) =>
             Result.Failure(ZoneErrors.MapReadLimitExceeded);
     }
 

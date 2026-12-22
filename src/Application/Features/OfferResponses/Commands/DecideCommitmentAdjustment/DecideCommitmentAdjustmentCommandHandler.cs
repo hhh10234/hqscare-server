@@ -11,30 +11,30 @@ namespace HQSCare.Application.Features.OfferResponses.Commands.DecideCommitmentA
 
 internal sealed class DecideCommitmentAdjustmentCommandHandler(IOfferResponseContext context, OfferNotifier notifier,
     IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
-    : IRequestHandler<DecideCommitmentAdjustmentCommand, Result<CommitmentAdjustmentResultDto>>
+    : IRequestHandler<DecideCommitmentAdjustmentCommand, Result<CommitmentAdjustmentResultResponse>>
 {
-    public async Task<Result<CommitmentAdjustmentResultDto>> Handle(DecideCommitmentAdjustmentCommand command, CancellationToken ct)
+    public async Task<Result<CommitmentAdjustmentResultResponse>> Handle(DecideCommitmentAdjustmentCommand command, CancellationToken ct)
     {
         var loaded = await context.GetAdjustmentAsync(command.AdjustmentId, ct);
         if (loaded is null)
         {
-            return Result.Failure<CommitmentAdjustmentResultDto>(CommitmentAdjustmentErrors.NotFound(command.AdjustmentId));
+            return Result.Failure<CommitmentAdjustmentResultResponse>(CommitmentAdjustmentErrors.NotFound(command.AdjustmentId));
         }
         if (loaded.ContractStatus != OutputContractStatus.Open)
         {
-            return Result.Failure<CommitmentAdjustmentResultDto>(OutputContract.NotOpenError(loaded.ContractStatus));
+            return Result.Failure<CommitmentAdjustmentResultResponse>(OutputContract.NotOpenError(loaded.ContractStatus));
         }
         var request = loaded.Request;
         if (!request.RowVersion.SequenceEqual(command.RowVersion))
         {
-            return Result.Failure<CommitmentAdjustmentResultDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CommitmentAdjustmentResultResponse>(CommonErrors.ConcurrencyConflict);
         }
         var now = clock.GetUtcNow();
         var approve = command.Decision == DecideCommitmentAdjustmentCommand.ApproveDecision;
         var decided = approve ? request.Approve(actor.Id, now, loaded.Delivered, command.Note) : request.Reject(actor.Id, now, command.Note);
         if (decided.IsFailure)
         {
-            return Result.Failure<CommitmentAdjustmentResultDto>(decided.Error);
+            return Result.Failure<CommitmentAdjustmentResultResponse>(decided.Error);
         }
         if (approve)
         {
@@ -52,6 +52,6 @@ internal sealed class DecideCommitmentAdjustmentCommandHandler(IOfferResponseCon
         await notifier.ToOwnerAsync(loaded.OwnerId, approve ? "CommitmentAdjustmentApproved" : "CommitmentAdjustmentRejected",
             approve ? OfferResponseMessage.AdjustmentApproved(request.RequestedQuantity) : OfferResponseMessage.AdjustmentRejected,
             "CommitmentAdjustmentRequest", request.Id, now, ct);
-        return Result.Success(new CommitmentAdjustmentResultDto(request.Id, request.Status, request.RequestedQuantity));
+        return Result.Success(new CommitmentAdjustmentResultResponse(request.Id, request.Status, request.RequestedQuantity));
     }
 }

@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardBoundary;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Errors;
@@ -30,7 +30,7 @@ public class GetOrchardBoundaryTests
     public async Task Handler_WhenOrchardBelongsToOwner_ShouldReturnBoundaryDto()
     {
         var orchardId = Guid.NewGuid();
-        var expectedDto = new BoundaryDto(orchardId, null, "AAAAAA==");
+        var expectedDto = new BoundaryResponse(orchardId, null, "AAAAAA==");
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,

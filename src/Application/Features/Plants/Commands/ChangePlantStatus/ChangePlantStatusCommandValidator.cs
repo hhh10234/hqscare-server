@@ -1,8 +1,9 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Application.Features.Plants.Common;
+using HQSCare.Application.Features.Plants.Validation;
 
 namespace HQSCare.Application.Features.Plants.Commands.ChangePlantStatus;
 
@@ -54,4 +55,3 @@ public sealed class ChangePlantStatusCommandValidator : AbstractValidator<Change
                 .WithMessage("Confirmed open tasks version must not exceed 64 characters.");
     }
 }
-

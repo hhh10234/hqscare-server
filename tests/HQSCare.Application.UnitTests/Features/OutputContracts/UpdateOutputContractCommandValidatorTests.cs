@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OutputContracts.Commands.UpdateOutputContract;
 using NUnit.Framework;
+using HQSCare.Application.Features.OutputContracts.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.OutputContracts;
 
@@ -38,6 +38,36 @@ public sealed class UpdateOutputContractCommandValidatorTests
             .ShouldHaveValidationErrorFor(x => x.Reason).WithErrorCode(OutputContractValidationCodes.ReasonRequired);
         Validator().TestValidate(Valid() with { Items = [Item(null, _today.AddDays(-1))] })
             .ShouldHaveAnyValidationError().WithErrorCode(OutputContractValidationCodes.DeliveryDeadlineInPast);
+    }
+
+    [Test]
+    public void Validate_ItemsWithMultipleInvalidValues_ReturnsIndexedErrorsInRuleOrder()
+    {
+        var valid = Item(_itemId, _today);
+        var invalid = Item(Guid.Empty, _today.AddDays(-1)) with
+        {
+            FruitTypeId = null,
+            VarietyId = Guid.Empty,
+            UnitId = Guid.Empty,
+            QualityCriteria = " ",
+            Grade = new string('X', 101),
+            RequiredQuantity = 100_000_000_000_000.0000m,
+            AgreedUnitPrice = 1.001m
+        };
+        var result = Validator().Validate(Valid() with { Items = [valid, invalid, Item(null, _today.AddDays(-1))] });
+
+        Assert.That(result.Errors.Select(error => (error.PropertyName, error.ErrorCode)), Is.EqualTo(new[]
+        {
+            ("Items[1].Id", OutputContractValidationCodes.ItemsInvalidValue),
+            ("Items[1].FruitTypeId", OutputContractValidationCodes.ItemsRequiredField),
+            ("Items[1].UnitId", OutputContractValidationCodes.ItemsRequiredField),
+            ("Items[1].VarietyId", OutputContractValidationCodes.ItemsInvalidValue),
+            ("Items[1].QualityCriteria", OutputContractValidationCodes.ItemsRequiredField),
+            ("Items[1].Grade", OutputContractValidationCodes.ItemsInvalidValue),
+            ("Items[1].RequiredQuantity", OutputContractValidationCodes.ItemsInvalidValue),
+            ("Items[1].AgreedUnitPrice", OutputContractValidationCodes.ItemsInvalidValue),
+            ("Items[2].DeliveryDeadline", OutputContractValidationCodes.DeliveryDeadlineInPast)
+        }));
     }
 
     [Test]

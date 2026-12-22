@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -16,9 +16,9 @@ internal sealed class UpdateOrchardLayoutVersionCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<UpdateOrchardLayoutVersionCommand, Result<OrchardLayoutVersionSummaryDto>>
+    : IRequestHandler<UpdateOrchardLayoutVersionCommand, Result<OrchardLayoutVersionSummaryResponse>>
 {
-    public async Task<Result<OrchardLayoutVersionSummaryDto>> Handle(
+    public async Task<Result<OrchardLayoutVersionSummaryResponse>> Handle(
         UpdateOrchardLayoutVersionCommand request,
         CancellationToken ct)
     {
@@ -27,13 +27,13 @@ internal sealed class UpdateOrchardLayoutVersionCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsNoTrackingAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<OrchardLayoutVersionSummaryDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<OrchardLayoutVersionSummaryResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var version = await layoutVersionRepository.GetByIdAsync(orchard.Id, request.VersionId, ct);
         if (version is null)
         {
-            return Result.Failure<OrchardLayoutVersionSummaryDto>(OrchardLayoutVersionErrors.NotFound(request.VersionId));
+            return Result.Failure<OrchardLayoutVersionSummaryResponse>(OrchardLayoutVersionErrors.NotFound(request.VersionId));
         }
 
         var oldValues = JsonSerializer.Serialize(new
@@ -64,7 +64,7 @@ internal sealed class UpdateOrchardLayoutVersionCommandHandler(
                 changedAt: timeProvider.GetUtcNow()),
             ct);
 
-        return Result.Success(new OrchardLayoutVersionSummaryDto(
+        return Result.Success(new OrchardLayoutVersionSummaryResponse(
             version.Id,
             version.MemberOrchardId,
             version.VersionNumber,

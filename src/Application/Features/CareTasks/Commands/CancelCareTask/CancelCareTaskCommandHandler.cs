@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -21,15 +21,15 @@ internal sealed class CancelCareTaskCommandHandler(
     IClientIpProvider clientIpProvider,
     IWorkerSecurityRepository? workerSecurityRepository = null,
     IWorkerPortalCoordinator? workerPortalCoordinator = null)
-    : IRequestHandler<CancelCareTaskCommand, Result<CancelCareTaskResponseDto>>
+    : IRequestHandler<CancelCareTaskCommand, Result<CancelCareTaskResponse>>
 {
-    public async Task<Result<CancelCareTaskResponseDto>> Handle(
+    public async Task<Result<CancelCareTaskResponse>> Handle(
         CancelCareTaskCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<CancelCareTaskResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CancelCareTaskResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (workerSecurityRepository is not null && workerPortalCoordinator is not null)
@@ -51,7 +51,7 @@ internal sealed class CancelCareTaskCommandHandler(
         return await ExecuteCancelAsync(request, originalRowVersion, cancellationToken);
     }
 
-    private async Task<Result<CancelCareTaskResponseDto>> ExecuteCancelAsync(
+    private async Task<Result<CancelCareTaskResponse>> ExecuteCancelAsync(
         CancelCareTaskCommand request,
         byte[] originalRowVersion,
         CancellationToken cancellationToken)
@@ -60,18 +60,18 @@ internal sealed class CancelCareTaskCommandHandler(
         var task = await careTaskRepository.GetForCancellationAsync(request.Id, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<CancelCareTaskResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CancelCareTaskResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<CancelCareTaskResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CancelCareTaskResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         if (!task.RowVersion.SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<CancelCareTaskResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CancelCareTaskResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         var now = timeProvider.GetUtcNow();
@@ -99,7 +99,7 @@ internal sealed class CancelCareTaskCommandHandler(
         var cancelResult = task.Cancel(request.CancellationReason, now, itemsToRelease);
         if (cancelResult.IsFailure)
         {
-            return Result.Failure<CancelCareTaskResponseDto>(cancelResult.Error);
+            return Result.Failure<CancelCareTaskResponse>(cancelResult.Error);
         }
 
         // Cancelling a care task never discharges its obligation.
@@ -144,7 +144,7 @@ internal sealed class CancelCareTaskCommandHandler(
             }
         }
 
-        return Result.Success(new CancelCareTaskResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
+        return Result.Success(new CancelCareTaskResponse(() => RowVersionHelper.ToBase64(task.RowVersion))
         {
             Id = task.Id,
             Status = task.Status,

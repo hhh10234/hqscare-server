@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -20,9 +20,9 @@ internal sealed class CreateCorrectiveCareTaskCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider)
-    : IRequestHandler<CreateCorrectiveCareTaskCommand, Result<CareTaskCreatedResponseDto>>
+    : IRequestHandler<CreateCorrectiveCareTaskCommand, Result<CareTaskCreatedResponse>>
 {
-    public async Task<Result<CareTaskCreatedResponseDto>> Handle(
+    public async Task<Result<CareTaskCreatedResponse>> Handle(
         CreateCorrectiveCareTaskCommand request,
         CancellationToken cancellationToken)
     {
@@ -31,25 +31,25 @@ internal sealed class CreateCorrectiveCareTaskCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<CareTaskCreatedResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<CareTaskCreatedResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var finding = await findingRepository.GetByIdAsync(request.FindingId, cancellationToken);
         if (finding is null || finding.MemberOrchardId != orchard.Id)
         {
-            return Result.Failure<CareTaskCreatedResponseDto>(FindingErrors.NotFound(request.FindingId));
+            return Result.Failure<CareTaskCreatedResponse>(FindingErrors.NotFound(request.FindingId));
         }
 
         // SPEC §10.4: stale OCC token check strictly precedes terminal Resolved check.
         if (!RowVersionHelper.TryParse(request.FindingRowVersion, out var expectedRowVersion) ||
             !finding.RowVersion.SequenceEqual(expectedRowVersion))
         {
-            return Result.Failure<CareTaskCreatedResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskCreatedResponse>(CommonErrors.ConcurrencyConflict);
         }
 
-        if (finding.Status == FindingStatus.Resolved)
+        if (finding.Status is FindingStatus.Resolved or FindingStatus.Cancelled)
         {
-            return Result.Failure<CareTaskCreatedResponseDto>(FindingErrors.AlreadyResolved);
+            return Result.Failure<CareTaskCreatedResponse>(finding.GetReadOnlyError());
         }
 
         var requestedResources = request.PlannedResources ?? [];
@@ -70,17 +70,17 @@ internal sealed class CreateCorrectiveCareTaskCommandHandler(
             {
                 if (resource?.InventoryItemId is not { } itemId || resource.PlannedQuantity is not { } plannedQuantity)
                 {
-                    return Result.Failure<CareTaskCreatedResponseDto>(CareTaskErrors.InvalidPlannedQuantity);
+                    return Result.Failure<CareTaskCreatedResponse>(CareTaskErrors.InvalidPlannedQuantity);
                 }
 
                 if (!itemMap.TryGetValue(itemId, out var inventoryItem) || inventoryItem.MemberOrchardId != orchard.Id)
                 {
-                    return Result.Failure<CareTaskCreatedResponseDto>(InventoryItemErrors.NotFound(itemId));
+                    return Result.Failure<CareTaskCreatedResponse>(InventoryItemErrors.NotFound(itemId));
                 }
 
                 if (inventoryItem.ItemType == InventoryItemType.ReusableTool && decimal.Truncate(plannedQuantity) != plannedQuantity)
                 {
-                    return Result.Failure<CareTaskCreatedResponseDto>(CareTaskErrors.InvalidResourceQuantity);
+                    return Result.Failure<CareTaskCreatedResponse>(CareTaskErrors.InvalidResourceQuantity);
                 }
 
                 resolvedInventoryItems.Add((inventoryItem, plannedQuantity));
@@ -123,23 +123,23 @@ internal sealed class CreateCorrectiveCareTaskCommandHandler(
 
         if (taskResult.IsFailure)
         {
-            return Result.Failure<CareTaskCreatedResponseDto>(taskResult.Error);
+            return Result.Failure<CareTaskCreatedResponse>(taskResult.Error);
         }
 
         var task = taskResult.Value;
-        var shortageWarnings = new List<CorrectiveResourceShortageWarningDto>();
+        var shortageWarnings = new List<CorrectiveResourceShortageWarningResponse>();
 
         foreach (var (inventoryItem, quantity) in resolvedInventoryItems)
         {
             var reserveResult = task.AddPlannedResource(inventoryItem, quantity, utcNow);
             if (reserveResult.IsFailure)
             {
-                return Result.Failure<CareTaskCreatedResponseDto>(reserveResult.Error);
+                return Result.Failure<CareTaskCreatedResponse>(reserveResult.Error);
             }
 
             if (reserveResult.Value.ShortageWarning is { } warning)
             {
-                shortageWarnings.Add(new CorrectiveResourceShortageWarningDto
+                shortageWarnings.Add(new CorrectiveResourceShortageWarningResponse
                 {
                     InventoryItemId = warning.InventoryItemId,
                     ShortageQuantity = warning.ShortageQuantity
@@ -171,7 +171,7 @@ internal sealed class CreateCorrectiveCareTaskCommandHandler(
             clientIpProvider.ClientIp);
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new CareTaskCreatedResponseDto(
+        return Result.Success(new CareTaskCreatedResponse(
             () => RowVersionHelper.ToBase64(task.RowVersion),
             () => RowVersionHelper.ToBase64(finding.RowVersion))
         {

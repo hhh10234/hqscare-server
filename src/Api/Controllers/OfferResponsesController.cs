@@ -6,7 +6,7 @@ using HQSCare.Application.Features.OfferResponses.Commands.RespondToAllocation;
 using HQSCare.Application.Features.OfferResponses.Commands.RespondToSupplementary;
 using HQSCare.Application.Features.OfferResponses.Queries.GetContractAdjustments;
 using HQSCare.Application.Features.OfferResponses.Queries.GetOrchardAllocations;
-using HQSCare.Application.Features.SupplyRequests.DTOs;
+using HQSCare.Application.Features.SupplyRequests.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -20,7 +20,7 @@ public sealed class OfferResponsesController : ApiControllerBase
 {
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("/api/supply-requests/{id:guid}/close-registration")]
-    [ProducesResponseType<SupplyRequestMutationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<SupplyRequestMutationResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
@@ -31,7 +31,7 @@ public sealed class OfferResponsesController : ApiControllerBase
 
     [Authorize(Roles = Roles.OrchardOwner)]
     [HttpGet("/api/orchards/{orchardId:guid}/allocations")]
-    [ProducesResponseType<IReadOnlyList<OrchardAllocationDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IReadOnlyList<OrchardAllocationResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
@@ -41,7 +41,7 @@ public sealed class OfferResponsesController : ApiControllerBase
 
     [Authorize(Roles = Roles.OrchardOwner)]
     [HttpPost("/api/orchards/{orchardId:guid}/allocations/{id:guid}/response")]
-    [ProducesResponseType<OfferResponseResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<OfferResultResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
@@ -52,7 +52,7 @@ public sealed class OfferResponsesController : ApiControllerBase
 
     [Authorize(Roles = Roles.OrchardOwner)]
     [HttpPost("/api/orchards/{orchardId:guid}/supplementary-requests/{id:guid}/response")]
-    [ProducesResponseType<OfferResponseResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<OfferResultResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
@@ -63,7 +63,7 @@ public sealed class OfferResponsesController : ApiControllerBase
 
     [Authorize(Roles = Roles.OrchardOwner)]
     [HttpPost("/api/orchards/{orchardId:guid}/output-commitments/{id:guid}/adjustment-requests")]
-    [ProducesResponseType<CommitmentAdjustmentResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<CommitmentAdjustmentResultResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
@@ -74,7 +74,7 @@ public sealed class OfferResponsesController : ApiControllerBase
 
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpGet("/api/output-contracts/{id:guid}/adjustment-requests")]
-    [ProducesResponseType<IReadOnlyList<CommitmentAdjustmentDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IReadOnlyList<CommitmentAdjustmentResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
@@ -84,7 +84,7 @@ public sealed class OfferResponsesController : ApiControllerBase
 
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("/api/commitment-adjustments/{id:guid}/decision")]
-    [ProducesResponseType<CommitmentAdjustmentResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<CommitmentAdjustmentResultResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]

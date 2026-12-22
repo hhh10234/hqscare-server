@@ -51,6 +51,84 @@ public class HarvestRecordEntityTests
     }
 
     [Test]
+    public void Create_CompetingValidationErrors_PreservesOrderAndEnumeration()
+    {
+        var (orchardId, varietyId, zone, season) = CreateValidCropSeasonContext();
+        var grade = HarvestGrade.Create(orchardId, varietyId, "Grade", 1).Value;
+        var enumerations = 0;
+
+        IEnumerable<(HarvestGrade Grade, decimal Quantity)> Breakdowns(bool scaleErrorFirst)
+        {
+            enumerations++;
+            yield return (grade, scaleErrorFirst ? 1.00001m : 0m);
+            yield return (grade, scaleErrorFirst ? 0m : 1.00001m);
+        }
+
+        var contextFailure = HarvestRecord.Create(
+            Guid.Empty, zone.Id, _unitId, "invalid", _harvestDate, 100m, season, -1m, Breakdowns(true));
+        var unitFailure = HarvestRecord.Create(
+            season.Id, zone.Id, _unitId, "invalid", _harvestDate, 100m, season, -1m, Breakdowns(true));
+        var discardedFailure = HarvestRecord.Create(
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, -1.00001m, Breakdowns(true));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(contextFailure.Error.Code, Is.EqualTo(HarvestRecordErrors.CropSeasonIdRequired.Code));
+            Assert.That(unitFailure.Error.Code, Is.EqualTo(HarvestRecordErrors.InvalidMassUnitCode));
+            Assert.That(discardedFailure.Error.Code, Is.EqualTo(HarvestRecordErrors.DiscardedQuantityMustBeNonNegativeCode));
+            Assert.That(enumerations, Is.Zero);
+        });
+
+        var scaleFailure = HarvestRecord.Create(
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, null, Breakdowns(true));
+        var zeroFailure = HarvestRecord.Create(
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, null, Breakdowns(false));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scaleFailure.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeQuantityScaleExceededCode));
+            Assert.That(zeroFailure.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeQuantityMustBePositiveCode));
+            Assert.That(enumerations, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void Correct_RemovedRetiredGradeCannotBeReadded_AndRejectedCorrectionPreservesWinningState()
+    {
+        var (orchardId, varietyId, zone, season) = CreateValidCropSeasonContext();
+        var retired = HarvestGrade.Create(orchardId, varietyId, "Grade to remove", 1).Value;
+        var retained = HarvestGrade.Create(orchardId, varietyId, "Grade to keep", 2).Value;
+        var record = HarvestRecord.Create(
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, null, [(retired, 20m), (retained, 30m)]).Value;
+        var retainedId = record.GradeQuantities.Single(line => line.HarvestGradeId == retained.Id).Id;
+        retired.Retire();
+
+        var removal = record.Correct(_unitId, "KG", 90m, 5m, [(retained, 35m)], " Remove retired grade ", season);
+        Assert.That(removal.IsSuccess, Is.True);
+        var snapshot = removal.Value;
+
+        var invalidUnit = record.Correct(_unitId, "invalid", 80m, -1m, [(retired, 20m)], "Reject unit", season);
+        var invalidDiscarded = record.Correct(_unitId, "KG", 80m, -1m, [(retired, 20m)], "Reject discard", season);
+        var readd = record.Correct(_unitId, "KG", 80m, null, [(retained, 40m), (retired, 20m)], "Reject re-add", season);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(invalidUnit.Error.Code, Is.EqualTo(HarvestRecordErrors.InvalidMassUnitCode));
+            Assert.That(invalidDiscarded.Error.Code, Is.EqualTo(HarvestRecordErrors.DiscardedQuantityMustBeNonNegativeCode));
+            Assert.That(readd.Error.Code, Is.EqualTo(HarvestRecordErrors.RetiredGradeNotAllowedForNewSelectionCode));
+            Assert.That(record.CorrectionReason, Is.EqualTo("Remove retired grade"));
+            Assert.That(record.EnteredQuantity, Is.EqualTo(90m));
+            Assert.That(record.TotalHarvestedQuantity, Is.EqualTo(90m));
+            Assert.That(record.EstimatedDiscardedQuantity, Is.EqualTo(5m));
+            var retainedLine = record.GradeQuantities.Single();
+            Assert.That((retainedLine.Id, retainedLine.HarvestGradeId, retainedLine.Quantity),
+                Is.EqualTo((retainedId, retained.Id, 35m)));
+            Assert.That(snapshot.RemovedGrades.Single().HarvestGradeId, Is.EqualTo(retired.Id));
+            Assert.That(snapshot.ModifiedGrades.Single().NewQuantity, Is.EqualTo(35m));
+        });
+    }
+
+    [Test]
     public void Create_ValidParameters_ShouldComputeTotalHarvestedAndAttachGrades()
     {
         var (orchardId, varietyId, zone, season) = CreateValidCropSeasonContext();

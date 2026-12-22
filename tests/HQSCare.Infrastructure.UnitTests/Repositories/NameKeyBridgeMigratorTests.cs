@@ -28,6 +28,7 @@ public sealed class NameKeyBridgeMigratorTests
     private const string ContractAmendments = "20261205185035_AddContractAmendments";
     private const string AddCareTaskPendingScheduling = "20261206104500_AddCareTaskPendingScheduling";
     private const string MergeVietGapGovernanceAfterDevelop = "20261207082625_MergeVietGapGovernanceAfterDevelop";
+    private const string SeedCommonInventoryUnits = "20261220090000_SeedCommonInventoryUnits";
     private const string AddSupplyRequestTermsVersion = "20261221100000_AddSupplyRequestTermsVersion";
     private const string AddDeliveryLotReceiptAndDisposition = "20261221100100_AddDeliveryLotReceiptAndDisposition";
     private const string AddAllocationResponseAndAdjustment = "20261221100200_AddAllocationResponseAndAdjustment";
@@ -49,6 +50,12 @@ public sealed class NameKeyBridgeMigratorTests
         ContractAmendments,
         AddCareTaskPendingScheduling,
         MergeVietGapGovernanceAfterDevelop,
+        SeedCommonInventoryUnits,
+        "20261220102143_AddPersonalNotificationSoftDelete",
+        "20261220102713_AddCropSeasonCancellationStatus",
+        "20261220103331_AddOperationalExpenseVoidAndInspectionVersion",
+        "20261220105250_AddFindingCancellationReceiptCorrectionAndSupplementaryVersion",
+        "20261220192129_AddInputProductUnitsAndPublicationSnapshot",
         AddSupplyRequestTermsVersion,
         AddDeliveryLotReceiptAndDisposition,
         AddAllocationResponseAndAdjustment,

@@ -7,7 +7,7 @@ using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
 using HQSCare.Domain.Constants;

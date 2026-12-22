@@ -5,7 +5,7 @@ namespace HQSCare.Application.Features.OfferResponses.Commands.DecideCommitmentA
 
 // UC-094: the cooperative approves (commitment and allocation drop to the requested quantity) or rejects (note required).
 public sealed record DecideCommitmentAdjustmentCommand(Guid AdjustmentId, string? Decision, string? Note, byte[] RowVersion)
-    : ICommand<Result<CommitmentAdjustmentResultDto>>, IOfferMutationCommand
+    : ICommand<Result<CommitmentAdjustmentResultResponse>>, IOfferMutationCommand
 {
     public const string ApproveDecision = "Approve";
     public const string RejectDecision = "Reject";

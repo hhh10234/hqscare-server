@@ -2,9 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Dashboards.Common.DTOs;
-using HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs;
-using HQSCare.Application.Features.OperationalExpenses.DTOs;
+using HQSCare.Application.Features.Dashboards.Contracts;
+using HQSCare.Application.Features.OperationalExpenses.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -319,7 +318,7 @@ public class OperationalExpensesIntegrationTests
 
         using var dashBefore = await client.GetAsync("/api/dashboards/orchard-operational");
         Assert.That(dashBefore.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var beforeDto = await dashBefore.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(
+        var beforeDto = await dashBefore.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(beforeDto, Is.Not.Null);
         var beforeExpenses = beforeDto!.FinancialKpis.TotalDirectExpenses;
@@ -335,7 +334,7 @@ public class OperationalExpensesIntegrationTests
 
         using var dashAfter = await client.GetAsync("/api/dashboards/orchard-operational");
         Assert.That(dashAfter.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var afterDto = await dashAfter.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(
+        var afterDto = await dashAfter.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(afterDto, Is.Not.Null);
 
@@ -360,7 +359,7 @@ public class OperationalExpensesIntegrationTests
 
         using var detailBefore = await client.GetAsync($"/api/dashboards/records/CropSeason/{seasonId}");
         Assert.That(detailBefore.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var beforeDto = await detailBefore.Content.ReadFromJsonAsync<SafeRecordDetailDto>(
+        var beforeDto = await detailBefore.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(beforeDto, Is.Not.Null);
         Assert.That(beforeDto!.CropSeason, Is.Not.Null);
@@ -377,7 +376,7 @@ public class OperationalExpensesIntegrationTests
 
         using var detailAfter = await client.GetAsync($"/api/dashboards/records/CropSeason/{seasonId}");
         Assert.That(detailAfter.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var afterDto = await detailAfter.Content.ReadFromJsonAsync<SafeRecordDetailDto>(
+        var afterDto = await detailAfter.Content.ReadFromJsonAsync<SafeRecordDetailResponse>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(afterDto, Is.Not.Null);
         Assert.That(afterDto!.CropSeason, Is.Not.Null);
@@ -429,7 +428,7 @@ public class OperationalExpensesIntegrationTests
 
         using var resp1 = await client.GetAsync(OperationalExpenseTestData.ExpenseUrl(orchardId, zoneExpId));
         Assert.That(resp1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto1 = await resp1.Content.ReadFromJsonAsync<OperationalExpenseDto>(OperationalExpenseTestData.JsonOptions);
+        var dto1 = await resp1.Content.ReadFromJsonAsync<OperationalExpenseResponse>(OperationalExpenseTestData.JsonOptions);
         Assert.That(dto1, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -450,7 +449,7 @@ public class OperationalExpensesIntegrationTests
 
         using var resp2 = await client.GetAsync(OperationalExpenseTestData.ExpenseUrl(orchardId, seasonExpId));
         Assert.That(resp2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto2 = await resp2.Content.ReadFromJsonAsync<OperationalExpenseDto>(OperationalExpenseTestData.JsonOptions);
+        var dto2 = await resp2.Content.ReadFromJsonAsync<OperationalExpenseResponse>(OperationalExpenseTestData.JsonOptions);
         Assert.That(dto2, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -471,7 +470,7 @@ public class OperationalExpensesIntegrationTests
 
         using var resp3 = await client.GetAsync(OperationalExpenseTestData.ExpenseUrl(orchardId, taskExpId));
         Assert.That(resp3.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto3 = await resp3.Content.ReadFromJsonAsync<OperationalExpenseDto>(OperationalExpenseTestData.JsonOptions);
+        var dto3 = await resp3.Content.ReadFromJsonAsync<OperationalExpenseResponse>(OperationalExpenseTestData.JsonOptions);
         Assert.That(dto3, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -532,7 +531,7 @@ public class OperationalExpensesIntegrationTests
 
         using var get1 = await client.GetAsync(OperationalExpenseTestData.ExpensesUrl(orchardId));
         Assert.That(get1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list1 = await get1.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseDto>>(
+        var list1 = await get1.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseResponse>>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(list1, Is.Not.Null);
         Assert.That(list1!.Items, Has.Count.EqualTo(4));
@@ -549,7 +548,7 @@ public class OperationalExpensesIntegrationTests
 
         using var get1Repeat = await client.GetAsync(OperationalExpenseTestData.ExpensesUrl(orchardId));
         Assert.That(get1Repeat.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list1Repeat = await get1Repeat.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseDto>>(
+        var list1Repeat = await get1Repeat.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseResponse>>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(list1Repeat, Is.Not.Null);
 
@@ -562,7 +561,7 @@ public class OperationalExpensesIntegrationTests
         using var get2 = await client.GetAsync(
             $"{OperationalExpenseTestData.ExpensesUrl(orchardId)}?fromDate=2026-11-05&toDate=2026-11-05");
         Assert.That(get2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list2 = await get2.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseDto>>(
+        var list2 = await get2.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseResponse>>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(list2, Is.Not.Null);
         Assert.Multiple(() =>
@@ -575,7 +574,7 @@ public class OperationalExpensesIntegrationTests
         using var get3 = await client.GetAsync(
             $"{OperationalExpenseTestData.ExpensesUrl(orchardId)}?category=Transport");
         Assert.That(get3.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list3 = await get3.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseDto>>(
+        var list3 = await get3.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseResponse>>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(list3, Is.Not.Null);
         Assert.Multiple(() =>
@@ -588,7 +587,7 @@ public class OperationalExpensesIntegrationTests
         using var get4 = await client.GetAsync(
             $"{OperationalExpenseTestData.ExpensesUrl(orchardId)}?fromDate=2026-11-02&category=Transport");
         Assert.That(get4.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list4 = await get4.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseDto>>(
+        var list4 = await get4.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseResponse>>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(list4, Is.Not.Null);
         Assert.Multiple(() =>
@@ -633,7 +632,7 @@ public class OperationalExpensesIntegrationTests
         using var getPage1 = await client.GetAsync(
             $"{OperationalExpenseTestData.ExpensesUrl(orchardId)}?pageSize=2");
         Assert.That(getPage1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page1 = await getPage1.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseDto>>(
+        var page1 = await getPage1.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseResponse>>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(page1, Is.Not.Null);
         Assert.Multiple(() =>
@@ -648,7 +647,7 @@ public class OperationalExpensesIntegrationTests
         using var getPage2 = await client.GetAsync(
             $"{OperationalExpenseTestData.ExpensesUrl(orchardId)}?pageNumber=2&pageSize=2");
         Assert.That(getPage2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2 = await getPage2.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseDto>>(
+        var page2 = await getPage2.Content.ReadFromJsonAsync<PaginatedList<OperationalExpenseResponse>>(
             OperationalExpenseTestData.JsonOptions);
         Assert.That(page2, Is.Not.Null);
         Assert.Multiple(() =>

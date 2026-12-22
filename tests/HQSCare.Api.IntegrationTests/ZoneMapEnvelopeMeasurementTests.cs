@@ -7,10 +7,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -48,7 +48,7 @@ public sealed class ZoneMapEnvelopeMeasurementTests
         _factory.Dispose();
     }
 
-    private sealed record ZoneMapListMeasurementDto(IReadOnlyList<ZoneDto> Items);
+    private sealed record ZoneMapListMeasurementDto(IReadOnlyList<ZoneResponse> Items);
 
     private sealed record EnvelopeSpec(
         string Id,
@@ -317,7 +317,7 @@ public sealed class ZoneMapEnvelopeMeasurementTests
 
                 var allocBefore = GC.GetAllocatedBytesForCurrentThread();
                 var swMap = Stopwatch.StartNew();
-                var items = new List<ZoneDto>(rawRows.Count);
+                var items = new List<ZoneResponse>(rawRows.Count);
                 long hydratedCoordinatePairs = 0;
                 var hydratedInteriorRings = 0;
 
@@ -333,7 +333,7 @@ public sealed class ZoneMapEnvelopeMeasurementTests
                         hydratedCoordinatePairs += ring.Length;
                     }
 
-                    items.Add(new ZoneDto(
+                    items.Add(new ZoneResponse(
                         row.Id,
                         row.MemberOrchardId,
                         row.ZoneName,
@@ -488,7 +488,7 @@ public sealed class ZoneMapEnvelopeMeasurementTests
 
         foreach (var spec in SyntheticEnvelopes)
         {
-            var syntheticItems = new List<ZoneDto>(spec.ZoneCount);
+            var syntheticItems = new List<ZoneResponse>(spec.ZoneCount);
             var rowVersionBase64 = Convert.ToBase64String(new byte[] { 0, 0, 0, 0, 0, 0, 0x1F, 0x40 });
             var orchardId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
 
@@ -501,11 +501,11 @@ public sealed class ZoneMapEnvelopeMeasurementTests
                     rings[h + 1] = BuildConstantCoordinateRing(spec.PointsPerInteriorHole, extremeLon, extremeLat);
                 }
 
-                syntheticItems.Add(new ZoneDto(
+                syntheticItems.Add(new ZoneResponse(
                     CreateDeterministicGuid(9000, i + 1),
                     orchardId,
                     escapedName100,
-                    new GeoJsonPolygonDto("Polygon", rings),
+                    new GeoJsonPolygon("Polygon", rings),
                     rowVersionBase64));
             }
 

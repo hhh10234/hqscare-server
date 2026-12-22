@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
 

@@ -3,7 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.Allocations;
+using HQSCare.Application.Features.Allocations.Common;
+using HQSCare.Application.Features.Allocations.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -224,7 +225,7 @@ public class Fe02OfferResponseIntegrationTests
         var pairs = new[] { new AllocationPair(s.SupplyItemId, s.OrchardId, quantity) };
         var previewResponse = await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/allocations/preview", new { pairs });
         Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK), await previewResponse.Content.ReadAsStringAsync());
-        var preview = await previewResponse.Content.ReadFromJsonAsync<AllocationPreviewDto>();
+        var preview = await previewResponse.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
         var apply = await _client.PutAsJsonAsync($"/api/output-contracts/{s.ContractId}/allocations",
             new { pairs, preview!.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
         Assert.That(apply.StatusCode, Is.EqualTo(HttpStatusCode.OK), await apply.Content.ReadAsStringAsync());

@@ -1,7 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.OperationalExpenses.DTOs;
+using HQSCare.Application.Features.OperationalExpenses.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -104,7 +104,7 @@ internal static class OperationalExpenseTestData
 
     public static async Task<Guid> ReadCreatedIdAsync(HttpResponseMessage response)
     {
-        var dto = await response.Content.ReadFromJsonAsync<CreateOperationalExpenseResponseDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<CreateOperationalExpenseResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
         Assert.That(dto!.Id, Is.Not.EqualTo(Guid.Empty));
         return dto.Id;

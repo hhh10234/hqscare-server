@@ -1,11 +1,12 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Application.UnitTests.Features.VarietyLifecycles;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -60,7 +61,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
         _orchardRepo.Orchards.Add(_otherOwnedOrchard);
         _orchardRepo.Orchards.Add(_foreignOrchard);
 
-        _varietyQueries.Varieties[_varietyId] = new VarietyDto(
+        _varietyQueries.Varieties[_varietyId] = new VarietyResponse(
             _varietyId,
             Guid.NewGuid(),
             "Fruit",
@@ -274,13 +275,33 @@ public sealed class CreateCropSeasonCommandHandlerTests
         public Task<bool> HasActivePlantsInZoneAsync(Guid zoneId, Guid varietyId, CancellationToken ct = default) =>
             Task.FromResult(HasActivePlantsResult);
 
-        public Task<CropSeasonDetailDto?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default) =>
-            Task.FromResult<CropSeasonDetailDto?>(null);
+        public Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default) =>
+            Task.FromResult<CropSeasonDetailResponse?>(null);
 
-        public Task<PaginatedList<CropSeasonSummaryDto>> GetPagedAsync(
+        public Task<PaginatedList<CropSeasonSummaryResponse>> GetPagedAsync(
             GetCropSeasonsPagedQuery query,
             Guid ownerId,
             CancellationToken ct = default) =>
-            Task.FromResult(new PaginatedList<CropSeasonSummaryDto>([], 0, query.PageNumber, query.PageSize));
+            Task.FromResult(new PaginatedList<CropSeasonSummaryResponse>([], 0, query.PageNumber, query.PageSize));
+
+        public Task<Guid?> GetOrchardOwnerIdByZoneAsync(Guid zoneId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> GetSeasonIdsBelongingToZoneAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<CropSeasonComparisonResponse?> CompareSeasonsAsync(Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<CropSeasonProductionResultsResponse?> GetResultsAsync(Guid cropSeasonId, DateOnly asOfDate, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<SeasonalCarePlanDetailResponse>> GetCarePlanOverviewAsync(
+            Guid cropSeasonId, Guid ownerId, DateOnly todayVn, int maxExpectedCares = ICropSeasonQueries.OverviewExpectedCaresHardLimit, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<PagedAdjustmentsResponse>> GetAdjustmentsHistoryAsync(
+            Guid cropSeasonId, Guid ownerId, int limit, AdjustmentHistoryCursor? cursor, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 }

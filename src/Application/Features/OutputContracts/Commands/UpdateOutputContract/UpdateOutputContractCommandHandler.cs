@@ -2,36 +2,38 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.OutputContracts.Common;
+using HQSCare.Application.Features.OutputContracts.Validation;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.UpdateOutputContract;
 
 internal sealed class UpdateOutputContractCommandHandler(IOutputContractRepository contracts, IOutputContractQueries queries,
     IContractAmendmentStore amendments, IContractUploadClaims claims, IChangeHistoryRepository histories, ICurrentUser actor,
     IClientIpProvider ip, TimeProvider clock)
-    : IRequestHandler<UpdateOutputContractCommand, Result<OutputContractDetailDto>>
+    : IRequestHandler<UpdateOutputContractCommand, Result<OutputContractDetailResponse>>
 {
-    public async Task<Result<OutputContractDetailDto>> Handle(UpdateOutputContractCommand command, CancellationToken ct)
+    public async Task<Result<OutputContractDetailResponse>> Handle(UpdateOutputContractCommand command, CancellationToken ct)
     {
         // Runs inside the contract-scoped lock (ContractTransactionBehaviour); state is re-checked after the lock.
         var contract = await contracts.GetWithDetailsByIdAsync(command.Id, ct);
         if (contract is null)
         {
-            return Result.Failure<OutputContractDetailDto>(OutputContractErrors.NotFound(command.Id));
+            return Result.Failure<OutputContractDetailResponse>(OutputContractErrors.NotFound(command.Id));
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<OutputContractDetailDto>(OutputContract.NotOpenError(contract.Status));
+            return Result.Failure<OutputContractDetailResponse>(OutputContract.NotOpenError(contract.Status));
         }
         if (!contract.RowVersion.SequenceEqual(command.RowVersion))
         {
-            return Result.Failure<OutputContractDetailDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<OutputContractDetailResponse>(CommonErrors.ConcurrencyConflict);
         }
         var references = await queries.GetReferencesAsync(command.Items.Select(i => i.FruitTypeId!.Value).Distinct().ToArray(),
             command.Items.Select(i => i.UnitId!.Value).Distinct().ToArray(),
@@ -43,20 +45,20 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
             var item = command.Items[index];
             if (!references.FruitIds.Contains(item.FruitTypeId!.Value))
             {
-                return Result.Failure<OutputContractDetailDto>(FruitTypeErrors.NotFound(item.FruitTypeId.Value));
+                return Result.Failure<OutputContractDetailResponse>(FruitTypeErrors.NotFound(item.FruitTypeId.Value));
             }
             if (!references.UnitIds.Contains(item.UnitId!.Value))
             {
-                return Result.Failure<OutputContractDetailDto>(UnitErrors.NotFound(item.UnitId.Value));
+                return Result.Failure<OutputContractDetailResponse>(UnitErrors.NotFound(item.UnitId.Value));
             }
             if (item.VarietyId.HasValue && (!references.VarietyFruitIds.TryGetValue(item.VarietyId.Value, out var fruitId) || fruitId != item.FruitTypeId))
             {
-                return Result.Failure<OutputContractDetailDto>(VarietyErrors.NotFound(item.VarietyId.Value));
+                return Result.Failure<OutputContractDetailResponse>(VarietyErrors.NotFound(item.VarietyId.Value));
             }
             if (item.Id is { } id && current.TryGetValue(id, out var existing) && existing.DeliveryDeadline != item.DeliveryDeadline &&
                 item.DeliveryDeadline < today)
             {
-                return Result.Failure<OutputContractDetailDto>(ValidationError.FromItems([new ValidationErrorItem(
+                return Result.Failure<OutputContractDetailResponse>(ValidationError.FromItems([new ValidationErrorItem(
                     $"items[{index}].deliveryDeadline", OutputContractValidationCodes.DeliveryDeadlineInPast, "Delivery deadline must not be in the past.")]));
             }
         }
@@ -69,7 +71,7 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
             command.RemovedItemIds, usage, command.AppendixUploadId.HasValue);
         if (amended.IsFailure)
         {
-            return Result.Failure<OutputContractDetailDto>(amended.Error);
+            return Result.Failure<OutputContractDetailResponse>(amended.Error);
         }
 
         Guid? appendixId = null;
@@ -78,7 +80,7 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
             var claimed = await claims.StageClaimsAsync(contract.Id, ContractDocumentPurpose.Amendment, [uploadId], command.UploadRowVersions, ct);
             if (claimed.IsFailure)
             {
-                return Result.Failure<OutputContractDetailDto>(claimed.Error);
+                return Result.Failure<OutputContractDetailResponse>(claimed.Error);
             }
             appendixId = claimed.Value.Single().AttachmentId;
         }

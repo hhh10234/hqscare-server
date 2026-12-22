@@ -1,9 +1,12 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
+using HQSCare.Domain.ValueObjects;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -11,42 +14,42 @@ namespace HQSCare.Application.Features.CareTasks.Queries.GetCareTaskPhoto;
 
 internal sealed class GetCareTaskPhotoQueryHandler(
     ICareTaskRepository careTaskRepository,
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IAttachmentRepository attachmentRepository,
     IFileStorage fileStorage,
     ICurrentUser currentUser,
     ILogger<GetCareTaskPhotoQueryHandler> logger)
-    : IRequestHandler<GetCareTaskPhotoQuery, Result<CareTaskPhotoStreamDto>>
+    : IRequestHandler<GetCareTaskPhotoQuery, Result<CareTaskPhotoStreamResponse>>
 {
-    public async Task<Result<CareTaskPhotoStreamDto>> Handle(
+    public async Task<Result<CareTaskPhotoStreamResponse>> Handle(
         GetCareTaskPhotoQuery request,
         CancellationToken ct)
     {
         var task = await careTaskRepository.GetByIdAsync(request.TaskId, ct);
         if (task is null)
         {
-            return Result.Failure<CareTaskPhotoStreamDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<CareTaskPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
-        var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, ct);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(task.MemberOrchardId, currentUser.Id, ct))
         {
-            return Result.Failure<CareTaskPhotoStreamDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<CareTaskPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         var attachment = await attachmentRepository.GetByIdAndTaskIdAsync(request.PhotoId, request.TaskId, ct);
         if (attachment is null)
         {
-            return Result.Failure<CareTaskPhotoStreamDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<CareTaskPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
-        if (attachment.EntityType != "CareTask" ||
+        if (attachment.Id != request.PhotoId ||
+            attachment.EntityType != "CareTask" ||
             attachment.EntityId != request.TaskId ||
             attachment.FileType != FileType.Photo ||
             attachment.DocumentKind != DocumentKind.CompletionPhoto ||
-            attachment.ActorType != ActorType.User)
+            !await CanReadPhotoAsync(task, attachment, ct))
         {
-            return Result.Failure<CareTaskPhotoStreamDto>(CareTaskErrors.NotFound(request.TaskId));
+            return Result.Failure<CareTaskPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
         }
 
         Stream? stream = null;
@@ -63,7 +66,7 @@ internal sealed class GetCareTaskPhotoQueryHandler(
                     "Physical blob not found for Task {TaskId}, Photo {PhotoId}",
                     request.TaskId,
                     request.PhotoId);
-                return Result.Failure<CareTaskPhotoStreamDto>(CareTaskErrors.NotFound(request.TaskId));
+                return Result.Failure<CareTaskPhotoStreamResponse>(CareTaskErrors.NotFound(request.TaskId));
             }
             catch (IOException ex)
             {
@@ -72,12 +75,12 @@ internal sealed class GetCareTaskPhotoQueryHandler(
                     request.TaskId,
                     request.PhotoId,
                     ex.GetType().Name);
-                return Result.Failure<CareTaskPhotoStreamDto>(StorageErrors.BlobUnavailable);
+                return Result.Failure<CareTaskPhotoStreamResponse>(StorageErrors.BlobUnavailable);
             }
 
             ct.ThrowIfCancellationRequested();
 
-            var dto = new CareTaskPhotoStreamDto(
+            var dto = new CareTaskPhotoStreamResponse(
                 stream,
                 attachment.ContentType,
                 attachment.FileName,
@@ -102,5 +105,29 @@ internal sealed class GetCareTaskPhotoQueryHandler(
                 await stream.DisposeAsync();
             }
         }
+    }
+
+    private async Task<bool> CanReadPhotoAsync(CareTask task, Attachment photo, CancellationToken ct)
+    {
+        if (photo.ActorType == ActorType.User)
+        {
+            return photo.UploadedBy == currentUser.Id;
+        }
+
+        if (photo.ActorType != ActorType.WorkerToken || photo.UploadedBy is not null || task.CompletionPayload is null)
+        {
+            return false;
+        }
+
+        var author = await attachmentRepository.GetSubmittedPhotoWorkerIdAsync(photo.Id, task.Id, ct);
+        if (author is null || author == Guid.Empty)
+        {
+            return false;
+        }
+
+        bool Matches(TaskCompletionRecord report) =>
+            report.CompletedByWorkerId == author && report.PhotoAttachmentIds.Contains(photo.Id);
+
+        return (task.CurrentCompletion is { } current && Matches(current)) || task.CompletionHistory.Any(Matches);
     }
 }

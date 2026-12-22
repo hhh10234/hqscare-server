@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Options;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Security;
 using Microsoft.Extensions.Options;

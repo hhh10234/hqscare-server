@@ -10,7 +10,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.CareSchedule.DTOs;
+using HQSCare.Application.Features.CareSchedule.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -124,12 +124,12 @@ public sealed class CareScheduleIntegrationTests
         using var defaultResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule");
         Assert.That(defaultResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var defaultJson = await defaultResp.Content.ReadAsStringAsync();
-        var defaultDto = JsonSerializer.Deserialize<CareScheduleResponseDto>(defaultJson, JsonOptions);
+        var defaultDto = JsonSerializer.Deserialize<CareScheduleResponse>(defaultJson, JsonOptions);
 
         using var explicitResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?pageNumber=1&pageSize=20");
         Assert.That(explicitResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var explicitJson = await explicitResp.Content.ReadAsStringAsync();
-        var explicitDto = JsonSerializer.Deserialize<CareScheduleResponseDto>(explicitJson, JsonOptions);
+        var explicitDto = JsonSerializer.Deserialize<CareScheduleResponse>(explicitJson, JsonOptions);
 
         Assert.That(defaultDto, Is.Not.Null);
         Assert.That(explicitDto, Is.Not.Null);
@@ -180,7 +180,7 @@ public sealed class CareScheduleIntegrationTests
         using var convenienceResp = await _client.GetAsync($"/api/crop-seasons/{ctx.SeasonAId}/care-schedule?stageId={ctx.StageA1Id}");
         Assert.That(convenienceResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var convenienceJson = await convenienceResp.Content.ReadAsStringAsync();
-        var convenienceDto = JsonSerializer.Deserialize<CareScheduleResponseDto>(convenienceJson, JsonOptions);
+        var convenienceDto = JsonSerializer.Deserialize<CareScheduleResponse>(convenienceJson, JsonOptions);
 
         using var canonicalResp = await _client.GetAsync(
             $"/api/orchards/{ctx.OrchardId}/care-schedule?cropSeasonId={ctx.SeasonAId}&stageId={ctx.StageA1Id}");
@@ -212,7 +212,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         var returnedIds = dto!.PagedTimeline.Items.Select(i => i.Id).ToHashSet();
@@ -302,7 +302,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/crop-seasons/{seasonWithoutPlanId}/care-schedule");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Guid[] expectedIds = [tsk1Id, tsk2Id];
@@ -326,7 +326,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/crop-seasons/{ctx.SeasonBId}/care-schedule");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Guid[] expectedIds = [ctx.TskB1Id, ctx.TskB2Id];
@@ -471,7 +471,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule?pageNumber=1&pageSize=50");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         var returnedIds = dto!.PagedTimeline.Items.Select(i => i.Id).ToHashSet();
@@ -562,7 +562,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -652,7 +652,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Guid[] expectedOrder = [smallerTaskGuid, largerTaskGuid, smallestGuidForExpected];
@@ -677,14 +677,14 @@ public sealed class CareScheduleIntegrationTests
 
         using var multiResp = await _client.GetAsync(multiFilterUrl);
         Assert.That(multiResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var multiDto = await multiResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var multiDto = await multiResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(multiDto, Is.Not.Null);
 
         Guid[] expectedMultiIds = [ctx.ExpA1_1Id, ctx.TskA1_2Id];
 
         using var careTypeResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?careType=Recurring");
         Assert.That(careTypeResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var careTypeDto = await careTypeResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var careTypeDto = await careTypeResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(careTypeDto, Is.Not.Null);
 
         Guid[] expectedCareTypeIds = [ctx.TskB1Id, ctx.TskB2Id, ctx.TskA1_1Id, ctx.ExpA1_1Id, ctx.TskA1_2Id];
@@ -816,7 +816,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule?zoneId={zoneZ1Id}");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         var ids = dto!.PagedTimeline.Items.Select(i => i.Id).ToHashSet();
@@ -899,7 +899,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule?zoneId={zoneZ1Id}");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -920,11 +920,11 @@ public sealed class CareScheduleIntegrationTests
 
         using var plannedResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?status=Planned");
         Assert.That(plannedResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var plannedDto = await plannedResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var plannedDto = await plannedResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         using var openTasksResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?status=Scheduled,InProgress");
         Assert.That(openTasksResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var openTasksDto = await openTasksResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var openTasksDto = await openTasksResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -950,7 +950,7 @@ public sealed class CareScheduleIntegrationTests
         using var resp = await _client.GetAsync(
             $"/api/orchards/{ctx.OrchardId}/care-schedule?operationalState=WaitingVerification,Overdue");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Guid[] expectedIds = [ctx.TskA1_1Id, ctx.ExpA1_1Id, ctx.TskC1_1Id, ctx.TskA1_2Id];
@@ -973,7 +973,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?pageSize=2&pageNumber=1");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -1051,7 +1051,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule?pageNumber=2&pageSize=20");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         var pagedSql = _interceptor.ReadCommands.FirstOrDefault(cmd =>
@@ -1151,7 +1151,7 @@ public sealed class CareScheduleIntegrationTests
 
         using var resp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?pageNumber=999&pageSize=20");
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -1188,7 +1188,7 @@ public sealed class CareScheduleIntegrationTests
         using var validResp = await _client.GetAsync(
             $"/api/orchards/{ctx.OrchardId}/care-schedule?fromDate=2026-11-10&toDate=2026-11-10");
         Assert.That(validResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var validDto = await validResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var validDto = await validResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(validDto, Is.Not.Null);
         Guid[] expectedBoundaryIds = [ctx.TskA1_1Id];
         Assert.That(validDto!.PagedTimeline.Items.Select(i => i.Id), Is.EqualTo(expectedBoundaryIds));
@@ -1205,10 +1205,10 @@ public sealed class CareScheduleIntegrationTests
 
         (string Query, string Field, string Code)[] invalidCases =
         [
-            ("pageNumber=0", "pageNumber", "Common.PageNumber.Invalid"),
-            ("pageNumber=-1", "pageNumber", "Common.PageNumber.Invalid"),
-            ("pageSize=0", "pageSize", "Common.PageSize.Invalid"),
-            ("pageSize=101", "pageSize", "Common.PageSize.Invalid")
+            ("pageNumber=0", "pageNumber", "Common.PageNumber.OutOfRange"),
+            ("pageNumber=-1", "pageNumber", "Common.PageNumber.OutOfRange"),
+            ("pageSize=0", "pageSize", "Common.PageSize.OutOfRange"),
+            ("pageSize=101", "pageSize", "Common.PageSize.OutOfRange")
         ];
 
         foreach (var (query, field, code) in invalidCases)
@@ -1223,11 +1223,11 @@ public sealed class CareScheduleIntegrationTests
 
         using var minResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?pageNumber=1&pageSize=1");
         Assert.That(minResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var minDto = await minResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var minDto = await minResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         using var maxResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule?pageNumber=1&pageSize=100");
         Assert.That(maxResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var maxDto = await maxResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var maxDto = await maxResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1249,12 +1249,12 @@ public sealed class CareScheduleIntegrationTests
         using var validStatusResp = await _client.GetAsync(
             $"/api/orchards/{ctx.OrchardId}/care-schedule?status={Uri.EscapeDataString(" Scheduled , InProgress , planned ")}");
         Assert.That(validStatusResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var validStatusDto = await validStatusResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var validStatusDto = await validStatusResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         using var validOpResp = await _client.GetAsync(
             $"/api/orchards/{ctx.OrchardId}/care-schedule?operationalState={Uri.EscapeDataString(" waitingverification , overdue ")}");
         Assert.That(validOpResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var validOpDto = await validOpResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var validOpDto = await validOpResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1344,13 +1344,13 @@ public sealed class CareScheduleIntegrationTests
         _timeProvider.SetUtcNow(new DateTimeOffset(2026, 11, 23, 16, 59, 59, TimeSpan.Zero));
         using var resp1 = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule");
         Assert.That(resp1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto1 = await resp1.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto1 = await resp1.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         // Request 2: 17:00:00Z == 2026-11-24 00:00:00 UTC+7 -> Overdue
         _timeProvider.SetUtcNow(new DateTimeOffset(2026, 11, 23, 17, 0, 0, TimeSpan.Zero));
         using var resp2 = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule");
         Assert.That(resp2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dto2 = await resp2.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dto2 = await resp2.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         // Single request: start at 16:59:59Z, advance clock past midnight after first SQL read inside CareSchedule query
         _timeProvider.SetUtcNow(new DateTimeOffset(2026, 11, 23, 16, 59, 59, TimeSpan.Zero));
@@ -1365,7 +1365,7 @@ public sealed class CareScheduleIntegrationTests
         using var respSingle = await _client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-schedule");
         var utcReadsDuringSqlWindow = _timeProvider.UtcNowReadCount - readsAtFirstSql;
         Assert.That(respSingle.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dtoSingle = await respSingle.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var dtoSingle = await respSingle.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1576,13 +1576,13 @@ public sealed class CareScheduleIntegrationTests
         using var snapshotResp = await readerTask;
         Assert.That(writerException, Is.Null, () => $"Concurrent writer failed: {writerException}");
         Assert.That(snapshotResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var snapshotDto = await snapshotResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var snapshotDto = await snapshotResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(snapshotDto, Is.Not.Null);
 
         _interceptor.Reset();
         using var postCommitResp = await _client.GetAsync($"/api/orchards/{ctx.OrchardId}/care-schedule");
         Assert.That(postCommitResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var postCommitDto = await postCommitResp.Content.ReadFromJsonAsync<CareScheduleResponseDto>(JsonOptions);
+        var postCommitDto = await postCommitResp.Content.ReadFromJsonAsync<CareScheduleResponse>(JsonOptions);
         Assert.That(postCommitDto, Is.Not.Null);
 
         Assert.Multiple(() =>

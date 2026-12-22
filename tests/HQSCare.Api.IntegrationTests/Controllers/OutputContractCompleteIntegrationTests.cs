@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -306,7 +307,7 @@ public sealed class OutputContractCompleteIntegrationTests
         using var doc = JsonDocument.Parse(await _client.GetStringAsync("/openapi/v1.json"));
         var operation = doc.RootElement.GetProperty("paths").GetProperty("/api/output-contracts/{id}/complete").GetProperty("post");
         var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
-        var detail = schemas.GetProperty("OutputContractDetailDto").GetProperty("properties");
+        var detail = schemas.GetProperty("OutputContractDetailResponse").GetProperty("properties");
 
         Assert.Multiple(() =>
         {

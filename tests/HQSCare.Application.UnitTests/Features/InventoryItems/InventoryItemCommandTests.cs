@@ -3,10 +3,11 @@ using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItems;
 using HQSCare.Application.UnitTests.Common;
+using HQSCare.Application.UnitTests.Features.InputCoordination;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -14,6 +15,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Common;
 
 namespace HQSCare.Application.UnitTests.Features.InventoryItems;
 
@@ -61,8 +63,9 @@ public class InventoryItemCommandTests
         _items.Items.Add(_material);
 
         var currentUser = new FakeCurrentUser(_owner);
-        _create = new(_orchards, _items, _units, _products, _history, currentUser, _clock);
-        _update = new(_orchards, _items, _units, _products, _history, currentUser, _clock);
+        var resolver = new ConsumptionUnitResolver();
+        _create = new(_orchards, _items, _units, _products, _history, currentUser, _clock, resolver);
+        _update = new(_orchards, _items, _units, _products, _history, currentUser, _clock, resolver);
         _status = new(_orchards, _items, _history, currentUser, _clock);
     }
 
@@ -1079,20 +1082,20 @@ public class InventoryItemCommandTests
         public InventoryItemSortField? LastSortBy { get; private set; }
         public SortDirection? LastSortDirection { get; private set; }
 
-        public Task<InventoryItemDto?> GetByIdAsync(Guid orchardId, Guid itemId, CancellationToken ct = default) =>
-            Task.FromResult<InventoryItemDto?>(null);
+        public Task<InventoryItemResponse?> GetByIdAsync(Guid orchardId, Guid itemId, CancellationToken ct = default) =>
+            Task.FromResult<InventoryItemResponse?>(null);
 
-        public Task<PaginatedList<InventoryItemDto>> GetPagedListAsync(
+        public Task<PaginatedList<InventoryItemResponse>> GetPagedListAsync(
             Guid orchardId, int pageNumber, int pageSize, string? searchTerm, InventoryItemType? itemType,
             InventoryItemStatus? status, InventoryItemSortField sortBy, SortDirection sortDirection,
             CancellationToken ct = default)
         {
             LastSortBy = sortBy;
             LastSortDirection = sortDirection;
-            return Task.FromResult(new PaginatedList<InventoryItemDto>([], 0, pageNumber, pageSize));
+            return Task.FromResult(new PaginatedList<InventoryItemResponse>([], 0, pageNumber, pageSize));
         }
 
-        public Task<PaginatedList<InventoryItemDto>> GetPagedAsync(
+        public Task<PaginatedList<InventoryItemResponse>> GetPagedAsync(
             Guid orchardId,
             int pageNumber,
             int pageSize,
@@ -1102,7 +1105,7 @@ public class InventoryItemCommandTests
             CancellationToken ct = default) =>
             GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, InventoryItemSortField.ItemName, SortDirection.Asc, ct);
 
-        public Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(
+        public Task<PaginatedList<InventoryMovementResponse>> GetMovementsPagedAsync(
             Guid orchardId,
             Guid itemId,
             DateTimeOffset? fromInclusive,
@@ -1110,6 +1113,6 @@ public class InventoryItemCommandTests
             int pageNumber,
             int pageSize,
             CancellationToken ct = default) =>
-            Task.FromResult(new PaginatedList<InventoryMovementDto>([], 0, pageNumber, pageSize));
+            Task.FromResult(new PaginatedList<InventoryMovementResponse>([], 0, pageNumber, pageSize));
     }
 }

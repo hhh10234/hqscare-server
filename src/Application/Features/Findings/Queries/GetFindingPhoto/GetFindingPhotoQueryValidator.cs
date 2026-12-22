@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Findings.Validation;
 
 namespace HQSCare.Application.Features.Findings.Queries.GetFindingPhoto;
 

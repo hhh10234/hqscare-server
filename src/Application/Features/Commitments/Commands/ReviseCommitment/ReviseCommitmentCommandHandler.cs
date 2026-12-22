@@ -1,30 +1,31 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.Commitments.DTOs;
+using HQSCare.Application.Features.Commitments.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Commitments.Common;
 
 namespace HQSCare.Application.Features.Commitments.Commands.ReviseCommitment;
 
 internal sealed class ReviseCommitmentCommandHandler(CommitmentMutationGuard guard, IChangeHistoryRepository histories,
-    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock) : IRequestHandler<ReviseCommitmentCommand, Result<CommitmentMutationDto>>
+    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock) : IRequestHandler<ReviseCommitmentCommand, Result<CommitmentMutationResponse>>
 {
-    public async Task<Result<CommitmentMutationDto>> Handle(ReviseCommitmentCommand command, CancellationToken ct)
+    public async Task<Result<CommitmentMutationResponse>> Handle(ReviseCommitmentCommand command, CancellationToken ct)
     {
         var loaded = await guard.LoadAsync(command.OrchardId, command.CommitmentId, command.RowVersion, ct);
         if (loaded.IsFailure)
         {
-            return Result.Failure<CommitmentMutationDto>(loaded.Error);
+            return Result.Failure<CommitmentMutationResponse>(loaded.Error);
         }
         var commitment = loaded.Value;
         var blocked = await guard.CheckQuantityChangeAsync(commitment, command.Quantity!.Value != commitment.CommittedQuantity, ct);
         if (blocked.IsFailure)
         {
-            return Result.Failure<CommitmentMutationDto>(blocked.Error);
+            return Result.Failure<CommitmentMutationResponse>(blocked.Error);
         }
         var previousQuantity = commitment.CommittedQuantity;
         var previousVersion = commitment.AcceptedTermsVersion;
@@ -35,7 +36,7 @@ internal sealed class ReviseCommitmentCommandHandler(CommitmentMutationGuard gua
             item.CurrentCommitmentTerms, command.TermsVersion);
         if (result.IsFailure)
         {
-            return Result.Failure<CommitmentMutationDto>(result.Error);
+            return Result.Failure<CommitmentMutationResponse>(result.Error);
         }
         var fields = commitment.AcceptedTermsVersion != previousVersion
             ? "CommittedQuantity,Notes,CommitmentDate,CommittedAt,AcceptedTermsVersion"
@@ -48,6 +49,6 @@ internal sealed class ReviseCommitmentCommandHandler(CommitmentMutationGuard gua
             await guard.NotifyIfAllocatedAsync(commitment, now,
                 allocation => CommitmentChangeMessage.Revised(allocation, previousQuantity, commitment.CommittedQuantity, command.Reason), ct);
         }
-        return Result.Success(CommitmentMutationDto.From(commitment));
+        return Result.Success(CommitmentMutationResponse.From(commitment));
     }
 }

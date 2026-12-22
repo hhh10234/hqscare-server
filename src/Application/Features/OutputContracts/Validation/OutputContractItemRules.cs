@@ -1,0 +1,33 @@
+using System.Linq.Expressions;
+using FluentValidation;
+
+namespace HQSCare.Application.Features.OutputContracts.Validation;
+
+internal static class OutputContractItemRules
+{
+    public static void Register<TItem>(
+        AbstractValidator<TItem> validator,
+        Expression<Func<TItem, Guid?>> fruitTypeId,
+        Expression<Func<TItem, Guid?>> unitId,
+        Expression<Func<TItem, Guid?>> varietyId,
+        Expression<Func<TItem, string?>> qualityCriteria,
+        Expression<Func<TItem, string?>> grade,
+        Expression<Func<TItem, decimal?>> requiredQuantity,
+        Expression<Func<TItem, decimal?>> agreedUnitPrice,
+        Expression<Func<TItem, DateOnly?>> deliveryDeadline)
+    {
+        validator.RuleFor(fruitTypeId).Must(id => id.HasValue && id.Value != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
+        validator.RuleFor(unitId).Must(id => id.HasValue && id.Value != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
+        validator.RuleFor(varietyId).Must(id => id is null || id != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
+        validator.RuleFor(qualityCriteria).NotEmpty().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
+        validator.RuleFor(qualityCriteria).MaximumLength(1000).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
+        validator.RuleFor(grade).MaximumLength(100).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
+        validator.RuleFor(requiredQuantity).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
+        validator.RuleFor(requiredQuantity).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            .WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
+        validator.RuleFor(agreedUnitPrice).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
+        validator.RuleFor(agreedUnitPrice).Must(p => p is null || p >= 0 && p <= 9_999_999_999_999_999.99m && decimal.Round(p.Value, 2) == p)
+            .WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
+        validator.RuleFor(deliveryDeadline).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
+    }
+}

@@ -3,6 +3,7 @@ using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.Findings.Validation;
 
 namespace HQSCare.Application.Features.Findings.Commands.ResolveFinding;
 

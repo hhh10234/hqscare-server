@@ -1,6 +1,7 @@
 #if !NAME_KEY_DROP
 using System.Text.RegularExpressions;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;

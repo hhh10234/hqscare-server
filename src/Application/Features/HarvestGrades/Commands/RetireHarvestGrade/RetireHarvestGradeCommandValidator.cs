@@ -1,6 +1,6 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.HarvestGrades.Validation;
 
 namespace HQSCare.Application.Features.HarvestGrades.Commands.RetireHarvestGrade;
 

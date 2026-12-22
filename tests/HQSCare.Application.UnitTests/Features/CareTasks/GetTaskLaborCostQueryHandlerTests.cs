@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareTasks;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.CareTasks.Queries.GetTaskLaborCost;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Enums;
@@ -107,17 +107,17 @@ public class GetTaskLaborCostQueryHandlerTests
         });
     }
 
-    private static TaskLaborCostDto CreateSampleDto(Guid taskId)
+    private static TaskLaborCostResponse CreateSampleDto(Guid taskId)
     {
         var workerId = Guid.Parse("11111111-1111-1111-1111-111111111111");
         var joinedAt = new DateTimeOffset(2026, 11, 10, 8, 0, 0, TimeSpan.FromHours(7));
         var completedAt = new DateTimeOffset(2026, 11, 10, 16, 0, 0, TimeSpan.FromHours(7));
-        var workers = new List<TaskLaborCostWorkerDto>
+        var workers = new List<TaskLaborCostWorkerResponse>
         {
             new(workerId, "Nguyễn Văn A", joinedAt, completedAt)
         };
 
-        return new TaskLaborCostDto(
+        return new TaskLaborCostResponse(
             taskId,
             CareTaskType.RoutineCare,
             CareTaskStatus.Completed,
@@ -134,11 +134,11 @@ public class GetTaskLaborCostQueryHandlerTests
 
     private sealed class FakeCareTaskQueries : ICareTaskQueries
     {
-        public TaskLaborCostDto? Response { get; set; }
+        public TaskLaborCostResponse? Response { get; set; }
         public int CallCount { get; private set; }
         public (Guid OrchardId, Guid TaskId, CancellationToken Ct)? LastRequest { get; private set; }
 
-        public Task<TaskLaborCostDto?> GetLaborCostAsync(Guid orchardId, Guid taskId, CancellationToken ct = default)
+        public Task<TaskLaborCostResponse?> GetLaborCostAsync(Guid orchardId, Guid taskId, CancellationToken ct = default)
         {
             CallCount++;
             LastRequest = (orchardId, taskId, ct);
@@ -146,7 +146,7 @@ public class GetTaskLaborCostQueryHandlerTests
         }
 
         // The labor-cost handler never lists or loads management views; calling these would be a defect.
-        public Task<PaginatedList<CareTaskSummaryDto>> GetPagedAsync(
+        public Task<PaginatedList<CareTaskSummaryResponse>> GetPagedAsync(
             Guid memberOrchardId,
             int pageNumber,
             int pageSize,
@@ -161,7 +161,7 @@ public class GetTaskLaborCostQueryHandlerTests
             CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<PaginatedList<ExecutedCareTaskDto>> GetExecutedPagedAsync(
+        public Task<PaginatedList<ExecutedCareTaskResponse>> GetExecutedPagedAsync(
             Guid orchardId,
             CareTaskStatus? status,
             bool? laborCostRecorded,
@@ -172,7 +172,11 @@ public class GetTaskLaborCostQueryHandlerTests
             CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<CareTaskDetailDto?> GetByIdAsync(Guid id, Guid ownerId, DateOnly todayInVietnam, CancellationToken ct = default)
+        public Task<PaginatedList<CareTaskProgressUpdateResponse>?> GetProgressUpdatesAsync(
+            Guid id, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<CareTaskDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, DateOnly todayInVietnam, CancellationToken ct = default)
             => throw new NotSupportedException();
     }
 }

@@ -1,15 +1,18 @@
 using FluentValidation;
 using HQSCare.Application;
 using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitType;
+using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitTypeByName;
 using HQSCare.Application.Features.FruitTypes.Commands.UpdateFruitType;
 using HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
 using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardInformation;
 using HQSCare.Application.Features.Orchards.Commands.CreatePlantingRow;
+using HQSCare.Application.Features.Orchards.Commands.CreatePlantingRowByName;
 using HQSCare.Application.Features.Orchards.Commands.CreateZone;
 using HQSCare.Application.Features.Orchards.Commands.UpdatePlantingRow;
 using HQSCare.Application.Features.Orchards.Commands.UpdateZone;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Varieties.Commands.CreateVariety;
+using HQSCare.Application.Features.Varieties.Commands.CreateVarietyByName;
 using HQSCare.Application.Features.Varieties.Commands.UpdateVariety;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
@@ -85,8 +88,8 @@ public sealed class NameKeyInputValidationTests
             .SetName($"Validate_WhenNameContainsUfffe_RejectsOnlyTheNameField_{typeof(T).Name}");
     }
 
-    private static GeoJsonPolygonDto Polygon() =>
+    private static GeoJsonPolygon Polygon() =>
         new("Polygon", [[[105, 10], [106, 10], [106, 11], [105, 10]]]);
 
-    private static GeoJsonLineStringDto Line() => new("LineString", [[105, 10], [106, 10]]);
+    private static GeoJsonLineString Line() => new("LineString", [[105, 10], [106, 10]]);
 }

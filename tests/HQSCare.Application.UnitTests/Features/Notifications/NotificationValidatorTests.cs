@@ -3,19 +3,20 @@ using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Notifications.Commands.OpenNotification;
 using HQSCare.Application.Features.Notifications.Queries.GetNotifications;
 using NUnit.Framework;
+using HQSCare.Application.Features.Notifications.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Notifications;
 
 [TestFixture]
 public class NotificationValidatorTests
 {
-    private GetNotificationsQueryValidator _getValidator = null!;
+    private DefaultPaginatedQueryValidator _getValidator = null!;
     private OpenNotificationCommandValidator _openValidator = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _getValidator = new GetNotificationsQueryValidator();
+        _getValidator = DefaultPaginatedQueryValidator.Instance;
         _openValidator = new OpenNotificationCommandValidator();
     }
 

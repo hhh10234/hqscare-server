@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.SupplyRequests.Validation;
 
 namespace HQSCare.Application.Features.SupplyRequests.Commands.PublishSupplyRequest;
 

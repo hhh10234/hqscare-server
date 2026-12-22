@@ -12,6 +12,16 @@
 
 ---
 
+## 2026-12-21 · Ảnh công việc và đồng bộ API với web
+
+- Hợp đồng BE tại [src/Api/openapi.json](src/Api/openapi.json) có SHA-256 `4639D0C49BEF6E8F12EDEF7D1F711D3234DA3AC9448100181156D8ED6A02376D`. Bản FE tương thích có SHA-256 `05BDE79BE4F47F0E85B5A5F8C4CCE192F1183F17ECE0A02CE440D40E593C8411`. Tổng cộng 302 thao tác.
+- **CHANGED** Development đo định kỳ kho ảnh cục bộ. Azure tiếp tục lấy số đo có thời gian thực từ Monitor. Khi có quyền ghi độc quyền, hệ thống chỉ khởi tạo sổ thiếu từ số đo mới cho kho trống và khi không có dữ liệu tệp, giữ chỗ hay sổ nhập trước đó. Giữ mã 503 `Storage.CapacityUnknownOrExceeded` khi không thể xác nhận dung lượng hoặc vượt ngưỡng.
+- **ADDED** Chủ vườn đọc nhật ký tiến độ và sự cố qua `GET /api/care-tasks/{id}/progress-updates`. Chủ xem được ảnh có bằng chứng liên kết với báo cáo. Với công việc thuê thợ, chủ tải ảnh hoặc nộp thay nhận 403 `CareTask.OnlyWorkerCanReportCompletion`.
+- **CHANGED** Nhận việc và vào lại bảo vệ người đã nhận phiếu bằng 409 `WorkerPortal.TaskAlreadyAssigned`. Yêu cầu làm lại trả 503 `WorkerPortal.ProjectionUnavailable` và hoàn tác nếu không cập nhật được lịch sử. Người cũ vào lại qua lời mời mới có chủ vườn phê duyệt.
+- **CHANGED** Ngày thực hiện chăm sóc gắn lịch phải nằm trong cả hai biên đã duyệt. Lỗi 400 dùng `CareTask.ExecutionDateOutsideDueWindow` và `CareTask.PastExecutionDateNotAllowed`. Chủ vườn có thể điều chỉnh nhiều lần trong ngày. Ngày hiệu lực tính tự động.
+- **ADDED** Đọc nhóm vật tư qua `GET /api/input-products/categories`. Hỗ trợ liên kết nhiều đơn vị theo vật tư, mặc định mua, hệ số quy đổi và quy cách chốt khi công bố đợt mua. Dữ liệu cũ giữ quy tắc cũ.
+- **ADDED** Cập nhật, kết thúc, hủy mùa vụ và đổi tên với kiểm tra phiên bản. Hỗ trợ đính chính chi phí, kiểm tra, bất thường, giá nhập và yêu cầu bổ sung. Bổ sung lịch sử đính chính, quản lý bản nháp quy trình và đợt mua, đóng hoặc hủy đợt, xóa thông báo cá nhân. Các thay đổi lược đồ bổ sung cột và quan hệ, giữ dữ liệu hiện có.
+
 ## [Chưa phát hành]
 
 ### FE-02 đợt 3 · Đóng đăng ký, xác nhận chỉ tiêu và xin điều chỉnh cam kết
@@ -61,6 +71,54 @@ Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.6.md`. Bản 281 ope
 - ➕ **ADDED** — `PUT /api/delivery-lots/{id}`: tăng số lượng khi cam kết đang chờ xác nhận lại → 409 `DeliveryLot.TermsReconfirmationRequired`; tăng vượt phần thu hoạch còn lại (không tính chính lô) → 400 `DeliveryLot.ExceedsHarvestRemaining`. Giảm số lượng, đổi ngày, đổi thông tin giao và huỷ lô vẫn được. Lệnh này nay khoá cùng dòng mùa vụ như tạo lô.
 - ➕ **ADDED** — `PUT /api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}`: tổng kg mới thấp hơn lượng các lô không huỷ đang dùng → 409 `HarvestRecord.BelowDeliveredQuantity`. `HarvestRecordDto` (danh sách và chi tiết) thêm `deliveredQuantityKg` và `remainingQuantityKg` (= max(`totalHarvestedQuantityKg` − `deliveredQuantityKg`, 0)).
 - 🔧 **CHANGED** — Nội dung thông báo `OutputContractAmended` gửi chủ vườn: `The cooperative has amended an output contract: {n} item(s) you supply changed in supply request(s) {codes}. Check the supply request for the current terms.` Không còn mã hợp đồng và lý do; `{codes}` là mã các thông báo nhu cầu Published/Closed chứa mặt hàng bị đổi, sắp xếp, không trùng.
+
+### FE-CROP-CATALOG-1214 · Danh mục cây trồng (2026-12-14)
+
+- ➕ **ADDED** — `GET /api/crop-catalog/fruit-types` (`CropCatalog_GetFruitTypes`) phân trang loại theo `PageNumber` mặc định 1 và `PageSize` mặc định 12, kèm tổng số giống và chỉ báo tên giống khớp trên toàn nhóm.
+- ➕ **ADDED** — `GET /api/crop-catalog/varieties` (`CropCatalog_GetVarieties`) tải lô theo `FruitTypeId`, mặc định 20 giống, cursor riêng theo nhóm và bộ lọc, `nextCursor: null` khi hết. Cursor sai, hết hạn hoặc khác nhóm/bộ lọc trả 400 `CropCatalog.Cursor.InvalidValue`. Quyền đọc dành cho đại diện HTX và chủ vườn.
+- **Nguồn staging để FE chạy `api:sync`:** [OpenAPI chỉ thêm Danh mục cây trồng](C:/Users/hhhtt/Downloads/hqscare-navigator/artifacts/crop-catalog-1214/v2/fe/openapi.json), SHA-256 `F2B93FF6325E9929568C14C5202C1AA7660C1E7C5327BA35182C37902B8ACA5D`. Giữ nguyên toàn bộ hợp đồng pin FE hiện tại, thêm đúng hai GET, sáu schema, bốn mã lỗi và tag; diff cấu trúc đã kiểm.
+- **Canonical sinh từ build Release BE cách ly:** [OpenAPI canonical](C:/Users/hhhtt/Downloads/hqscare-navigator/artifacts/crop-catalog-1214/v2/canonical/openapi.json), SHA-256 `6ECF025473EBB8104939E987A8E4761CE710D81EFD1C884BBED817C8573C09F4`. Bản này gồm nền RF-26–31 đã ghi riêng bên dưới. [Changelog bàn giao và diff RF](C:/Users/hhhtt/Downloads/hqscare-navigator/artifacts/crop-catalog-1214/v2/API-CHANGELOG.md).
+- **Trạng thái:** V2 bổ sung mô tả bốn mã lỗi. Route, tham số, schema và mã lỗi giữ hợp đồng V1. Fixture QA chạy riêng ở 54121. Development 54021 chạy gói f8 + Danh mục do chủ dự án duyệt, không gồm RF-26–31. OpenAPI sinh từ f8 SHA-256 `68A0C1DF2BAC78C806FF6BF216E1472434EF845F9ABD8DD907A67DD27961C3A8`, khớp staging V2 về nội dung hợp đồng.
+
+### RF-26–31 · Quy tắc giao vật tư, phiếu chăm sóc và lô giao (2026-12-14)
+
+- 💥 **BREAKING** — `POST /api/care-tasks`, `PUT /api/care-tasks/{id}/schedule` và `PATCH /api/care-tasks/{id}/reschedule` dùng mốc đúng kỳ khi kiểm PHI của phiếu liên kết. PATCH so với ngày thực hiện trước khi sửa. PUT dùng ngày dự kiến của kỳ. POST tính cả ngày sớm hơn của phiếu đã hủy cùng kỳ. PATCH bổ sung hai mã 409 `CarePlanAdjustment.PhiEvidenceInsufficient` và `CarePlanAdjustment.PhiShorteningForbidden`. Mọi phạm vi của Routine phải thuộc đúng khu của mùa vụ. Cùng vườn sai khu trả 400 `CareTask.CrossOrchardTarget`. Tài nguyên vườn khác giữ 404.
+- 💥 **BREAKING** — `POST /api/delivery-lots` và `PUT /api/delivery-lots/{id}` trả 409 `DeliveryLot.PhiEvidenceInsufficient` khi ngày giao đề nghị đi trước ngày hái có căn cứ. Khi tăng lượng trên PUT, API xét lại bằng chứng PHI tại ngày giao đề nghị và trả 409 `DeliveryLot.PhiEvidenceInsufficient` hoặc `DeliveryLot.PhiViolation`. Nếu lô bổ sung tăng lượng quá hạn theo ngày Việt Nam, API dùng lỗi 400 hiện hành `DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota`.
+- 💥 **BREAKING** — Ngày ngoài miền biểu diễn có mã riêng. Verify trả 400 `CareTask.VerificationDateOutOfRange` hoặc 409 `CareTask.NextOccurrenceDateOutOfRange`. Apply, Review Stage và Adjust Care Plan trả 400 `CropSeason.CarePlanDateOutOfRange`. Adjust Care Plan và Review Protocol Exception trả 409 `CropSeason.CarePlanOccurrenceDateOutOfRange` khi kỳ đã lưu dẫn tới mốc không biểu diễn được.
+- 💥 **BREAKING** — Xác nhận giao vật tư dùng ID đơn vị. Nhận trực tiếp theo đơn vị tồn có hệ số 1. Đơn vị bao có cấu trúc dùng hệ số đã lưu. So chữ code/name của đơn vị chỉ áp dụng cho bản ghi cũ chưa có ID bao.
+- 🔧 **CHANGED** — Danh sách cây Worker Portal cho Row/Zone lọc Active trước đếm và phân trang. SpecificPlants giữ mục tiêu lịch sử theo snapshot.
+- SHA-256 của `src/Api/openapi.json` là `4C1B5A35EFB9811F98BA1C546C2AC13FE0D624A81E358A7B41547723A9DE77D2`. Hợp đồng có 280 operation, 222 path, 564 schema và bốn mục mới trong danh mục lỗi. FE cần đồng bộ kiểu từ canonical bằng `npm run api:sync` sau bàn giao của Navigator, cập nhật bản dịch mã cận ngày và xử lý các nhánh 400/409 trên phiếu và lô giao.
+
+### PHI · Đính chính kết quả kiểm định (2026-12-10)
+
+- 🔧 **CHANGED** — `POST /api/delivery-lots/{id}/inspection-corrections` xét lại PHI tại ngày hái nếu lượng chấp nhận tăng. Khi lô vi phạm hoặc thiếu chứng từ, API trả 409 ProblemDetails với `DeliveryLot.PhiViolation` hoặc `DeliveryLot.PhiEvidenceInsufficient`. Giảm lượng, từ chối toàn bộ và đính chính thông tin ở cùng lượng tiếp tục theo GBR-126.
+- SHA-256 của `src/Api/openapi.json` sau thay đổi này là `0F8DA728F8632D2E84FC3E45F5EDB27A6745E7379ADBD3676B7DE180223020F1`.
+
+### Refactor · Thống nhất mã lỗi validation và tách phẳng query phân trang (2026-12-08)
+
+Đồng bộ toàn bộ query phân trang `int` (`PageNumber` / `PageSize`) dùng chung cặp mã chuẩn `Common.PageNumber.OutOfRange` và `Common.PageSize.OutOfRange` trong danh mục `x-error-catalog` (`1.293` mã; `0` schema `*Dto`/`*Command`/`*Query`), đồng thời tách phẳng các tham số `[FromQuery]` của `10` endpoint GET thuộc `InputCoordination` thay thế DTO gom chung `InputCoordinationPage`. SHA-256 mới của `src/Api/openapi.json` là `3B39C2E06F60E1EB7877E0EE55A789FDBBB1F52A95ACAD37220DB8E257B674BD` (`4,511,988` byte, UTF-8 không BOM, LF).
+
+- 💥 **BREAKING** — Xóa `6` mã lỗi phân trang trùng lặp/lệch chuẩn khỏi `x-error-catalog` và chuyển `5` operation sang `Common.PageNumber.OutOfRange` + `Common.PageSize.OutOfRange`:
+  - `CareTasks_GetPaged`: bỏ `CareTask.PageNumber.OutOfRange`, `CareTask.PageSize.OutOfRange` → dùng `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`.
+  - `Orchards_GetCareSchedule`, `CropSeasons_GetCareSchedule`, `Inspections_GetPaged`, `Findings_GetPaged`: bỏ `Common.PageNumber.Invalid`, `Common.PageSize.Invalid` → dùng `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`.
+  - Xóa khỏi catalog 2 mã chưa map `InventoryItem.PageNumber.OutOfRange`, `InventoryItem.PageSize.OutOfRange` (đồng thời endpoint `GET /api/inventory-items` giữ nguyên dùng `Common.PageNumber.OutOfRange` / `Common.PageSize.OutOfRange`).
+- 💥 **BREAKING** — Tách phẳng query phân trang `InputCoordination` (`10` operation), bỏ `InputCoordinationPage` và xóa `4` mã lỗi phân trang thừa (`InputCampaign.PageNumber.OutOfRange`, `InputCampaign.PageSize.OutOfRange`, `InputCampaign.Page.InvalidValue`, `Common.Page.Required`):
+  - Thống nhất toàn bộ `10` operation GET phân trang dùng `Common.PageNumber.OutOfRange` + `Common.PageSize.OutOfRange`, chỉ giữ đúng các query parameter mà từng endpoint thực sự xử lý:
+    - `InputCampaigns_GetItemsPaged`, `SupplierDeliveries_GetPaged`, `SupplierDeliveries_GetLinesPaged`, `InputHandovers_GetLinesPaged`: chỉ còn `pageNumber`, `pageSize`.
+    - `InputCampaigns_GetDemandSummaryPaged`: `pageNumber`, `pageSize`, `campaignItemId`.
+    - `InputDemands_GetMinePaged`, `InputDemands_GetPaged`, `InputDemands_GetAllocationsPaged`: `pageNumber`, `pageSize`, `campaignItemId`, `targetOrchardId`.
+    - `InputCampaigns_GetPaged`: `pageNumber`, `pageSize`, `searchTerm`, `status`, `mode`.
+    - `InputHandovers_GetPaged`: `pageNumber`, `pageSize`, `campaignId`, `targetOrchardId`, `handoverStatus`.
+
+### Refactor · Chuẩn hóa tên schema Request / Response trong OpenAPI
+
+Bản 280 operations giữ nguyên toàn bộ endpoint, HTTP method, `operationId`, mã trạng thái, tên property JSON, cấu hình validation và danh mục `errorCode`. SHA-256 mới của `src/Api/openapi.json` là `E06A9DCF33CF1DD19B539DEB844E408C1302E2C85048D80ABF8867625B7FE0D1` (UTF-8 không BOM, LF; `0` schema còn hậu tố `*Dto`, `*Command` hoặc `*Query`).
+
+- 💥 **BREAKING** — Đổi tên `components.schemas` để đồng nhất hậu tố `*Request` / `*Response` (bỏ đuôi `Dto` và tách hết body `*Command` sang `*Request`); phía FE sau khi chạy `npm run api:sync` cần cập nhật tên type import tương ứng:
+  - Các schema output / read `*Dto` và `*ResponseDto` → `*Response` (gồm các generic `PaginatedListOf*Dto` → `PaginatedListOf*Response`, `BoundedIndicatorSectionDtoOf*` → `BoundedIndicatorSectionResponseOf*`, `WorkerPortalPaginatedListOf*Dto` → `WorkerPortalPaginatedListOf*Response`).
+  - Các schema input `*RequestDto` và `*Body` → `*Request` (giữ nguyên `*Body` cho 6 schema `CreateSupplyRequestBody`, `UpdateSupplyRequestBody`, `ChangeSupplyRequestBody`, `PublishSupplyRequestBody`, `CloseSupplyRequestBody`, `CreateSupplementaryRequestsBody`).
+  - Các schema hình học / input con dùng chung bỏ hậu tố `Dto`: `GeoJsonPolygon`, `GeoJsonLineString`, `GeoJsonPoint`, `PositionCoordinates`, `PlannedResourceInput`, `ResourceVerificationItem`.
+  - 24 schema input từng bind trực tiếp MediatR `*Command` trên 11 nhóm (`Account`, `Auth`, `CropSeasons`, `FruitTypes`, `InputProducts`, `MemberOrchards`, `OutputContracts`, `Units`, `Users`, `Varieties`, `VarietyLifecycles`) chuyển sang `*Request`: `ChangePasswordCommand` → `ChangePasswordRequest`, `ConfirmAccessResetCommand` → `ConfirmAccessResetRequest`, `ConfirmEmailVerificationCommand` → `ConfirmEmailVerificationRequest`, `ConfirmPasswordResetCommand` → `ConfirmPasswordResetRequest`, `ConfirmRecoveryEmailChangeCommand` → `ConfirmRecoveryEmailChangeRequest`, `CreateCropSeasonCommand` → `CreateCropSeasonRequest`, `CreateFruitTypeByNameCommand` → `CreateFruitTypeByNameRequest`, `CreateFruitTypeCommand` → `CreateFruitTypeRequest`, `CreateInputProductCommand` → `CreateInputProductRequest`, `CreateOrchardOwnerCommand` → `CreateOrchardOwnerRequest`, `CreateOutputContractCommand` → `CreateOutputContractRequest`, `CreateUnitByNameCommand` → `CreateUnitByNameRequest`, `CreateUnitCommand` → `CreateUnitRequest`, `CreateVarietyByNameCommand` → `CreateVarietyByNameRequest`, `CreateVarietyCommand` → `CreateVarietyRequest`, `CreateVarietyLifecycleCommand` → `CreateVarietyLifecycleRequest`, `LoginCommand` → `LoginRequest`, `LogoutCommand` → `LogoutRequest`, `RefreshTokenCommand` → `RefreshTokenRequest`, `RegisterMemberOrchardCommand` → `RegisterMemberOrchardRequest`, `RequestEmailVerificationCommand` → `RequestEmailVerificationRequest`, `RequestPasswordResetCommand` → `RequestPasswordResetRequest`, `RequestRecoveryEmailChangeCommand` → `RequestRecoveryEmailChangeRequest`, `UpdateProfileCommand` → `UpdateProfileRequest`.
 
 ### FE #99 · Phiếu chăm sóc bắt buộc chờ bố trí
 

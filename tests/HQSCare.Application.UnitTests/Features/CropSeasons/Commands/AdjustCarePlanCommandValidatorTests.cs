@@ -1,12 +1,12 @@
 using FluentValidation;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CropSeasons.Commands.AdjustCarePlan;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Common;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.CropSeasons.Commands;
 
@@ -96,12 +96,10 @@ public sealed class AdjustCarePlanCommandValidatorTests
     }
 
     [Test]
-    public void Validate_NullEffectiveDate_ReturnsEffectiveDateRequired()
+    public void Validate_NullEffectiveDate_UsesServerClock()
     {
-        var command = CreateValidRecurringCommand() with { EffectiveDate = null };
-        var result = _validator.TestValidate(command);
-        result.ShouldHaveValidationErrorFor(x => x.EffectiveDate)
-            .WithErrorCode(AdjustCarePlanValidationCodes.EffectiveDateRequired);
+        var result = _validator.TestValidate(CreateValidRecurringCommand() with { EffectiveDate = null });
+        result.ShouldNotHaveValidationErrorFor(x => x.EffectiveDate);
     }
 
     [Test]
@@ -203,7 +201,7 @@ public sealed class AdjustCarePlanCommandValidatorTests
         HQSCare.Application.DependencyInjection.AddApplication(services);
 
         var validatorDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IValidator<AdjustCarePlanCommand>));
-        var failureFactoryDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IResultFailureFactory<Result<AdjustCarePlanResponseDto>>));
+        var failureFactoryDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IResultFailureFactory<Result<AdjustCarePlanResponse>>));
 
         Assert.Multiple(() =>
         {

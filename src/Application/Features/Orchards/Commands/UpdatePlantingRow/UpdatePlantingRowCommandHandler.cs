@@ -1,14 +1,14 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.Features.Orchards.Commands.UpdatePlantingRow;
 
@@ -20,33 +20,33 @@ internal sealed class UpdatePlantingRowCommandHandler(
     IGeodeticDistanceCalculator distanceCalculator,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<UpdatePlantingRowCommand, Result<UpdatePlantingRowResponseDto>>
+    : IRequestHandler<UpdatePlantingRowCommand, Result<UpdatePlantingRowResponse>>
 {
-    public async Task<Result<UpdatePlantingRowResponseDto>> Handle(
+    public async Task<Result<UpdatePlantingRowResponse>> Handle(
         UpdatePlantingRowCommand request,
         CancellationToken ct)
     {
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<UpdatePlantingRowResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<UpdatePlantingRowResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var zone = await zoneRepository.GetByIdAsync(request.ZoneId, ct);
         if (zone is null || zone.MemberOrchardId != orchard.Id)
         {
-            return Result.Failure<UpdatePlantingRowResponseDto>(ZoneErrors.NotFound(request.ZoneId));
+            return Result.Failure<UpdatePlantingRowResponse>(ZoneErrors.NotFound(request.ZoneId));
         }
 
         var row = await plantingRowRepository.GetByIdAsync(request.RowId, ct);
         if (row is null || row.ZoneId != zone.Id)
         {
-            return Result.Failure<UpdatePlantingRowResponseDto>(PlantingRowErrors.NotFound(request.RowId));
+            return Result.Failure<UpdatePlantingRowResponse>(PlantingRowErrors.NotFound(request.RowId));
         }
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersionBytes))
         {
-            return Result.Failure<UpdatePlantingRowResponseDto>(
+            return Result.Failure<UpdatePlantingRowResponse>(
                 Error.Validation(PlantingRowValidationCodes.RowVersionInvalidFormat, "Invalid row version format."));
         }
 
@@ -54,28 +54,28 @@ internal sealed class UpdatePlantingRowCommandHandler(
 
         if (!GeoJsonLineStringParser.TryParse(request.RowLineGeometry, out var newLineString))
         {
-            return Result.Failure<UpdatePlantingRowResponseDto>(PlantingRowErrors.InvalidGeometry);
+            return Result.Failure<UpdatePlantingRowResponse>(PlantingRowErrors.InvalidGeometry);
         }
 
         var withinResult = PlantingRow.ValidateWithinZone(newLineString, zone.ZonePolygon);
         if (withinResult.IsFailure)
         {
-            return Result.Failure<UpdatePlantingRowResponseDto>(withinResult.Error);
+            return Result.Failure<UpdatePlantingRowResponse>(withinResult.Error);
         }
 
         var positions = row.Positions.Select(p => (p.Id, p.PositionCode, p.Coordinates)).ToList();
         var distanceCalcResult = await distanceCalculator.CalculateDistancesAsync(newLineString, positions, ct);
         if (distanceCalcResult.IsFailure)
         {
-            return Result.Failure<UpdatePlantingRowResponseDto>(distanceCalcResult.Error);
+            return Result.Failure<UpdatePlantingRowResponse>(distanceCalcResult.Error);
         }
 
         var farPositions = distanceCalcResult.Value
             .Where(p => p.IsFar)
-            .Select(p => new FarPlantPositionDto(
+            .Select(p => new FarPlantPositionResponse(
                 p.PositionId,
                 p.PositionCode,
-                new GeoJsonPointDto("Point", [p.Coordinates.X, p.Coordinates.Y]),
+                new GeoJsonPoint("Point", [p.Coordinates.X, p.Coordinates.Y]),
                 Math.Round(p.DistanceMeters, 4)))
             .ToList();
 
@@ -92,7 +92,7 @@ internal sealed class UpdatePlantingRowCommandHandler(
         var updateGeoResult = row.UpdateGeometry(newLineString);
         if (updateGeoResult.IsFailure)
         {
-            return Result.Failure<UpdatePlantingRowResponseDto>(updateGeoResult.Error);
+            return Result.Failure<UpdatePlantingRowResponse>(updateGeoResult.Error);
         }
 
         var newValues = JsonSerializer.Serialize(new
@@ -115,7 +115,7 @@ internal sealed class UpdatePlantingRowCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, ct);
 
-        return Result.Success(new UpdatePlantingRowResponseDto(
+        return Result.Success(new UpdatePlantingRowResponse(
             row.Id,
             row.ZoneId,
             row.RowName,

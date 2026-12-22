@@ -1,20 +1,25 @@
 using System.Collections.Concurrent;
+using System.Data;
+using System.Data.Common;
 using System.Diagnostics;
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HQSCare.Api.Errors;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
-using HQSCare.Application.Features.WorkerPortal.Projection;
+using HQSCare.Application.Features.WorkerPortal;
+using HQSCare.Application.Features.WorkerPortal.Common;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -22,10 +27,12 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using HQSCare.Domain.ValueObjects;
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +40,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -99,7 +107,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         using var doc = JsonDocument.Parse(rawBody);
         var root = doc.RootElement;
         var propertyNames = root.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-        var dto = JsonSerializer.Deserialize<WorkerTaskDetailDto>(rawBody, TestJsonOptions.CaseInsensitive);
+        var dto = JsonSerializer.Deserialize<WorkerTaskDetailResponse>(rawBody, TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(resp);
         Assert.Multiple(() =>
@@ -272,21 +280,21 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/progress-updates?pageNumber=1&pageSize=2");
         page1Req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var page1Resp = await _client.SendAsync(page1Req);
-        var page1 = await page1Resp.Content.ReadFromJsonAsync<PaginatedList<WorkerProgressUpdateItemDto>>(TestJsonOptions.CaseInsensitive);
+        var page1 = await page1Resp.Content.ReadFromJsonAsync<PaginatedList<WorkerProgressUpdateItemResponse>>(TestJsonOptions.CaseInsensitive);
 
         using var page2Req = new HttpRequestMessage(
             HttpMethod.Get,
             $"/api/worker-portal/tasks/{taskId}/progress-updates?pageNumber=2&pageSize=2");
         page2Req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var page2Resp = await _client.SendAsync(page2Req);
-        var page2 = await page2Resp.Content.ReadFromJsonAsync<PaginatedList<WorkerProgressUpdateItemDto>>(TestJsonOptions.CaseInsensitive);
+        var page2 = await page2Resp.Content.ReadFromJsonAsync<PaginatedList<WorkerProgressUpdateItemResponse>>(TestJsonOptions.CaseInsensitive);
 
         using var pageOutReq = new HttpRequestMessage(
             HttpMethod.Get,
             $"/api/worker-portal/tasks/{taskId}/progress-updates?pageNumber=5&pageSize=2");
         pageOutReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var pageOutResp = await _client.SendAsync(pageOutReq);
-        var pageOut = await pageOutResp.Content.ReadFromJsonAsync<PaginatedList<WorkerProgressUpdateItemDto>>(TestJsonOptions.CaseInsensitive);
+        var pageOut = await pageOutResp.Content.ReadFromJsonAsync<PaginatedList<WorkerProgressUpdateItemResponse>>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(page1Resp);
         Assert.Multiple(() =>
@@ -358,7 +366,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             rowVersion = currentTaskRv
         });
         using var resp = await _client.SendAsync(req);
-        var dto = await resp.Content.ReadFromJsonAsync<WorkerProgressUpdateResponseDto>(TestJsonOptions.CaseInsensitive);
+        var dto = await resp.Content.ReadFromJsonAsync<WorkerProgressUpdateResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(resp);
         Assert.Multiple(() =>
@@ -541,7 +549,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/progress-updates?pageNumber=501&pageSize=20");
         okBoundaryReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var okBoundaryResp = await _client.SendAsync(okBoundaryReq);
-        var okPage = await okBoundaryResp.Content.ReadFromJsonAsync<PaginatedList<WorkerProgressUpdateItemDto>>(TestJsonOptions.CaseInsensitive);
+        var okPage = await okBoundaryResp.Content.ReadFromJsonAsync<PaginatedList<WorkerProgressUpdateItemResponse>>(TestJsonOptions.CaseInsensitive);
 
         using var exceededProgressReq = new HttpRequestMessage(
             HttpMethod.Get,
@@ -652,7 +660,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         resReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var resResp = await _client.SendAsync(resReq);
         var resRaw = await resResp.Content.ReadAsStringAsync();
-        var resPage = JsonSerializer.Deserialize<PaginatedList<WorkerResourceItemDto>>(resRaw, TestJsonOptions.CaseInsensitive);
+        var resPage = JsonSerializer.Deserialize<PaginatedList<WorkerResourceItemResponse>>(resRaw, TestJsonOptions.CaseInsensitive);
         using var resDoc = JsonDocument.Parse(resRaw);
         var firstResourceKeys = resDoc.RootElement.GetProperty("items")[0].EnumerateObject().Select(p => p.Name).ToArray();
 
@@ -660,7 +668,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         plantsReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var plantsResp = await _client.SendAsync(plantsReq);
         var plantsRaw = await plantsResp.Content.ReadAsStringAsync();
-        var plantsPage = JsonSerializer.Deserialize<PaginatedList<WorkerTargetPlantItemDto>>(plantsRaw, TestJsonOptions.CaseInsensitive);
+        var plantsPage = JsonSerializer.Deserialize<PaginatedList<WorkerTargetPlantItemResponse>>(plantsRaw, TestJsonOptions.CaseInsensitive);
         using var plantDocument = JsonDocument.Parse(plantsRaw);
         var plantItems = plantDocument.RootElement.GetProperty("items").EnumerateArray().ToArray();
 
@@ -704,6 +712,672 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         Assert.That(orchardId, Is.Not.EqualTo(Guid.Empty));
     }
 
+    [TestCase(CareTaskTargetScope.Zone)]
+    [TestCase(CareTaskTargetScope.Row)]
+    [TestCase(CareTaskTargetScope.SpecificPlants)]
+    public async Task Rf26_TargetPlants_AppliesVisibilityBeforePaging(CareTaskTargetScope targetScope)
+    {
+        var (orchardId, _, _, zoneId, originalTaskId, _, _, orderedIds) =
+            await SeedSpecificPlantsAndResourcesTaskAsync();
+        var historicalPlantId = orderedIds[0];
+        var activePlantId = orderedIds[1];
+        var today = _timeProvider.GetVietnamToday();
+        var taskId = originalTaskId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var historical = await db.Set<Plant>().SingleAsync(plant => plant.Id == historicalPlantId);
+            Assert.That(historical.EndPlant(PlantLifecycleStatus.Ended, today, "Replaced after inspection", today).IsSuccess,
+                Is.True);
+
+            if (targetScope != CareTaskTargetScope.SpecificPlants)
+            {
+                var original = await db.CareTasks.SingleAsync(task => task.Id == originalTaskId);
+                var zone = await db.Set<Zone>().SingleAsync(item => item.Id == zoneId);
+                var row = await db.PlantingRows.SingleAsync(item => item.ZoneId == zoneId);
+                var season = await db.CropSeasons.SingleAsync(item => item.Id == original.CropSeasonId);
+                var stage = await db.Set<CropSeasonStage>().SingleAsync(item => item.Id == original.CropSeasonStageId);
+                var zoneTarget = targetScope == CareTaskTargetScope.Zone;
+                var dynamicTask = CareTask.CreateRoutine(orchardId, season.Id, stage.Id, targetScope,
+                    today.AddDays(1), CareTaskExecutionMethod.Worker, cropSeason: season, cropSeasonStage: stage,
+                    targetZoneId: zoneTarget ? zone.Id : null, targetZone: zoneTarget ? zone : null,
+                    targetRowId: zoneTarget ? null : row.Id, targetRow: zoneTarget ? null : row,
+                    targetRowZone: zoneTarget ? null : zone).Value;
+                db.CareTasks.Add(dynamicTask);
+                taskId = dynamicTask.Id;
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var statuses = await db.Set<Plant>().AsNoTracking().Where(plant => orderedIds.Contains(plant.Id))
+                .ToDictionaryAsync(plant => plant.Id, plant => plant.LifecycleStatus);
+            Assert.That(statuses[historicalPlantId], Is.EqualTo(PlantLifecycleStatus.Ended));
+            Assert.That(statuses[activePlantId], Is.EqualTo(PlantLifecycleStatus.Active));
+        }
+
+        var (workerToken, _, _) = await JoinNewWorkerViaPortalAsync(taskId, "Worker Plant Visibility", "0901001037");
+        using var worker = _factory.CreateClient();
+        worker.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
+        var url = $"/api/worker-portal/tasks/{taskId}/target-plants";
+        _harness.ResetObservations();
+        using var firstResponse = await worker.GetAsync($"{url}?pageNumber=1&pageSize=1");
+        var firstEvents = _harness.SnapshotEvents();
+
+        _harness.ResetObservations();
+        using var secondResponse = await worker.GetAsync($"{url}?pageNumber=2&pageSize=1");
+        var secondEvents = _harness.SnapshotEvents();
+        AssertSecurityHeaders(firstResponse);
+        AssertSecurityHeaders(secondResponse);
+        Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(secondResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var first = await firstResponse.Content.ReadFromJsonAsync<PaginatedList<WorkerTargetPlantItemResponse>>(
+            TestJsonOptions.CaseInsensitive);
+        var second = await secondResponse.Content.ReadFromJsonAsync<PaginatedList<WorkerTargetPlantItemResponse>>(
+            TestJsonOptions.CaseInsensitive);
+        var includeHistory = targetScope == CareTaskTargetScope.SpecificPlants;
+        Guid[] expectedSecondPage = includeHistory ? [activePlantId] : [];
+        Assert.Multiple(() =>
+        {
+            Assert.That(first!.Metadata.TotalCount, Is.EqualTo(includeHistory ? 2 : 1));
+            Assert.That(first.Items.Select(plant => plant.PlantId),
+                Is.EqualTo(new[] { includeHistory ? historicalPlantId : activePlantId }));
+            Assert.That(second!.Metadata.TotalCount, Is.EqualTo(first.Metadata.TotalCount));
+            Assert.That(second.Items.Select(plant => plant.PlantId),
+                Is.EqualTo(expectedSecondPage));
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            await AssertTargetPlantsSqlAsync(firstEvents, targetScope, pageNumber: 1);
+            await AssertTargetPlantsSqlAsync(secondEvents, targetScope, pageNumber: 2);
+        }
+    }
+
+    private static async Task AssertTargetPlantsSqlAsync(
+        List<string> events,
+        CareTaskTargetScope targetScope,
+        int pageNumber)
+    {
+        const RegexOptions sqlOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        const string selectStart = @"\ASql:\s*SELECT\b";
+        const string countProjection = @"\s+COUNT\s*\(\s*\*\s*\)\s+FROM\b";
+        const string identifier = @"(?:\[[^\]\r\n]+\]|\w+)";
+        const string qualifier = identifier + @"\s*\.\s*";
+        const string wildcardProjection = @"(?:\bSELECT\s+(?:DISTINCT\s+)?(?:TOP\s*\([^)]*\)\s+)?|,\s*)(?:"
+            + qualifier + @")?\*(?=\s*(?:,|\bFROM\b))";
+        const string orderBy = @"\bORDER\s+BY\b";
+        const string paging = @"\s+OFFSET\s+(?:@\w+|\d+)\s+ROWS?\s+FETCH\s+(?:NEXT|FIRST)\s+"
+            + @"(?:@\w+|\d+)\s+ROWS?\s+ONLY\b";
+        const string activePredicate = @"\bWHERE\b(?:(?!\b(?:SELECT|WHERE|ORDER\s+BY|OFFSET|FETCH)\b)[\s\S])*?"
+            + qualifier + @"\[LifecycleStatus\]\s*=\s*N?'Active'";
+        var includeHistory = targetScope == CareTaskTargetScope.SpecificPlants;
+        var expectPageQuery = pageNumber == 1 || includeHistory;
+        var sourceTable = includeHistory ? "CareTaskPlants" : "Plants";
+        var keyColumn = includeHistory ? @"\[PlantId\]" : @"\[(?:Id|PlantId)\]";
+        var sourcePattern = $@"\b(?:FROM|JOIN)\s+(?:{qualifier})?(?:\[{sourceTable}\]|{sourceTable}\b)(?=\s|[);]|\z)";
+        var selectCommands = events.Where(e => Regex.IsMatch(e, selectStart, sqlOptions)).ToArray();
+        var targetCommands = selectCommands.Where(sql => Regex.IsMatch(sql, sourcePattern, sqlOptions)).ToArray();
+        var targetQueries = targetCommands.ToLookup(sql => Regex.IsMatch(sql, selectStart + countProjection, sqlOptions));
+        var countQueries = targetQueries[true].ToArray();
+        var pageQueries = targetQueries[false].ToArray();
+
+        // EF may page a derived SELECT before joining the remaining projected columns.
+        var ascendingKeyOrder = $@"{orderBy}\s+(?:{qualifier})?{keyColumn}(?:\s+ASC)?";
+        var pageQuery = pageQueries.Length == 1 ? pageQueries[0] : string.Empty;
+        var pageWindow = Regex.Match(pageQuery, ascendingKeyOrder + paging, sqlOptions);
+        var afterPageWindow = pageQuery[(pageWindow.Index + pageWindow.Length)..];
+        var singleCount = countQueries.Length == 1;
+        var expectedPageQueries = pageQueries.Length == (expectPageQuery ? 1 : 0);
+        var explicitProjection = Regex.IsMatch(pageQuery,
+            $@"{selectStart}\s+(?:DISTINCT\s+)?{qualifier}{keyColumn}(?:\s+AS\s+\[PlantId\])?\s*,\s*"
+            + $@"{qualifier}\[PositionCode\](?:\s+AS\s+\[PositionCode\])?\s*,\s*"
+            + $@"{qualifier}\[RowName\](?:\s+AS\s+\[RowName\])?\s*,\s*"
+            + $@"{qualifier}\[ZoneName\](?:\s+AS\s+\[ZoneName\])?\s+FROM\b", sqlOptions);
+        var orderedOffsetFetch = pageWindow.Success
+            && (!Regex.IsMatch(afterPageWindow, orderBy, sqlOptions)
+                || Regex.IsMatch(afterPageWindow, ascendingKeyOrder + @"(?=\s*(?:[,);]|\z))", sqlOptions));
+        var noWildcardProjection = !targetCommands.Any(sql => Regex.IsMatch(sql, wildcardProjection, sqlOptions));
+        var lifecycleAsExpected = includeHistory
+            ? targetCommands.All(sql => !sql.Contains("[LifecycleStatus]", StringComparison.OrdinalIgnoreCase))
+            : countQueries.All(sql => Regex.IsMatch(sql, activePredicate, sqlOptions))
+                && (!expectPageQuery || pageWindow.Success
+                    && Regex.IsMatch(pageQuery[..pageWindow.Index], activePredicate, sqlOptions));
+
+        await TestContext.Out.WriteLineAsync($"RF26_W10_SQL scope={targetScope} page={pageNumber} "
+            + $"select_commands={selectCommands.Length} target_commands={targetCommands.Length} "
+            + $"count_queries={countQueries.Length} page_queries={pageQueries.Length} "
+            + $"offset_fetch_commands={selectCommands.Count(sql => Regex.IsMatch(sql, paging, sqlOptions))} "
+            + $"single_count={singleCount} expected_page_queries={expectedPageQueries} "
+            + $"explicit_projection={explicitProjection} ordered_offset_fetch={orderedOffsetFetch} "
+            + $"no_wildcard_projection={noWildcardProjection} lifecycle_as_expected={lifecycleAsExpected}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(singleCount, Is.True, "W10 must count matching plants once per page request.");
+            Assert.That(expectedPageQueries, Is.True, "W10 must fetch one page when its offset is within the count.");
+            Assert.That(explicitProjection, Is.EqualTo(expectPageQuery), "W10 must select exactly four target columns when paging.");
+            Assert.That(orderedOffsetFetch, Is.EqualTo(expectPageQuery), "W10 must page in ascending plant ID order using OFFSET/FETCH.");
+            Assert.That(noWildcardProjection, Is.True, "W10 must avoid wildcard column projection.");
+            Assert.That(lifecycleAsExpected, Is.True, "W10 must filter Active before count and paging only for dynamic targets.");
+        });
+    }
+
+[TestCase(false)]
+    [TestCase(true)]
+    public async Task Rf29_NotesScalarLoad_MeasuresSameSqlFixtureAndPreservesMutation(bool populated)
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        Guid taskId;
+        string ownerToken;
+        string rowVersion;
+        if (populated)
+        {
+            (_, _, ownerToken, _, taskId, rowVersion, _, _) = await SeedSpecificPlantsAndResourcesTaskAsync();
+        }
+        else
+        {
+            (_, _, ownerToken, _, taskId, rowVersion) = await SeedTaskAsync(CareTaskExecutionMethod.Personal);
+        }
+
+        for (var pass = 1; pass <= 3; pass++)
+        {
+            var detailed = await MeasureCareTaskReadAsync(taskId, CareTaskLoad.Detailed, ct);
+            var scalar = await MeasureCareTaskReadAsync(taskId, CareTaskLoad.Scalar, ct);
+            Assert.Multiple(() =>
+            {
+                Assert.That(NotesState(scalar.Task), Is.EqualTo(NotesState(detailed.Task)));
+                Assert.That(scalar.Bytes, Is.LessThan(detailed.Bytes));
+                Assert.That(scalar.RoundTrips, Is.LessThanOrEqualTo(detailed.RoundTrips));
+                Assert.That(scalar.Rows, Is.LessThanOrEqualTo(detailed.Rows));
+                if (populated)
+                {
+                    Assert.That(scalar.Rows, Is.LessThan(detailed.Rows));
+                }
+            });
+            await TestContext.Out.WriteLineAsync($"RF27_NOTES populated={populated} pass={pass} "
+                + $"{detailed.FormatMetrics("old")} {scalar.FormatMetrics("scalar")}");
+        }
+
+        // Replay separately so result consumption and IO messages stay outside the EF transfer measurements.
+        for (var pass = 1; pass <= 3; pass++)
+        {
+            var detailed = await MeasureCareTaskLogicalReadsAsync(taskId, CareTaskLoad.Detailed, ct);
+            var scalar = await MeasureCareTaskLogicalReadsAsync(taskId, CareTaskLoad.Scalar, ct);
+            await TestContext.Out.WriteLineAsync($"RF27_NOTES_IO populated={populated} pass={pass} "
+                + $"{detailed.FormatMetrics("old")} {scalar.FormatMetrics("scalar")}");
+        }
+
+        using var owner = _factory.CreateClient();
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        const string notes = "Updated after SQL read comparison";
+        using var response = await owner.PatchAsJsonAsync($"/api/care-tasks/{taskId}/notes", new { rowVersion, notes }, ct);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using var staleResponse = await owner.PatchAsJsonAsync(
+            $"/api/care-tasks/{taskId}/notes", new { rowVersion, notes = "Stale notes must not persist" }, ct);
+        Assert.That(staleResponse.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var staleProblem = await staleResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+        Assert.That(staleProblem.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ConcurrencyConflict"));
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var saved = await db.CareTasks.AsNoTracking().SingleAsync(task => task.Id == taskId, ct);
+        var audit = await db.ChangeHistories.AsNoTracking()
+            .CountAsync(item => item.EntityId == taskId && item.ChangedFields == "Notes", ct);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.Notes, Is.EqualTo(notes));
+            Assert.That(saved.RowVersion, Is.Not.EqualTo(Convert.FromBase64String(rowVersion)));
+            Assert.That(audit, Is.EqualTo(1));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Rf27_StartLoad_ComparesTrackedDetailedAndExpectedCareReads(bool populated)
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var taskId = populated
+            ? (await SeedSpecificPlantsAndResourcesTaskAsync(includeExpectedCare: true)).TaskId
+            : (await SeedTaskAsync(CareTaskExecutionMethod.Personal)).TaskId;
+
+        for (var pass = 1; pass <= 3; pass++)
+        {
+            var detailedFirst = pass % 2 == 1;
+            var first = detailedFirst ? CareTaskLoad.Detailed : CareTaskLoad.Start;
+            var second = detailedFirst ? CareTaskLoad.Start : CareTaskLoad.Detailed;
+            var firstRead = await MeasureCareTaskReadAsync(taskId, first, ct);
+            var secondRead = await MeasureCareTaskReadAsync(taskId, second, ct);
+            var (detailed, start) = detailedFirst ? (firstRead, secondRead) : (secondRead, firstRead);
+            Assert.Multiple(() =>
+            {
+                Assert.That(StartState(start.Task), Is.EqualTo(StartState(detailed.Task)));
+                Assert.That(start.Task.Id, Is.EqualTo(taskId));
+                Assert.That(start.Task.TaskType, Is.EqualTo(CareTaskType.RoutineCare));
+                Assert.That(start.Task.Status, Is.EqualTo(CareTaskStatus.Scheduled));
+                Assert.That(start.Task.ExecutionMethod, Is.EqualTo(
+                    populated ? CareTaskExecutionMethod.Worker : CareTaskExecutionMethod.Personal));
+                Assert.That(start.Task.RowVersion, Is.Not.Empty);
+                Assert.That(detailed.TaskTracked && start.TaskTracked, Is.True);
+                Assert.That(start.OriginalRowVersionMatches, Is.True);
+                Assert.That(detailed.ExpectedCareTracked, Is.EqualTo(populated));
+                Assert.That(start.ExpectedCareTracked, Is.EqualTo(populated));
+                Assert.That(start.Task.ExpectedCareId.HasValue, Is.EqualTo(populated));
+                Assert.That(start.Task.ExpectedCare?.Id, Is.EqualTo(start.Task.ExpectedCareId));
+                Assert.That(start.Task.ExpectedCareOccurrenceNumber, Is.EqualTo(populated ? (int?)1 : null));
+                Assert.That(start.Task.ExpectedCare?.OccurrenceNumber, Is.EqualTo(start.Task.ExpectedCareOccurrenceNumber));
+                Assert.That(start.Task.ExpectedCare?.ComplianceStatus,
+                    Is.EqualTo(populated ? (ExpectedCareComplianceStatus?)ExpectedCareComplianceStatus.TaskScheduled : null));
+                Assert.That(detailed.RoundTrips, Is.EqualTo(1));
+                Assert.That(start.RoundTrips, Is.EqualTo(1));
+                Assert.That(start.Bytes, Is.LessThan(detailed.Bytes));
+                Assert.That(start.Rows, Is.EqualTo(1));
+                Assert.That(detailed.Rows, Is.EqualTo(populated ? 4 : 1));
+                if (populated)
+                {
+                    Assert.That(start.Task.ExpectedCare?.CropSeasonStageId, Is.EqualTo(start.Task.CropSeasonStageId));
+                    Assert.That(detailed.Task.TargetPlants, Has.Count.EqualTo(2));
+                    Assert.That(detailed.Task.Resources, Has.Count.EqualTo(2));
+                }
+            });
+
+            var order = detailedFirst ? "AB" : "BA";
+            await TestContext.Out.WriteLineAsync($"RF27_START populated={populated} pass={pass} order={order} "
+                + $"{detailed.FormatMetrics("old")} {start.FormatMetrics("candidate")}");
+
+            var firstIo = await MeasureCareTaskLogicalReadsAsync(taskId, first, ct);
+            var secondIo = await MeasureCareTaskLogicalReadsAsync(taskId, second, ct);
+            var (detailedIo, startIo) = detailedFirst ? (firstIo, secondIo) : (secondIo, firstIo);
+            await TestContext.Out.WriteLineAsync($"RF27_START_IO populated={populated} pass={pass} order={order} "
+                + $"{detailedIo.FormatMetrics("old")} {startIo.FormatMetrics("candidate")}");
+            Assert.That(startIo.UserReads, Is.LessThan(detailedIo.UserReads));
+        }
+    }
+
+    [TestCase(null, ExpectedCareComplianceStatus.InProgress)]
+    [TestCase(1, ExpectedCareComplianceStatus.InProgress)]
+    [TestCase(2, ExpectedCareComplianceStatus.TaskScheduled)]
+    public async Task Rf27_Start_WhenLinkedOccurrenceVaries_OnlyUpdatesEligibleExpectedCare(
+        int? taskOccurrence, ExpectedCareComplianceStatus expectedCompliance)
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var (_, ownerId, ownerToken, _, taskId, _, _, _) = await SeedSpecificPlantsAndResourcesTaskAsync(includeExpectedCare: true);
+        Guid expectedCareId;
+        string rowVersion;
+        using (var seedScope = _factory.Services.CreateScope())
+        {
+            var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var seeded = await seedDb.CareTasks.Include(task => task.ExpectedCare).SingleAsync(task => task.Id == taskId, ct);
+            Assert.That(seeded.ExpectedCare?.OccurrenceNumber, Is.EqualTo(1));
+            Assert.That(seeded.ExpectedCare?.ComplianceStatus, Is.EqualTo(ExpectedCareComplianceStatus.TaskScheduled));
+            expectedCareId = seeded.ExpectedCare!.Id;
+
+            // Exercise legacy and mismatched persisted occurrences that the routine factory cannot generate.
+            seedDb.Entry(seeded).Property(task => task.ExpectedCareOccurrenceNumber).CurrentValue = taskOccurrence;
+            await seedDb.SaveChangesAsync(ct);
+            rowVersion = RowVersionHelper.ToBase64(seeded.RowVersion);
+        }
+
+        using var ownerClient = _factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        using var response = await ownerClient.PostAsJsonAsync($"/api/care-tasks/{taskId}/start", new StartCareTaskRequest(rowVersion), ct);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var result = await response.Content.ReadFromJsonAsync<CareTaskActionResponse>(TestJsonOptions.CaseInsensitive, ct);
+        Assert.That(result, Is.Not.Null);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var task = await verifyDb.CareTasks.AsNoTracking().Include(item => item.ExpectedCare).SingleAsync(item => item.Id == taskId, ct);
+        var audit = await verifyDb.ChangeHistories.AsNoTracking()
+            .Where(item => item.EntityId == taskId && item.ChangedFields == "Status,StartedAt").ToListAsync(ct);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result!.Id, Is.EqualTo(taskId));
+            Assert.That(result.Status, Is.EqualTo("InProgress"));
+            Assert.That(result.StartedAt, Is.Not.Null.And.EqualTo(task.StartedAt));
+            Assert.That(result.RowVersion, Is.Not.EqualTo(rowVersion));
+            Assert.That(result.RowVersion, Is.EqualTo(RowVersionHelper.ToBase64(task.RowVersion)));
+            Assert.That(task.Status, Is.EqualTo(CareTaskStatus.InProgress));
+            Assert.That(task.ExpectedCareId, Is.EqualTo(expectedCareId));
+            Assert.That(task.ExpectedCareOccurrenceNumber, Is.EqualTo(taskOccurrence));
+            Assert.That(task.ExpectedCare?.OccurrenceNumber, Is.EqualTo(1));
+            Assert.That(task.ExpectedCare?.ComplianceStatus, Is.EqualTo(expectedCompliance));
+            Assert.That(audit.Select(item => (item.Action, item.ChangedBy, item.ActorType)),
+                Is.EqualTo(new[] { ("Update", (Guid?)ownerId, ActorType.User) }));
+        });
+    }
+
+    [Test]
+    public async Task Rf27_Start_WhenWorkerCommitFails_ReleasesLockAndRollsBackBeforeRetry()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var (_, ownerId, ownerToken, _, taskId, _, _, _) = await SeedSpecificPlantsAndResourcesTaskAsync(includeExpectedCare: true);
+        var (workerToken, _, _) = await JoinNewWorkerViaPortalAsync(taskId, "Worker Start", "0901001032");
+        var (cooperativeToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_baseFactory, Roles.CooperativeRepresentative);
+        var rowVersion = await GetLatestTaskRowVersionAsync(taskId);
+        var startPath = $"/api/care-tasks/{taskId}/start";
+        var request = new StartCareTaskRequest(rowVersion);
+        _harness.ResetObservations();
+
+        using var workerClient = _factory.CreateClient();
+        workerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
+        using var workerResponse = await workerClient.PostAsJsonAsync(startPath, request, ct);
+        Assert.That(workerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+        using var cooperativeClient = _factory.CreateClient();
+        cooperativeClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", cooperativeToken);
+        using var cooperativeResponse = await cooperativeClient.PostAsJsonAsync(startPath, request, ct);
+        Assert.That(cooperativeResponse.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(_harness.AcquiredLockResources, Is.Empty);
+
+        using var ownerClient = _factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var heldLocksBeforeCommit = 0;
+        _harness.BeforeCommitAsyncHook = _ =>
+        {
+            heldLocksBeforeCommit = _harness.CountActiveLocks(MatchesTaskSecurityLock);
+            return Task.CompletedTask;
+        };
+        _harness.ThrowOnNextCommit = true;
+        using var failed = await ownerClient.PostAsJsonAsync(startPath, request, ct);
+        await AssertProblemErrorAsync(failed, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.CommitAmbiguous.Code);
+
+        var (rolledBackTask, rolledBackAudit) = await ReadStartStateAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(heldLocksBeforeCommit, Is.EqualTo(1));
+            Assert.That(_harness.AcquiredLockResources.Count(MatchesTaskSecurityLock), Is.EqualTo(1));
+            Assert.That(_harness.CountActiveLocks(MatchesTaskSecurityLock), Is.Zero);
+            Assert.That(_harness.SnapshotEvents(), Does.Contain("TxDispose").And.Not.Contain("TxCommit"));
+            Assert.That(rolledBackTask.Status, Is.EqualTo(CareTaskStatus.Scheduled));
+            Assert.That(rolledBackTask.StartedAt, Is.Null);
+            Assert.That(RowVersionHelper.ToBase64(rolledBackTask.RowVersion), Is.EqualTo(rowVersion));
+            Assert.That(rolledBackTask.ExpectedCare?.ComplianceStatus, Is.EqualTo(ExpectedCareComplianceStatus.TaskScheduled));
+            Assert.That(rolledBackAudit, Is.Empty);
+        });
+
+        _harness.ResetObservations();
+        using var retried = await ownerClient.PostAsJsonAsync(startPath, request, ct);
+        Assert.That(retried.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var result = await retried.Content.ReadFromJsonAsync<CareTaskActionResponse>(TestJsonOptions.CaseInsensitive, ct);
+        Assert.That(result, Is.Not.Null);
+        var (startedTask, startedAudit) = await ReadStartStateAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(_harness.AcquiredLockResources.Count(MatchesTaskSecurityLock), Is.EqualTo(1));
+            Assert.That(_harness.CountActiveLocks(MatchesTaskSecurityLock), Is.Zero);
+            Assert.That(_harness.SnapshotEvents(), Does.Contain("TxCommit"));
+            Assert.That(startedTask.Status, Is.EqualTo(CareTaskStatus.InProgress));
+            Assert.That(startedTask.StartedAt, Is.Not.Null.And.EqualTo(result!.StartedAt));
+            Assert.That(startedTask.ExpectedCare?.ComplianceStatus, Is.EqualTo(ExpectedCareComplianceStatus.InProgress));
+            Assert.That(result!.RowVersion, Is.Not.EqualTo(rowVersion));
+            Assert.That(result.RowVersion, Is.EqualTo(RowVersionHelper.ToBase64(startedTask.RowVersion)));
+            Assert.That(startedAudit.Select(item => (item.Action, item.ChangedBy, item.ActorType)),
+                Is.EqualTo(new[] { ("Update", (Guid?)ownerId, ActorType.User) }));
+        });
+
+        bool MatchesTaskSecurityLock(string resource) => MatchesLockResource(resource, "CareTask_Security", taskId);
+
+        async Task<(CareTask Task, List<ChangeHistory> Audit)> ReadStartStateAsync()
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var task = await db.CareTasks.AsNoTracking().Include(item => item.ExpectedCare).SingleAsync(item => item.Id == taskId, ct);
+            var audit = await db.ChangeHistories.AsNoTracking()
+                .Where(item => item.EntityId == taskId && item.ChangedFields == "Status,StartedAt").ToListAsync(ct);
+            return (task, audit);
+        }
+    }
+
+    private static (Guid Id, CareTaskStatus Status, string? Notes, string RowVersion) NotesState(CareTask task)
+        => (task.Id, task.Status, task.Notes, Convert.ToBase64String(task.RowVersion));
+
+    private static (
+        Guid Id, CareTaskType Type, CareTaskStatus Status, CareTaskExecutionMethod? Method, DateOnly? Date, string RowVersion,
+        Guid? ExpectedCareId, int? ExpectedOccurrence, Guid? LoadedExpectedCareId, int? LoadedOccurrence,
+        ExpectedCareComplianceStatus? Compliance) StartState(CareTask task) => (
+        task.Id, task.TaskType, task.Status, task.ExecutionMethod, task.ExecutionDate, Convert.ToBase64String(task.RowVersion),
+        task.ExpectedCareId, task.ExpectedCareOccurrenceNumber, task.ExpectedCare?.Id, task.ExpectedCare?.OccurrenceNumber,
+        task.ExpectedCare?.ComplianceStatus);
+
+    private async Task<CareTaskClientRead> MeasureCareTaskReadAsync(Guid taskId, CareTaskLoad load, CancellationToken ct)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var repository = services.GetRequiredService<ICareTaskRepository>();
+        await db.Database.OpenConnectionAsync(ct);
+        var connection = (SqlConnection)db.Database.GetDbConnection();
+        connection.StatisticsEnabled = true;
+        connection.ResetStatistics();
+
+        var started = Stopwatch.GetTimestamp();
+        var task = await ReadCareTaskAsync(repository, taskId, load, ct);
+        var elapsed = Stopwatch.GetElapsedTime(started);
+        Assert.That(task, Is.Not.Null);
+        var statistics = connection.RetrieveStatistics();
+        var entry = db.Entry(task!);
+        return new CareTaskClientRead(task!,
+            (long)statistics["BytesReceived"]!, (long)statistics["SelectRows"]!, (long)statistics["ServerRoundtrips"]!, elapsed,
+            entry.State == EntityState.Unchanged,
+            task!.ExpectedCare is { } expectedCare && db.Entry(expectedCare).State == EntityState.Unchanged,
+            entry.Property(item => item.RowVersion).OriginalValue.SequenceEqual(entry.Entity.RowVersion));
+    }
+
+    private static Task<CareTask?> ReadCareTaskAsync(
+        ICareTaskRepository repository, Guid taskId, CareTaskLoad load, CancellationToken ct)
+        => load switch
+        {
+            CareTaskLoad.Detailed => repository.GetWithDetailsByIdAsync(taskId, ct),
+            CareTaskLoad.Scalar => repository.GetByIdAsync(taskId, ct),
+            CareTaskLoad.Start => repository.GetForStartAsync(taskId, ct),
+            _ => throw new ArgumentOutOfRangeException(nameof(load))
+        };
+
+    private async Task<CareTaskLogicalReads> MeasureCareTaskLogicalReadsAsync(Guid taskId, CareTaskLoad load, CancellationToken ct)
+    {
+        using var scope = _factory.Services.CreateScope();
+        using var capture = new CareTaskSelectCapture();
+        var fixtureOptions = scope.ServiceProvider.GetRequiredService<DbContextOptions<ApplicationDbContext>>();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>(fixtureOptions).AddInterceptors(capture).Options;
+        await using var db = new ApplicationDbContext(options);
+        var task = await ReadCareTaskAsync(new CareTaskRepository(db), taskId, load, ct);
+        Assert.That(task, Is.Not.Null);
+        Assert.That(capture.CommandCount, Is.EqualTo(1), "The diagnostic EF read must issue exactly one reader command.");
+
+        var command = capture.Command;
+        if (command is null
+            || command.CommandType != CommandType.Text
+            || !command.CommandText.AsSpan().TrimStart().StartsWith("SELECT ", StringComparison.OrdinalIgnoreCase)
+            || !command.Parameters.Cast<SqlParameter>().Any(parameter =>
+                parameter.SqlDbType == SqlDbType.UniqueIdentifier && parameter.Value is Guid id && id == taskId))
+        {
+            throw new AssertionException("The diagnostic EF read must capture a text SELECT with the fixture ID parameter.");
+        }
+
+        var replayOptions = new SqlConnectionStringBuilder(db.Database.GetConnectionString())
+        {
+            Pooling = false,
+            ConnectRetryCount = 0,
+            MultipleActiveResultSets = false,
+            CurrentLanguage = "us_english"
+        };
+        await using var connection = new SqlConnection(replayOptions.ConnectionString);
+        var statistics = new CareTaskLogicalReads();
+
+        try
+        {
+            await connection.OpenAsync(ct);
+            var sessionId = connection.ServerProcessId;
+            command.Connection = connection;
+            connection.FireInfoMessageEventOnUserErrors = true;
+            connection.InfoMessage += statistics.OnInfoMessage;
+            try
+            {
+                await using var enable = new SqlCommand("SET STATISTICS IO ON", connection);
+                await enable.ExecuteNonQueryAsync(ct);
+
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                var hasRows = false;
+                do
+                {
+                    while (await reader.ReadAsync(ct))
+                    {
+                        hasRows = true;
+                    }
+                }
+                while (await reader.NextResultAsync(ct));
+
+                Assert.That(hasRows, Is.True, "The replay must return the fixture row.");
+            }
+            finally
+            {
+                try
+                {
+                    await using var disable = new SqlCommand("SET STATISTICS IO OFF", connection);
+                    await disable.ExecuteNonQueryAsync(CancellationToken.None);
+                }
+                finally
+                {
+                    connection.InfoMessage -= statistics.OnInfoMessage;
+                }
+            }
+
+            Assert.That(connection.ServerProcessId, Is.EqualTo(sessionId), "The replay changed SQL sessions.");
+        }
+        catch (SqlException exception)
+        {
+            throw new AssertionException($"The diagnostic SELECT replay or cleanup failed (SQL error {exception.Number}).");
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(statistics.ReportedError, Is.False, "The diagnostic session reported a SQL error.");
+            Assert.That(statistics.HasInvalidSample, Is.False, "A STATISTICS IO sample had an unexpected format.");
+            Assert.That(statistics.CareTasksReads, Is.GreaterThan(0), "The replay did not report positive CareTasks logical reads.");
+            Assert.That(statistics.UserReads, Is.GreaterThan(0), "The replay did not report positive user-table logical reads.");
+        });
+        return statistics;
+    }
+
+    private enum CareTaskLoad
+    {
+        Detailed,
+        Scalar,
+        Start
+    }
+
+    private sealed record CareTaskClientRead(
+        CareTask Task, long Bytes, long Rows, long RoundTrips, TimeSpan Elapsed, bool TaskTracked, bool ExpectedCareTracked,
+        bool OriginalRowVersionMatches)
+    {
+        public string FormatMetrics(string prefix)
+            => FormattableString.Invariant(
+                $"{prefix}_bytes={Bytes} {prefix}_rows={Rows} {prefix}_roundtrips={RoundTrips} {prefix}_elapsed_ms={Elapsed.TotalMilliseconds:F3}");
+    }
+
+    private sealed class CareTaskSelectCapture : DbCommandInterceptor, IDisposable
+    {
+        public int CommandCount { get; private set; }
+
+        public SqlCommand? Command { get; private set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            CommandCount++;
+            if (CommandCount == 1 && command is SqlCommand sqlCommand)
+            {
+                // SqlClient clones the parameter metadata and values before EF disposes the original command.
+                var replay = sqlCommand.Clone();
+                replay.Transaction = null;
+                replay.Connection = null;
+                Command = replay;
+            }
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public void Dispose() => Command?.Dispose();
+    }
+
+    private sealed class CareTaskLogicalReads
+    {
+        private const string StatisticsPattern =
+            @"^Table '(?<table>[^']+)'\.\s+Scan count [0-9]+,\s+logical reads (?<reads>[0-9]+),.*\blob logical reads (?<lob>[0-9]+)\b";
+
+        public bool ReportedError { get; private set; }
+        public bool HasInvalidSample { get; private set; }
+        public long CareTasksReads { get; private set; }
+        public long UserReads { get; private set; }
+        private long WorkReads { get; set; }
+        private long UserLobReads { get; set; }
+        private long WorkLobReads { get; set; }
+
+        public void OnInfoMessage(object sender, SqlInfoMessageEventArgs args)
+        {
+            foreach (SqlError error in args.Errors)
+            {
+                ReportedError |= error.Class > 10;
+                AddSamples(error.Message);
+            }
+
+            if (args.Errors.Count == 0)
+            {
+                AddSamples(args.Message);
+            }
+        }
+
+        private void AddSamples(string message)
+        {
+            foreach (var line in message.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!line.StartsWith("Table '", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var match = Regex.Match(line, StatisticsPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                if (!match.Success)
+                {
+                    HasInvalidSample = true;
+                    continue;
+                }
+
+                var table = match.Groups["table"].Value;
+                var reads = long.Parse(match.Groups["reads"].Value, CultureInfo.InvariantCulture);
+                var lob = long.Parse(match.Groups["lob"].Value, CultureInfo.InvariantCulture);
+                if (table.Equals("Worktable", StringComparison.OrdinalIgnoreCase)
+                    || table.Equals("Workfile", StringComparison.OrdinalIgnoreCase))
+                {
+                    WorkReads += reads;
+                    WorkLobReads += lob;
+                }
+                else
+                {
+                    UserReads += reads;
+                    UserLobReads += lob;
+                    if (table.Equals("CareTasks", StringComparison.OrdinalIgnoreCase))
+                    {
+                        CareTasksReads += reads;
+                    }
+                }
+            }
+        }
+
+        public string FormatMetrics(string prefix)
+            => $"{prefix}_logical_reads={UserReads + WorkReads} {prefix}_user_logical_reads={UserReads} {prefix}_work_logical_reads={WorkReads} "
+                + $"{prefix}_user_lob_logical_reads={UserLobReads} {prefix}_work_lob_logical_reads={WorkLobReads}";
+    }
+
     #endregion
 
     #region IT-WPT-035..038: Int64 Projection History, Fencing, Current Null & Text Chunks (W14-W19)
@@ -725,7 +1399,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/completion-history?pageNumber=1&pageSize=10");
         page1Req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var page1Resp = await _client.SendAsync(page1Req);
-        var page1 = await page1Resp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>>(
+        var page1 = await page1Resp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(
             TestJsonOptions.CaseInsensitive);
 
         Assert.That(page1Resp.Headers.TryGetValues("X-History-RowVersion", out var hdrValues), Is.True);
@@ -739,7 +1413,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/completion-history?pageNumber=502&pageSize=20&historyRowVersion={Uri.EscapeDataString(capturedHistoryRv)}");
         deepReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var deepResp = await _client.SendAsync(deepReq);
-        var deepPage = await deepResp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>>(
+        var deepPage = await deepResp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(
             TestJsonOptions.CaseInsensitive);
 
         var sqlCommands = _harness.SnapshotEvents()
@@ -808,7 +1482,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/completion-history?pageNumber=5&pageSize=10&historyRowVersion={Uri.EscapeDataString(versionV0)}");
         beyondReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var beyondResp = await _client.SendAsync(beyondReq);
-        var beyondPage = await beyondResp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemDto>>(
+        var beyondPage = await beyondResp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(
             TestJsonOptions.CaseInsensitive);
         Assert.Multiple(() =>
         {
@@ -833,21 +1507,108 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         await AssertProblemErrorAsync(stalePage2Resp, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task GetCompletionReads_WhenNoHeadExists_ReturnsEmptyOnlyForUnusedRevisionZero(bool hasOrphanDataset)
+    {
+        var (_, _, _, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
+        var phone = hasOrphanDataset ? "0901001968" : "0901001967";
+        var (token, _, _, _) = await JoinNewWorkerWithIdAsync(taskId, "Worker Empty History", phone);
+        var version = await GetLatestTaskRowVersionAsync(taskId);
+        var route = $"/api/worker-portal/tasks/{taskId}";
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.That(await db.CareTaskCompletionProjectionHeads.AnyAsync(h => h.CareTaskId == taskId), Is.False);
+            if (hasOrphanDataset)
+            {
+                db.CareTaskCompletionDatasets.Add(CareTaskCompletionDataset.CreateBuilding(taskId, 0, _baseUtc));
+                await db.SaveChangesAsync();
+            }
+        }
+
+        async Task<HttpResponseMessage> GetAsync(string suffix)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, route + suffix);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return await _client.SendAsync(request);
+        }
+
+        using var current = await GetAsync("/current-completion");
+        using var history = await GetAsync("/completion-history");
+        if (hasOrphanDataset)
+        {
+            await AssertProblemErrorAsync(current, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+            await AssertProblemErrorAsync(history, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+            return;
+        }
+
+        var currentBody = await current.Content.ReadAsStringAsync();
+        var historyBody = await history.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(
+            TestJsonOptions.CaseInsensitive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(current.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(current.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/json"));
+            Assert.That(currentBody, Is.EqualTo("null"));
+            Assert.That(current.Headers.GetValues("X-History-RowVersion").Single(), Is.EqualTo(version));
+            Assert.That(history.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(historyBody!.Items, Is.Empty);
+            Assert.That(historyBody.Metadata.TotalCount, Is.Zero);
+            Assert.That(history.Headers.GetValues("X-History-RowVersion").Single(), Is.EqualTo(version));
+        });
+
+        var staleVersion = Uri.EscapeDataString(Convert.ToBase64String(new byte[8]));
+        using var stale = await GetAsync($"/completion-history?pageNumber=2&historyRowVersion={staleVersion}");
+        await AssertProblemErrorAsync(stale, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
+
+        var encodedVersion = Uri.EscapeDataString(version);
+        using var page2 = await GetAsync($"/completion-history?pageNumber=2&historyRowVersion={encodedVersion}");
+        var page2Body = await page2.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionHistoryItemResponse>>(
+            TestJsonOptions.CaseInsensitive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(page2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(page2Body!.Items, Is.Empty);
+            Assert.That(page2Body.Metadata.PageNumber, Is.EqualTo(2));
+            Assert.That(page2.Headers.GetValues("X-History-RowVersion").Single(), Is.EqualTo(version));
+        });
+
+        using var invalidPage = await GetAsync($"/completion-history?pageNumber=9007199254740992&historyRowVersion={encodedVersion}");
+        await AssertValidationProblemAsync(invalidPage, HttpStatusCode.BadRequest, WorkerPortalValidationCodes.PageNumberOutOfRange);
+
+        using var photos = await GetAsync($"/current-completion/photos?historyRowVersion={encodedVersion}");
+        await AssertProblemErrorAsync(photos, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var task = await db.CareTasks.SingleAsync(t => t.Id == taskId);
+            db.Entry(task).Property(t => t.CompletionRevision).CurrentValue = 1;
+            await db.SaveChangesAsync();
+        }
+
+        using var missingCurrent = await GetAsync("/current-completion");
+        using var missingHistory = await GetAsync("/completion-history");
+        await AssertProblemErrorAsync(missingCurrent, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+        await AssertProblemErrorAsync(missingHistory, HttpStatusCode.ServiceUnavailable, WorkerPortalErrors.ProjectionUnavailable.Code);
+    }
+
     [Test]
     public async Task IT_WPT_037_GetWorkerCurrentCompletion_ReturnsSummaryOrJsonNull200_AndPhotosSubresourceEnforcesVersionAndMasking()
     {
-        var (_, ownerId, _, _, taskAId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
+        var (_, _, _, _, taskAId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
         var (_, _, _, _, taskBId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
         var (workerToken, workerSid, _, workerId) = await JoinNewWorkerWithIdAsync(
             taskAId, "Worker Current", "0901001013");
 
-        // Subcase A: Ready with Current (3 photos mixing WorkerSession & OwnerOrigin, 2 notes chunks, 1 rework chunk)
-        await SeedReadyRichCurrentCompletionAsync(taskAId, ownerId, workerId, workerSid, hasCurrent: true);
+        await SeedReadyRichCurrentCompletionAsync(taskAId, workerId, workerSid, hasCurrent: true);
 
         using var summaryReq = new HttpRequestMessage(HttpMethod.Get, $"/api/worker-portal/tasks/{taskAId}/current-completion");
         summaryReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var summaryResp = await _client.SendAsync(summaryReq);
-        var summaryDto = await summaryResp.Content.ReadFromJsonAsync<WorkerCurrentCompletionDto>(TestJsonOptions.CaseInsensitive);
+        var summaryDto = await summaryResp.Content.ReadFromJsonAsync<WorkerCurrentCompletionResponse>(TestJsonOptions.CaseInsensitive);
         var versionV0 = summaryResp.Headers.GetValues("X-History-RowVersion").Single();
 
         // /current-completion/photos WITHOUT historyRowVersion on page 1 -> 400 WorkerPortal.HistoryRowVersion.Required
@@ -865,7 +1626,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         photosOkReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var photosOkResp = await _client.SendAsync(photosOkReq);
         var photosRaw = await photosOkResp.Content.ReadAsStringAsync();
-        var photosPage = JsonSerializer.Deserialize<WorkerPortalPaginatedList<WorkerCompletionPhotoItemDto>>(
+        var photosPage = JsonSerializer.Deserialize<WorkerPortalPaginatedList<WorkerCompletionPhotoItemResponse>>(
             photosRaw, TestJsonOptions.CaseInsensitive);
 
         // Foreign task -> 404 CareTask.NotFound
@@ -882,8 +1643,8 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             Assert.That(summaryResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(summaryDto, Is.Not.Null);
             Assert.That(summaryDto!.PhotoCount, Is.EqualTo(3));
-            Assert.That(summaryDto.CompletionNotes, Is.EqualTo(new WorkerCompletionTextDescriptorDto(false, 2)));
-            Assert.That(summaryDto.ReworkReason, Is.EqualTo(new WorkerCompletionTextDescriptorDto(false, 1)));
+            Assert.That(summaryDto.CompletionNotes, Is.EqualTo(new WorkerCompletionTextDescriptorResponse(false, 2)));
+            Assert.That(summaryDto.ReworkReason, Is.EqualTo(new WorkerCompletionTextDescriptorResponse(false, 1)));
 
             Assert.That(photosOkResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(photosOkResp.Headers.GetValues("X-History-RowVersion").Single(), Is.EqualTo(versionV0));
@@ -893,7 +1654,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         });
 
         // Subcase B: Ready dataset with HasCurrent == false -> 200 OK with literal JSON "null" (NEVER 204)
-        await SeedReadyRichCurrentCompletionAsync(taskAId, ownerId, workerId, workerSid, hasCurrent: false);
+        await SeedReadyRichCurrentCompletionAsync(taskAId, workerId, workerSid, hasCurrent: false);
         using var nullCurrentReq = new HttpRequestMessage(HttpMethod.Get, $"/api/worker-portal/tasks/{taskAId}/current-completion");
         nullCurrentReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var nullCurrentResp = await _client.SendAsync(nullCurrentReq);
@@ -911,12 +1672,12 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
     [Test]
     public async Task IT_WPT_038_GetCurrentCompletionTextChunks_EnforcesScalarBoundaryFieldAllowlist_AndUnready503FailClosed()
     {
-        var (_, ownerId, _, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
+        var (_, _, _, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
         var (workerToken, workerSid, _, workerId) = await JoinNewWorkerWithIdAsync(
             taskId, "Worker TextChunks", "0901001014");
 
         var emojiBoundaryText = new string('B', 2047) + "\U0001F331" + new string('Z', 1000);
-        await SeedReadyRichCurrentCompletionAsync(taskId, ownerId, workerId, workerSid, hasCurrent: true, customNotes: emojiBoundaryText);
+        await SeedReadyRichCurrentCompletionAsync(taskId, workerId, workerSid, hasCurrent: true, customNotes: emojiBoundaryText);
         var versionV0 = await GetLatestTaskRowVersionAsync(taskId);
 
         using var chunksReq = new HttpRequestMessage(
@@ -924,7 +1685,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/current-completion/text-chunks?field=completionNotes&historyRowVersion={Uri.EscapeDataString(versionV0)}&pageNumber=1&pageSize=10");
         chunksReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var chunksResp = await _client.SendAsync(chunksReq);
-        var chunksPage = await chunksResp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionTextChunkDto>>(
+        var chunksPage = await chunksResp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionTextChunkResponse>>(
             TestJsonOptions.CaseInsensitive);
 
         using var invalidFieldReq = new HttpRequestMessage(
@@ -983,7 +1744,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
     public async Task IT_WPT_042_ProgressForcedRowVersionRotationRacingOwnerRevoke_AndC2WorkerOperationalQuotas()
     {
         var (_, _, ownerToken, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
-        var (workerToken, workerSid, rawInviteToken) = await JoinNewWorkerViaPortalAsync(
+        var (workerToken, workerSid, _) = await JoinNewWorkerViaPortalAsync(
             taskId, "Worker C2Race", "0901001015");
 
         // Start task to InProgress so progress update must perform forced parent RowVersion rotation
@@ -1043,12 +1804,13 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             Assert.That(dbTask.IsInvitationActive, Is.True, "Failed Owner revoke must leave invitation active.");
         }
 
-        // Advance past previous 60s window for clean C2 quota test on same task (use separate WorkerTask sessions)
+        // A task has one worker. Exercise the independent session on a second task.
         _timeProvider.Advance(TimeSpan.FromSeconds(61));
-        var (workerQuotaToken, _, _) = await JoinNewWorkerFromInviteAsync(
-            taskId, rawInviteToken, "Worker QuotaA", "0901001016");
-        var (workerOtherToken, _, _) = await JoinNewWorkerFromInviteAsync(
-            taskId, rawInviteToken, "Worker QuotaB", "0901001017");
+        var workerQuotaToken = workerToken;
+        var (_, _, _, _, otherTask, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
+        var (workerOtherToken, otherSid, _) = await JoinNewWorkerViaPortalAsync(
+            otherTask, "Worker QuotaB", "0901001017");
+        Assert.That(otherSid, Is.Not.EqualTo(workerSid));
 
         // C2 Progress bucket: 10 / WorkerTask sid / 60s
         var chainRv = v1;
@@ -1059,7 +1821,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             pReq.Content = JsonContent.Create(new { note = $"Quota step {i + 1}", issueFlag = "None", rowVersion = chainRv });
             using var pResp = await _client.SendAsync(pReq);
             Assert.That(pResp.StatusCode, Is.EqualTo(HttpStatusCode.Created), $"Progress request #{i + 1} must succeed.");
-            var pDto = await pResp.Content.ReadFromJsonAsync<WorkerProgressUpdateResponseDto>(TestJsonOptions.CaseInsensitive);
+            var pDto = await pResp.Content.ReadFromJsonAsync<WorkerProgressUpdateResponse>(TestJsonOptions.CaseInsensitive);
             chainRv = pDto!.RowVersion;
         }
 
@@ -1086,8 +1848,8 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         using var read31Resp = await _client.SendAsync(read31Req);
         await AssertTooManyRequestsWithRetryAfterAsync(read31Resp);
 
-        // Separate WorkerTask sid on same task has independent budget
-        using var otherSidReq = new HttpRequestMessage(HttpMethod.Get, $"/api/worker-portal/tasks/{taskId}");
+        // The other worker session still has its own budget.
+        using var otherSidReq = new HttpRequestMessage(HttpMethod.Get, $"/api/worker-portal/tasks/{otherTask}");
         otherSidReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerOtherToken);
         using var otherSidResp = await _client.SendAsync(otherSidReq);
         Assert.That(otherSidResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -1299,7 +2061,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
     [Test]
     public async Task IT_WPT_047_ChunkedExportCoordinator_VersionFencesAcrossChunksAndAbortsOnConcurrentProgressV1()
     {
-        var (_, _, _, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
+        var (_, ownerId, _, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
         var (workerToken, _, _) = await JoinNewWorkerViaPortalAsync(taskId, "Worker Export", "0901001020");
 
         // Move task to InProgress so progress updates rotate RowVersion V0 -> V1 while CompletionRevision remains 1
@@ -1316,15 +2078,23 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var dbTask = await db.CareTasks.SingleAsync(t => t.Id == taskId);
+            var historyCompletedAt = _baseUtc.AddHours(-1);
+            var currentPhoto = Attachment.Create("CareTask", taskId, FileType.Photo, DocumentKind.CompletionPhoto,
+                $"https://blob.local/{taskId}/export-current.jpg", "export-current.jpg", "image/jpeg", 1024, ownerId, ActorType.User, _baseUtc);
+            var historyPhoto = Attachment.Create("CareTask", taskId, FileType.Photo, DocumentKind.CompletionPhoto,
+                $"https://blob.local/{taskId}/export-history.jpg", "export-history.jpg", "image/jpeg", 2048, ownerId, ActorType.User, historyCompletedAt);
+            await db.Set<Attachment>().AddRangeAsync(currentPhoto, historyPhoto);
+
             var payload = new TaskCompletionPayload(
-                TaskCompletionRecord.Restore(_baseUtc, null, new string('C', 3000), [Guid.NewGuid()]),
-                [TaskCompletionRecord.Restore(_baseUtc.AddHours(-1), null, new string('H', 2500), [Guid.NewGuid()])]);
+                TaskCompletionRecord.Restore(_baseUtc, null, new string('C', 3000), [currentPhoto.Id]),
+                [TaskCompletionRecord.Restore(historyCompletedAt, null, new string('H', 2500), [historyPhoto.Id])]);
             typeof(CareTask).GetProperty(nameof(CareTask.CompletionPayload))!.SetValue(dbTask, payload);
             typeof(CareTask).GetProperty(nameof(CareTask.CompletionRevision))!.SetValue(dbTask, 1L);
             await db.SaveChangesAsync();
         }
 
         var v0BeforeExport = await GetLatestTaskRowVersionAsync(taskId);
+        var hookCalls = 0;
         var lockEventsDuringHook = 0;
 
         using (var exportScope = _factory.Services.CreateScope())
@@ -1335,6 +2105,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
                 maxChunksPerRead: 1,
                 betweenChunksHook: async (_, ct) =>
                 {
+                    hookCalls++;
                     lockEventsDuringHook = _harness.CountActiveLocks(r => MatchesLockResource(r, "CareTask_Security", taskId));
 
                     using var concurrentClient = _factory.CreateClient();
@@ -1348,6 +2119,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
                 CancellationToken.None);
 
             Assert.That(exportRes.IsFailure, Is.True);
+            Assert.That(exportRes.Error.Code, Is.EqualTo(CommonErrors.ConcurrencyConflict.Code));
         }
 
         var v1AfterExport = await GetLatestTaskRowVersionAsync(taskId);
@@ -1361,6 +2133,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(hookCalls, Is.EqualTo(1), "The export fence must abort after the first concurrent progress update.");
             Assert.That(lockEventsDuringHook, Is.EqualTo(0), "Chunked export must NOT hold CareTask_Security lock across barrier/I/O.");
             Assert.That(datasets, Is.Not.Empty);
             Assert.That(datasets.All(d => d.State == CompletionDatasetState.Aborted), Is.True);
@@ -1438,11 +2211,11 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
     public async Task IT_WPT_049_IT_WPT_051_HistoryPhotosAndTextChunks_EnforceReadPinAllowlists404And503CorruptionGuard()
     {
         var (_, ownerId, _, _, taskId, _) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
-        var (workerToken, workerSid, _, workerId) = await JoinNewWorkerWithIdAsync(
+        var (workerToken, _, _, _) = await JoinNewWorkerWithIdAsync(
             taskId, "Worker HistSub", "0901001022");
 
         var historyNotes = new string('H', 2047) + "\U0001F331" + new string('E', 500);
-        var datasetId = await SeedReadyHistoryWithSubresourcesAsync(taskId, ownerId, workerId, workerSid, historyNotes);
+        var datasetId = await SeedReadyHistoryWithSubresourcesAsync(taskId, ownerId, historyNotes);
         var versionV0 = await GetLatestTaskRowVersionAsync(taskId);
 
         // Positive W19 (text-chunks) & W18 (photos) under Security read-pin
@@ -1452,7 +2225,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/completion-history/0/text-chunks?field=completionNotes&historyRowVersion={Uri.EscapeDataString(versionV0)}&pageNumber=1&pageSize=10");
         histTextReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var histTextResp = await _client.SendAsync(histTextReq);
-        var histTextPage = await histTextResp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionTextChunkDto>>(
+        var histTextPage = await histTextResp.Content.ReadFromJsonAsync<WorkerPortalPaginatedList<WorkerCompletionTextChunkResponse>>(
             TestJsonOptions.CaseInsensitive);
 
         var textEvents = _harness.SnapshotEvents();
@@ -1466,7 +2239,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         histPhotosReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         using var histPhotosResp = await _client.SendAsync(histPhotosReq);
         var histPhotosRaw = await histPhotosResp.Content.ReadAsStringAsync();
-        var histPhotosPage = JsonSerializer.Deserialize<WorkerPortalPaginatedList<WorkerCompletionPhotoItemDto>>(
+        var histPhotosPage = JsonSerializer.Deserialize<WorkerPortalPaginatedList<WorkerCompletionPhotoItemResponse>>(
             histPhotosRaw, TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(histTextResp);
@@ -1662,7 +2435,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         okReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
         okReq.Content = JsonContent.Create(new { note = "Deferred callback check", issueFlag = "None", rowVersion = v0 });
         using var okResp = await _client.SendAsync(okReq);
-        var okDto = await okResp.Content.ReadFromJsonAsync<WorkerProgressUpdateResponseDto>(TestJsonOptions.CaseInsensitive);
+        var okDto = await okResp.Content.ReadFromJsonAsync<WorkerProgressUpdateResponse>(TestJsonOptions.CaseInsensitive);
         var v1 = okDto!.RowVersion;
 
         Assert.Multiple(() =>
@@ -1940,7 +2713,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
     }
 
     private async Task<(Guid OrchardId, Guid OwnerId, string OwnerToken, Guid ZoneId, Guid TaskId, string RowVersion, Guid[] OrderedItemIds, Guid[] OrderedPlantIds)>
-        SeedSpecificPlantsAndResourcesTaskAsync()
+        SeedSpecificPlantsAndResourcesTaskAsync(bool includeExpectedCare = false)
     {
         var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_baseFactory, Roles.OrchardOwner);
 
@@ -1962,6 +2735,10 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         var lifecycle = VarietyLifecycle.Create(seeded.OrchardId, seeded.VarietyId, today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Productive").Value;
         var sStage = lStage.AddSeasonalStage(10, "Flowering").Value;
+        var action = includeExpectedCare
+            ? sStage.AddCareAction("Inspect fruit", CareActionRecurrence.OneTime, null, "Start",
+                enforcementLevel: CareEnforcementLevel.Mandatory).Value
+            : null;
         var unitKg = Unit.Create($"UK{Guid.NewGuid():N}"[..10], "Kg");
         var unitPcs = Unit.Create($"UP{Guid.NewGuid():N}"[..10], "Piece");
         db.Set<VarietyLifecycle>().Add(lifecycle);
@@ -1982,7 +2759,21 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
         var season = CropSeason.Create(zone.Id, seeded.VarietyId, lStage.Id, lifecycle.Id, sStage.Id,
             $"SRP-{Guid.NewGuid():N}"[..16], today, baselineLifecycle: lifecycle, zone: zone).Value;
-        var stage = season.AddStage(sStage.Id, 10, "Stage 1", today.AddDays(30)).Value;
+        CropSeasonStage stage;
+        ExpectedCare? expectedCare = null;
+        if (action is not null)
+        {
+            var applied = season.ApplyCarePlan(lifecycle, today,
+                new Dictionary<Guid, DateOnly> { [action.Id] = today.AddDays(1) }, assignedOwnerUserId: ownerId);
+            Assert.That(applied.IsSuccess, Is.True);
+            stage = season.Stages.Single();
+            expectedCare = stage.ExpectedCares.Single();
+            expectedCare.MarkTaskScheduled();
+        }
+        else
+        {
+            stage = season.AddStage(sStage.Id, 10, "Stage 1", today.AddDays(30)).Value;
+        }
 
         var task = CareTask.CreateRoutine(
             seeded.OrchardId,
@@ -1993,6 +2784,8 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             CareTaskExecutionMethod.Worker,
             cropSeason: season,
             cropSeasonStage: stage,
+            expectedCareId: expectedCare?.Id,
+            expectedCare: expectedCare,
             targetZoneId: zone.Id,
             targetZone: zone,
             specificPlants: [plant1, plant2]).Value;
@@ -2069,18 +2862,18 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/join",
             new { name = workerName, phoneNumber = phone });
         Assert.That(joinResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var sessionDto = await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionDto>(TestJsonOptions.CaseInsensitive);
+        var sessionDto = await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionResponse>(TestJsonOptions.CaseInsensitive);
         var sid = Guid.Parse(new JwtSecurityTokenHandler { MapInboundClaims = false }
             .ReadJwtToken(sessionDto!.AccessToken).Claims.First(c => c.Type == "sid").Value);
         return (sessionDto.AccessToken, sid, sessionDto.WorkerId);
     }
 
-    private async Task<WorkerBootstrapResponseDto> BootstrapAsync(string rawToken)
+    private async Task<WorkerBootstrapResponse> BootstrapAsync(string rawToken)
     {
         using var anonClient = _factory.CreateClient();
         using var resp = await anonClient.PostAsJsonAsync("/api/worker-portal/bootstrap", new { invitationToken = rawToken });
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        return (await resp.Content.ReadFromJsonAsync<WorkerBootstrapResponseDto>(TestJsonOptions.CaseInsensitive))!;
+        return (await resp.Content.ReadFromJsonAsync<WorkerBootstrapResponse>(TestJsonOptions.CaseInsensitive))!;
     }
 
     private async Task SeedReadyProjectionWithLargeHistoryAsync(Guid taskId, Guid workerId, int totalHistoryRows)
@@ -2143,7 +2936,6 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
     private async Task SeedReadyRichCurrentCompletionAsync(
         Guid taskId,
-        Guid ownerId,
         Guid workerId,
         Guid workerSid,
         bool hasCurrent,
@@ -2174,9 +2966,13 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
                 "https://blob.local/w1.jpg", "w1.jpg", "image/jpeg", 1024, null, ActorType.WorkerToken, _baseUtc);
             var attW2 = Attachment.Create("CareTask", taskId, FileType.Photo, DocumentKind.CompletionPhoto,
                 "https://blob.local/w2.jpg", "w2.jpg", "image/jpeg", 2048, null, ActorType.WorkerToken, _baseUtc);
-            var attO1 = Attachment.Create("CareTask", taskId, FileType.Photo, DocumentKind.CompletionPhoto,
-                "https://blob.local/o1.jpg", "o1.jpg", "image/jpeg", 3072, ownerId, ActorType.User, _baseUtc);
-            await db.Set<Attachment>().AddRangeAsync(attW1, attW2, attO1);
+            var attW3 = Attachment.Create("CareTask", taskId, FileType.Photo, DocumentKind.CompletionPhoto,
+                "https://blob.local/w3.jpg", "w3.jpg", "image/jpeg", 3072, null, ActorType.WorkerToken, _baseUtc);
+            var generation = await db.WorkerPortalSessions.Where(session => session.Id == workerSid)
+                .Select(session => session.InvitationGeneration).SingleAsync();
+            await db.Set<Attachment>().AddRangeAsync(attW1, attW2, attW3);
+            db.WorkerPhotoBindings.AddRange(new[] { attW1, attW2, attW3 }.Select(attachment =>
+                WorkerPhotoBinding.Create(attachment.Id, taskId, workerId, workerSid, generation, _baseUtc)));
 
             var chunkResult = WorkerCompletionTextChunker.Chunk(customNotes ?? (new string('C', 2047) + "\U0001F331" + "tail")).Value;
             var curRec = CareTaskCompletionProjectionRecord.CreateCurrent(
@@ -2193,7 +2989,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             await db.Set<CareTaskCompletionProjectionPhoto>().AddRangeAsync(
                 CareTaskCompletionProjectionPhoto.CreateWorkerPhoto(dataset.Id, -1, 0, attW1.Id, workerSid),
                 CareTaskCompletionProjectionPhoto.CreateWorkerPhoto(dataset.Id, -1, 1, attW2.Id, workerSid),
-                CareTaskCompletionProjectionPhoto.CreateOwnerPhoto(dataset.Id, -1, 2, attO1.Id, ownerId));
+                CareTaskCompletionProjectionPhoto.CreateWorkerPhoto(dataset.Id, -1, 2, attW3.Id, workerSid));
 
             foreach (var c in chunkResult.Chunks)
             {
@@ -2211,8 +3007,6 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
     private async Task<Guid> SeedReadyHistoryWithSubresourcesAsync(
         Guid taskId,
         Guid ownerId,
-        Guid workerId,
-        Guid workerSid,
         string historyNotes)
     {
         using var scope = _factory.Services.CreateScope();
@@ -2232,18 +3026,18 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         head.PublishDataset(dataset.Id, task.CompletionRevision, 1, false, _baseUtc);
 
         var att0 = Attachment.Create("CareTask", taskId, FileType.Photo, DocumentKind.CompletionPhoto,
-            "https://blob.local/h0.jpg", "h0.jpg", "image/jpeg", 1024, null, ActorType.WorkerToken, _baseUtc.AddDays(-1));
+            "https://blob.local/h0.jpg", "h0.jpg", "image/jpeg", 1024, ownerId, ActorType.User, _baseUtc.AddDays(-1));
         var att1 = Attachment.Create("CareTask", taskId, FileType.Photo, DocumentKind.CompletionPhoto,
             "https://blob.local/h1.jpg", "h1.jpg", "image/jpeg", 2048, ownerId, ActorType.User, _baseUtc.AddDays(-1));
         var att2 = Attachment.Create("CareTask", taskId, FileType.Photo, DocumentKind.CompletionPhoto,
-            "https://blob.local/h2.jpg", "h2.jpg", "image/jpeg", 3072, null, ActorType.WorkerToken, _baseUtc.AddDays(-1));
+            "https://blob.local/h2.jpg", "h2.jpg", "image/jpeg", 3072, ownerId, ActorType.User, _baseUtc.AddDays(-1));
 
         var chunked = WorkerCompletionTextChunker.Chunk(historyNotes).Value;
         var histRec = CareTaskCompletionProjectionRecord.CreateHistory(
             dataset.Id,
             0,
             _baseUtc.AddDays(-1),
-            workerId,
+            completedByWorkerId: null,
             photoCount: 3,
             completionNotesIsNull: chunked.IsNull,
             completionNotesChunkCount: chunked.ChunkCount,
@@ -2257,9 +3051,9 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         db.Set<CareTaskCompletionProjectionHead>().Add(head);
         db.Set<CareTaskCompletionProjectionRecord>().Add(histRec);
         await db.Set<CareTaskCompletionProjectionPhoto>().AddRangeAsync(
-            CareTaskCompletionProjectionPhoto.CreateWorkerPhoto(dataset.Id, 0, 0, att0.Id, workerSid),
+            CareTaskCompletionProjectionPhoto.CreateOwnerPhoto(dataset.Id, 0, 0, att0.Id, ownerId),
             CareTaskCompletionProjectionPhoto.CreateOwnerPhoto(dataset.Id, 0, 1, att1.Id, ownerId),
-            CareTaskCompletionProjectionPhoto.CreateWorkerPhoto(dataset.Id, 0, 2, att2.Id, workerSid));
+            CareTaskCompletionProjectionPhoto.CreateOwnerPhoto(dataset.Id, 0, 2, att2.Id, ownerId));
 
         foreach (var c in chunked.Chunks)
         {

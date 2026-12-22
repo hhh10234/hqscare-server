@@ -8,6 +8,7 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.MaterialConsumption.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -263,8 +264,8 @@ public class MaterialConsumptionValidationAccessIntegrationTests
         {
             Assert.That(operation.GetProperty("operationId").GetString(), Is.EqualTo("MaterialConsumption_Get"));
             Assert.That(successSchema.TryGetProperty("$ref", out var refProp)
-                        && refProp.GetString()!.EndsWith("MaterialConsumptionReportDto", StringComparison.Ordinal),
-                Is.True, "Response 200 schema must reference MaterialConsumptionReportDto.");
+                        && refProp.GetString()!.EndsWith("MaterialConsumptionReportResponse", StringComparison.Ordinal),
+                Is.True, "Response 200 schema must reference MaterialConsumptionReportResponse.");
             foreach (var status in DeclaredErrorStatuses)
             {
                 Assert.That(responses.TryGetProperty(status, out _), Is.True, $"GET must declare {status}.");
@@ -273,8 +274,8 @@ public class MaterialConsumptionValidationAccessIntegrationTests
             Assert.That(responses.TryGetProperty("409", out _), Is.False, "Read-only GET must not declare 409.");
             Assert.That(responses.TryGetProperty("415", out _), Is.False, "GET without body must not declare 415.");
             Assert.That(parameterNames, Is.EquivalentTo(ExpectedQueryParameters));
-            Assert.That(PropertyNames(schemas, "MaterialConsumptionReportDto"), Is.EquivalentTo(ExpectedReportProperties));
-            Assert.That(PropertyNames(schemas, "MaterialConsumptionRowDto"), Is.EquivalentTo(ExpectedRowProperties));
+            Assert.That(PropertyNames(schemas, "MaterialConsumptionReportResponse"), Is.EquivalentTo(ExpectedReportProperties));
+            Assert.That(PropertyNames(schemas, "MaterialConsumptionRowResponse"), Is.EquivalentTo(ExpectedRowProperties));
         });
     }
 

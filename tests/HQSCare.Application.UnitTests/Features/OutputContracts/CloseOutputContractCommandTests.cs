@@ -1,11 +1,11 @@
 using System.Reflection;
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.Commands.CancelOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CloseShortOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
+using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -13,6 +13,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using NUnit.Framework;
+using HQSCare.Application.Features.OutputContracts.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.OutputContracts;
 
@@ -282,10 +283,16 @@ public sealed class CloseOutputContractCommandTests
         public Task<OutputContract?> GetWithDetailsByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Contract?.Id == id ? Contract : null);
     }
 
-    private sealed class Reads : IOutputContractCompletionReads
+    private sealed class Reads : IOutputContractQueries
     {
         public OutputContractCompletionState State { get; set; } = null!;
-        public Task<OutputContractCompletionState> GetStateAsync(Guid contractId, CancellationToken ct) => Task.FromResult(State);
+        public Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<OutputContractReferences> GetReferencesAsync(IReadOnlyList<Guid> fruitIds, IReadOnlyList<Guid> unitIds, IReadOnlyList<Guid> varietyIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<OutputContractCompletionState> GetCompletionStateAsync(Guid contractId, CancellationToken ct) => Task.FromResult(State);
+        public Task<bool> ContractExistsAsync(Guid contractId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PaginatedList<ContractAmendmentResponse>> GetAmendmentsPagedAsync(Guid contractId, int pageNumber, int pageSize, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PaginatedList<AttachmentMetadataResponse>> GetAttachmentsPagedAsync(Guid contractId, int pageNumber, int pageSize, CancellationToken ct) => throw new NotSupportedException();
+        public Task<ContractAttachmentFile?> FindAttachmentFileAsync(Guid contractId, Guid attachmentId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class ClosureStore : IOutputContractClosureStore

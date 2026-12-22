@@ -575,7 +575,7 @@ public sealed class SecurityOperationStoreTests
         return await (Task<Guid?>)type.GetMethod("RunPageAsync")!.Invoke(services.GetRequiredService(type), [afterId, CancellationToken.None])!;
     }
 
-    private async Task<(bool Created, HQSCare.Application.Common.Models.SecurityOperationSnapshot Operation)> RecordAsync(Guid id)
+    private async Task<(bool Created, HQSCare.Application.Common.Security.SecurityOperationSnapshot Operation)> RecordAsync(Guid id)
     {
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<ISecurityOperationStore>().RecordIntentAsync(

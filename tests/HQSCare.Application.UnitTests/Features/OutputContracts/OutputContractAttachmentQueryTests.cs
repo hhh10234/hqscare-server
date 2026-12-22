@@ -1,14 +1,14 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OutputContracts;
-using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContractAttachmentContent;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContractAttachments;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.OutputContracts.Common;
 
 namespace HQSCare.Application.UnitTests.Features.OutputContracts;
 
@@ -140,23 +140,32 @@ public sealed class OutputContractAttachmentQueryTests
         => new GetOutputContractAttachmentContentQueryHandler(_queries, _storage)
             .Handle(new GetOutputContractAttachmentContentQuery(_contractId, _attachmentId), CancellationToken.None);
 
-    private sealed class FakeAttachmentQueries : IOutputContractAttachmentQueries
+    private sealed class FakeAttachmentQueries : IOutputContractQueries
     {
         public bool ContractExists { get; set; } = true;
         public int PageCalls { get; private set; }
         public (Guid, int, int) LastPage { get; private set; }
         public ContractAttachmentFile? File { get; set; } = new("attachments/2026/11/key", "contract.pdf");
 
+        public Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<OutputContractReferences> GetReferencesAsync(IReadOnlyList<Guid> fruitIds, IReadOnlyList<Guid> unitIds, IReadOnlyList<Guid> varietyIds, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<OutputContractCompletionState> GetCompletionStateAsync(Guid contractId, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<bool> ContractExistsAsync(Guid contractId, CancellationToken ct) => Task.FromResult(ContractExists);
 
-        public Task<PaginatedList<AttachmentMetadataDto>> GetPagedAsync(Guid contractId, int pageNumber, int pageSize, CancellationToken ct)
+        public Task<PaginatedList<ContractAmendmentResponse>> GetAmendmentsPagedAsync(Guid contractId, int pageNumber, int pageSize, CancellationToken ct)
+            => throw new NotSupportedException();
+
+        public Task<PaginatedList<AttachmentMetadataResponse>> GetAttachmentsPagedAsync(Guid contractId, int pageNumber, int pageSize, CancellationToken ct)
         {
             PageCalls++;
             LastPage = (contractId, pageNumber, pageSize);
-            return Task.FromResult(new PaginatedList<AttachmentMetadataDto>([], 0, pageNumber, pageSize));
+            return Task.FromResult(new PaginatedList<AttachmentMetadataResponse>([], 0, pageNumber, pageSize));
         }
 
-        public Task<ContractAttachmentFile?> FindFileAsync(Guid contractId, Guid attachmentId, CancellationToken ct)
+        public Task<ContractAttachmentFile?> FindAttachmentFileAsync(Guid contractId, Guid attachmentId, CancellationToken ct)
             => Task.FromResult(contractId == _contractId && attachmentId == _attachmentId ? File : null);
     }
 

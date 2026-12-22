@@ -3,17 +3,20 @@ using FluentValidation;
 using HQSCare.Application.Common.Behaviours;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Logging;
-using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.CareTasks;
-using HQSCare.Application.Features.CareTasks.Commands.CompleteCareTask;
-using HQSCare.Application.Features.InputCoordination;
-using HQSCare.Application.Features.Users.Services;
+using HQSCare.Application.Common.Options;
+using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.Users.Common;
 using HQSCare.Domain.Common;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using HQSCare.Application.Features.CareTasks.Common;
+using HQSCare.Application.Features.Commitments.Common;
+using HQSCare.Application.Features.CropSeasons.Common;
+using HQSCare.Application.Features.InputCoordination.Common;
+using HQSCare.Application.Features.InputProducts.Common;
+using HQSCare.Application.Features.InventoryItems.Common;
 
 namespace HQSCare.Application;
 
@@ -30,6 +33,7 @@ public static class DependencyInjection
             assembly);
         services.AddScoped<RoutineCareTaskScheduling>();
         services.AddScoped<PendingCareTaskMaterializer>();
+        services.AddScoped<LocalInventoryItemCreation>();
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
 
         services.AddSingleton<IValidateOptions<RequestLoggingOptions>, RequestLoggingOptionsValidator>();
@@ -38,15 +42,15 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<TokenOptions>, TokenOptionsValidator>();
         services.AddOptions<TokenOptions>().ValidateOnStart();
 
-        services.AddScoped<HQSCare.Application.Features.Commitments.CommitmentMutationGuard>();
+        services.AddScoped<CommitmentMutationGuard>();
         services.AddScoped<HQSCare.Application.Features.OfferResponses.OfferNotifier>();
         services.AddScoped<ISecurityLogCollector, SecurityLogCollector>();
-        services.AddScoped<InputCoordinationCommandService>();
         services.AddScoped<InputCoordinationOperationContext>();
+        services.AddScoped<IProductUnitCatalog, ProductUnitCatalog>();
         services.AddScoped<CareTaskPhotoCompletionContext>();
         services.AddScoped<ISecurityOperationCoordinator, SecurityOperationCoordinator>();
 
-        services.AddScoped<Features.CropSeasons.PhiScheduleEvidence>();
+        services.AddScoped<PhiScheduleEvidence>();
         services.AddMediatR(cfg =>
         {
             cfg.RegisterServicesFromAssembly(assembly);
@@ -60,6 +64,7 @@ public static class DependencyInjection
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ContractTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(PhiSeasonTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(CoordinationDocumentUploadBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ProductUnitTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehaviour<,>));
         });
 

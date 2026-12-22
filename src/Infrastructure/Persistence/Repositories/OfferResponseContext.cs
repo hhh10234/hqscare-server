@@ -78,7 +78,7 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
         return new AdjustmentContext(request, commitment, allocation, status, owner, delivered);
     }
 
-    public async Task<IReadOnlyList<OrchardAllocationDto>?> ListOrchardAllocationsAsync(Guid orchardId, Guid ownerId, OfferResponseStatus? status,
+    public async Task<IReadOnlyList<OrchardAllocationResponse>?> ListOrchardAllocationsAsync(Guid orchardId, Guid ownerId, OfferResponseStatus? status,
         CancellationToken ct)
     {
         if (!await db.MemberOrchards.AsNoTracking().AnyAsync(o => o.Id == orchardId && o.OwnerId == ownerId, ct))
@@ -89,7 +89,7 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
             .Where(a => a.MemberOrchardId == orchardId && (status == null || a.ResponseStatus == status) &&
                 (a.AllocatedQuantity > 0m || a.ResponseStatus == OfferResponseStatus.Declined))
             .OrderByDescending(a => a.ResponseStatus == OfferResponseStatus.Pending).ThenBy(a => a.ResponseDeadline).ThenBy(a => a.Id)
-            .Select(a => new OrchardAllocationDto(a.Id, a.SupplyRequestItemId, a.SupplyRequestItem!.ContractItem!.OutputContractId,
+            .Select(a => new OrchardAllocationResponse(a.Id, a.SupplyRequestItemId, a.SupplyRequestItem!.ContractItem!.OutputContractId,
                 a.SupplyRequestItem.ContractItem.OutputContract!.ContractCode, a.SupplyRequestItem.OrchardSupplyRequest!.RequestCode,
                 a.SupplyRequestItem.ContractItem.FruitType!.Name, a.SupplyRequestItem.ContractItem.Variety == null ? null : a.SupplyRequestItem.ContractItem.Variety.Name,
                 a.SupplyRequestItem.ContractItem.Grade, a.SupplyRequestItem.ContractItem.Unit!.Code, a.AllocatedQuantity, a.AcceptedQuantity,
@@ -106,7 +106,7 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<CommitmentAdjustmentDto>?> ListContractAdjustmentsAsync(Guid contractId, CancellationToken ct)
+    public async Task<IReadOnlyList<CommitmentAdjustmentResponse>?> ListContractAdjustmentsAsync(Guid contractId, CancellationToken ct)
     {
         if (!await db.OutputContracts.AsNoTracking().AnyAsync(c => c.Id == contractId, ct))
         {
@@ -115,7 +115,7 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
         return await db.CommitmentAdjustmentRequests.AsNoTracking()
             .Where(r => r.OutputCommitment!.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
             .OrderBy(r => r.Status).ThenByDescending(r => r.CreatedAt)
-            .Select(r => new CommitmentAdjustmentDto(r.Id, r.OutputCommitmentId, r.OutputCommitment!.MemberOrchardId,
+            .Select(r => new CommitmentAdjustmentResponse(r.Id, r.OutputCommitmentId, r.OutputCommitment!.MemberOrchardId,
                 r.OutputCommitment.MemberOrchard!.OrchardName, r.OutputCommitment.SupplyRequestItemId,
                 r.OutputCommitment.SupplyRequestItem!.ContractItem!.Unit!.Code, r.PreviousQuantity, r.RequestedQuantity, r.Reason, r.Status,
                 r.CreatedAt, r.DecidedAt, r.DecisionNote, r.RowVersion))

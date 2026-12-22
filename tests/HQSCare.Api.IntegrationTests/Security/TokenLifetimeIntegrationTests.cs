@@ -5,7 +5,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,7 +52,7 @@ public class TokenLifetimeIntegrationTests
         // Act 1: Login at T0
         var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var loginAuth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var loginAuth = await loginRes.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(loginAuth, Is.Not.Null);
 
         // Assert 1a: Access token DTO ExpiresAt = T0 + 30 minutes
@@ -121,7 +121,7 @@ public class TokenLifetimeIntegrationTests
 
         var login2Res = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var login2Auth = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var login2Auth = await login2Res.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(login2Auth, Is.Not.Null);
 
         // Advance 5 minutes before refreshing
@@ -130,7 +130,7 @@ public class TokenLifetimeIntegrationTests
 
         var refreshRes = await client.PostAsJsonAsync("/api/auth/refresh-token", new { RefreshToken = login2Auth!.RefreshToken });
         Assert.That(refreshRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var refreshAuth = await refreshRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var refreshAuth = await refreshRes.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(refreshAuth, Is.Not.Null);
 
         // Assert 4a: Refreshed Access Token DTO ExpiresAt = T2 + 30 minutes

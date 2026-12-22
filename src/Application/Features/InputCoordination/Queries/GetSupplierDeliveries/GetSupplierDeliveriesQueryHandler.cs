@@ -1,12 +1,12 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InputCoordination.DTOs;
+using HQSCare.Application.Features.InputCoordination.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.InputCoordination.Queries.GetSupplierDeliveries;
 
-internal sealed class GetSupplierDeliveriesQueryHandler(IInputCoordinationQueries queries) : IRequestHandler<GetSupplierDeliveriesQuery, Result<PaginatedList<SupplierDeliveryDto>>>
+internal sealed class GetSupplierDeliveriesQueryHandler(IInputCoordinationQueries queries) : IRequestHandler<GetSupplierDeliveriesQuery, Result<PaginatedList<SupplierDeliveryResponse>>>
 {
-    public async Task<Result<PaginatedList<SupplierDeliveryDto>>> Handle(GetSupplierDeliveriesQuery request, CancellationToken ct) =>
-        await queries.GetDeliveriesAsync(request.CampaignId, request.Page, ct);
+    public async Task<Result<PaginatedList<SupplierDeliveryResponse>>> Handle(GetSupplierDeliveriesQuery request, CancellationToken ct) =>
+        await queries.GetDeliveriesAsync(request.CampaignId, request.PageNumber, request.PageSize, ct);
 }

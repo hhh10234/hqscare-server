@@ -2,7 +2,6 @@ using System.Globalization;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
@@ -10,6 +9,8 @@ using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItems;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Common;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.InventoryItems;
 

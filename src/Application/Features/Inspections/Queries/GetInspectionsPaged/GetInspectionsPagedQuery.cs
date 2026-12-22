@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Inspections.DTOs;
+using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.Inspections.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
@@ -13,4 +14,4 @@ public sealed record GetInspectionsPagedQuery(
     string? Result = null,
     DateOnly? FromDate = null,
     DateOnly? ToDate = null)
-    : IRequest<Result<PaginatedList<InspectionSummaryDto>>>;
+    : IRequest<Result<PaginatedList<InspectionSummaryResponse>>>, IPaginatedQuery;

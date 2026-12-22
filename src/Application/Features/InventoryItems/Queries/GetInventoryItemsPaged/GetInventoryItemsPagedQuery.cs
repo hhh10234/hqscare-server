@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 
@@ -12,4 +12,4 @@ public sealed record GetInventoryItemsPagedQuery(
     int PageSize = 20,
     InventoryItemType? ItemType = null,
     InventoryItemStatus? Status = null,
-    string? SearchTerm = null) : IQuery<Result<PaginatedList<InventoryItemDto>>>;
+    string? SearchTerm = null) : IQuery<Result<PaginatedList<InventoryItemResponse>>>, IPaginatedQuery;

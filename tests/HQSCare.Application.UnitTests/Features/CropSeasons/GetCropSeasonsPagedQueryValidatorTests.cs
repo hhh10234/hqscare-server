@@ -2,6 +2,7 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using NUnit.Framework;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.CropSeasons;
 

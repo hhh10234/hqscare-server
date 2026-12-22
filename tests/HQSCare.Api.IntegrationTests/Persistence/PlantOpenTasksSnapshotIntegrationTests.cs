@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.Plants;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -36,7 +36,7 @@ public class PlantOpenTasksSnapshotIntegrationTests
         return await TestAuthHelpers.SeedUserAsync(_factory, $"user_{unique}", $"user_{unique}@test.com", "StrongPassword123!");
     }
 
-    private async Task<PlantOpenTasksSnapshotDto> GetSnapshotAsync(Guid plantId)
+    private async Task<PlantOpenTasksSnapshotResponse> GetSnapshotAsync(Guid plantId)
     {
         using var scope = _factory.Services.CreateScope();
         var plantQueries = scope.ServiceProvider.GetRequiredService<IPlantQueries>();
@@ -225,4 +225,3 @@ public class PlantOpenTasksSnapshotIntegrationTests
         });
     }
 }
-

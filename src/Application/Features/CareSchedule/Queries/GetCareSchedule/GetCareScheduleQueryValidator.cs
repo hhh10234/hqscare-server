@@ -1,9 +1,11 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.CareSchedule.Common;
+using HQSCare.Application.Features.CareSchedule.Validation;
 
 namespace HQSCare.Application.Features.CareSchedule.Queries.GetCareSchedule;
 
-public sealed class GetCareScheduleQueryValidator : AbstractValidator<GetCareScheduleQuery>
+public sealed class GetCareScheduleQueryValidator : PaginatedQueryValidator<GetCareScheduleQuery>
 {
     private static readonly HashSet<string> _validStatuses = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -56,22 +58,6 @@ public sealed class GetCareScheduleQueryValidator : AbstractValidator<GetCareSch
             .WithErrorCode(CareScheduleValidationCodes.DateRangeInvalid)
             .WithMessage("From date cannot be later than to date.")
             .When(x => x.FromDate.HasValue && x.ToDate.HasValue);
-
-        RuleFor(x => x.PageNumber)
-            .GreaterThanOrEqualTo(1)
-            .WithErrorCode(CommonValidationCodes.PageNumberInvalid)
-            .WithMessage("Page number must be at least 1.");
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100)
-            .WithErrorCode(CommonValidationCodes.PageSizeInvalid)
-            .WithMessage("Page size must be between 1 and 100.");
-
-        RuleFor(x => x.PageNumber)
-            .Must((query, number) => ((long)number - 1) * query.PageSize <= int.MaxValue)
-            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange)
-            .WithMessage("Page offset exceeds the supported range.")
-            .When(x => x.PageNumber >= 1 && x.PageSize >= 1);
 
         RuleFor(x => x.CareType)
             .Must(BeValidCareType)

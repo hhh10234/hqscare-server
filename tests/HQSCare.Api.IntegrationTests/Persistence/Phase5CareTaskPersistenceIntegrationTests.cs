@@ -3,9 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Auth.DTOs;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Common.Options;
+using HQSCare.Application.Features.Auth.Contracts;
+using HQSCare.Application.Features.Users.Contracts;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Helpers;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -561,7 +564,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var meResponse = await client.GetAsync("/api/account/me");
         Assert.That(meResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),
             "GET /api/account/me must return 200 OK using token granted prior to migration.");
-        var userProfile = await meResponse.Content.ReadFromJsonAsync<UserProfileDto>();
+        var userProfile = await meResponse.Content.ReadFromJsonAsync<UserProfileResponse>();
         Assert.That(userProfile, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -574,7 +577,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var refreshResponse = await client.PostAsJsonAsync("/api/auth/refresh-token", new { RefreshToken = rawRefreshToken });
         Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),
             "POST /api/auth/refresh-token must return 200 OK using refresh token issued prior to migration.");
-        var authResponse = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var authResponse = await refreshResponse.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.That(authResponse, Is.Not.Null);
         Assert.Multiple(() =>
         {

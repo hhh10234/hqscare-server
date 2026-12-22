@@ -1,6 +1,9 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.Common;
+using HQSCare.Application.Features.DeliveryLots.Contracts;
+using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -12,28 +15,28 @@ namespace HQSCare.Application.Features.DeliveryLots.Commands.CorrectInspection;
 
 internal sealed class CorrectInspectionCommandHandler(IDeliveryLotRepository lots, IOutputContractRepository contracts,
     IInspectionMutationContext context, IChangeHistoryRepository histories, INotificationRepository notifications,
-    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
-    : IRequestHandler<CorrectInspectionCommand, Result<InspectedDeliveryLotDto>>
+    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock, IPhiComplianceQueries phiComplianceQueries)
+    : IRequestHandler<CorrectInspectionCommand, Result<InspectedDeliveryLotResponse>>
 {
-    public async Task<Result<InspectedDeliveryLotDto>> Handle(CorrectInspectionCommand command, CancellationToken ct)
+    public async Task<Result<InspectedDeliveryLotResponse>> Handle(CorrectInspectionCommand command, CancellationToken ct)
     {
         var lot = await lots.GetWithDetailsByIdAsync(command.DeliveryLotId, ct);
         if (lot?.SupplyRequestItem?.ContractItem is null)
         {
-            return Result.Failure<InspectedDeliveryLotDto>(DeliveryLotErrors.NotFound(command.DeliveryLotId));
+            return Result.Failure<InspectedDeliveryLotResponse>(DeliveryLotErrors.NotFound(command.DeliveryLotId));
         }
         var contract = await contracts.GetByIdAsync(lot.SupplyRequestItem.ContractItem.OutputContractId, ct);
         if (contract is null)
         {
-            return Result.Failure<InspectedDeliveryLotDto>(DeliveryLotErrors.NotFound(command.DeliveryLotId));
+            return Result.Failure<InspectedDeliveryLotResponse>(DeliveryLotErrors.NotFound(command.DeliveryLotId));
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<InspectedDeliveryLotDto>(OutputContract.NotOpenError(contract.Status));
+            return Result.Failure<InspectedDeliveryLotResponse>(OutputContract.NotOpenError(contract.Status));
         }
         if (!lot.RowVersion.SequenceEqual(command.RowVersion))
         {
-            return Result.Failure<InspectedDeliveryLotDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<InspectedDeliveryLotResponse>(CommonErrors.ConcurrencyConflict);
         }
         var before = new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade, lot.RejectionReason,
             lot.DowngradedQuantity, lot.ReturnedQuantity, lot.DestroyedQuantity, lot.DestructionReason, lot.InspectedAt, lot.InspectedBy };
@@ -44,8 +47,18 @@ internal sealed class CorrectInspectionCommandHandler(IDeliveryLotRepository lot
             lot.SupplyRequestItem.DowngradedMemberPrice.HasValue, lot.SupplyRequestItem.ContractItem.Grade);
         if (corrected.IsFailure)
         {
-            return Result.Failure<InspectedDeliveryLotDto>(corrected.Error);
+            return Result.Failure<InspectedDeliveryLotResponse>(corrected.Error);
         }
+        if (lot.AcceptedQuantity > before.AcceptedQuantity)
+        {
+            var assessment = await phiComplianceQueries.AssessAsync(
+                lot.CropSeasonId, lot.ZoneId, lot.HarvestRecordId, lot.Id, null, ct);
+            if (!assessment.PermitsAcceptance)
+            {
+                return Result.Failure<InspectedDeliveryLotResponse>(DeliveryPhiPolicy.HoldError(assessment));
+            }
+        }
+
         await histories.AddAsync(ChangeHistory.Create("DeliveryLot", lot.Id, "Update", string.Join(',', corrected.Value),
             JsonSerializer.Serialize(before),
             JsonSerializer.Serialize(new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade, lot.RejectionReason,
@@ -58,6 +71,6 @@ internal sealed class CorrectInspectionCommandHandler(IDeliveryLotRepository lot
                 $"The inspection result of delivery lot {lot.LotCode} has been corrected: accepted {lot.AcceptedQuantity}, rejected {lot.RejectedQuantity}.",
                 now, "DeliveryLot", lot.Id), ct);
         }
-        return Result.Success(new InspectedDeliveryLotDto(lot.Id, lot.AcceptedQuantity!.Value, lot.RejectedQuantity!.Value, () => lot.RowVersion));
+        return Result.Success(new InspectedDeliveryLotResponse(lot.Id, lot.AcceptedQuantity!.Value, lot.RejectedQuantity!.Value, () => lot.RowVersion));
     }
 }

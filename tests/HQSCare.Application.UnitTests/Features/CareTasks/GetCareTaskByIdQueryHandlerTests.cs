@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTaskById;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Enums;
@@ -53,7 +53,7 @@ public class GetCareTaskByIdQueryHandlerTests
         var orchardId = Guid.NewGuid();
         using var cts = new CancellationTokenSource();
 
-        var detail = new CareTaskDetailDto
+        var detail = new CareTaskDetailResponse
         {
             Id = taskId,
             MemberOrchardId = orchardId,

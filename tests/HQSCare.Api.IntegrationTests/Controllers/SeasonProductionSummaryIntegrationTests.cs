@@ -8,9 +8,9 @@ using System.Net.Http.Json;
 using HQSCare.Api.Extensions;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.HarvestRecords.DTOs;
+using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Application.Features.SeasonProductionSummaries;
-using HQSCare.Application.Features.SeasonProductionSummaries.DTOs;
+using HQSCare.Application.Features.SeasonProductionSummaries.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
@@ -128,7 +128,7 @@ public class SeasonProductionSummaryIntegrationTests
         var response = await _client.GetAsync($"/api/crop-seasons/{seasonId}/production-summary/preview");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var preview = await response.Content.ReadFromJsonAsync<SeasonProductionSummaryPreviewDto>(TestJsonOptions.CaseInsensitive);
+        var preview = await response.Content.ReadFromJsonAsync<SeasonProductionSummaryPreviewResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(preview, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -179,7 +179,7 @@ public class SeasonProductionSummaryIntegrationTests
         Assert.That(response.Headers.Location, Is.Not.Null);
         Assert.That(response.Headers.Location!.ToString(), Does.Contain($"/api/crop-seasons/{seasonId}/production-summary"));
 
-        var summary = await response.Content.ReadFromJsonAsync<SeasonProductionSummaryDto>(TestJsonOptions.CaseInsensitive);
+        var summary = await response.Content.ReadFromJsonAsync<SeasonProductionSummaryResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(summary, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -424,7 +424,7 @@ public class SeasonProductionSummaryIntegrationTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CurrentContext.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         var ct = deadline.Token;
-        var initialRecord = await correctionClient.GetFromJsonAsync<HarvestRecordDto>(harvestUrl, HarvestRecordTestData.JsonOptions, ct);
+        var initialRecord = await correctionClient.GetFromJsonAsync<HarvestRecordResponse>(harvestUrl, HarvestRecordTestData.JsonOptions, ct);
         Assert.That(initialRecord, Is.Not.Null);
         var originalRowVersion = initialRecord!.RowVersion;
         Assert.That(originalRowVersion, Has.Length.EqualTo(8));
@@ -475,10 +475,10 @@ public class SeasonProductionSummaryIntegrationTests
             await WriteHttpOutcomeAsync("publish", responses[0], ct);
             await WriteHttpOutcomeAsync("correct", responses[1], ct);
             var summaryDto = responses[0].StatusCode == HttpStatusCode.Created
-                ? await responses[0].Content.ReadFromJsonAsync<SeasonProductionSummaryDto>(TestJsonOptions.CaseInsensitive, ct)
+                ? await responses[0].Content.ReadFromJsonAsync<SeasonProductionSummaryResponse>(TestJsonOptions.CaseInsensitive, ct)
                 : null;
             var updatedRecord = responses[1].StatusCode == HttpStatusCode.OK
-                ? await correctionClient.GetFromJsonAsync<HarvestRecordDto>(harvestUrl, HarvestRecordTestData.JsonOptions, ct)
+                ? await correctionClient.GetFromJsonAsync<HarvestRecordResponse>(harvestUrl, HarvestRecordTestData.JsonOptions, ct)
                 : null;
 
             using (Assert.EnterMultipleScope())
@@ -950,7 +950,7 @@ public class SeasonProductionSummaryIntegrationTests
         var getResponse = await client.GetAsync($"/api/crop-seasons/{seasonId}/production-summary");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var summaryDto = await getResponse.Content.ReadFromJsonAsync<SeasonProductionSummaryDto>(TestJsonOptions.CaseInsensitive);
+        var summaryDto = await getResponse.Content.ReadFromJsonAsync<SeasonProductionSummaryResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(summaryDto, Is.Not.Null);
 
         // Frozen TotalYield must be 600m (NOT 1000m)
@@ -1022,13 +1022,13 @@ public class SeasonProductionSummaryIntegrationTests
         // Owner sees published summary (200 OK)
         var ownerResponse = await ownerClient.GetAsync($"/api/crop-seasons/{seasonId}/production-summary");
         Assert.That(ownerResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var ownerSummary = await ownerResponse.Content.ReadFromJsonAsync<SeasonProductionSummaryDto>(TestJsonOptions.CaseInsensitive);
+        var ownerSummary = await ownerResponse.Content.ReadFromJsonAsync<SeasonProductionSummaryResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(ownerSummary!.TotalYield, Is.EqualTo(1200m));
 
         // HTX user sees published summary (200 OK)
         var htxResponse = await htxClient.GetAsync($"/api/crop-seasons/{seasonId}/production-summary");
         Assert.That(htxResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var htxSummary = await htxResponse.Content.ReadFromJsonAsync<SeasonProductionSummaryDto>(TestJsonOptions.CaseInsensitive);
+        var htxSummary = await htxResponse.Content.ReadFromJsonAsync<SeasonProductionSummaryResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(htxSummary!.TotalYield, Is.EqualTo(1200m));
 
         // Foreign owner still sees 404 CropSeason.NotFound (no private access)

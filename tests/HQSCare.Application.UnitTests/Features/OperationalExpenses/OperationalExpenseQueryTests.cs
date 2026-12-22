@@ -2,7 +2,7 @@ using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OperationalExpenses;
-using HQSCare.Application.Features.OperationalExpenses.DTOs;
+using HQSCare.Application.Features.OperationalExpenses.Contracts;
 using HQSCare.Application.Features.OperationalExpenses.Queries.GetOperationalExpense;
 using HQSCare.Application.Features.OperationalExpenses.Queries.GetOperationalExpenses;
 using HQSCare.Application.UnitTests.Common;
@@ -10,6 +10,7 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.OperationalExpenses.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.OperationalExpenses;
 
@@ -67,7 +68,7 @@ public class OperationalExpenseQueryTests
     {
         using var cts = new CancellationTokenSource();
         var token = cts.Token;
-        var expectedDto = new OperationalExpenseDto(
+        var expectedDto = new OperationalExpenseResponse(
             Guid.NewGuid(),
             new DateOnly(2026, 11, 15),
             500000m,
@@ -81,7 +82,7 @@ public class OperationalExpenseQueryTests
             null,
             null,
             [1, 2, 3]);
-        var expectedPage = new PaginatedList<OperationalExpenseDto>([expectedDto], 1, 2, 50);
+        var expectedPage = new PaginatedList<OperationalExpenseResponse>([expectedDto], 1, 2, 50);
         _expenseQueries.PagedResult = expectedPage;
 
         var query = new GetOperationalExpensesQuery(
@@ -146,7 +147,7 @@ public class OperationalExpenseQueryTests
     [Test]
     public async Task GetById_ExpenseFound_ReturnsDto()
     {
-        var expectedDto = new OperationalExpenseDto(
+        var expectedDto = new OperationalExpenseResponse(
             _expenseId,
             new DateOnly(2026, 11, 11),
             100000m,
@@ -295,8 +296,8 @@ public class OperationalExpenseQueryTests
 
     private sealed class FakeOperationalExpenseQueries : IOperationalExpenseQueries
     {
-        public PaginatedList<OperationalExpenseDto>? PagedResult { get; set; }
-        public OperationalExpenseDto? DetailResult { get; set; }
+        public PaginatedList<OperationalExpenseResponse>? PagedResult { get; set; }
+        public OperationalExpenseResponse? DetailResult { get; set; }
 
         public int GetPagedCallCount { get; private set; }
         public int GetByIdCallCount { get; private set; }
@@ -310,7 +311,7 @@ public class OperationalExpenseQueryTests
         public Guid LastExpenseId { get; private set; }
         public CancellationToken LastCt { get; private set; }
 
-        public Task<PaginatedList<OperationalExpenseDto>> GetPagedAsync(
+        public Task<PaginatedList<OperationalExpenseResponse>> GetPagedAsync(
             Guid orchardId,
             DateOnly? fromDate,
             DateOnly? toDate,
@@ -328,10 +329,10 @@ public class OperationalExpenseQueryTests
             LastPageSize = pageSize;
             LastCt = ct;
 
-            return Task.FromResult(PagedResult ?? new PaginatedList<OperationalExpenseDto>([], 0, pageNumber, pageSize));
+            return Task.FromResult(PagedResult ?? new PaginatedList<OperationalExpenseResponse>([], 0, pageNumber, pageSize));
         }
 
-        public Task<OperationalExpenseDto?> GetByIdAsync(
+        public Task<OperationalExpenseResponse?> GetByIdAsync(
             Guid orchardId,
             Guid expenseId,
             CancellationToken ct = default)

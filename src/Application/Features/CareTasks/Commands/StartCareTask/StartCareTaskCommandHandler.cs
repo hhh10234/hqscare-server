@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -21,15 +21,15 @@ internal sealed class StartCareTaskCommandHandler(
     IClientIpProvider clientIpProvider,
     IWorkerSecurityRepository? workerSecurityRepository = null,
     IWorkerPortalCoordinator? workerPortalCoordinator = null)
-    : IRequestHandler<StartCareTaskCommand, Result<CareTaskActionResponseDto>>
+    : IRequestHandler<StartCareTaskCommand, Result<CareTaskActionResponse>>
 {
-    public async Task<Result<CareTaskActionResponseDto>> Handle(
+    public async Task<Result<CareTaskActionResponse>> Handle(
         StartCareTaskCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskActionResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (workerSecurityRepository is not null
@@ -45,33 +45,33 @@ internal sealed class StartCareTaskCommandHandler(
         return await ExecuteStartAsync(request, originalRowVersion, cancellationToken);
     }
 
-    private async Task<Result<CareTaskActionResponseDto>> ExecuteStartAsync(
+    private async Task<Result<CareTaskActionResponse>> ExecuteStartAsync(
         StartCareTaskCommand request,
         byte[] originalRowVersion,
         CancellationToken cancellationToken)
     {
-        var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
+        var task = await careTaskRepository.GetForStartAsync(request.Id, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<CareTaskActionResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<CareTaskActionResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         if (!task.RowVersion.SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<CareTaskActionResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<CareTaskActionResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         var now = timeProvider.GetUtcNow();
         var startResult = task.Start(now);
         if (startResult.IsFailure)
         {
-            return Result.Failure<CareTaskActionResponseDto>(startResult.Error);
+            return Result.Failure<CareTaskActionResponse>(startResult.Error);
         }
 
         if (task.ExpectedCare is { } expectedCare
@@ -99,7 +99,7 @@ internal sealed class StartCareTaskCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new CareTaskActionResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
+        return Result.Success(new CareTaskActionResponse(() => RowVersionHelper.ToBase64(task.RowVersion))
         {
             Id = task.Id,
             Status = task.Status.ToString(),

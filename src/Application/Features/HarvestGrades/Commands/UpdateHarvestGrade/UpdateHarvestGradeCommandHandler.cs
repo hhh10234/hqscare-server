@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.HarvestGrades.Common;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;

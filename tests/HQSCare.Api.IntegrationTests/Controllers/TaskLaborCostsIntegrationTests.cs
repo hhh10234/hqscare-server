@@ -2,8 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.CareTasks.DTOs;
-using HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
+using HQSCare.Application.Features.Dashboards.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -62,7 +62,7 @@ public class TaskLaborCostsIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var rawJson = await response.Content.ReadAsStringAsync();
-        var dto = JsonSerializer.Deserialize<TaskLaborCostDto>(rawJson, TaskLaborCostTestData.JsonOptions);
+        var dto = JsonSerializer.Deserialize<TaskLaborCostResponse>(rawJson, TaskLaborCostTestData.JsonOptions);
         Assert.That(dto, Is.Not.Null);
 
         Assert.Multiple(() =>
@@ -318,7 +318,7 @@ public class TaskLaborCostsIntegrationTests
 
         using var dashBefore = await client.GetAsync("/api/dashboards/orchard-operational");
         Assert.That(dashBefore.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var beforeDto = await dashBefore.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(TaskLaborCostTestData.JsonOptions);
+        var beforeDto = await dashBefore.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(TaskLaborCostTestData.JsonOptions);
         Assert.That(beforeDto, Is.Not.Null);
 
         var before = beforeDto!.FinancialKpis.TotalRecordedLaborCost;
@@ -335,7 +335,7 @@ public class TaskLaborCostsIntegrationTests
 
         using var dashAfter = await client.GetAsync("/api/dashboards/orchard-operational");
         Assert.That(dashAfter.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var afterDto = await dashAfter.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(TaskLaborCostTestData.JsonOptions);
+        var afterDto = await dashAfter.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(TaskLaborCostTestData.JsonOptions);
         Assert.That(afterDto, Is.Not.Null);
 
         Assert.Multiple(() =>

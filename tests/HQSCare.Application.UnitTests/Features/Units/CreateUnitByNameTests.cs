@@ -1,12 +1,12 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Units.Commands.CreateUnit;
+using HQSCare.Application.Features.Units.Commands.CreateUnitByName;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using NUnit.Framework;
+using HQSCare.Application.Features.Units.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Units;
 
@@ -19,7 +19,7 @@ public sealed class CreateUnitByNameTests
         var repository = new UnitRepository();
         var history = new HistoryRepository();
         var actor = new Actor();
-        var handler = new CreateUnitCommandHandler(repository, history, actor, TimeProvider.System);
+        var handler = new CreateUnitByNameCommandHandler(repository, history, actor, TimeProvider.System);
 
         var result = await handler.Handle(new CreateUnitByNameCommand(" Túi ", " Description "), CancellationToken.None);
 
@@ -40,7 +40,7 @@ public sealed class CreateUnitByNameTests
     {
         var repository = new UnitRepository { NameMatch = Unit.Create("PRIVATE_CODE", "Túi", null) };
         var history = new HistoryRepository();
-        var handler = new CreateUnitCommandHandler(repository, history, new Actor(), TimeProvider.System);
+        var handler = new CreateUnitByNameCommandHandler(repository, history, new Actor(), TimeProvider.System);
 
         var result = await handler.Handle(new CreateUnitByNameCommand(" Túi ", null), CancellationToken.None);
 

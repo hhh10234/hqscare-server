@@ -1,17 +1,18 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.Features.CropSeasons.Queries.GetAdjustmentsHistory;
 
 internal sealed class GetAdjustmentsHistoryQueryHandler(
-    ISeasonalCarePlanQueries queries,
+    ICropSeasonQueries queries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetAdjustmentsHistoryQuery, Result<PagedAdjustmentsDto>>
+    : IRequestHandler<GetAdjustmentsHistoryQuery, Result<PagedAdjustmentsResponse>>
 {
-    public async Task<Result<PagedAdjustmentsDto>> Handle(
+    public async Task<Result<PagedAdjustmentsResponse>> Handle(
         GetAdjustmentsHistoryQuery request,
         CancellationToken cancellationToken)
     {
@@ -19,7 +20,7 @@ internal sealed class GetAdjustmentsHistoryQueryHandler(
 
         if (request.CropSeasonId == Guid.Empty)
         {
-            return Result.Failure<PagedAdjustmentsDto>(ValidationError.FromItems([
+            return Result.Failure<PagedAdjustmentsResponse>(ValidationError.FromItems([
                 new ValidationErrorItem(
                     "cropSeasonId",
                     CropSeasonValidationCodes.IdRequired,
@@ -27,9 +28,9 @@ internal sealed class GetAdjustmentsHistoryQueryHandler(
             ]));
         }
 
-        if (request.Limit < 1 || request.Limit > ISeasonalCarePlanQueries.MaxHistoryLimit)
+        if (request.Limit < 1 || request.Limit > ICropSeasonQueries.MaxHistoryLimit)
         {
-            return Result.Failure<PagedAdjustmentsDto>(ValidationError.FromItems([
+            return Result.Failure<PagedAdjustmentsResponse>(ValidationError.FromItems([
                 new ValidationErrorItem(
                     "limit",
                     AdjustCarePlanValidationCodes.LimitOutOfRange,
@@ -40,7 +41,7 @@ internal sealed class GetAdjustmentsHistoryQueryHandler(
         AdjustmentHistoryCursor? decodedCursor = null;
         if (request.Cursor is not null && !AdjustmentHistoryCursor.TryDecode(request.Cursor, out decodedCursor))
         {
-            return Result.Failure<PagedAdjustmentsDto>(ValidationError.FromItems([
+            return Result.Failure<PagedAdjustmentsResponse>(ValidationError.FromItems([
                 new ValidationErrorItem(
                     "cursor",
                     AdjustCarePlanValidationCodes.CursorInvalidFormat,
@@ -78,4 +79,3 @@ internal sealed class GetAdjustmentsHistoryQueryHandler(
         return Result.Success(page);
     }
 }
-

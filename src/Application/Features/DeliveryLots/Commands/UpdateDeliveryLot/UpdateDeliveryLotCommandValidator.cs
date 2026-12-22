@@ -1,6 +1,6 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.DeliveryLots.Validation;
 
 namespace HQSCare.Application.Features.DeliveryLots.Commands.UpdateDeliveryLot;
 

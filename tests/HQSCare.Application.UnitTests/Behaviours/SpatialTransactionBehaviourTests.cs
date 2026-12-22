@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Behaviours;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Messaging;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;

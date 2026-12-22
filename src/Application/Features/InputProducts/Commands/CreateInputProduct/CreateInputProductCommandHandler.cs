@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InputProducts.DTOs;
+using HQSCare.Application.Features.InputProducts.Common;
+using HQSCare.Application.Features.InputProducts.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -14,10 +15,11 @@ internal sealed class CreateInputProductCommandHandler(
     IInputProductRepository repository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
-    TimeProvider clock)
-    : IRequestHandler<CreateInputProductCommand, Result<CreateInputProductResponseDto>>
+    TimeProvider clock,
+    IProductUnitCatalog? catalog = null)
+    : IRequestHandler<CreateInputProductCommand, Result<CreateInputProductResponse>>
 {
-    public async Task<Result<CreateInputProductResponseDto>> Handle(
+    public async Task<Result<CreateInputProductResponse>> Handle(
         CreateInputProductCommand request, CancellationToken cancellationToken)
     {
         // The entity normalizes the text (trim, blank optional value -> null), so the duplicate check compares the
@@ -39,7 +41,7 @@ internal sealed class CreateInputProductCommandHandler(
             product.ProductName, product.Manufacturer, ct: cancellationToken);
         if (match is not null)
         {
-            return Result.Failure<CreateInputProductResponseDto>(
+            return Result.Failure<CreateInputProductResponse>(
                 InputProductErrors.NameAlreadyExists(match.ProductName, match.Manufacturer));
         }
 
@@ -55,7 +57,20 @@ internal sealed class CreateInputProductCommandHandler(
             actorType: ActorType.User,
             changedAt: clock.GetUtcNow());
         await repository.AddAsync(product, cancellationToken);
+        if (request.UnitLinks is not null)
+        {
+            ArgumentNullException.ThrowIfNull(catalog);
+            var choices = request.UnitLinks.Select(link => new ProductUnitChoice(
+                link.UnitId, link.IsStockUnit!.Value, link.IsPurchaseUnit!.Value,
+                link.ConversionFactor, link.IsDefaultPurchase!.Value)).ToArray();
+            var result = await catalog.SetForProductAsync(product.Id, choices, cancellationToken);
+            if (result.IsFailure)
+            {
+                return Result.Failure<CreateInputProductResponse>(result.Error);
+            }
+        }
+
         await historyRepository.AddAsync(history, cancellationToken);
-        return Result.Success(new CreateInputProductResponseDto(product.Id));
+        return Result.Success(new CreateInputProductResponse(product.Id));
     }
 }

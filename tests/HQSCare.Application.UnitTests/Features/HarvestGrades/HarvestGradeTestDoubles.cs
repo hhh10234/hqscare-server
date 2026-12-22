@@ -1,5 +1,5 @@
 using HQSCare.Application.Features.HarvestGrades;
-using HQSCare.Application.Features.HarvestGrades.DTOs;
+using HQSCare.Application.Features.HarvestGrades.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -85,13 +85,13 @@ public sealed class FakeHarvestGradeRepository : IHarvestGradeRepository
 
 public sealed class FakeHarvestGradeQueries : IHarvestGradeQueries
 {
-    public List<HarvestGradeDto> ListResult { get; set; } = [];
-    public HarvestGradeDto? DetailResult { get; set; }
+    public List<HarvestGradeResponse> ListResult { get; set; } = [];
+    public HarvestGradeResponse? DetailResult { get; set; }
     public int CallCount { get; private set; }
     public (Guid OrchardId, Guid VarietyId, HarvestGradeStatus? Status)? LastListArgs { get; private set; }
     public (Guid OrchardId, Guid VarietyId, Guid GradeId)? LastDetailArgs { get; private set; }
 
-    public Task<IReadOnlyList<HarvestGradeDto>> GetListAsync(
+    public Task<IReadOnlyList<HarvestGradeResponse>> GetListAsync(
         Guid orchardId,
         Guid varietyId,
         HarvestGradeStatus? status,
@@ -99,7 +99,7 @@ public sealed class FakeHarvestGradeQueries : IHarvestGradeQueries
     {
         CallCount++;
         LastListArgs = (orchardId, varietyId, status);
-        return Task.FromResult<IReadOnlyList<HarvestGradeDto>>(ListResult);
+        return Task.FromResult<IReadOnlyList<HarvestGradeResponse>>(ListResult);
     }
 
     public List<string> SuggestionResult { get; set; } = [];
@@ -107,7 +107,7 @@ public sealed class FakeHarvestGradeQueries : IHarvestGradeQueries
     public Task<IReadOnlyList<string>> GetNameSuggestionsAsync(Guid varietyId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<string>>(SuggestionResult);
 
-    public Task<HarvestGradeDto?> GetByIdAsync(
+    public Task<HarvestGradeResponse?> GetByIdAsync(
         Guid orchardId,
         Guid varietyId,
         Guid gradeId,

@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.Notifications.DTOs;
+using HQSCare.Application.Features.Notifications.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
@@ -73,13 +73,13 @@ public class NotificationsIntegrationTests
 
         var response1 = await client1.GetAsync("/api/notifications");
         Assert.That(response1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list1 = await response1.Content.ReadFromJsonAsync<PaginatedList<NotificationDto>>(TestJsonOptions.CaseInsensitive);
+        var list1 = await response1.Content.ReadFromJsonAsync<PaginatedList<NotificationResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(list1, Is.Not.Null);
         Assert.That(list1!.Items.All(n => n.Content == "User 1 notification"), Is.True);
 
         var response2 = await client2.GetAsync("/api/notifications");
         Assert.That(response2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list2 = await response2.Content.ReadFromJsonAsync<PaginatedList<NotificationDto>>(TestJsonOptions.CaseInsensitive);
+        var list2 = await response2.Content.ReadFromJsonAsync<PaginatedList<NotificationResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(list2, Is.Not.Null);
         Assert.That(list2!.Items.All(n => n.Content == "User 2 notification"), Is.True);
     }
@@ -104,21 +104,21 @@ public class NotificationsIntegrationTests
         // 1. isRead = false -> only unread
         var unreadResp = await _client.GetAsync("/api/notifications?isRead=false");
         Assert.That(unreadResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var unreadList = await unreadResp.Content.ReadFromJsonAsync<PaginatedList<NotificationDto>>(TestJsonOptions.CaseInsensitive);
+        var unreadList = await unreadResp.Content.ReadFromJsonAsync<PaginatedList<NotificationResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(unreadList, Is.Not.Null);
         Assert.That(unreadList!.Items.All(n => !n.IsRead), Is.True);
 
         // 2. isRead = true -> only read
         var readResp = await _client.GetAsync("/api/notifications?isRead=true");
         Assert.That(readResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var readList = await readResp.Content.ReadFromJsonAsync<PaginatedList<NotificationDto>>(TestJsonOptions.CaseInsensitive);
+        var readList = await readResp.Content.ReadFromJsonAsync<PaginatedList<NotificationResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(readList, Is.Not.Null);
         Assert.That(readList!.Items.All(n => n.IsRead), Is.True);
 
         // 3. isRead omitted -> both read and unread
         var allResp = await _client.GetAsync("/api/notifications");
         Assert.That(allResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var allList = await allResp.Content.ReadFromJsonAsync<PaginatedList<NotificationDto>>(TestJsonOptions.CaseInsensitive);
+        var allList = await allResp.Content.ReadFromJsonAsync<PaginatedList<NotificationResponse>>(TestJsonOptions.CaseInsensitive);
         Assert.That(allList, Is.Not.Null);
         Assert.That(allList!.Items.Count, Is.GreaterThanOrEqualTo(2));
     }
@@ -183,7 +183,7 @@ public class NotificationsIntegrationTests
         var response = await _client.PostAsync($"/api/notifications/{notifId}/open", null);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var result = await response.Content.ReadFromJsonAsync<OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+        var result = await response.Content.ReadFromJsonAsync<OpenNotificationResultResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(result, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -212,7 +212,7 @@ public class NotificationsIntegrationTests
         var response = await _client.PostAsync($"/api/notifications/{notifId}/open", null);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var result = await response.Content.ReadFromJsonAsync<OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+        var result = await response.Content.ReadFromJsonAsync<OpenNotificationResultResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(result, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -245,7 +245,7 @@ public class NotificationsIntegrationTests
         var response = await _client.PostAsync($"/api/notifications/{notifId}/open", null);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var result = await response.Content.ReadFromJsonAsync<OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+        var result = await response.Content.ReadFromJsonAsync<OpenNotificationResultResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(result, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -258,7 +258,7 @@ public class NotificationsIntegrationTests
         // Re-open idempotency check
         var secondResponse = await _client.PostAsync($"/api/notifications/{notifId}/open", null);
         Assert.That(secondResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var secondResult = await secondResponse.Content.ReadFromJsonAsync<OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+        var secondResult = await secondResponse.Content.ReadFromJsonAsync<OpenNotificationResultResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(secondResult!.IsRead, Is.True);
     }
 }

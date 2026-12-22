@@ -26,7 +26,7 @@ public interface IOfferResponseContext
     Task AddAdjustmentAsync(CommitmentAdjustmentRequest request, CancellationToken ct);
     Task<AdjustmentContext?> GetAdjustmentAsync(Guid id, CancellationToken ct);
 
-    Task<IReadOnlyList<OrchardAllocationDto>?> ListOrchardAllocationsAsync(Guid orchardId, Guid ownerId, OfferResponseStatus? status,
+    Task<IReadOnlyList<OrchardAllocationResponse>?> ListOrchardAllocationsAsync(Guid orchardId, Guid ownerId, OfferResponseStatus? status,
         CancellationToken ct);
-    Task<IReadOnlyList<CommitmentAdjustmentDto>?> ListContractAdjustmentsAsync(Guid contractId, CancellationToken ct);
+    Task<IReadOnlyList<CommitmentAdjustmentResponse>?> ListContractAdjustmentsAsync(Guid contractId, CancellationToken ct);
 }

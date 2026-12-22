@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Options;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using Microsoft.Extensions.Options;

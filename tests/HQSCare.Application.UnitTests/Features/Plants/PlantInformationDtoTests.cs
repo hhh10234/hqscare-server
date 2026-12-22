@@ -1,5 +1,5 @@
 using System.Text.Json;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using NUnit.Framework;
 
 namespace HQSCare.Application.UnitTests.Features.Plants;
@@ -11,7 +11,7 @@ public sealed class PlantInformationDtoTests
     public void RowVersion_DeferredProviderReflectsCommittedValueWithoutLeakingProvider()
     {
         var version = "AQIDBAUGBwg=";
-        var dto = new PlantInformationDto(() => version);
+        var dto = new PlantInformationResponse(() => version);
         Assert.That(dto.RowVersion, Is.EqualTo(version));
         version = "CAcGBQQDAgE=";
 
@@ -27,7 +27,7 @@ public sealed class PlantInformationDtoTests
     [Test]
     public void RowVersion_MaterializedReadRetainsSuppliedToken()
     {
-        var dto = new PlantInformationDto { RowVersion = "AQIDBAUGBwg=" };
+        var dto = new PlantInformationResponse { RowVersion = "AQIDBAUGBwg=" };
         Assert.That(dto.RowVersion, Is.EqualTo("AQIDBAUGBwg="));
     }
 }

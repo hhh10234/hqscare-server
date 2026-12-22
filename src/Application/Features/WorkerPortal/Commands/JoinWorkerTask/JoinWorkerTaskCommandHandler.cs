@@ -1,6 +1,8 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Common.Security;
+using HQSCare.Application.Features.WorkerPortal.Common;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -38,7 +40,7 @@ internal sealed class JoinWorkerTaskCommandHandler(
         var preState = await securityRepository.GetTaskSecurityStateAsync(joinActor.TaskId, cancellationToken);
         var preTask = await careTaskRepository.GetByIdAsync(joinActor.TaskId, cancellationToken);
 
-        if (!IsBootstrapCredentialValid(preSession, preTask, preState, preRoot, joinActor, utcNow))
+        if (!WorkerInvitationCredentialPolicy.IsBootstrapCredentialValid(preSession, preTask, preState, preRoot, joinActor, utcNow))
         {
             return Result.Failure<JoinWorkerTaskResult>(WorkerPortalErrors.CredentialRejected);
         }
@@ -77,7 +79,7 @@ internal sealed class JoinWorkerTaskCommandHandler(
                 var state = await securityRepository.GetTaskSecurityStateAsync(joinActor.TaskId, ct);
                 var task = await careTaskRepository.GetWithDetailsByIdAsync(joinActor.TaskId, ct);
 
-                if (!IsBootstrapCredentialValid(bootstrapSession, task, state, root, joinActor, now))
+                if (!WorkerInvitationCredentialPolicy.IsBootstrapCredentialValid(bootstrapSession, task, state, root, joinActor, now))
                 {
                     return Result.Failure<JoinWorkerTaskResult>(WorkerPortalErrors.CredentialRejected);
                 }
@@ -119,7 +121,7 @@ internal sealed class JoinWorkerTaskCommandHandler(
 
                         return Result.Success(new JoinWorkerTaskResult(
                             WorkerJoinOutcomeKind.ReplayedSession,
-                            new WorkerJoinSessionDto(
+                            new WorkerJoinSessionResponse(
                                 task.Id,
                                 existingTaskSession.WorkerId.Value,
                                 existingTaskSession.CareTaskWorkerId.Value,
@@ -158,7 +160,7 @@ internal sealed class JoinWorkerTaskCommandHandler(
                         return Result.Success(new JoinWorkerTaskResult(
                             WorkerJoinOutcomeKind.RecoveryPending,
                             Session: null,
-                            RecoveryReceipt: new WorkerRecoveryReceiptDto(
+                            RecoveryReceipt: new WorkerRecoveryReceiptResponse(
                                 existingRequest.Id,
                                 existingRequest.State.ToString(),
                                 materializedRec.AccessToken,
@@ -166,6 +168,11 @@ internal sealed class JoinWorkerTaskCommandHandler(
                                 existingRequest.ExpiresAt,
                                 $"/api/worker-portal/tasks/{task.Id}/rejoin-requests/{existingRequest.Id}")));
                     }
+                }
+
+                if (!WorkerAssignmentPolicy.Allows(task!, trimmedPhone))
+                {
+                    return Result.Failure<JoinWorkerTaskResult>(WorkerPortalErrors.TaskAlreadyAssigned);
                 }
 
                 var activeHold = await securityRepository.GetActiveReservationByBootstrapSidAsync(
@@ -242,7 +249,7 @@ internal sealed class JoinWorkerTaskCommandHandler(
 
                     return Result.Success(new JoinWorkerTaskResult(
                         WorkerJoinOutcomeKind.Created,
-                        new WorkerJoinSessionDto(
+                        new WorkerJoinSessionResponse(
                             task.Id,
                             newWorker.Id,
                             participant.Id,
@@ -322,7 +329,7 @@ internal sealed class JoinWorkerTaskCommandHandler(
                 return Result.Success(new JoinWorkerTaskResult(
                     WorkerJoinOutcomeKind.RecoveryPending,
                     Session: null,
-                    RecoveryReceipt: new WorkerRecoveryReceiptDto(
+                    RecoveryReceipt: new WorkerRecoveryReceiptResponse(
                         rejoinRequestId,
                         nameof(WorkerRejoinRequestState.Pending),
                         issuedRecovery.AccessToken,
@@ -331,38 +338,5 @@ internal sealed class JoinWorkerTaskCommandHandler(
                         $"/api/worker-portal/tasks/{task.Id}/rejoin-requests/{rejoinRequestId}")));
             },
             cancellationToken);
-    }
-
-    private static bool IsBootstrapCredentialValid(
-        WorkerPortalSession? session,
-        CareTask? task,
-        WorkerTaskSecurityState? state,
-        WorkerSecurityRoot root,
-        WorkerJoinActorContext actor,
-        DateTimeOffset now)
-    {
-        if (session is null
-            || session.Purpose != WorkerPortalPurpose.WorkerJoin
-            || session.CareTaskId != actor.TaskId
-            || session.InvitationGeneration != actor.Generation
-            || !string.Equals(session.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        if (session.State is WorkerSessionState.Revoked or WorkerSessionState.Invalidated or WorkerSessionState.Expired
-            || (session.State == WorkerSessionState.Active && now >= session.ExpiresAt))
-        {
-            return false;
-        }
-
-        return task is not null
-            && task.IsInvitationActive
-            && task.ExecutionMethod == CareTaskExecutionMethod.Worker
-            && task.Status is CareTaskStatus.Scheduled or CareTaskStatus.InProgress
-            && state is not null
-            && !state.IsClosed
-            && state.InvitationGeneration == actor.Generation
-            && string.Equals(state.RestoreEpoch, root.RestoreEpoch, StringComparison.Ordinal);
     }
 }

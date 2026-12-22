@@ -1,8 +1,8 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OperationalExpenses.Commands.CreateOperationalExpense;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.OperationalExpenses.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.OperationalExpenses;
 

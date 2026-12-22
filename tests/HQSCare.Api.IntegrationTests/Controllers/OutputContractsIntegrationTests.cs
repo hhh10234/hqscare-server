@@ -5,11 +5,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
-using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -71,13 +71,13 @@ public class OutputContractsIntegrationTests
         var command = await CommandAsync();
         var response = await _client.PostAsJsonAsync("/api/output-contracts", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<OutputContractDetailDto>(_json);
+        var created = await response.Content.ReadFromJsonAsync<OutputContractDetailResponse>(_json);
         Assert.That(created, Is.Not.Null);
         Assert.That(Convert.FromBase64String(created!.RowVersion), Has.Length.EqualTo(8));
         Assert.That(response.Headers.Location!.ToString(), Is.EqualTo($"/api/output-contracts/{created.Id}"));
         var get = await _client.GetAsync(response.Headers.Location);
         Assert.That(get.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await get.Content.ReadFromJsonAsync<OutputContractDetailDto>(_json);
+        var detail = await get.Content.ReadFromJsonAsync<OutputContractDetailResponse>(_json);
         Assert.Multiple(() =>
         {
             Assert.That(detail!.BuyerName, Is.EqualTo(command.BuyerName));
@@ -111,7 +111,7 @@ public class OutputContractsIntegrationTests
         }
         Assert.That(_factory.Faults.Arrivals, Is.EqualTo(2), "Both contract inserts must reach the pre-execution barrier.");
         Assert.That(responses.Select(r => r.StatusCode), Is.EquivalentTo((HttpStatusCode[])[HttpStatusCode.Created, HttpStatusCode.Conflict]));
-        var winner = await responses.Single(r => r.StatusCode == HttpStatusCode.Created).Content.ReadFromJsonAsync<OutputContractDetailDto>(_json);
+        var winner = await responses.Single(r => r.StatusCode == HttpStatusCode.Created).Content.ReadFromJsonAsync<OutputContractDetailResponse>(_json);
         await AssertProblemAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict, "OutputContract.CodeAlreadyExists");
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

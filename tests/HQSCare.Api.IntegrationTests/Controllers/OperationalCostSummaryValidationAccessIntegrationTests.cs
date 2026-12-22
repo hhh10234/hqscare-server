@@ -8,6 +8,7 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.OperationalCostSummaries.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -307,8 +308,8 @@ public class OperationalCostSummaryValidationAccessIntegrationTests
         {
             Assert.That(operation.GetProperty("operationId").GetString(), Is.EqualTo("OperationalCostSummary_Get"));
             Assert.That(successSchema.TryGetProperty("$ref", out var refProp)
-                        && refProp.GetString()!.EndsWith("OperationalCostSummaryDto", StringComparison.Ordinal),
-                Is.True, "Response 200 schema must reference OperationalCostSummaryDto.");
+                        && refProp.GetString()!.EndsWith("OperationalCostSummaryResponse", StringComparison.Ordinal),
+                Is.True, "Response 200 schema must reference OperationalCostSummaryResponse.");
             foreach (var status in DeclaredErrorStatuses)
             {
                 Assert.That(responses.TryGetProperty(status, out _), Is.True, $"GET must declare {status}.");
@@ -320,10 +321,10 @@ public class OperationalCostSummaryValidationAccessIntegrationTests
 
             Assert.That(EnumValues(schemas, "CostSummaryScope"), Is.EquivalentTo(ExpectedScopeValues));
             Assert.That(EnumValues(schemas, "CropSeasonStatus"), Is.EquivalentTo(ExpectedCropSeasonStatusValues));
-            Assert.That(PropertyNames(schemas, "OperationalCostSummaryDto"), Is.EquivalentTo(ExpectedSummaryProperties));
-            Assert.That(PropertyNames(schemas, "CostBreakdownDto"), Is.EquivalentTo(ExpectedBreakdownProperties));
-            Assert.That(PropertyNames(schemas, "CostSummaryRowDto"), Is.EquivalentTo(ExpectedRowProperties));
-            Assert.That(PropertyNames(schemas, "CategoryAmountDto"), Is.EquivalentTo(ExpectedCategoryAmountProperties));
+            Assert.That(PropertyNames(schemas, "OperationalCostSummaryResponse"), Is.EquivalentTo(ExpectedSummaryProperties));
+            Assert.That(PropertyNames(schemas, "CostBreakdownResponse"), Is.EquivalentTo(ExpectedBreakdownProperties));
+            Assert.That(PropertyNames(schemas, "CostSummaryRowResponse"), Is.EquivalentTo(ExpectedRowProperties));
+            Assert.That(PropertyNames(schemas, "CategoryAmountResponse"), Is.EquivalentTo(ExpectedCategoryAmountProperties));
         });
     }
 

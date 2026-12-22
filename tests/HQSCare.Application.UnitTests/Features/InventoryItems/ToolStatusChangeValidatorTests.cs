@@ -1,8 +1,8 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordToolStatusChange;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.InventoryItems;
 

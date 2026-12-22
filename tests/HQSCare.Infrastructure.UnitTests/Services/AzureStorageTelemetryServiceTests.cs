@@ -170,6 +170,43 @@ public class AzureStorageTelemetryServiceTests
     }
 
     [Test]
+    public async Task PollUsedCapacityAsync_WhenUsedCapacityHasOnlyNullAverages_ShouldFallbackToBlobCapacity()
+    {
+        // Arrange
+        var pollNow = _timeProvider.GetUtcNow();
+        var fallbackDatapointTime = pollNow.AddHours(-1);
+
+        var service = CreateService(req =>
+        {
+            var decodedUri = Uri.UnescapeDataString(req.Uri);
+            if (decodedUri.Contains("metricnames=BlobCapacity", StringComparison.Ordinal))
+            {
+                return CreateMonitorMetricsResponse((fallbackDatapointTime, 0d));
+            }
+
+            return CreateMonitorMetricsResponse((pollNow.AddHours(-2), null), (fallbackDatapointTime, null));
+        }, out var transport);
+
+        // Act
+        var readingResult = await service.PollUsedCapacityAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(readingResult.IsSuccess, Is.True);
+            Assert.That(readingResult.Value.ObservedBytes, Is.EqualTo(0L));
+            Assert.That(readingResult.Value.ObservedTimestamp, Is.EqualTo(fallbackDatapointTime));
+            Assert.That(readingResult.Value.PolledAt, Is.EqualTo(pollNow));
+            Assert.That(transport.CapturedRequests, Has.Count.EqualTo(2));
+
+            var fallbackUri = Uri.UnescapeDataString(transport.CapturedRequests[1].Uri);
+            Assert.That(fallbackUri, Does.Contain("/blobServices/default/providers/Microsoft.Insights/metrics").IgnoreCase);
+            Assert.That(fallbackUri, Does.Contain("metricnames=BlobCapacity"));
+            Assert.That(fallbackUri, Does.Contain("metricnamespace=Microsoft.Storage/storageAccounts/blobServices"));
+        });
+    }
+
+    [Test]
     public async Task PollUsedCapacityAsync_WhenAzureMonitorUnavailable503_ShouldFailClosedWithCapacityUnknownOrExceeded()
     {
         // Arrange

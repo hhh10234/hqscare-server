@@ -1,6 +1,6 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareTasks;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.CareTasks.Queries.GetExecutedCareTasks;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Enums;
@@ -83,7 +83,7 @@ public class GetExecutedCareTasksQueryHandlerTests
     public async Task Handle_Success_ReturnsPageFromQueries()
     {
         var sampleDto = CreateSampleExecutedDto();
-        var expectedPage = new PaginatedList<ExecutedCareTaskDto>([sampleDto], 1, 1, 20);
+        var expectedPage = new PaginatedList<ExecutedCareTaskResponse>([sampleDto], 1, 1, 20);
         _careTaskQueries.Response = expectedPage;
         var query = new GetExecutedCareTasksQuery(_orchardId);
 
@@ -115,9 +115,9 @@ public class GetExecutedCareTasksQueryHandlerTests
         });
     }
 
-    private static ExecutedCareTaskDto CreateSampleExecutedDto()
+    private static ExecutedCareTaskResponse CreateSampleExecutedDto()
     {
-        return new ExecutedCareTaskDto(
+        return new ExecutedCareTaskResponse(
             Guid.NewGuid(),
             CareTaskType.RoutineCare,
             CareTaskStatus.Completed,
@@ -141,11 +141,11 @@ public class GetExecutedCareTasksQueryHandlerTests
 
     private sealed class RecordingCareTaskQueries : ICareTaskQueries
     {
-        public PaginatedList<ExecutedCareTaskDto> Response { get; set; } = new([], 0, 1, 20);
+        public PaginatedList<ExecutedCareTaskResponse> Response { get; set; } = new([], 0, 1, 20);
         public int CallCount { get; private set; }
         public (Guid OrchardId, CareTaskStatus? Status, bool? LaborCostRecorded, DateOnly? FromDate, DateOnly? ToDate, int PageNumber, int PageSize, CancellationToken Ct)? LastRequest { get; private set; }
 
-        public Task<PaginatedList<ExecutedCareTaskDto>> GetExecutedPagedAsync(
+        public Task<PaginatedList<ExecutedCareTaskResponse>> GetExecutedPagedAsync(
             Guid orchardId,
             CareTaskStatus? status,
             bool? laborCostRecorded,
@@ -160,7 +160,7 @@ public class GetExecutedCareTasksQueryHandlerTests
             return Task.FromResult(Response);
         }
 
-        public Task<PaginatedList<CareTaskSummaryDto>> GetPagedAsync(
+        public Task<PaginatedList<CareTaskSummaryResponse>> GetPagedAsync(
             Guid memberOrchardId,
             int pageNumber,
             int pageSize,
@@ -175,14 +175,18 @@ public class GetExecutedCareTasksQueryHandlerTests
             CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<CareTaskDetailDto?> GetByIdAsync(
+        public Task<PaginatedList<CareTaskProgressUpdateResponse>?> GetProgressUpdatesAsync(
+            Guid id, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<CareTaskDetailResponse?> GetByIdAsync(
             Guid id,
             Guid ownerId,
             DateOnly todayInVietnam,
             CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<TaskLaborCostDto?> GetLaborCostAsync(
+        public Task<TaskLaborCostResponse?> GetLaborCostAsync(
             Guid orchardId,
             Guid taskId,
             CancellationToken ct = default)

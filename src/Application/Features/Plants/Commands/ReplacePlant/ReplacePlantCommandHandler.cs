@@ -1,13 +1,14 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.Features.Plants.Commands.ReplacePlant;
 
@@ -18,9 +19,9 @@ internal sealed class ReplacePlantCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
-    : IRequestHandler<ReplacePlantCommand, Result<ReplacePlantResponseDto>>
+    : IRequestHandler<ReplacePlantCommand, Result<ReplacePlantResponse>>
 {
-    public async Task<Result<ReplacePlantResponseDto>> Handle(ReplacePlantCommand request, CancellationToken cancellationToken)
+    public async Task<Result<ReplacePlantResponse>> Handle(ReplacePlantCommand request, CancellationToken cancellationToken)
     {
         var plantingDate = request.PlantingDate ?? throw new InvalidOperationException("Planting date is required.");
 
@@ -29,18 +30,18 @@ internal sealed class ReplacePlantCommandHandler(
         // A position in another owner's orchard is reported as not found so its existence is not disclosed.
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<ReplacePlantResponseDto>(PlantPositionErrors.NotFound(request.PlantPositionId));
+            return Result.Failure<ReplacePlantResponse>(PlantPositionErrors.NotFound(request.PlantPositionId));
         }
 
         if (orchard.Status == OrchardStatus.Inactive)
         {
-            return Result.Failure<ReplacePlantResponseDto>(MemberOrchardErrors.OrchardInactive);
+            return Result.Failure<ReplacePlantResponse>(MemberOrchardErrors.OrchardInactive);
         }
 
         var oldPlant = await plantRepository.GetLatestByPositionIdAsync(request.PlantPositionId, cancellationToken);
         if (oldPlant is null)
         {
-            return Result.Failure<ReplacePlantResponseDto>(PlantErrors.NoPlantToReplace);
+            return Result.Failure<ReplacePlantResponse>(PlantErrors.NoPlantToReplace);
         }
 
         // The request names the active plant the user saw (null when they saw none); any other plant now at the position
@@ -48,7 +49,7 @@ internal sealed class ReplacePlantCommandHandler(
         var expectedCurrentPlantId = oldPlant.LifecycleStatus == PlantLifecycleStatus.Active ? oldPlant.Id : (Guid?)null;
         if (request.CurrentPlantId != expectedCurrentPlantId)
         {
-            return Result.Failure<ReplacePlantResponseDto>(PlantErrors.CurrentPlantChanged);
+            return Result.Failure<ReplacePlantResponse>(PlantErrors.CurrentPlantChanged);
         }
 
         if (oldPlant.LifecycleStatus == PlantLifecycleStatus.Active)
@@ -56,7 +57,7 @@ internal sealed class ReplacePlantCommandHandler(
             if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersion)
                 || !oldPlant.RowVersion.SequenceEqual(rowVersion))
             {
-                return Result.Failure<ReplacePlantResponseDto>(CommonErrors.ConcurrencyConflict);
+                return Result.Failure<ReplacePlantResponse>(CommonErrors.ConcurrencyConflict);
             }
 
             plantRepository.SetOriginalRowVersion(oldPlant, rowVersion);
@@ -65,12 +66,12 @@ internal sealed class ReplacePlantCommandHandler(
         var varietyStatus = await plantQueries.GetVarietyStatusAsync(request.VarietyId, cancellationToken);
         if (varietyStatus is null)
         {
-            return Result.Failure<ReplacePlantResponseDto>(VarietyErrors.NotFound(request.VarietyId));
+            return Result.Failure<ReplacePlantResponse>(VarietyErrors.NotFound(request.VarietyId));
         }
 
         if (varietyStatus == MasterDataStatus.Inactive)
         {
-            return Result.Failure<ReplacePlantResponseDto>(VarietyErrors.Inactive);
+            return Result.Failure<ReplacePlantResponse>(VarietyErrors.Inactive);
         }
 
         // Replacing an active plant ends it, so it needs the same open-task confirmation as UC-039.
@@ -80,7 +81,7 @@ internal sealed class ReplacePlantCommandHandler(
             if (openTasks.OpenTaskCount > 0
                 && !string.Equals(openTasks.Version, request.ConfirmedOpenTasksVersion, StringComparison.Ordinal))
             {
-                return Result.Failure<ReplacePlantResponseDto>(new OpenTasksNotConfirmedError(openTasks));
+                return Result.Failure<ReplacePlantResponse>(new OpenTasksNotConfirmedError(openTasks));
             }
         }
 
@@ -95,7 +96,7 @@ internal sealed class ReplacePlantCommandHandler(
             request.Reason);
         if (replaceResult.IsFailure)
         {
-            return Result.Failure<ReplacePlantResponseDto>(replaceResult.Error);
+            return Result.Failure<ReplacePlantResponse>(replaceResult.Error);
         }
 
         var (endedOldPlant, newPlant) = replaceResult.Value;
@@ -111,6 +112,6 @@ internal sealed class ReplacePlantCommandHandler(
         var replacement = PlantChangeHistory.Replacement(newPlant, endedOldPlant?.StatusReason, currentUser.Id, changedAt);
         await changeHistoryRepository.AddAsync(replacement, cancellationToken);
 
-        return Result.Success(new ReplacePlantResponseDto(newPlant.Id));
+        return Result.Success(new ReplacePlantResponse(newPlant.Id));
     }
 }

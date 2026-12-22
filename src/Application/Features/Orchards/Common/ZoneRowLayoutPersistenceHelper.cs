@@ -1,8 +1,8 @@
 using System.Text.Json;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -18,7 +18,7 @@ internal sealed record ZoneRowPersistSpec(
 
 internal static class ZoneRowLayoutPersistenceHelper
 {
-    public static async Task<Domain.Common.Result<(IReadOnlyList<AutoGenerateCreatedRowDto> Rows, int TotalPositionCount)>> PersistRowsAndPositionsAsync(
+    public static async Task<Domain.Common.Result<(IReadOnlyList<AutoGenerateCreatedRowResponse> Rows, int TotalPositionCount)>> PersistRowsAndPositionsAsync(
         Zone targetZone,
         IReadOnlyList<ZoneRowPersistSpec> specs,
 #if !NAME_KEY_DROP
@@ -36,7 +36,7 @@ internal static class ZoneRowLayoutPersistenceHelper
         {
             if (!seenNames.Add(spec.RowName.Trim()))
             {
-                return Domain.Common.Result.Failure<(IReadOnlyList<AutoGenerateCreatedRowDto>, int)>(
+                return Domain.Common.Result.Failure<(IReadOnlyList<AutoGenerateCreatedRowResponse>, int)>(
                     PlantingRowErrors.NameAlreadyExists);
             }
         }
@@ -44,11 +44,11 @@ internal static class ZoneRowLayoutPersistenceHelper
         var existingRows = await plantingRowRepository.GetByZoneIdAsync(targetZone.Id, ct);
         if (existingRows.Any(r => seenNames.Contains(r.RowName.Trim())))
         {
-            return Domain.Common.Result.Failure<(IReadOnlyList<AutoGenerateCreatedRowDto>, int)>(
+            return Domain.Common.Result.Failure<(IReadOnlyList<AutoGenerateCreatedRowResponse>, int)>(
                 PlantingRowErrors.NameAlreadyExists);
         }
 
-        var createdRowDtos = new List<AutoGenerateCreatedRowDto>(specs.Count);
+        var createdRowDtos = new List<AutoGenerateCreatedRowResponse>(specs.Count);
         var allPositions = new List<PlantPosition>();
         var histories = new List<ChangeHistory>();
 
@@ -127,7 +127,7 @@ internal static class ZoneRowLayoutPersistenceHelper
                     changedAt: now));
             }
 
-            createdRowDtos.Add(new AutoGenerateCreatedRowDto(
+            createdRowDtos.Add(new AutoGenerateCreatedRowResponse(
                 row.Id,
                 row.ZoneId,
                 row.RowName,
@@ -146,7 +146,7 @@ internal static class ZoneRowLayoutPersistenceHelper
             await changeHistoryRepository.AddRangeAsync(histories, ct);
         }
 
-        return Domain.Common.Result.Success<(IReadOnlyList<AutoGenerateCreatedRowDto>, int)>(
+        return Domain.Common.Result.Success<(IReadOnlyList<AutoGenerateCreatedRowResponse>, int)>(
             (createdRowDtos, allPositions.Count));
     }
 }

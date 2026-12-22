@@ -1,5 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.InputProducts.Common;
+using HQSCare.Application.Features.InventoryItems.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -16,7 +18,8 @@ internal sealed class RecordMaterialStockReceiptCommandHandler(
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
-    TimeProvider clock) : IRequestHandler<RecordMaterialStockReceiptCommand, Result>
+    TimeProvider clock,
+    IProductUnitResolver resolver) : IRequestHandler<RecordMaterialStockReceiptCommand, Result>
 {
     public async Task<Result> Handle(RecordMaterialStockReceiptCommand request, CancellationToken cancellationToken)
     {
@@ -60,6 +63,14 @@ internal sealed class RecordMaterialStockReceiptCommandHandler(
         var packageQuantity = request.PackageQuantity ?? throw new InvalidOperationException("Package quantity is required.");
         var packagePrice = request.PackagePrice ?? throw new InvalidOperationException("Package price is required.");
         var receivedAt = request.ReceivedAt ?? throw new InvalidOperationException("Receipt timestamp is required.");
+
+        var units = await InventoryProductUnitRules.CheckAsync(resolver, item.InputProductId,
+            item.StockUnitId, request.PackageUnitId, request.QuantityPerPackage ?? item.ConversionFactor,
+            receipt: true, cancellationToken);
+        if (units.IsFailure)
+        {
+            return units;
+        }
 
         var preflight = MaterialStockReceiptRules.ValidateAmounts(
             item, packageQuantity, packagePrice, request.QuantityPerPackage);

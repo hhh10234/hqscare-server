@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CareTasks.Commands.VerifyCareTask;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
 
@@ -30,7 +30,7 @@ public class VerifyCareTaskCommandValidatorTests
     [Test]
     public void Validate_WhenCommandIsValid_ShouldPassValidation()
     {
-        var resourceVerifications = new List<ResourceVerificationItemDto>
+        var resourceVerifications = new List<ResourceVerificationItem>
         {
             new(Guid.NewGuid(), ActualQuantityUsed: 5.25m, ReturnedQuantity: null, DamagedQuantity: null, LostQuantity: null),
             new(Guid.NewGuid(), ActualQuantityUsed: null, ReturnedQuantity: 4m, DamagedQuantity: 1m, LostQuantity: 0m)
@@ -69,7 +69,7 @@ public class VerifyCareTaskCommandValidatorTests
     public void Validate_WhenActualQuantityUsedIsNegative_ShouldFailWithItemInvalid(decimal negativeQuantity)
     {
         // UT-EXV-021: Negative material quantity ActualQuantityUsed = -1.5m fails with CareTask.ResourceVerifications.ItemInvalid per SPEC §3.3 ERR-07
-        var items = new List<ResourceVerificationItemDto>
+        var items = new List<ResourceVerificationItem>
         {
             new(Guid.NewGuid(), ActualQuantityUsed: negativeQuantity, ReturnedQuantity: null, DamagedQuantity: null, LostQuantity: null)
         };
@@ -91,7 +91,7 @@ public class VerifyCareTaskCommandValidatorTests
     public void Validate_WhenToolReconciliationQuantityIsNegative_ShouldFailWithItemInvalid()
     {
         // Variant of UT-EXV-021: Negative returned/damaged/lost tool quantities fail with CareTask.ResourceVerifications.ItemInvalid
-        var items = new List<ResourceVerificationItemDto>
+        var items = new List<ResourceVerificationItem>
         {
             new(Guid.NewGuid(), ActualQuantityUsed: null, ReturnedQuantity: -1m, DamagedQuantity: 0m, LostQuantity: 0m)
         };
@@ -113,7 +113,7 @@ public class VerifyCareTaskCommandValidatorTests
     public void Validate_WhenMaterialQuantityExceedsFourDecimalScale_ShouldFailWithItemInvalid()
     {
         // UT-EXV-022: Material quantity with 5 decimal places (exceeds 4 decimal scale limit per ADR-019) fails with CareTask.ResourceVerifications.ItemInvalid
-        var items = new List<ResourceVerificationItemDto>
+        var items = new List<ResourceVerificationItem>
         {
             new(Guid.NewGuid(), ActualQuantityUsed: 1.12345m, ReturnedQuantity: null, DamagedQuantity: null, LostQuantity: null)
         };
@@ -135,7 +135,7 @@ public class VerifyCareTaskCommandValidatorTests
     public void Validate_WhenToolQuantityIsNotWholeNumber_ShouldFailWithItemInvalid()
     {
         // Variant of UT-EXV-022: Reusable tool quantities must be integer values per SPEC §3.1 ACT-05
-        var items = new List<ResourceVerificationItemDto>
+        var items = new List<ResourceVerificationItem>
         {
             new(Guid.NewGuid(), ActualQuantityUsed: null, ReturnedQuantity: 2.5m, DamagedQuantity: 0m, LostQuantity: 0m)
         };

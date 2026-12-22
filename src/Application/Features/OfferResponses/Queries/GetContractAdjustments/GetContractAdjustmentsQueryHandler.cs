@@ -5,13 +5,13 @@ using MediatR;
 namespace HQSCare.Application.Features.OfferResponses.Queries.GetContractAdjustments;
 
 internal sealed class GetContractAdjustmentsQueryHandler(IOfferResponseContext context)
-    : IRequestHandler<GetContractAdjustmentsQuery, Result<IReadOnlyList<CommitmentAdjustmentDto>>>
+    : IRequestHandler<GetContractAdjustmentsQuery, Result<IReadOnlyList<CommitmentAdjustmentResponse>>>
 {
-    public async Task<Result<IReadOnlyList<CommitmentAdjustmentDto>>> Handle(GetContractAdjustmentsQuery query, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<CommitmentAdjustmentResponse>>> Handle(GetContractAdjustmentsQuery query, CancellationToken ct)
     {
         var list = await context.ListContractAdjustmentsAsync(query.OutputContractId, ct);
         return list is null
-            ? Result.Failure<IReadOnlyList<CommitmentAdjustmentDto>>(OutputContractErrors.NotFound(query.OutputContractId))
+            ? Result.Failure<IReadOnlyList<CommitmentAdjustmentResponse>>(OutputContractErrors.NotFound(query.OutputContractId))
             : Result.Success(list);
     }
 }

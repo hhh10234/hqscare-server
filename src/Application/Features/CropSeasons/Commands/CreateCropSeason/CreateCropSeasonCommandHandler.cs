@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -23,9 +23,9 @@ internal sealed class CreateCropSeasonCommandHandler(
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
     IProtocolAdoptionRepository? protocolAdoptionRepository = null)
-    : IRequestHandler<CreateCropSeasonCommand, Result<CreateCropSeasonResponseDto>>
+    : IRequestHandler<CreateCropSeasonCommand, Result<CreateCropSeasonResponse>>
 {
-    public async Task<Result<CreateCropSeasonResponseDto>> Handle(
+    public async Task<Result<CreateCropSeasonResponse>> Handle(
         CreateCropSeasonCommand request,
         CancellationToken cancellationToken)
     {
@@ -33,21 +33,21 @@ internal sealed class CreateCropSeasonCommandHandler(
         var orchard = await memberOrchardRepository.GetByIdAsync(memberOrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<CreateCropSeasonResponseDto>(MemberOrchardErrors.NotFound(memberOrchardId));
+            return Result.Failure<CreateCropSeasonResponse>(MemberOrchardErrors.NotFound(memberOrchardId));
         }
 
         var varietyId = request.VarietyId!.Value;
         var variety = await varietyQueries.GetByIdAsync(varietyId, cancellationToken);
         if (variety is null)
         {
-            return Result.Failure<CreateCropSeasonResponseDto>(VarietyErrors.NotFound(varietyId));
+            return Result.Failure<CreateCropSeasonResponse>(VarietyErrors.NotFound(varietyId));
         }
 
         var zoneId = request.ZoneId!.Value;
         var zone = await zoneRepository.GetByIdAsync(zoneId, cancellationToken);
         if (zone is null)
         {
-            return Result.Failure<CreateCropSeasonResponseDto>(ZoneErrors.NotFound(zoneId));
+            return Result.Failure<CreateCropSeasonResponse>(ZoneErrors.NotFound(zoneId));
         }
 
         if (zone.MemberOrchardId != memberOrchardId)
@@ -55,22 +55,22 @@ internal sealed class CreateCropSeasonCommandHandler(
             var zoneOrchard = await memberOrchardRepository.GetByIdAsync(zone.MemberOrchardId, cancellationToken);
             if (zoneOrchard is null || zoneOrchard.OwnerId != currentUser.Id)
             {
-                return Result.Failure<CreateCropSeasonResponseDto>(ZoneErrors.NotFound(zoneId));
+                return Result.Failure<CreateCropSeasonResponse>(ZoneErrors.NotFound(zoneId));
             }
 
-            return Result.Failure<CreateCropSeasonResponseDto>(CropSeasonErrors.CrossOrchardExpense);
+            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.CrossOrchardExpense);
         }
 
         var baselineLifecycleId = request.BaselineLifecycleId!.Value;
         var baselineLifecycle = await varietyLifecycleRepository.GetWithStagesByIdAsync(baselineLifecycleId, cancellationToken);
         if (baselineLifecycle is null)
         {
-            return Result.Failure<CreateCropSeasonResponseDto>(VarietyLifecycleErrors.NotFound(baselineLifecycleId));
+            return Result.Failure<CreateCropSeasonResponse>(VarietyLifecycleErrors.NotFound(baselineLifecycleId));
         }
 
         if (baselineLifecycle.Status != ProtocolLifecycleStatus.Published)
         {
-            return Result.Failure<CreateCropSeasonResponseDto>(CropSeasonErrors.ProtocolNotPublished);
+            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.ProtocolNotPublished);
         }
 
         if (baselineLifecycle.ScopeType == ProtocolScopeType.DesignatedOrchards && protocolAdoptionRepository is not null)
@@ -81,20 +81,20 @@ internal sealed class CreateCropSeasonCommandHandler(
                 cancellationToken);
             if (adoption is null)
             {
-                return Result.Failure<CreateCropSeasonResponseDto>(CropSeasonErrors.ProtocolScopeExcluded);
+                return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.ProtocolScopeExcluded);
             }
         }
 
         var hasActiveSeason = await cropSeasonRepository.HasActiveSeasonAsync(zoneId, varietyId, cancellationToken);
         if (hasActiveSeason)
         {
-            return Result.Failure<CreateCropSeasonResponseDto>(CropSeasonErrors.ActiveSeasonAlreadyExists);
+            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.ActiveSeasonAlreadyExists);
         }
 
         var hasActivePlants = await cropSeasonQueries.HasActivePlantsInZoneAsync(zoneId, varietyId, cancellationToken);
         if (!hasActivePlants)
         {
-            return Result.Failure<CreateCropSeasonResponseDto>(CropSeasonErrors.NoActivePlantsInZone);
+            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.NoActivePlantsInZone);
         }
 
         var seasonResult = CropSeason.Create(
@@ -111,7 +111,7 @@ internal sealed class CreateCropSeasonCommandHandler(
 
         if (seasonResult.IsFailure)
         {
-            return Result.Failure<CreateCropSeasonResponseDto>(seasonResult.Error);
+            return Result.Failure<CreateCropSeasonResponse>(seasonResult.Error);
         }
 
         var season = seasonResult.Value;
@@ -145,7 +145,7 @@ internal sealed class CreateCropSeasonCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new CreateCropSeasonResponseDto(() => Convert.ToBase64String(season.RowVersion))
+        return Result.Success(new CreateCropSeasonResponse(() => Convert.ToBase64String(season.RowVersion))
         {
             Id = season.Id,
             SeasonName = season.SeasonName,

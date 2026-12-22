@@ -2,11 +2,11 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.OperationalCostSummaries;
-using HQSCare.Application.Features.OperationalCostSummaries.DTOs;
+using HQSCare.Application.Features.OperationalCostSummaries.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.OperationalCostSummaries.Common;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -166,7 +166,7 @@ public class OperationalCostSummaryIntegrationTests
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var wireRows = json.RootElement.GetProperty("rows").GetProperty("items");
         Assert.That(wireRows.GetArrayLength(), Is.EqualTo(1));
-        var summary = json.RootElement.Deserialize<OperationalCostSummaryDto>(OperationalCostSummaryTestData.JsonOptions)!;
+        var summary = json.RootElement.Deserialize<OperationalCostSummaryResponse>(OperationalCostSummaryTestData.JsonOptions)!;
 
         Assert.Multiple(() =>
         {

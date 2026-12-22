@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Commitments;
+using HQSCare.Application.Features.Commitments.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -12,31 +12,31 @@ namespace HQSCare.Application.Features.OfferResponses.Commands.RequestCommitment
 
 internal sealed class RequestCommitmentAdjustmentCommandHandler(CommitmentMutationGuard guard, IOfferResponseContext context,
     OfferNotifier notifier, IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
-    : IRequestHandler<RequestCommitmentAdjustmentCommand, Result<CommitmentAdjustmentResultDto>>
+    : IRequestHandler<RequestCommitmentAdjustmentCommand, Result<CommitmentAdjustmentResultResponse>>
 {
-    public async Task<Result<CommitmentAdjustmentResultDto>> Handle(RequestCommitmentAdjustmentCommand command, CancellationToken ct)
+    public async Task<Result<CommitmentAdjustmentResultResponse>> Handle(RequestCommitmentAdjustmentCommand command, CancellationToken ct)
     {
         var loaded = await guard.LoadAsync(command.OrchardId, command.CommitmentId, command.RowVersion, ct);
         if (loaded.IsFailure)
         {
-            return Result.Failure<CommitmentAdjustmentResultDto>(loaded.Error);
+            return Result.Failure<CommitmentAdjustmentResultResponse>(loaded.Error);
         }
         var commitment = loaded.Value;
         var allocation = await context.GetAllocationForCommitmentAsync(commitment, ct);
         if (allocation is not { AcceptedQuantity: > 0m })
         {
-            return Result.Failure<CommitmentAdjustmentResultDto>(CommitmentAdjustmentErrors.NoAcceptedAllocation);
+            return Result.Failure<CommitmentAdjustmentResultResponse>(CommitmentAdjustmentErrors.NoAcceptedAllocation);
         }
         if (await context.HasPendingAdjustmentAsync(commitment.Id, ct))
         {
-            return Result.Failure<CommitmentAdjustmentResultDto>(CommitmentAdjustmentErrors.PendingExists);
+            return Result.Failure<CommitmentAdjustmentResultResponse>(CommitmentAdjustmentErrors.PendingExists);
         }
         var delivered = await context.GetCountedDeliveredAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct);
         var created = CommitmentAdjustmentRequest.Create(commitment.Id, commitment.CommittedQuantity, command.RequestedQuantity!.Value, delivered,
             command.Reason);
         if (created.IsFailure)
         {
-            return Result.Failure<CommitmentAdjustmentResultDto>(created.Error);
+            return Result.Failure<CommitmentAdjustmentResultResponse>(created.Error);
         }
         var request = created.Value;
         var now = clock.GetUtcNow();
@@ -49,6 +49,6 @@ internal sealed class RequestCommitmentAdjustmentCommandHandler(CommitmentMutati
         await notifier.ToCooperativeAsync("CommitmentAdjustmentRequested",
             OfferResponseMessage.AdjustmentRequested(orchard, request.PreviousQuantity, request.RequestedQuantity),
             "CommitmentAdjustmentRequest", request.Id, now, ct);
-        return Result.Success(new CommitmentAdjustmentResultDto(request.Id, request.Status, request.RequestedQuantity));
+        return Result.Success(new CommitmentAdjustmentResultResponse(request.Id, request.Status, request.RequestedQuantity));
     }
 }

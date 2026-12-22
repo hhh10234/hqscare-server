@@ -1,33 +1,34 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.SupplyRequests.DTOs;
+using HQSCare.Application.Features.SupplyRequests.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.SupplyRequests.Common;
 
 namespace HQSCare.Application.Features.SupplyRequests.Commands.ChangeSupplyRequest;
 
 internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRepository requests,
     IOutputContractRepository contracts, ISupplyRequestMutationStore store, IChangeHistoryRepository histories,
-    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock, ISupplyRequestItemCatalog catalog)
-    : IRequestHandler<ChangeSupplyRequestCommand, Result<SupplyRequestMutationDto>>
+    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock, ISupplyRequestQueries queries)
+    : IRequestHandler<ChangeSupplyRequestCommand, Result<SupplyRequestMutationResponse>>
 {
-    public async Task<Result<SupplyRequestMutationDto>> Handle(ChangeSupplyRequestCommand command, CancellationToken ct)
+    public async Task<Result<SupplyRequestMutationResponse>> Handle(ChangeSupplyRequestCommand command, CancellationToken ct)
     {
         var loaded = await SupplyRequestPublishedGuard.LoadAsync(requests, contracts, command.SupplyRequestId, command.RowVersion, ct);
         if (loaded.IsFailure)
         {
-            return Result.Failure<SupplyRequestMutationDto>(loaded.Error);
+            return Result.Failure<SupplyRequestMutationResponse>(loaded.Error);
         }
         var request = loaded.Value;
         var changed = request.ApplyChanges(command.Items.Select(i => new SupplyRequestItemChange(i.Id!.Value, i.ResponseDeadline,
             i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice, i.DowngradedMemberPrice)).ToArray(), clock.GetVietnamToday());
         if (changed.IsFailure)
         {
-            return Result.Failure<SupplyRequestMutationDto>(changed.Error);
+            return Result.Failure<SupplyRequestMutationResponse>(changed.Error);
         }
         requests.MarkUpdated(request);
         var now = clock.GetUtcNow();
@@ -35,11 +36,11 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         await histories.AddRangeAsync(changed.Value.Select(r => ChangeHistory.Create("SupplyRequestItem", r.ItemId, "Update",
             ChangedFields(r), Snapshot(r.Before, r.TermsVersionBefore), Snapshot(r.After, r.TermsVersionAfter), reason, actor.Id,
             ActorType.User, now, clientIp: ip.ClientIp)), ct);
-        var items = await catalog.GetAsync(request.SupplyRequestItems.Select(i => i.ContractItemId).Distinct().ToArray(), ct);
+        var items = await queries.GetItemCatalogAsync(request.SupplyRequestItems.Select(i => i.ContractItemId).Distinct().ToArray(), ct);
         await store.StageChangedRecipientsAsync(request.Id, actor.Id, now,
             SupplyRequestChangeMessage.ForRevisions(request.RequestCode, changed.Value, items), ct);
-        return Result.Success(new SupplyRequestMutationDto(request.Id, request.OutputContractId, request.RequestCode, request.Status,
-            request.PublishedDate, request.Notes, await SupplyRequestItemMapping.ToDtosAsync(request, catalog, ct), () => request.RowVersion));
+        return Result.Success(new SupplyRequestMutationResponse(request.Id, request.OutputContractId, request.RequestCode, request.Status,
+            request.PublishedDate, request.Notes, await SupplyRequestItemMapping.ToDtosAsync(request, queries, ct), () => request.RowVersion));
     }
 
     private static string ChangedFields(SupplyRequestItemRevision revision)

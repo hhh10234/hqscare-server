@@ -2,10 +2,11 @@ using FluentValidation;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Application.Features.WorkerPortal.Queries.GetWorkerHistoryCompletionTextChunks;
 
-public sealed class GetWorkerHistoryCompletionTextChunksQueryValidator : AbstractValidator<GetWorkerHistoryCompletionTextChunksQuery>
+public sealed class GetWorkerHistoryCompletionTextChunksQueryValidator : WorkerPortalPaginatedQueryValidator<GetWorkerHistoryCompletionTextChunksQuery>
 {
     public GetWorkerHistoryCompletionTextChunksQueryValidator()
     {
@@ -27,14 +28,6 @@ public sealed class GetWorkerHistoryCompletionTextChunksQueryValidator : Abstrac
             .WithErrorCode(WorkerPortalValidationCodes.HistoryRowVersionRequired)
             .Must(RowVersionHelper.IsValidRowVersion)
             .WithErrorCode(WorkerPortalValidationCodes.HistoryRowVersionInvalidFormat);
-
-        RuleFor(x => x.PageNumber)
-            .InclusiveBetween(1L, WorkerPortalPaginatedList<object>.MaxSafeJsonInteger)
-            .WithErrorCode(WorkerPortalValidationCodes.PageNumberOutOfRange);
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100)
-            .WithErrorCode(WorkerPortalValidationCodes.PageSizeOutOfRange);
     }
 
     private static bool IsAllowedField(string? field) =>

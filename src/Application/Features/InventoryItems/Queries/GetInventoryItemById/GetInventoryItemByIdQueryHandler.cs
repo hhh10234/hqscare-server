@@ -1,32 +1,31 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
-using HQSCare.Domain.Repositories;
 using MediatR;
 
 namespace HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItemById;
 
 internal sealed class GetInventoryItemByIdQueryHandler(
-    IMemberOrchardRepository memberOrchardRepository,
+    IOrchardQueries orchardQueries,
     IInventoryItemQueries inventoryItemQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetInventoryItemByIdQuery, Result<InventoryItemDto>>
+    : IRequestHandler<GetInventoryItemByIdQuery, Result<InventoryItemResponse>>
 {
-    public async Task<Result<InventoryItemDto>> Handle(
+    public async Task<Result<InventoryItemResponse>> Handle(
         GetInventoryItemByIdQuery request,
         CancellationToken ct)
     {
-        var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.OrchardId, currentUser.Id, ct))
         {
-            return Result.Failure<InventoryItemDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<InventoryItemResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var item = await inventoryItemQueries.GetByIdAsync(request.OrchardId, request.ItemId, ct);
         if (item is null)
         {
-            return Result.Failure<InventoryItemDto>(InventoryItemErrors.NotFound(request.ItemId));
+            return Result.Failure<InventoryItemResponse>(InventoryItemErrors.NotFound(request.ItemId));
         }
 
         return Result.Success(item);

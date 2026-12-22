@@ -1,21 +1,22 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Orchards.Commands.CreatePlantingRow;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Commands.CreatePlantingRowByName;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRowNameOptions;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Orchards;
 
 [TestFixture]
 public sealed class PlantingRowNameBridgeTests
 {
-    private static GeoJsonLineStringDto InsideLine => new("LineString", [[105.72, 10.02], [105.74, 10.04]]);
+    private static GeoJsonLineString InsideLine => new("LineString", [[105.72, 10.02], [105.74, 10.04]]);
 
     [Test]
     public async Task Create_WhenOwned_WritesInternalCodeAndAuditAndReturnsDeferredVersion()
@@ -57,7 +58,7 @@ public sealed class PlantingRowNameBridgeTests
         var fixture = new CreateFixture();
         var orchardId = rejectedTarget == "orchard" ? Guid.NewGuid() : fixture.OrchardId;
         var zoneId = rejectedTarget == "zone" ? Guid.NewGuid() : fixture.ZoneId;
-        var line = rejectedTarget == "geometry" ? new GeoJsonLineStringDto("LineString", [[105.72, 10.02], [105.85, 10.04]]) : InsideLine;
+        var line = rejectedTarget == "geometry" ? new GeoJsonLineString("LineString", [[105.72, 10.02], [105.85, 10.04]]) : InsideLine;
         var expected = rejectedTarget switch
         {
             "orchard" => MemberOrchardErrors.NotFound(orchardId).Code,
@@ -87,7 +88,7 @@ public sealed class PlantingRowNameBridgeTests
         missing.ShouldHaveValidationErrorFor(x => x.RowLineGeometry).WithErrorCode(PlantingRowValidationCodes.RowLineGeometryRequired);
 
         var invalid = validator.TestValidate(new CreatePlantingRowByNameCommand(
-            Guid.NewGuid(), Guid.NewGuid(), new string('a', 101), new GeoJsonLineStringDto("Point", [])));
+            Guid.NewGuid(), Guid.NewGuid(), new string('a', 101), new GeoJsonLineString("Point", [])));
         invalid.ShouldHaveValidationErrorFor(x => x.RowName).WithErrorCode(PlantingRowValidationCodes.RowNameTooLong);
         invalid.ShouldHaveValidationErrorFor(x => x.RowLineGeometry).WithErrorCode(PlantingRowValidationCodes.RowLineGeometryInvalidFormat);
         validator.TestValidate(new CreatePlantingRowByNameCommand(Guid.NewGuid(), Guid.NewGuid(), "North Row", InsideLine))
@@ -101,8 +102,8 @@ public sealed class PlantingRowNameBridgeTests
         var orchardId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
         var actor = new FakeCurrentUser(Guid.NewGuid());
-        var option = new PlantingRowNameOptionDto(Guid.NewGuid(), zoneId, "North Row", InsideLine) { RowVersion = "token" };
-        var queries = new FakeOrchardQueries { PlantingRowNameOptionsResponse = new PaginatedList<PlantingRowNameOptionDto>([option], 11, 2, 10) };
+        var option = new PlantingRowNameOptionResponse(Guid.NewGuid(), zoneId, "North Row", InsideLine) { RowVersion = "token" };
+        var queries = new FakeOrchardQueries { PlantingRowNameOptionsResponse = new PaginatedList<PlantingRowNameOptionResponse>([option], 11, 2, 10) };
         var handler = new GetPlantingRowNameOptionsQueryHandler(queries, actor);
         using var cancellation = new CancellationTokenSource();
 
@@ -156,7 +157,7 @@ public sealed class PlantingRowNameBridgeTests
         public Guid ZoneId { get; }
         public FakePlantingRowRepository Rows { get; } = new();
         public FakeChangeHistoryRepository History { get; } = new();
-        public CreatePlantingRowCommandHandler Handler { get; }
+        public CreatePlantingRowByNameCommandHandler Handler { get; }
 
         public CreateFixture()
         {
@@ -175,7 +176,7 @@ public sealed class PlantingRowNameBridgeTests
             var zoneRepository = new FakeZoneRepository();
             zoneRepository.Zones.Add(zone);
             ZoneId = zone.Id;
-            Handler = new CreatePlantingRowCommandHandler(orchardRepository, zoneRepository, Rows, History, new FakeCurrentUser(OwnerId), TimeProvider.System);
+            Handler = new CreatePlantingRowByNameCommandHandler(orchardRepository, zoneRepository, Rows, History, new FakeCurrentUser(OwnerId), TimeProvider.System);
         }
     }
 }

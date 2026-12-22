@@ -1,13 +1,13 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Commitments.DTOs;
+using HQSCare.Application.Features.Commitments.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.Commitments.Queries.GetCommitment;
 
 internal sealed class GetCommitmentQueryHandler(ICommitmentQueries queries, ICurrentUser actor)
-    : IRequestHandler<GetCommitmentQuery, Result<OutputCommitmentDetailDto>>
+    : IRequestHandler<GetCommitmentQuery, Result<OutputCommitmentDetailResponse>>
 {
-    public Task<Result<OutputCommitmentDetailDto>> Handle(GetCommitmentQuery request, CancellationToken ct) =>
+    public Task<Result<OutputCommitmentDetailResponse>> Handle(GetCommitmentQuery request, CancellationToken ct) =>
         queries.GetDetailAsync(request.OrchardId, request.Id, actor.Id, ct);
 }

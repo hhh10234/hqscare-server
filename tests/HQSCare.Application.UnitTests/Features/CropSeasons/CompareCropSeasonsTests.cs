@@ -1,11 +1,14 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CropSeasons;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.CompareCropSeasons;
+using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using HQSCare.Application.UnitTests.Common;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.CropSeasons.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.CropSeasons;
 
@@ -130,16 +133,16 @@ public class CompareCropSeasonsTests
         var id2 = Guid.NewGuid();
         _queries.MatchingSeasonIdsToReturn = [id1, id2];
 
-        var season1Dto = new CropSeasonComparisonItemDto(
+        var season1Dto = new CropSeasonComparisonItemResponse(
             id1, "Season 1", new DateOnly(2026, 1, 1), null, "Active", "Cat Hoa Loc",
-            new CropSeasonYieldComparisonDto(5000m, []),
-            new CropSeasonFinancialComparisonDto(10000000m, 3000000m, false, 2000000m, 0, false, 1000000m, 6000000m, 4000000m));
-        var season2Dto = new CropSeasonComparisonItemDto(
+            new CropSeasonYieldComparisonResponse(5000m, []),
+            new CropSeasonFinancialComparisonResponse(10000000m, 3000000m, false, 2000000m, 0, false, 1000000m, 6000000m, 4000000m));
+        var season2Dto = new CropSeasonComparisonItemResponse(
             id2, "Season 2", new DateOnly(2026, 6, 1), null, "Active", "Cat Hoa Loc",
-            new CropSeasonYieldComparisonDto(7000m, []),
-            new CropSeasonFinancialComparisonDto(14000000m, 4000000m, false, 3000000m, 0, false, 1000000m, 8000000m, 6000000m));
+            new CropSeasonYieldComparisonResponse(7000m, []),
+            new CropSeasonFinancialComparisonResponse(14000000m, 4000000m, false, 3000000m, 0, false, 1000000m, 8000000m, 6000000m));
 
-        _queries.ComparisonResultToReturn = new CropSeasonComparisonDto(_zoneId, "Zone 1", Guid.NewGuid(), "Orchard 1", [season1Dto, season2Dto]);
+        _queries.ComparisonResultToReturn = new CropSeasonComparisonResponse(_zoneId, "Zone 1", Guid.NewGuid(), "Orchard 1", [season1Dto, season2Dto]);
 
         var handler = new CompareCropSeasonsQueryHandler(_queries, _currentUser);
         var result = await handler.Handle(
@@ -152,11 +155,20 @@ public class CompareCropSeasonsTests
         Assert.That(result.Value.Seasons[0].YieldMetrics.TotalActualYieldKg, Is.EqualTo(5000m));
     }
 
-    private sealed class FakeComparisonQueries : ICropSeasonComparisonQueries
+    private sealed class FakeComparisonQueries : ICropSeasonQueries
     {
         public Guid? OwnerIdToReturn { get; set; }
         public List<Guid> MatchingSeasonIdsToReturn { get; set; } = [];
-        public CropSeasonComparisonDto? ComparisonResultToReturn { get; set; }
+        public CropSeasonComparisonResponse? ComparisonResultToReturn { get; set; }
+
+        public Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<PaginatedList<CropSeasonSummaryResponse>> GetPagedAsync(GetCropSeasonsPagedQuery query, Guid ownerId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> HasActivePlantsInZoneAsync(Guid zoneId, Guid varietyId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
 
         public Task<Guid?> GetOrchardOwnerIdByZoneAsync(Guid zoneId, CancellationToken cancellationToken = default)
         {
@@ -169,10 +181,21 @@ public class CompareCropSeasonsTests
             return Task.FromResult<IReadOnlyList<Guid>>(MatchingSeasonIdsToReturn);
         }
 
-        public Task<CropSeasonComparisonDto?> CompareSeasonsAsync(
+        public Task<CropSeasonComparisonResponse?> CompareSeasonsAsync(
             Guid zoneId, IReadOnlyList<Guid> seasonIds, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(ComparisonResultToReturn);
         }
+
+        public Task<CropSeasonProductionResultsResponse?> GetResultsAsync(Guid cropSeasonId, DateOnly asOfDate, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<SeasonalCarePlanDetailResponse>> GetCarePlanOverviewAsync(
+            Guid cropSeasonId, Guid ownerId, DateOnly todayVn, int maxExpectedCares = ICropSeasonQueries.OverviewExpectedCaresHardLimit, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<PagedAdjustmentsResponse>> GetAdjustmentsHistoryAsync(
+            Guid cropSeasonId, Guid ownerId, int limit, AdjustmentHistoryCursor? cursor, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 }

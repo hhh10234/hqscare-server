@@ -5,10 +5,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 #if !NAME_KEY_DROP
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 #endif
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.Fulfillment.DTOs;
+using HQSCare.Application.Features.Fulfillment.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -88,7 +88,7 @@ public class FulfillmentSummaryIntegrationTests
         var (contractId, itemId, unitId, token) = await SeedContractAsync();
         var response = await _client.GetAsync($"/api/output-contracts/{contractId}/fulfillment/summary");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var summary = await response.Content.ReadFromJsonAsync<FulfillmentSummaryDto>(_json);
+        var summary = await response.Content.ReadFromJsonAsync<FulfillmentSummaryResponse>(_json);
         Assert.That(summary, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -108,7 +108,7 @@ public class FulfillmentSummaryIntegrationTests
         });
         var repeatedResponse = await _client.GetAsync($"/api/output-contracts/{contractId}/fulfillment/summary");
         Assert.That(repeatedResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var repeated = await repeatedResponse.Content.ReadFromJsonAsync<FulfillmentSummaryDto>(_json);
+        var repeated = await repeatedResponse.Content.ReadFromJsonAsync<FulfillmentSummaryResponse>(_json);
         Assert.That(repeated!.RowVersion, Is.EqualTo(token));
         using var read = _factory.Services.CreateScope();
         var db = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -183,7 +183,7 @@ public class FulfillmentSummaryIntegrationTests
         }
         var response = await _client.GetAsync($"/api/output-contracts/{contractId}/fulfillment/summary");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var summary = await response.Content.ReadFromJsonAsync<FulfillmentSummaryDto>(_json);
+        var summary = await response.Content.ReadFromJsonAsync<FulfillmentSummaryResponse>(_json);
         Assert.That(summary, Is.Not.Null);
         var firstResult = summary!.Items.Single(x => x.ContractItemId == firstId);
         var secondResult = summary.Items.Single(x => x.ContractItemId == secondId);

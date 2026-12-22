@@ -1,5 +1,6 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Commitments.Validation;
 
 namespace HQSCare.Application.Features.Commitments.Queries.GetCommitment;
 

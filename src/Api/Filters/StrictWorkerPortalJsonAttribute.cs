@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Text.Json;
 using HQSCare.Api.Errors;
-using HQSCare.Application.Common.Validation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Api.Filters;
 

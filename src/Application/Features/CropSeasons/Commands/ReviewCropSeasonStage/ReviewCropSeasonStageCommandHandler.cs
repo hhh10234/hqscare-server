@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks;
-using HQSCare.Application.Features.CropSeasons.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -10,6 +9,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.CareTasks.Common;
 
 namespace HQSCare.Application.Features.CropSeasons.Commands.ReviewCropSeasonStage;
 
@@ -22,28 +22,28 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
     PendingCareTaskMaterializer? pendingCareTaskMaterializer = null)
-    : IRequestHandler<ReviewCropSeasonStageCommand, Result<ReviewStageResponseDto>>
+    : IRequestHandler<ReviewCropSeasonStageCommand, Result<ReviewStageResponse>>
 {
-    public async Task<Result<ReviewStageResponseDto>> Handle(
+    public async Task<Result<ReviewStageResponse>> Handle(
         ReviewCropSeasonStageCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<ReviewStageResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<ReviewStageResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         // Tier 4: existence & ownership check before stale-token precheck and stage locking.
         var initialSeason = await cropSeasonRepository.GetForStageReviewPrecheckAsync(request.Id, cancellationToken);
         if (initialSeason is null || initialSeason.Zone?.MemberOrchard is null || initialSeason.Zone.MemberOrchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<ReviewStageResponseDto>(CropSeasonErrors.NotFound(request.Id));
+            return Result.Failure<ReviewStageResponse>(CropSeasonErrors.NotFound(request.Id));
         }
 
         // Tier 5: fast stale-token precheck before acquiring SQL UPDLOCK, HOLDLOCK.
         if (!initialSeason.RowVersion.SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<ReviewStageResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<ReviewStageResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         var decision = request.Decision == "Keep"
@@ -275,7 +275,7 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
 
             await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-            var response = new ReviewStageResponseDto(() => RowVersionHelper.ToBase64(season.RowVersion))
+            var response = new ReviewStageResponse(() => RowVersionHelper.ToBase64(season.RowVersion))
             {
                 StageReviewId = review.Id,
                 CropSeasonId = season.Id,
@@ -288,7 +288,7 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
                 CurrentStageStatus = currentStage.Status.ToString(),
                 NextActivatedStage = nextActivatedStage is null
                     ? null
-                    : new NextActivatedStageDto
+                    : new NextActivatedStageResponse
                     {
                         StageId = nextActivatedStage.Id,
                         StageName = nextActivatedStage.StageName,
@@ -311,12 +311,12 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
         }
     }
 
-    private static async Task<Result<ReviewStageResponseDto>> FailWithRollbackAsync(
+    private static async Task<Result<ReviewStageResponse>> FailWithRollbackAsync(
         IStageLockTransactionScope stageLock,
         Error error)
     {
         await stageLock.RollbackAsync(CancellationToken.None);
         await stageLock.DisposeAsync();
-        return Result.Failure<ReviewStageResponseDto>(error);
+        return Result.Failure<ReviewStageResponse>(error);
     }
 }

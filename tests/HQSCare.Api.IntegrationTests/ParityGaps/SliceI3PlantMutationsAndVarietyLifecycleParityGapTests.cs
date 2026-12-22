@@ -12,11 +12,13 @@ using System.Text.RegularExpressions;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
-using HQSCare.Application.Features.CropSeasons.DTOs;
-using HQSCare.Application.Features.Plants.DTOs;
-using HQSCare.Application.Features.VarietyLifecycles.DTOs;
+using HQSCare.Application.Features.CropSeasons.Contracts;
+using HQSCare.Application.Features.Plants.Contracts;
+using HQSCare.Application.Features.VarietyLifecycles.Contracts;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Helpers;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -32,6 +34,7 @@ using NetTopologySuite.Geometries;
 using NUnit.Framework;
 using Serilog.Core;
 using Serilog.Events;
+using HQSCare.Application.Features.VarietyLifecycles.Validation;
 
 namespace HQSCare.Api.IntegrationTests.ParityGaps;
 
@@ -162,7 +165,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         using var client = CreateAuthorizedClient(_factory, owner.Token);
-        var detail = await client.GetFromJsonAsync<PlantDetailDto>($"/api/plants/{seeded.PlantId}", _jsonOptions);
+        var detail = await client.GetFromJsonAsync<PlantDetailResponse>($"/api/plants/{seeded.PlantId}", _jsonOptions);
         Assert.That(detail, Is.Not.Null);
         var liveBytes = detail!.RowVersion;
         Assert.That(liveBytes.Length, Is.EqualTo(8));
@@ -313,7 +316,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         using var client = CreateAuthorizedClient(_factory, owner.Token);
-        var detail = await client.GetFromJsonAsync<PlantDetailDto>($"/api/plants/{seeded.PlantId}", _jsonOptions);
+        var detail = await client.GetFromJsonAsync<PlantDetailResponse>($"/api/plants/{seeded.PlantId}", _jsonOptions);
         Assert.That(detail, Is.Not.Null);
         var liveToken = Convert.ToBase64String(detail!.RowVersion);
 
@@ -774,7 +777,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         using var response = await client.PostAsJsonAsync($"/api/plants/positions/{seeded.PositionId}/replacements", payload);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await response.Content.ReadFromJsonAsync<ReplacePlantResponseDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ReplacePlantResponse>(_jsonOptions);
         Assert.That(dto, Is.Not.Null);
         Assert.That(dto!.Id, Is.Not.EqualTo(Guid.Empty));
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/plants/{dto.Id}"));
@@ -1034,7 +1037,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         using var step2Resp = await client.PostAsJsonAsync($"/api/plants/positions/{seeded.PositionId}/replacements", step2Payload);
 
         Assert.That(step2Resp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await step2Resp.Content.ReadFromJsonAsync<ReplacePlantResponseDto>(_jsonOptions);
+        var dto = await step2Resp.Content.ReadFromJsonAsync<ReplacePlantResponse>(_jsonOptions);
         Assert.That(dto, Is.Not.Null);
         Assert.That(step2Resp.Headers.Location?.ToString(), Is.EqualTo($"/api/plants/{dto!.Id}"));
 
@@ -1238,7 +1241,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var newVarietyId = await PlantSpatialSeeder.SeedVarietyAsync(_factory.Services);
 
         using var client = CreateAuthorizedClient(_factory, owner.Token);
-        var detail = await client.GetFromJsonAsync<PlantDetailDto>($"/api/plants/{seeded.PlantId}", _jsonOptions);
+        var detail = await client.GetFromJsonAsync<PlantDetailResponse>($"/api/plants/{seeded.PlantId}", _jsonOptions);
         Assert.That(detail, Is.Not.Null);
         var liveBytes = detail!.RowVersion;
         var staleToken = SelectDistinctStaleToken(liveBytes);
@@ -1283,7 +1286,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         using var response = await client.PostAsJsonAsync($"/api/plants/positions/{seeded.PositionId}/replacements", payload);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await response.Content.ReadFromJsonAsync<ReplacePlantResponseDto>(_jsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<ReplacePlantResponse>(_jsonOptions);
         Assert.That(dto, Is.Not.Null);
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/plants/{dto!.Id}"));
 
@@ -1530,7 +1533,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         using var response = await SendRawJsonAsync(client, HttpMethod.Post, "/api/variety-lifecycles", payloadJson);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(_jsonOptions);
+        var created = await response.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(_jsonOptions);
         Assert.That(created, Is.Not.Null);
         Assert.That(created!.Id, Is.Not.EqualTo(Guid.Empty));
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/variety-lifecycles/{created.Id}"));
@@ -1541,7 +1544,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var rvBytes = Convert.FromBase64String(created.RowVersion);
         Assert.That(rvBytes.Length, Is.EqualTo(8));
 
-        var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{created.Id}", _jsonOptions);
+        var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/{created.Id}", _jsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.Id, Is.EqualTo(created.Id));
         Assert.That(detail.RowVersion, Is.EqualTo(created.RowVersion));
@@ -1721,7 +1724,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             fx.CoopToken, fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId, productCare: _sprayingCare);
 
         using var client = CreateAuthorizedClient(_factory, fx.Owner.Token);
-        var v1Detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{v1Created.Id}", _jsonOptions);
+        var v1Detail = await client.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/{v1Created.Id}", _jsonOptions);
         Assert.That(v1Detail, Is.Not.Null);
 
         var productiveStage = v1Detail!.Stages.Single(s => s.StageName == "Productive tree");
@@ -1740,17 +1743,17 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             new DateOnly(2026, 12, 31));
         using var seasonResp = await client.PostAsJsonAsync("/api/crop-seasons", createSeasonCmd);
         Assert.That(seasonResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var seasonDto = await seasonResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(_jsonOptions);
+        var seasonDto = await seasonResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(_jsonOptions);
         Assert.That(seasonDto, Is.Not.Null);
 
-        var applyPlanReq = new ApplySeasonalCarePlanRequestDto
+        var applyPlanReq = new ApplySeasonalCarePlanRequest
         {
             RowVersion = seasonDto!.RowVersion,
             OneTimeDates = new Dictionary<Guid, DateOnly> { [pruningAction.Id] = new DateOnly(2026, 1, 14) }
         };
         using var planResp = await client.PostAsJsonAsync($"/api/crop-seasons/{seasonDto.Id}/care-plan", applyPlanReq);
         Assert.That(planResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var planDto = await planResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponseDto>(_jsonOptions);
+        var planDto = await planResp.Content.ReadFromJsonAsync<ApplySeasonalCarePlanResponse>(_jsonOptions);
         Assert.That(planDto, Is.Not.Null);
 
         // Update lifecycle removing Vegetative seasonal stage
@@ -1764,7 +1767,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         Assert.That(v2.Version, Is.EqualTo(2));
         Assert.That(v2.IsCurrent, Is.True);
 
-        var v1AfterGet = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{v1Created.Id}", _jsonOptions);
+        var v1AfterGet = await client.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/{v1Created.Id}", _jsonOptions);
         Assert.That(v1AfterGet, Is.Not.Null);
         Assert.That(v1AfterGet!.IsCurrent, Is.False);
         Assert.That(v1AfterGet.Stages.Single(s => s.Id == productiveStage.Id).SeasonalStages.Any(ss => ss.Id == vegetativeStage.Id), Is.True);
@@ -1806,7 +1809,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             BuildReplacementTreeJson("Productive V2", "Vegetative V2", fx.InventoryItemId));
 
         using var client = CreateAuthorizedClient(_factory, fx.CoopToken);
-        var freshHistoricalV1 = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{v1.Id}", _jsonOptions);
+        var freshHistoricalV1 = await client.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/{v1.Id}", _jsonOptions);
         Assert.That(freshHistoricalV1, Is.Not.Null);
         Assert.That(freshHistoricalV1!.IsCurrent, Is.False);
 
@@ -2030,7 +2033,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         Assert.That(fertJson.GetProperty("defaultQuantity").GetDecimal(), Is.EqualTo(3.7500m));
         Assert.That(fertJson.TryGetProperty("inventoryItemName", out _), Is.False);
 
-        var v1Detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{v1.Id}", _jsonOptions);
+        var v1Detail = await client.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/{v1.Id}", _jsonOptions);
         Assert.That(v1Detail, Is.Not.Null);
         var v1Actions = v1Detail!.Stages.SelectMany(s => s.SeasonalStages).SelectMany(ss => ss.CareActions).ToList();
         var v1ProductCare = v1Actions.Single(ca => ca.CareType == "Fertilizing");
@@ -2060,7 +2063,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         _ = await CreateLifecycleViaApiAsync(fxB.CoopToken, fxB.VarietyId, new DateOnly(2026, 1, 1), fxB.InventoryItemId, [fxB.OrchardId]);
 
         using var clientA = CreateAuthorizedClient(_factory, fxA.Owner.Token);
-        var currentA = await clientA.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/current?varietyId={fxA.VarietyId}", _jsonOptions);
+        var currentA = await clientA.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/current?varietyId={fxA.VarietyId}", _jsonOptions);
         Assert.That(currentA, Is.Not.Null);
         Assert.That(currentA!.Id, Is.EqualTo(v3.Id));
         Assert.That(currentA.Version, Is.EqualTo(3));
@@ -2084,7 +2087,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var fxB = await SeedVarietyLifecycleFixtureAsync($"{prefix}_AExcluded");
 
         using var baselineClient = CreateAuthorizedClient(_factory, fxA.Owner.Token);
-        var baseline = await baselineClient.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>(
+        var baseline = await baselineClient.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryResponse>>(
             "/api/variety-lifecycles?pageNumber=1&pageSize=2", _jsonOptions);
         Assert.That(baseline, Is.Not.Null);
         var sharedCount = baseline!.Metadata.TotalCount;
@@ -2113,7 +2116,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
         using var clientA = CreateAuthorizedClient(isolatedFactory, fxA.Owner.Token);
 
-        var page1 = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>("/api/variety-lifecycles?pageNumber=1&pageSize=2", _jsonOptions);
+        var page1 = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryResponse>>("/api/variety-lifecycles?pageNumber=1&pageSize=2", _jsonOptions);
         Assert.That(page1, Is.Not.Null);
         Assert.That(page1!.Metadata.TotalCount, Is.EqualTo(expectedTotalCount));
         Assert.That(page1.Metadata.TotalPages, Is.EqualTo(expectedTotalPages));
@@ -2134,7 +2137,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             s.Contains("FETCH", StringComparison.OrdinalIgnoreCase)), Is.True);
         Assert.That(lifecycleSqls.All(s => !s.Contains("SELECT *", StringComparison.OrdinalIgnoreCase)), Is.True);
 
-        var page2 = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>("/api/variety-lifecycles?pageNumber=2&pageSize=2", _jsonOptions);
+        var page2 = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryResponse>>("/api/variety-lifecycles?pageNumber=2&pageSize=2", _jsonOptions);
         Assert.That(page2, Is.Not.Null);
         Assert.That(page2!.Metadata.HasPreviousPage, Is.True);
         Assert.That(page2.Metadata.HasNextPage, Is.EqualTo(expectedTotalPages > 2));
@@ -2142,12 +2145,12 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         Assert.That(page2.Items[0].VarietyName, Is.EqualTo(gammaName));
         Assert.That(page2.Items[0].CurrentVersion, Is.EqualTo(2));
 
-        var betaFiltered = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>($"/api/variety-lifecycles?varietyId={betaVarietyId}", _jsonOptions);
+        var betaFiltered = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryResponse>>($"/api/variety-lifecycles?varietyId={betaVarietyId}", _jsonOptions);
         Assert.That(betaFiltered, Is.Not.Null);
         Assert.That(betaFiltered!.Items, Has.Count.EqualTo(1));
         Assert.That(betaFiltered.Items[0].VarietyId, Is.EqualTo(betaVarietyId));
 
-        var emptyFiltered = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>($"/api/variety-lifecycles?varietyId={fxB.VarietyId}", _jsonOptions);
+        var emptyFiltered = await clientA.GetFromJsonAsync<PaginatedList<VarietyLifecycleSummaryResponse>>($"/api/variety-lifecycles?varietyId={fxB.VarietyId}", _jsonOptions);
         Assert.That(emptyFiltered, Is.Not.Null);
         Assert.That(emptyFiltered!.Metadata.TotalCount, Is.EqualTo(0));
         Assert.That(emptyFiltered.Items, Is.Empty);
@@ -2181,8 +2184,8 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
         var before = await CaptureLifecycleSnapshotAsync(fxA.OrchardId, fxA.VarietyId);
         using var clientA = CreateAuthorizedClient(_factory, fxA.Token);
-        var fromCurrent = await clientA.GetFromJsonAsync<List<VarietyLifecycleVersionDto>>($"/api/variety-lifecycles/{v3.Id}/versions", _jsonOptions);
-        var fromHistorical = await clientA.GetFromJsonAsync<List<VarietyLifecycleVersionDto>>($"/api/variety-lifecycles/{v1.Id}/versions", _jsonOptions);
+        var fromCurrent = await clientA.GetFromJsonAsync<List<VarietyLifecycleVersionResponse>>($"/api/variety-lifecycles/{v3.Id}/versions", _jsonOptions);
+        var fromHistorical = await clientA.GetFromJsonAsync<List<VarietyLifecycleVersionResponse>>($"/api/variety-lifecycles/{v1.Id}/versions", _jsonOptions);
 
         Assert.That(fromCurrent, Is.Not.Null);
         Assert.That(fromHistorical, Is.Not.Null);
@@ -2301,7 +2304,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var loser = r1.StatusCode == HttpStatusCode.Created ? r2 : r1;
 
         Assert.That(winner.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var winDto = await winner.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(_jsonOptions);
+        var winDto = await winner.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(_jsonOptions);
         Assert.That(winDto, Is.Not.Null);
         Assert.That(Convert.FromBase64String(winDto!.RowVersion).Length, Is.EqualTo(8));
         await AssertProblemDetailsAsync(loser, HttpStatusCode.Conflict, "VarietyLifecycle.ActiveLifecycleAlreadyExists");
@@ -2363,7 +2366,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var loserResp = r1.StatusCode == HttpStatusCode.OK ? r2 : r1;
 
         Assert.That(winnerResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var winDto = await winnerResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(_jsonOptions);
+        var winDto = await winnerResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(_jsonOptions);
         Assert.That(winDto, Is.Not.Null);
         Assert.That(winDto!.Version, Is.EqualTo(2));
         Assert.That(winDto.IsCurrent, Is.True);
@@ -2461,7 +2464,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var validJson = BuildMangoTreePostJson(fx.VarietyId, new DateOnly(2026, 1, 1), fx.InventoryItemId, defaultQuantityRaw: "3.7500");
         using var okResp = await SendRawJsonAsync(client, HttpMethod.Post, "/api/variety-lifecycles", validJson);
         Assert.That(okResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await okResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(_jsonOptions);
+        var created = await okResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(_jsonOptions);
         Assert.That(created, Is.Not.Null);
 
         using var scope = _factory.Services.CreateScope();
@@ -2512,7 +2515,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
         using var defaultResp = await client.GetAsync("/api/variety-lifecycles");
         Assert.That(defaultResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var paged = await defaultResp.Content.ReadFromJsonAsync<PaginatedList<VarietyLifecycleSummaryDto>>(_jsonOptions);
+        var paged = await defaultResp.Content.ReadFromJsonAsync<PaginatedList<VarietyLifecycleSummaryResponse>>(_jsonOptions);
         Assert.That(paged, Is.Not.Null);
         Assert.That(paged!.Metadata.PageNumber, Is.EqualTo(1));
         Assert.That(paged.Metadata.PageSize, Is.EqualTo(20));
@@ -2763,14 +2766,14 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
         using var postOk = await SendRawJsonAsync(crossClient, HttpMethod.Post, "/api/variety-lifecycles", WrapPostStages(fxCross.VarietyId, new DateOnly(2026, 1, 1), crossStages));
         Assert.That(postOk.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await postOk.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(_jsonOptions);
+        var created = await postOk.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(_jsonOptions);
         Assert.That(created, Is.Not.Null);
         Assert.That(Convert.FromBase64String(created!.RowVersion).Length, Is.EqualTo(8));
         await AssertCrossParentOrdersInSqlAsync(created.Id);
 
         using var putOk = await SendRawJsonAsync(crossClient, HttpMethod.Put, $"/api/variety-lifecycles/{created.Id}", WrapPutStages(new DateOnly(2026, 6, 1), created.RowVersion, "Cross parent", crossStages));
         Assert.That(putOk.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var updated = await putOk.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(_jsonOptions);
+        var updated = await putOk.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(_jsonOptions);
         Assert.That(updated, Is.Not.Null);
         Assert.That(Convert.FromBase64String(updated!.RowVersion).Length, Is.EqualTo(8));
         await AssertCrossParentOrdersInSqlAsync(updated.Id);
@@ -3136,7 +3139,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         (HttpClient Client, Guid Id)[] inventoryChecks = [(c1Client, c1.Id), (c1Client, u1.Id), (c2Client, c2.Id), (c2Client, u2.Id)];
         foreach (var (client, id) in inventoryChecks)
         {
-            var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{id}", _jsonOptions);
+            var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/{id}", _jsonOptions);
             var w = detail!.Stages.Single(s => s.StageOrder == 30).SeasonalStages.Single(ss => ss.StageOrder == 10).CareActions.Single(ca => ca.CareType == "Watering");
             Assert.That(w.DefaultInputProductId, Is.Null);
             Assert.That(w.DefaultInputProductName, Is.Null);
@@ -3213,7 +3216,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         ];
         foreach (var (client, id, expectedQty) in qtyChecks)
         {
-            var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{id}", _jsonOptions);
+            var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/{id}", _jsonOptions);
             var wDto = detail!.Stages.Single(s => s.StageOrder == 30).SeasonalStages.Single(ss => ss.StageOrder == 10).CareActions.Single(ca => ca.CareType == "Watering");
             Assert.That(wDto.DefaultQuantity, Is.EqualTo(expectedQty));
 
@@ -3256,7 +3259,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             Guid[] unboundedTextIds = [c.Id, u.Id];
             foreach (var id in unboundedTextIds)
             {
-                var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailDto>($"/api/variety-lifecycles/{id}", _jsonOptions);
+                var detail = await client.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"/api/variety-lifecycles/{id}", _jsonOptions);
                 var prodDto = detail!.Stages.Single(s => s.StageOrder == 30);
                 var wDto = prodDto.SeasonalStages.Single(ss => ss.StageOrder == 10).CareActions.Single(ca => ca.CareType == "Watering");
                 Assert.That(prodDto.TechnicalGuidance, Is.EqualTo(expectedGuidance), label);
@@ -3609,7 +3612,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         return variety.Id;
     }
 
-    private async Task<CreateVarietyLifecycleResponseDto> CreateLifecycleViaApiAsync(
+    private async Task<CreateVarietyLifecycleResponse> CreateLifecycleViaApiAsync(
         string token,
         Guid varietyId,
         DateOnly effectiveDate,
@@ -3623,7 +3626,7 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         return await PostRawLifecycleExpect201Async(client, postJson);
     }
 
-    private async Task<VarietyLifecycleDetailDto> UpdateLifecycleViaApiAsync(
+    private async Task<VarietyLifecycleDetailResponse> UpdateLifecycleViaApiAsync(
         string token,
         Guid lifecycleId,
         string rowVersion,
@@ -3637,21 +3640,21 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         return await PutRawLifecycleExpect200Async(client, lifecycleId, putJson);
     }
 
-    private static async Task<CreateVarietyLifecycleResponseDto> PostRawLifecycleExpect201Async(HttpClient client, string rawJson)
+    private static async Task<CreateVarietyLifecycleResponse> PostRawLifecycleExpect201Async(HttpClient client, string rawJson)
     {
         using var resp = await SendRawJsonAsync(client, HttpMethod.Post, "/api/variety-lifecycles", rawJson);
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.Created), await resp.Content.ReadAsStringAsync());
-        var dto = await resp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponseDto>(_jsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(_jsonOptions);
         Assert.That(dto, Is.Not.Null);
         Assert.That(Convert.FromBase64String(dto!.RowVersion).Length, Is.EqualTo(8));
         return dto;
     }
 
-    private static async Task<VarietyLifecycleDetailDto> PutRawLifecycleExpect200Async(HttpClient client, Guid lifecycleId, string rawJson)
+    private static async Task<VarietyLifecycleDetailResponse> PutRawLifecycleExpect200Async(HttpClient client, Guid lifecycleId, string rawJson)
     {
         using var resp = await SendRawJsonAsync(client, HttpMethod.Put, $"/api/variety-lifecycles/{lifecycleId}", rawJson);
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.OK), await resp.Content.ReadAsStringAsync());
-        var dto = await resp.Content.ReadFromJsonAsync<VarietyLifecycleDetailDto>(_jsonOptions);
+        var dto = await resp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(_jsonOptions);
         Assert.That(dto, Is.Not.Null);
         Assert.That(Convert.FromBase64String(dto!.RowVersion).Length, Is.EqualTo(8));
         return dto;

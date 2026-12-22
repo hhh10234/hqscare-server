@@ -41,7 +41,7 @@ public class OpenApiContractDocumentTransformerTests
         {
             OneOf = [new OpenApiSchema { Type = JsonSchemaType.Null }, scopeReference]
         };
-        document.Components.Schemas["CareTaskSummaryDto"] = new OpenApiSchema
+        document.Components.Schemas["CareTaskSummaryResponse"] = new OpenApiSchema
         {
             Properties = new Dictionary<string, IOpenApiSchema> { ["targetScope"] = pendingScope }
         };
@@ -70,7 +70,7 @@ public class OpenApiContractDocumentTransformerTests
         {
             Components = new OpenApiComponents
             {
-                Schemas = new Dictionary<string, IOpenApiSchema> { ["ScheduleCareTaskRequestDto"] = request }
+                Schemas = new Dictionary<string, IOpenApiSchema> { ["ScheduleCareTaskRequest"] = request }
             }
         };
 

@@ -1,8 +1,8 @@
-using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.LinearReferencing;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.Features.Orchards.Common;
 

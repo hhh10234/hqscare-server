@@ -1,6 +1,7 @@
 using FluentValidation;
 using FluentValidation.Results;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Common;
 using MediatR;
@@ -19,24 +20,45 @@ internal sealed class ValidationBehaviour<TRequest, TResponse>(
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
-        if (!validators.Any())
-        {
-            return await next();
-        }
+        ValidationContext<TRequest>? context = null;
+        List<ValidationFailure>? failures = null;
+        var hasPaginatedValidator = false;
 
-        var context = new ValidationContext<TRequest>(request);
-
-        var failures = new List<ValidationFailure>();
         foreach (var validator in validators)
         {
+            context ??= new ValidationContext<TRequest>(request);
+
+            if (validator is IPaginatedRequestValidator)
+            {
+                hasPaginatedValidator = true;
+            }
+
             var result = await validator.ValidateAsync(context, cancellationToken);
             if (result.Errors is { Count: > 0 })
             {
+                failures ??= [];
                 failures.AddRange(result.Errors.Where(f => f is not null));
             }
         }
 
-        if (failures.Count == 0)
+        if (!hasPaginatedValidator)
+        {
+            var fallbackResult = request switch
+            {
+                IPaginatedQuery paginated => await DefaultPaginatedQueryValidator.Instance.ValidateAsync(paginated, cancellationToken),
+                IWindowedPaginatedQuery windowed => await DefaultWindowedPaginatedQueryValidator.Instance.ValidateAsync(windowed, cancellationToken),
+                IWorkerPortalPaginatedQuery workerPortal => await DefaultWorkerPortalPaginatedQueryValidator.Instance.ValidateAsync(workerPortal, cancellationToken),
+                _ => null
+            };
+
+            if (fallbackResult is { Errors.Count: > 0 })
+            {
+                failures ??= [];
+                failures.AddRange(fallbackResult.Errors.Where(f => f is not null));
+            }
+        }
+
+        if (failures is not { Count: > 0 })
         {
             return await next();
         }
@@ -55,4 +77,3 @@ internal sealed class ValidationBehaviour<TRequest, TResponse>(
         return failureFactory.Create(validationError);
     }
 }
-

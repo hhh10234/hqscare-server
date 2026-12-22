@@ -1,14 +1,14 @@
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.HarvestGrades.DTOs;
+using HQSCare.Application.Features.HarvestGrades.Contracts;
 using HQSCare.Application.Features.HarvestGrades.Queries.GetHarvestGrade;
 using HQSCare.Application.Features.HarvestGrades.Queries.GetHarvestGrades;
-using HQSCare.Application.Features.Varieties.DTOs;
+using HQSCare.Application.Features.Varieties.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Application.UnitTests.Features.VarietyLifecycles;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.HarvestGrades.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.HarvestGrades;
 
@@ -41,7 +41,7 @@ public class HarvestGradeQueryTests
         _currentUser = new FakeCurrentUser(_owner);
         _orchardQueries = new FakeOrchardQueries { OrchardBelongsToOwnerResult = true };
         _varietyQueries = new FakeVarietyQueries();
-        _varietyQueries.Varieties[_varietyId] = new VarietyDto(
+        _varietyQueries.Varieties[_varietyId] = new VarietyResponse(
             _varietyId,
             Guid.NewGuid(),
             "Mango",
@@ -61,7 +61,7 @@ public class HarvestGradeQueryTests
     [Test]
     public async Task GetList_OwnedOrchard_ReturnsGradesAndPassesFilters()
     {
-        var expectedDto = new HarvestGradeDto(Guid.NewGuid(), _varietyId, "Grade A", 1, null, HarvestGradeStatus.Active, false, new byte[8]);
+        var expectedDto = new HarvestGradeResponse(Guid.NewGuid(), _varietyId, "Grade A", 1, null, HarvestGradeStatus.Active, false, new byte[8]);
         _gradeQueries.ListResult = [expectedDto];
 
         var query = new GetHarvestGradesQuery(_orchardId, _varietyId, HarvestGradeStatus.Active);
@@ -120,7 +120,7 @@ public class HarvestGradeQueryTests
     public async Task GetList_InactiveVariety_ReturnsGrades()
     {
         var inactiveVarietyId = Guid.NewGuid();
-        _varietyQueries.Varieties[inactiveVarietyId] = new VarietyDto(
+        _varietyQueries.Varieties[inactiveVarietyId] = new VarietyResponse(
             inactiveVarietyId,
             Guid.NewGuid(),
             "Mango",
@@ -129,7 +129,7 @@ public class HarvestGradeQueryTests
             MasterDataStatus.Inactive,
             []);
 
-        var expectedDto = new HarvestGradeDto(Guid.NewGuid(), inactiveVarietyId, "Grade A", 1, null, HarvestGradeStatus.Active, false, new byte[8]);
+        var expectedDto = new HarvestGradeResponse(Guid.NewGuid(), inactiveVarietyId, "Grade A", 1, null, HarvestGradeStatus.Active, false, new byte[8]);
         _gradeQueries.ListResult = [expectedDto];
 
         var query = new GetHarvestGradesQuery(_orchardId, inactiveVarietyId);
@@ -146,7 +146,7 @@ public class HarvestGradeQueryTests
     [Test]
     public async Task GetById_Found_ReturnsGrade()
     {
-        var expectedDto = new HarvestGradeDto(_gradeId, _varietyId, "Grade A", 1, null, HarvestGradeStatus.Active, false, new byte[8]);
+        var expectedDto = new HarvestGradeResponse(_gradeId, _varietyId, "Grade A", 1, null, HarvestGradeStatus.Active, false, new byte[8]);
         _gradeQueries.DetailResult = expectedDto;
 
         var query = new GetHarvestGradeQuery(_orchardId, _varietyId, _gradeId);

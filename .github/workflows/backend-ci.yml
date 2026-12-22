@@ -2,10 +2,10 @@ name: Backend CI
 
 on:
   pull_request:
-    branches: [ develop ]
+    branches: [ develop, main ]
     types: [ opened, synchronize, reopened ]
   push:
-    branches: [ develop ]
+    branches: [ develop, main ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,6 +23,7 @@ jobs:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
       DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
       DOTNET_NOLOGO: 'true'
+      DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE: 'false'
 
     steps:
       - name: Checkout repository
@@ -35,6 +36,7 @@ jobs:
 
       - name: Generate Ephemeral TLS Certificate for SQL Server
         run: |
+          sudo rm -rf /tmp/mssql-cert
           mkdir -p /tmp/mssql-cert
           openssl req -x509 -nodes -newkey rsa:2048 -subj '/CN=localhost' \
             -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
@@ -68,15 +70,39 @@ jobs:
 
       - name: Start Ephemeral Redis Container
         run: |
+          docker rm -f test-redis 2>/dev/null || true
           docker run -d --name test-redis --network host redis:7-alpine
 
       - name: Start Ephemeral SQL Server 2025 Container with TLS Pinning
         env:
           SA_PASSWORD: ${{ env.MSSQL_SA_PASSWORD }}
         run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost 2>/dev/null || true
+          df -h /
+          sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=524288
+          CURRENT_SWAP_MB=$(awk '/SwapTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
+          if [ "$CURRENT_SWAP_MB" -lt 4096 ]; then
+            if ! (sudo fallocate -l 4G /ci-swapfile && sudo chmod 600 /ci-swapfile && sudo mkswap /ci-swapfile && sudo swapon /ci-swapfile); then
+              sudo rm -f /ci-swapfile
+              sudo dd if=/dev/zero of=/ci-swapfile bs=1M count=4096 status=none
+              sudo chmod 600 /ci-swapfile
+              sudo mkswap /ci-swapfile
+              sudo swapon /ci-swapfile
+            fi
+          fi
+          TOTAL_MEM_MB=$(awk '/MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
+          if [ "$TOTAL_MEM_MB" -le 8500 ]; then
+            MSSQL_MEM_MB=2560
+          else
+            MSSQL_MEM_MB=4096
+          fi
+          echo "Host RAM: ${TOTAL_MEM_MB} MB -> MSSQL_MEMORY_LIMIT_MB=${MSSQL_MEM_MB} MB"
+          free -m
+          docker rm -f test-mssql 2>/dev/null || true
           docker run -d --name test-mssql --network host \
             -e "ACCEPT_EULA=Y" \
             -e "MSSQL_SA_PASSWORD=$SA_PASSWORD" \
+            -e "MSSQL_MEMORY_LIMIT_MB=$MSSQL_MEM_MB" \
             -e "MSSQL_CERT_PATH=/var/opt/mssql/tls/mssql.cer" \
             -e "MSSQL_KEY_PATH=/var/opt/mssql/tls/mssql.key" \
             -e "MSSQL_TLS_ENFORCE=1" \
@@ -151,6 +177,8 @@ jobs:
               '2. **OpenAPI Drift:** Kiểm tra tính toàn vẹn và sai lệch của artifact hợp đồng `src/Api/openapi.json` (`git diff --exit-code`).',
               '3. **Domain Unit Tests:** Kiểm thử đơn vị Domain (`tests/HQSCare.Domain.UnitTests`).',
               '4. **Application Unit Tests:** Kiểm thử đơn vị Application (`tests/HQSCare.Application.UnitTests`).',
+              '4a. **Infrastructure Unit Tests:** HQSCare.Infrastructure.UnitTests (Release).',
+              '4b. **Decoder Worker Unit Tests:** HQSCare.DecoderWorker.UnitTests (Release).',
               '5. **Architecture Tests:** Kiểm thử ranh giới kiến trúc Clean Architecture NetArchTest (`tests/HQSCare.ArchitectureTests`).',
               '6. **API Integration Tests:** Kiểm thử tích hợp API và Persistence kết nối SQL Server 2025 và Redis 7 ephemeral containers với TLS certificate pinning (`Encrypt=Strict`, `ServerCertificate=/tmp/mssql-cert/mssql.cer`).',
               '7. **Drop Profile Offline Verification:** Biên dịch `HQSCare.sln` với `NameKeyReleaseProfile=Drop` (`OpenApiGenerateDocuments=false`, `ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci`) và chạy toàn bộ 5 suite offline (`Domain.UnitTests`, `Application.UnitTests`, `Infrastructure.UnitTests`, `DecoderWorker.UnitTests`, `ArchitectureTests`).'
@@ -178,32 +206,87 @@ jobs:
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/02-ci-openapi-drift.txt -FilePath git -CommandArgs @('diff', '--exit-code', 'src/Api/openapi.json')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Domain Unit Tests
+      - name: Pin default test binaries
+        id: pin-default
+        shell: pwsh
+        run: |
+          $root = "TestResults/default"
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $assemblies = @(Get-ChildItem -Path "tests/HQSCare.*Tests/bin/Release/net10.0/HQSCare.*.dll" -File | Sort-Object FullName)
+          if (!$assemblies.Count) { throw "No Release binaries" }
+          $assemblies | ForEach-Object {
+            $path = [IO.Path]::GetRelativePath($PWD.Path, $_.FullName)
+            "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash, $path
+          } | Set-Content -LiteralPath "$root/binaries.sha256" -Encoding utf8
+
+      - name: Run Domain.UnitTests
         id: run-domain-tests
+        if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/03-ci-domain-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Domain.UnitTests', '-c', 'Release', '--no-build', '--logger', 'trx;LogFileName=domain-unit-tests.trx')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/03-ci-domain-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Domain.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=domain-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Application Unit Tests
+      - name: Run Application.UnitTests
         id: run-application-tests
+        if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/04-ci-application-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Application.UnitTests', '-c', 'Release', '--no-build', '--logger', 'trx;LogFileName=application-unit-tests.trx')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/04-ci-application-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Application.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=application-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Architecture Tests
+      - name: Run Infrastructure.UnitTests
+        id: run-infrastructure-tests
+        if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/04a-ci-infrastructure-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Infrastructure.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=infrastructure-unit-tests.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run DecoderWorker.UnitTests
+        id: run-decoder-worker-tests
+        if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/04b-ci-decoder-worker-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.DecoderWorker.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=decoder-worker-unit-tests.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run ArchitectureTests
         id: run-architecture-tests
+        if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/05-ci-architecture-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.ArchitectureTests', '-c', 'Release', '--no-build', '--logger', 'trx;LogFileName=architecture-tests.trx')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/05-ci-architecture-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.ArchitectureTests', '-c', 'Release', '--no-build', '--no-restore', '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=architecture-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run API Integration Tests
-        id: run-integration-tests
+      - name: Run Api.IntegrationTests (Part 1 - Controllers A-M)
+        id: run-api-integration-tests-1
+        if: ${{ !cancelled() && steps.pin-default.outcome == 'success' }}
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06-ci-integration-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--logger', 'trx;LogFileName=api-integration-tests.trx')
+          $pfx = 'HQSCare.Api.IntegrationTests.Controllers.'
+          $filter = ('A','B','C','D','E','F','G','H','I','J','K','L','M' | ForEach-Object { "FullyQualifiedName~${pfx}$_" }) -join '|'
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06a-ci-api-integration-tests-part1.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--filter', $filter, '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests-part1.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Api.IntegrationTests (Part 2 - Controllers N-Z)
+        id: run-api-integration-tests-2
+        if: ${{ !cancelled() && steps.run-api-integration-tests-1.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $pfx = 'HQSCare.Api.IntegrationTests.Controllers.'
+          $notAm = ('A','B','C','D','E','F','G','H','I','J','K','L','M' | ForEach-Object { "FullyQualifiedName!~${pfx}$_" }) -join '&'
+          $filter = "FullyQualifiedName~${pfx}&$notAm"
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06b-ci-api-integration-tests-part2.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--filter', $filter, '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests-part2.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Api.IntegrationTests (Part 3 - Non-Controllers)
+        id: run-api-integration-tests-3
+        if: ${{ !cancelled() && steps.run-api-integration-tests-2.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $filter = 'FullyQualifiedName!~HQSCare.Api.IntegrationTests.Controllers.'
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06c-ci-api-integration-tests-part3.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--no-restore', '--filter', $filter, '--results-directory', './TestResults/default', '--logger', 'trx;LogFileName=api-integration-tests-part3.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build HQSCare.sln (NameKeyReleaseProfile=Drop)
@@ -213,138 +296,157 @@ jobs:
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/08-ci-drop-build.txt -FilePath dotnet -CommandArgs @('build', 'HQSCare.sln', '-c', 'Release', '-p:TreatWarningsAsErrors=true', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Drop Domain Unit Tests
+      - name: Pin drop test binaries
+        id: pin-drop
+        shell: pwsh
+        run: |
+          $root = "TestResults/drop"
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $assemblies = @(Get-ChildItem -Path ".artifacts/drop-ci/bin/HQSCare.*Tests/release/HQSCare.*.dll" -File | Sort-Object FullName)
+          if (!$assemblies.Count) { throw "No Release binaries" }
+          $assemblies | ForEach-Object {
+            $path = [IO.Path]::GetRelativePath($PWD.Path, $_.FullName)
+            "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash, $path
+          } | Set-Content -LiteralPath "$root/binaries.sha256" -Encoding utf8
+
+      - name: Run Drop Domain.UnitTests
         id: run-drop-domain-tests
+        if: ${{ !cancelled() && steps.pin-drop.outcome == 'success' }}
         shell: pwsh
         run: |
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/09-ci-drop-domain-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Domain.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-domain-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Drop Application Unit Tests
+      - name: Run Drop Application.UnitTests
         id: run-drop-application-tests
+        if: ${{ !cancelled() && steps.pin-drop.outcome == 'success' }}
         shell: pwsh
         run: |
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/10-ci-drop-application-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Application.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-application-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Drop Infrastructure Unit Tests
+      - name: Run Drop Infrastructure.UnitTests
         id: run-drop-infrastructure-tests
+        if: ${{ !cancelled() && steps.pin-drop.outcome == 'success' }}
         shell: pwsh
         run: |
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/11-ci-drop-infrastructure-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Infrastructure.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-infrastructure-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Drop DecoderWorker Unit Tests
+      - name: Run Drop DecoderWorker.UnitTests
         id: run-drop-decoder-worker-tests
+        if: ${{ !cancelled() && steps.pin-drop.outcome == 'success' }}
         shell: pwsh
         run: |
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/12-ci-drop-decoder-worker-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.DecoderWorker.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-decoder-worker-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Drop Architecture Tests
+      - name: Run Drop ArchitectureTests
         id: run-drop-architecture-tests
+        if: ${{ !cancelled() && steps.pin-drop.outcome == 'success' }}
         shell: pwsh
         run: |
           & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/13-ci-drop-architecture-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.ArchitectureTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-architecture-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Publish Test Summary
+      - name: Publish and verify test summary
         if: always()
         shell: pwsh
         env:
-          BUILD_OUTCOME: ${{ steps.build-solution.outcome }}
-          DRIFT_OUTCOME: ${{ steps.verify-openapi-drift.outcome }}
-          DOMAIN_OUTCOME: ${{ steps.run-domain-tests.outcome }}
-          APP_OUTCOME: ${{ steps.run-application-tests.outcome }}
-          ARCH_OUTCOME: ${{ steps.run-architecture-tests.outcome }}
-          INTEGRATION_OUTCOME: ${{ steps.run-integration-tests.outcome }}
-          DROP_BUILD_OUTCOME: ${{ steps.build-drop-solution.outcome }}
-          DROP_DOMAIN_OUTCOME: ${{ steps.run-drop-domain-tests.outcome }}
-          DROP_APP_OUTCOME: ${{ steps.run-drop-application-tests.outcome }}
-          DROP_INFRA_OUTCOME: ${{ steps.run-drop-infrastructure-tests.outcome }}
-          DROP_DECODER_OUTCOME: ${{ steps.run-drop-decoder-worker-tests.outcome }}
-          DROP_ARCH_OUTCOME: ${{ steps.run-drop-architecture-tests.outcome }}
+          RUN_DOMAIN_TESTS: ${{ steps.run-domain-tests.outcome }}
+          RUN_APPLICATION_TESTS: ${{ steps.run-application-tests.outcome }}
+          RUN_INFRASTRUCTURE_TESTS: ${{ steps.run-infrastructure-tests.outcome }}
+          RUN_DECODER_WORKER_TESTS: ${{ steps.run-decoder-worker-tests.outcome }}
+          RUN_ARCHITECTURE_TESTS: ${{ steps.run-architecture-tests.outcome }}
+          RUN_API_INTEGRATION_TESTS_1: ${{ steps.run-api-integration-tests-1.outcome }}
+          RUN_API_INTEGRATION_TESTS_2: ${{ steps.run-api-integration-tests-2.outcome }}
+          RUN_API_INTEGRATION_TESTS_3: ${{ steps.run-api-integration-tests-3.outcome }}
+          RUN_DROP_DOMAIN_TESTS: ${{ steps.run-drop-domain-tests.outcome }}
+          RUN_DROP_APPLICATION_TESTS: ${{ steps.run-drop-application-tests.outcome }}
+          RUN_DROP_INFRASTRUCTURE_TESTS: ${{ steps.run-drop-infrastructure-tests.outcome }}
+          RUN_DROP_DECODER_WORKER_TESTS: ${{ steps.run-drop-decoder-worker-tests.outcome }}
+          RUN_DROP_ARCHITECTURE_TESTS: ${{ steps.run-drop-architecture-tests.outcome }}
         run: |
           $suites = @(
-            @{ Name = 'Domain Unit Tests'; Trx = 'domain-unit-tests.trx'; StepOutcome = $env:DOMAIN_OUTCOME },
-            @{ Name = 'Application Unit Tests'; Trx = 'application-unit-tests.trx'; StepOutcome = $env:APP_OUTCOME },
-            @{ Name = 'Architecture Tests'; Trx = 'architecture-tests.trx'; StepOutcome = $env:ARCH_OUTCOME },
-            @{ Name = 'API Integration Tests'; Trx = 'api-integration-tests.trx'; StepOutcome = $env:INTEGRATION_OUTCOME },
-            @{ Name = 'Drop Domain Unit Tests'; Trx = 'drop-domain-unit-tests.trx'; StepOutcome = $env:DROP_DOMAIN_OUTCOME },
-            @{ Name = 'Drop Application Unit Tests'; Trx = 'drop-application-unit-tests.trx'; StepOutcome = $env:DROP_APP_OUTCOME },
-            @{ Name = 'Drop Infrastructure Unit Tests'; Trx = 'drop-infrastructure-unit-tests.trx'; StepOutcome = $env:DROP_INFRA_OUTCOME },
-            @{ Name = 'Drop DecoderWorker Unit Tests'; Trx = 'drop-decoder-worker-unit-tests.trx'; StepOutcome = $env:DROP_DECODER_OUTCOME },
-            @{ Name = 'Drop Architecture Tests'; Trx = 'drop-architecture-tests.trx'; StepOutcome = $env:DROP_ARCH_OUTCOME }
+            @{ Name = 'Domain.UnitTests'; Trx = 'TestResults/default/domain-unit-tests.trx'; Dll = 'tests/HQSCare.Domain.UnitTests/bin/Release/net10.0/HQSCare.Domain.UnitTests.dll'; Outcome = $env:RUN_DOMAIN_TESTS }
+            @{ Name = 'Application.UnitTests'; Trx = 'TestResults/default/application-unit-tests.trx'; Dll = 'tests/HQSCare.Application.UnitTests/bin/Release/net10.0/HQSCare.Application.UnitTests.dll'; Outcome = $env:RUN_APPLICATION_TESTS }
+            @{ Name = 'Infrastructure.UnitTests'; Trx = 'TestResults/default/infrastructure-unit-tests.trx'; Dll = 'tests/HQSCare.Infrastructure.UnitTests/bin/Release/net10.0/HQSCare.Infrastructure.UnitTests.dll'; Outcome = $env:RUN_INFRASTRUCTURE_TESTS }
+            @{ Name = 'DecoderWorker.UnitTests'; Trx = 'TestResults/default/decoder-worker-unit-tests.trx'; Dll = 'tests/HQSCare.DecoderWorker.UnitTests/bin/Release/net10.0/HQSCare.DecoderWorker.UnitTests.dll'; Outcome = $env:RUN_DECODER_WORKER_TESTS }
+            @{ Name = 'ArchitectureTests'; Trx = 'TestResults/default/architecture-tests.trx'; Dll = 'tests/HQSCare.ArchitectureTests/bin/Release/net10.0/HQSCare.ArchitectureTests.dll'; Outcome = $env:RUN_ARCHITECTURE_TESTS }
+            @{ Name = 'Api.IntegrationTests (Part 1)'; Trx = 'TestResults/default/api-integration-tests-part1.trx'; Dll = 'tests/HQSCare.Api.IntegrationTests/bin/Release/net10.0/HQSCare.Api.IntegrationTests.dll'; Outcome = $env:RUN_API_INTEGRATION_TESTS_1 }
+            @{ Name = 'Api.IntegrationTests (Part 2)'; Trx = 'TestResults/default/api-integration-tests-part2.trx'; Dll = 'tests/HQSCare.Api.IntegrationTests/bin/Release/net10.0/HQSCare.Api.IntegrationTests.dll'; Outcome = $env:RUN_API_INTEGRATION_TESTS_2 }
+            @{ Name = 'Api.IntegrationTests (Part 3)'; Trx = 'TestResults/default/api-integration-tests-part3.trx'; Dll = 'tests/HQSCare.Api.IntegrationTests/bin/Release/net10.0/HQSCare.Api.IntegrationTests.dll'; Outcome = $env:RUN_API_INTEGRATION_TESTS_3 }
+            @{ Name = 'Drop Domain.UnitTests'; Trx = 'TestResults/drop/drop-domain-unit-tests.trx'; Dll = '.artifacts/drop-ci/bin/HQSCare.Domain.UnitTests/release/HQSCare.Domain.UnitTests.dll'; Outcome = $env:RUN_DROP_DOMAIN_TESTS }
+            @{ Name = 'Drop Application.UnitTests'; Trx = 'TestResults/drop/drop-application-unit-tests.trx'; Dll = '.artifacts/drop-ci/bin/HQSCare.Application.UnitTests/release/HQSCare.Application.UnitTests.dll'; Outcome = $env:RUN_DROP_APPLICATION_TESTS }
+            @{ Name = 'Drop Infrastructure.UnitTests'; Trx = 'TestResults/drop/drop-infrastructure-unit-tests.trx'; Dll = '.artifacts/drop-ci/bin/HQSCare.Infrastructure.UnitTests/release/HQSCare.Infrastructure.UnitTests.dll'; Outcome = $env:RUN_DROP_INFRASTRUCTURE_TESTS }
+            @{ Name = 'Drop DecoderWorker.UnitTests'; Trx = 'TestResults/drop/drop-decoder-worker-unit-tests.trx'; Dll = '.artifacts/drop-ci/bin/HQSCare.DecoderWorker.UnitTests/release/HQSCare.DecoderWorker.UnitTests.dll'; Outcome = $env:RUN_DROP_DECODER_WORKER_TESTS }
+            @{ Name = 'Drop ArchitectureTests'; Trx = 'TestResults/drop/drop-architecture-tests.trx'; Dll = '.artifacts/drop-ci/bin/HQSCare.ArchitectureTests/release/HQSCare.ArchitectureTests.dll'; Outcome = $env:RUN_DROP_ARCHITECTURE_TESTS }
           )
-
-          $summaryRows = @()
-          $summaryRows += '| Test Suite | Step Status | Test Outcome | Total | Passed | Failed | Skipped |'
-          $summaryRows += '| :--- | :---: | :---: | :---: | :---: | :---: | :---: |'
-
-          foreach ($s in $suites) {
-            $stepStatus = if ([string]::IsNullOrWhiteSpace($s.StepOutcome)) { 'Not Run' } else { $s.StepOutcome }
-
-            if ($s.StepOutcome -ne 'success' -and $s.StepOutcome -ne 'failure') {
-              $summaryRows += "| $($s.Name) | ⚠️ $stepStatus | ⚠️ Not Run (Chưa chạy) | - | - | - | - |"
-              continue
-            }
-
-            $trxFile = Get-ChildItem -Recurse -Filter $s.Trx -File -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($null -eq $trxFile) {
-              $summaryRows += "| $($s.Name) | ❌ $stepStatus | ❌ Report Missing | - | - | - | - |"
-              continue
-            }
-
+          $problems = [Collections.Generic.List[string]]::new()
+          $pins = @{}
+          foreach ($profile in 'default','drop') {
             try {
-              [xml]$xml = Get-Content $trxFile.FullName -Raw
-              $resultSummary = $xml.TestRun.ResultSummary
-              $summaryOutcome = $resultSummary.outcome
-              $counters = $resultSummary.Counters
-
-              $total = [int]$counters.total
-              $passed = [int]$counters.passed
-              $failed = [int]$counters.failed
-              $skipped = [int]$counters.notExecuted
-              $errorCount = if ($null -ne $counters.error) { [int]$counters.error } else { 0 }
-              $timeoutCount = if ($null -ne $counters.timeout) { [int]$counters.timeout } else { 0 }
-              $abortedCount = if ($null -ne $counters.aborted) { [int]$counters.aborted } else { 0 }
-
-              $isPassed = ($s.StepOutcome -eq 'success') -and
-                          ($summaryOutcome -in @('Completed', 'Passed')) -and
-                          ($total -gt 0) -and
-                          ($failed -eq 0) -and
-                          ($errorCount -eq 0) -and
-                          ($timeoutCount -eq 0) -and
-                          ($abortedCount -eq 0)
-
-              $outcomeLabel = if ($isPassed) {
-                '✅ Passed'
-              } elseif ($total -eq 0) {
-                '⚠️ Invalid / Zero Tests (0 total)'
-              } elseif ($summaryOutcome -in @('Error', 'Aborted', 'Timeout')) {
-                "❌ $summaryOutcome"
-              } else {
-                '❌ Failed'
+              foreach ($line in Get-Content -LiteralPath "TestResults/$profile/binaries.sha256" -ErrorAction Stop) {
+                if ($line -notmatch '^([A-F0-9]{64})  (.+)$') { throw 'Invalid binary manifest' }
+                $hash = $Matches[1]
+                $file = $Matches[2]
+                if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $hash) {
+                  throw 'Binary changed after build'
+                }
+                $pins.Add($file, $hash)
               }
-
-              $summaryRows += "| $($s.Name) | $stepStatus | $outcomeLabel | $total | $passed | $failed | $skipped |"
             } catch {
-              $summaryRows += "| $($s.Name) | $stepStatus | ⚠️ Error parsing TRX | - | - | - | - |"
+              $problems.Add("$profile binary verification failed")
             }
           }
 
-          $summaryContent = @"
-          ## 📊 Backend CI Test Summary
-
-          $($summaryRows -join "`n")
-
-          > *Lưu ý: Báo cáo phân biệt rõ giữa test bị bỏ qua có chủ đích (Skipped) và test suite chưa kích hoạt (Not Run).*
-          "@
-
-          if ($env:GITHUB_STEP_SUMMARY) {
-            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summaryContent -Encoding utf8
+          $summary = @(
+            '## Backend CI test summary'
+            '| Suite | Step | TRX | Total | Passed | Failed | Not executed |'
+            '| --- | --- | --- | ---: | ---: | ---: | ---: |'
+          )
+          foreach ($s in $suites) {
+            $counts = '- | - | - | -'
+            $status = 'Invalid or missing'
+            try {
+              if (!$pins.ContainsKey($s.Dll)) { throw 'Missing test binary in manifest' }
+              [xml]$xml = Get-Content -LiteralPath $s.Trx -Raw -ErrorAction Stop
+              $result = $xml.TestRun.ResultSummary
+              $c = $result.Counters
+              $rows = @($xml.TestRun.Results.UnitTestResult)
+              $total = $rows.Count
+              $passed = @($rows.Where({ $_.outcome -eq 'Passed' })).Count
+              $failed = @($rows.Where({ $_.outcome -eq 'Failed' })).Count
+              # VSTest can emit NotExecuted rows even when counters.notExecuted is zero.
+              $skipped = @($rows.Where({ $_.outcome -eq 'NotExecuted' })).Count
+              $counts = "$total | $passed | $failed | $skipped"
+              $paths = @($xml.TestRun.TestDefinitions.UnitTest.storage | Sort-Object -Unique)
+              if ($paths.Count -ne 1 -or $paths[0] -ne [IO.Path]::GetFullPath($s.Dll, $PWD.Path)) {
+                throw 'Wrong assembly'
+              }
+              foreach ($field in 'total','passed','failed','executed','error','timeout','aborted','notExecuted') {
+                if ($c.$field -notmatch '^\d+$') { throw 'Missing counter' }
+              }
+              if ($total -ne $c.total -or $passed -ne $c.passed -or $failed -ne $c.failed -or
+                  $passed + $failed + $skipped -ne $total -or $passed + $failed -ne $c.executed -or
+                  [int]$c.notExecuted -notin @(0, $skipped)) { throw 'Invalid result counts' }
+              if ($s.Outcome -ne 'success' -or $result.outcome -notin @('Completed','Passed') -or
+                  !$passed -or $failed -or [int]$c.error -or [int]$c.timeout -or [int]$c.aborted) {
+                throw 'Test suite unsuccessful'
+              }
+              $status = 'Passed'
+            } catch {
+              $problems.Add($s.Name)
+              if ($s.Outcome -notin @('success','failure')) { $status = 'Not run' }
+              elseif ($s.Outcome -eq 'failure') { $status = 'Failed' }
+            }
+            $summary += "| $($s.Name) | $($s.Outcome) | $status | $counts |"
           }
-          Write-Output $summaryContent
+          $summary += ''
+          $summary += 'Default covers six projects. Drop covers five offline projects only. Not executed counts come from TRX result rows.'
+          if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary -Encoding utf8 }
+          $summary
+          if ($problems.Count) { throw ("CI verification failed for " + ($problems -join ', ')) }
 
       - name: Capture SQL Server Startup Failure
         if: failure()
@@ -370,10 +472,12 @@ jobs:
           name: backend-ci-evidence-${{ github.sha }}-${{ github.run_id }}
           include-hidden-files: true
           path: |
-            **/*.trx
+            TestResults/default/*.trx
+            TestResults/drop/*.trx
+            TestResults/*/binaries.sha256
             .sdd/evidence/2026-10-29-backend-github-actions-ci/*.txt
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Teardown Ephemeral Containers
         if: always()

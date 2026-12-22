@@ -13,18 +13,18 @@ namespace HQSCare.Application.Features.OfferResponses.Commands.RespondToSuppleme
 
 internal sealed class RespondToSupplementaryCommandHandler(IOfferResponseContext context, OfferNotifier notifier,
     IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
-    : IRequestHandler<RespondToSupplementaryCommand, Result<OfferResponseResultDto>>
+    : IRequestHandler<RespondToSupplementaryCommand, Result<OfferResultResponse>>
 {
-    public async Task<Result<OfferResponseResultDto>> Handle(RespondToSupplementaryCommand command, CancellationToken ct)
+    public async Task<Result<OfferResultResponse>> Handle(RespondToSupplementaryCommand command, CancellationToken ct)
     {
         var loaded = await context.GetOwnSupplementaryAsync(command.OrchardId, command.SupplementaryRequestId, actor.Id, ct);
         if (loaded is null)
         {
-            return Result.Failure<OfferResponseResultDto>(SupplementaryRequestErrors.NotFound(command.SupplementaryRequestId));
+            return Result.Failure<OfferResultResponse>(SupplementaryRequestErrors.NotFound(command.SupplementaryRequestId));
         }
         if (loaded.ContractStatus != OutputContractStatus.Open)
         {
-            return Result.Failure<OfferResponseResultDto>(OutputContract.NotOpenError(loaded.ContractStatus));
+            return Result.Failure<OfferResultResponse>(OutputContract.NotOpenError(loaded.ContractStatus));
         }
         var request = loaded.Entity;
         var accept = command.Action == RespondToAllocationCommand.AcceptAction;
@@ -33,7 +33,7 @@ internal sealed class RespondToSupplementaryCommandHandler(IOfferResponseContext
         var responded = accept ? request.Accept(today, now) : request.Decline(command.Reason, today, now);
         if (responded.IsFailure)
         {
-            return Result.Failure<OfferResponseResultDto>(responded.Error);
+            return Result.Failure<OfferResultResponse>(responded.Error);
         }
         await histories.AddAsync(ChangeHistory.Create("SupplementaryRequest", request.Id, "Update", "ResponseStatus,RespondedAt,DeclineReason", null,
             JsonSerializer.Serialize(new { request.ResponseStatus, request.RespondedAt, request.DeclineReason }), null,
@@ -42,6 +42,6 @@ internal sealed class RespondToSupplementaryCommandHandler(IOfferResponseContext
             accept ? OfferResponseMessage.SupplementaryAccepted(loaded.OrchardName) : OfferResponseMessage.SupplementaryDeclined(loaded.OrchardName),
             "SupplementaryRequest", request.Id, now, ct);
         var accepted = request.ResponseStatus == OfferResponseStatus.Accepted ? request.AdditionalQuantity : 0m;
-        return Result.Success(new OfferResponseResultDto(request.Id, request.ResponseStatus, request.AdditionalQuantity, accepted));
+        return Result.Success(new OfferResultResponse(request.Id, request.ResponseStatus, request.AdditionalQuantity, accepted));
     }
 }

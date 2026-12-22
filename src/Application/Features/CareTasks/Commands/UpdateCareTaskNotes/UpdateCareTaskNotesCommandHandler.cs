@@ -1,6 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -18,44 +18,44 @@ internal sealed class UpdateCareTaskNotesCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider)
-    : IRequestHandler<UpdateCareTaskNotesCommand, Result<UpdateCareTaskNotesResponseDto>>
+    : IRequestHandler<UpdateCareTaskNotesCommand, Result<UpdateCareTaskNotesResponse>>
 {
-    public async Task<Result<UpdateCareTaskNotesResponseDto>> Handle(
+    public async Task<Result<UpdateCareTaskNotesResponse>> Handle(
         UpdateCareTaskNotesCommand request,
         CancellationToken cancellationToken)
     {
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
-            return Result.Failure<UpdateCareTaskNotesResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<UpdateCareTaskNotesResponse>(CommonErrors.ConcurrencyConflict);
         }
 
-        var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
+        var task = await careTaskRepository.GetByIdAsync(request.Id, cancellationToken);
         if (task is null)
         {
-            return Result.Failure<UpdateCareTaskNotesResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<UpdateCareTaskNotesResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         var orchard = await memberOrchardRepository.GetByIdAsync(task.MemberOrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<UpdateCareTaskNotesResponseDto>(CareTaskErrors.NotFound(request.Id));
+            return Result.Failure<UpdateCareTaskNotesResponse>(CareTaskErrors.NotFound(request.Id));
         }
 
         if (!task.RowVersion.SequenceEqual(originalRowVersion))
         {
-            return Result.Failure<UpdateCareTaskNotesResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<UpdateCareTaskNotesResponse>(CommonErrors.ConcurrencyConflict);
         }
 
         if (task.Status is CareTaskStatus.Completed or CareTaskStatus.Verified or CareTaskStatus.Cancelled)
         {
-            return Result.Failure<UpdateCareTaskNotesResponseDto>(CareTaskErrors.InvalidStatusTransition);
+            return Result.Failure<UpdateCareTaskNotesResponse>(CareTaskErrors.InvalidStatusTransition);
         }
 
         var oldNotes = task.Notes;
         var updateResult = task.UpdateNotes(request.Notes);
         if (updateResult.IsFailure)
         {
-            return Result.Failure<UpdateCareTaskNotesResponseDto>(updateResult.Error);
+            return Result.Failure<UpdateCareTaskNotesResponse>(updateResult.Error);
         }
 
         var now = timeProvider.GetUtcNow();
@@ -74,7 +74,7 @@ internal sealed class UpdateCareTaskNotesCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new UpdateCareTaskNotesResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
+        return Result.Success(new UpdateCareTaskNotesResponse(() => RowVersionHelper.ToBase64(task.RowVersion))
         {
             Id = task.Id,
             Notes = task.Notes

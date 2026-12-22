@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.SupplyRequests.DTOs;
+using HQSCare.Application.Features.SupplyRequests.Common;
+using HQSCare.Application.Features.SupplyRequests.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -12,27 +13,27 @@ namespace HQSCare.Application.Features.SupplyRequests.Commands.CreateSupplyReque
 
 internal sealed class CreateSupplyRequestCommandHandler(IOutputContractRepository contracts,
     IOrchardSupplyRequestRepository requests, IChangeHistoryRepository histories, ICurrentUser actor,
-    IClientIpProvider ip, TimeProvider clock, ISupplyRequestItemCatalog catalog) : IRequestHandler<CreateSupplyRequestCommand, Result<SupplyRequestMutationDto>>
+    IClientIpProvider ip, TimeProvider clock, ISupplyRequestQueries queries) : IRequestHandler<CreateSupplyRequestCommand, Result<SupplyRequestMutationResponse>>
 {
-    public async Task<Result<SupplyRequestMutationDto>> Handle(CreateSupplyRequestCommand command, CancellationToken ct)
+    public async Task<Result<SupplyRequestMutationResponse>> Handle(CreateSupplyRequestCommand command, CancellationToken ct)
     {
         var contract = await contracts.GetWithDetailsByIdAsync(command.OutputContractId, ct);
         if (contract is null)
         {
-            return Result.Failure<SupplyRequestMutationDto>(OutputContractErrors.NotFound(command.OutputContractId));
+            return Result.Failure<SupplyRequestMutationResponse>(OutputContractErrors.NotFound(command.OutputContractId));
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<SupplyRequestMutationDto>(OutputContract.NotOpenError(contract.Status));
+            return Result.Failure<SupplyRequestMutationResponse>(OutputContract.NotOpenError(contract.Status));
         }
         if (command.Items.Any(i => !contract.ContractItems.Any(c => c.Id == i.ContractItemId)))
         {
-            return Result.Failure<SupplyRequestMutationDto>(OutputContractErrors.NotFound(contract.Id));
+            return Result.Failure<SupplyRequestMutationResponse>(OutputContractErrors.NotFound(contract.Id));
         }
         var created = OrchardSupplyRequest.Create(contract.Id, command.RequestCode, command.Notes);
         if (created.IsFailure)
         {
-            return Result.Failure<SupplyRequestMutationDto>(created.Error);
+            return Result.Failure<SupplyRequestMutationResponse>(created.Error);
         }
         var request = created.Value;
         foreach (var input in command.Items)
@@ -41,14 +42,14 @@ internal sealed class CreateSupplyRequestCommandHandler(IOutputContractRepositor
                 input.ResponseDeadline!.Value, input.DeliveryDeadline!.Value, input.MemberPurchasePrice, input.DowngradedMemberPrice);
             if (added.IsFailure)
             {
-                return Result.Failure<SupplyRequestMutationDto>(added.Error);
+                return Result.Failure<SupplyRequestMutationResponse>(added.Error);
             }
         }
         await requests.AddAsync(request, ct);
         await histories.AddAsync(ChangeHistory.Create("OrchardSupplyRequest", request.Id, "Create", "RequestCode,Notes,Items,Status",
             null, JsonSerializer.Serialize(new { request.RequestCode, request.Notes, request.Status }), null,
             actor.Id, ActorType.User, clock.GetUtcNow(), clientIp: ip.ClientIp), ct);
-        return Result.Success(new SupplyRequestMutationDto(request.Id, request.OutputContractId, request.RequestCode,
-            request.Status, request.PublishedDate, request.Notes, await SupplyRequestItemMapping.ToDtosAsync(request, catalog, ct), () => request.RowVersion));
+        return Result.Success(new SupplyRequestMutationResponse(request.Id, request.OutputContractId, request.RequestCode,
+            request.Status, request.PublishedDate, request.Notes, await SupplyRequestItemMapping.ToDtosAsync(request, queries, ct), () => request.RowVersion));
     }
 }

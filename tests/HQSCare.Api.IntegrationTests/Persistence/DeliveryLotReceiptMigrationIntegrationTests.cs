@@ -1,11 +1,11 @@
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Helpers;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using NetTopologySuite.Geometries;
 
 namespace HQSCare.Api.IntegrationTests.Persistence;
 

@@ -1,11 +1,11 @@
 using HQSCare.Application.Common.Messaging;
-using HQSCare.Application.Features.SupplyRequests.DTOs;
+using HQSCare.Application.Features.SupplyRequests.Contracts;
 using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.SupplyRequests.Commands.UpdateSupplyRequest;
 
 public sealed record UpdateSupplyRequestCommand(Guid SupplyRequestId, byte[] RowVersion, string? Notes,
-    IReadOnlyList<UpdateSupplyRequestItem> Items) : ICommand<Result<SupplyRequestMutationDto>>, ISupplyRequestMutationCommand
+    IReadOnlyList<UpdateSupplyRequestItem> Items) : ICommand<Result<SupplyRequestMutationResponse>>, ISupplyRequestMutationCommand
 {
     public Guid OutputContractId => Guid.Empty;
 }

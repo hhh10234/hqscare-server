@@ -8,7 +8,8 @@ using HQSCare.Application.Features.CareTasks.Commands.CreateRoutineCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.RescheduleCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskDetails;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskNotes;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Common;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTasksPaged;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.UnitTests.Common;
@@ -34,7 +35,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         CareTaskValidationCodes.RowVersionRequired,
         CareTaskValidationCodes.RowVersionInvalid
     ];
-    private static readonly PlannedResourceInputDto[] _nullElementPlannedResources = [null!];
+    private static readonly PlannedResourceInput[] _nullElementPlannedResources = [null!];
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2) =>
         _geometryFactory.CreatePolygon([
@@ -244,7 +245,11 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 HistoryRepo,
                 currentUserOverride ?? CurrentUser,
                 TimeProvider,
-                ClientIpProvider);
+                ClientIpProvider,
+                CropSeasonRepo,
+                NoOpStageLockTransactionManager.Instance,
+                new RoutineCareTaskScheduling(CareTaskRepo, ZoneRepo, PlantingRowRepo, PlantRepo, InventoryRepo,
+                    HistoryRepo, currentUserOverride ?? CurrentUser, TimeProvider, ClientIpProvider, null, null));
 
         public CancelCareTaskCommandHandler CreateCancelHandler(FakeCurrentUser? currentUserOverride = null) =>
             new(
@@ -316,11 +321,11 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
 
         var queries = new FakeCareTaskQueries
         {
-            PagedResponse = new PaginatedList<CareTaskSummaryDto>([], 0, 1, 10)
+            PagedResponse = new PaginatedList<CareTaskSummaryResponse>([], 0, 1, 10)
         };
         var currentUser = new FakeCurrentUser(ownerAId);
         var timeProvider = new CountingTimeProvider(new DateTimeOffset(2026, 10, 31, 17, 0, 0, TimeSpan.Zero));
-        var handler = new GetCareTasksPagedQueryHandler(orchardRepo, queries, currentUser, timeProvider);
+        var handler = new GetCareTasksPagedQueryHandler(new FakeOrchardQueries { OwnershipOrchards = orchardRepo.Orchards }, queries, currentUser, timeProvider);
 
         var missingResult = await handler.Handle(new GetCareTasksPagedQuery(Guid.NewGuid()), CancellationToken.None);
         var foreignResult = await handler.Handle(new GetCareTasksPagedQuery(foreignOrchard.Id), CancellationToken.None);
@@ -350,9 +355,9 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         minValid.ShouldNotHaveAnyValidationErrors();
         maxValid.ShouldNotHaveAnyValidationErrors();
         overflowResult.ShouldHaveValidationErrorFor(x => x.PageNumber)
-            .WithErrorCode(CareTaskValidationCodes.PageNumberOutOfRange);
+            .WithErrorCode(CommonValidationCodes.PageNumberOutOfRange);
         negativePageSizeResult.ShouldHaveValidationErrorFor(x => x.PageSize)
-            .WithErrorCode(CareTaskValidationCodes.PageSizeOutOfRange);
+            .WithErrorCode(CommonValidationCodes.PageSizeOutOfRange);
     }
 
     [Test]
@@ -361,6 +366,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var harness = CareTaskAppHarness.Create();
         var handler = harness.CreateRoutineHandler();
         var executionDate = new DateOnly(2026, 11, 2);
+        harness.RecurringExpectedCare.UpdateDate(executionDate);
 
         var command = new CreateRoutineCareTaskCommand(
             CareTaskTargetScope.Zone,
@@ -417,6 +423,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
     public async Task UT_CTK_010_CreateRoutineCareTask_ResourceOverrideCombinations_ShouldApplyPolicyAccurately()
     {
         var emptyOverrideHarness = CareTaskAppHarness.Create();
+        emptyOverrideHarness.RecurringExpectedCare.UpdateDate(new DateOnly(2026, 11, 2));
         var emptyOverrideResult = await emptyOverrideHarness.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone,
@@ -443,6 +450,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         });
 
         var explicitOverrideHarness = CareTaskAppHarness.Create();
+        explicitOverrideHarness.RecurringExpectedCare.UpdateDate(new DateOnly(2026, 11, 2));
         var toolSprayer = InventoryItem.CreateReusableTool(explicitOverrideHarness.Orchard.Id, "ToolSprayer", Guid.NewGuid()).Value;
         Assert.That(toolSprayer.RecordToolPurchase(5, 100000m, explicitOverrideHarness.UtcNow).IsSuccess, Is.True);
         explicitOverrideHarness.InventoryRepo.Items.Add(toolSprayer);
@@ -461,7 +469,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 explicitOverrideHarness.RecurringExpectedCare.Id,
                 null,
                 null,
-                PlannedResources: [new PlannedResourceInputDto { InventoryItemId = toolSprayer.Id, PlannedQuantity = 2m }]),
+                PlannedResources: [new PlannedResourceInput { InventoryItemId = toolSprayer.Id, PlannedQuantity = 2m }]),
             CancellationToken.None);
 
         Assert.That(explicitOverrideResult.IsSuccess, Is.True);
@@ -601,14 +609,14 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 CareTaskTargetScope.Zone, h3.Zone.Id, null, null, null,
                 new DateOnly(2026, 11, 2), CareTaskExecutionMethod.Personal,
                 h3.Season.Id, h3.Stage1.Id, null, null, null,
-                [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 1m }]),
+                [new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 1m }]),
             CancellationToken.None);
         var foreignItemRes = await h3.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, h3.Zone.Id, null, null, null,
                 new DateOnly(2026, 11, 2), CareTaskExecutionMethod.Personal,
                 h3.Season.Id, h3.Stage1.Id, null, null, null,
-                [new PlannedResourceInputDto { InventoryItemId = foreignItem.Id, PlannedQuantity = 1m }]),
+                [new PlannedResourceInput { InventoryItemId = foreignItem.Id, PlannedQuantity = 1m }]),
             CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -718,7 +726,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 null,
                 null,
                 null,
-                [new PlannedResourceInputDto { InventoryItemId = toolSprayer.Id, PlannedQuantity = 1.5m }]),
+                [new PlannedResourceInput { InventoryItemId = toolSprayer.Id, PlannedQuantity = 1.5m }]),
             CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -748,6 +756,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         Assert.That(hA.Season.AdjustCarePlan(hA.RecurringAction.Id, "14d", "7d", "Structural 7", today.AddDays(-5), 7).IsSuccess, Is.True);
         Assert.That(hA.Season.AdjustCarePlan(hA.RecurringAction.Id, "7d", "Text note", "Text only", today, null).IsSuccess, Is.True);
 
+        hA.RecurringExpectedCare.UpdateDate(today);
         var resA = await hA.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hA.Zone.Id, null, null, null,
@@ -758,6 +767,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var hB = CareTaskAppHarness.Create(seasonStart, utcNow, recurringCycleIntervalDays: 14, recurringUsesDefaultMaterial: false);
         Assert.That(hB.Season.AdjustCarePlan(hB.RecurringAction.Id, "14d", "Text note", "Text only", today.AddDays(-3), null).IsSuccess, Is.True);
 
+        hB.RecurringExpectedCare.UpdateDate(today);
         var resB = await hB.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hB.Zone.Id, null, null, null,
@@ -766,6 +776,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
             CancellationToken.None);
 
         var hC = CareTaskAppHarness.Create(seasonStart, utcNow, recurringCycleIntervalDays: 14);
+        hC.OneTimeExpectedCare.UpdateDate(today);
         var resC = await hC.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hC.Zone.Id, null, null, null,
@@ -797,6 +808,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         Assert.That(atMidnightHarness.Season.AdjustCarePlan(atMidnightHarness.RecurringAction.Id, "14d", "10d", "Effective Nov 1", new DateOnly(2026, 11, 1), 10).IsSuccess, Is.True);
         Assert.That(atMidnightHarness.Season.AdjustCarePlan(atMidnightHarness.RecurringAction.Id, "10d", "30d", "Effective Nov 2", new DateOnly(2026, 11, 2), 30).IsSuccess, Is.True);
 
+        atMidnightHarness.RecurringExpectedCare.UpdateDate(new DateOnly(2026, 11, 1));
         var midnightResult = await atMidnightHarness.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, atMidnightHarness.Zone.Id, null, null, null,
@@ -812,6 +824,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
             recurringUsesDefaultMaterial: false);
         Assert.That(beforeMidnightHarness.Season.AdjustCarePlan(beforeMidnightHarness.RecurringAction.Id, "14d", "10d", "Effective Nov 1", new DateOnly(2026, 11, 1), 10).IsSuccess, Is.True);
 
+        beforeMidnightHarness.RecurringExpectedCare.UpdateDate(new DateOnly(2026, 10, 31));
         var beforeMidnightResult = await beforeMidnightHarness.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, beforeMidnightHarness.Zone.Id, null, null, null,
@@ -841,6 +854,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
 
         var hNeg = CareTaskAppHarness.Create(seasonStart, utcNow, 14, recurringUsesDefaultMaterial: false);
         AddAdjustment(hNeg.Season.CarePlan!, hNeg.RecurringAction.Id, "14d", "-1d", "Negative", today, -1);
+        hNeg.RecurringExpectedCare.UpdateDate(today);
         var negRes = await hNeg.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hNeg.Zone.Id, null, null, null,
@@ -851,6 +865,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var hZeroWithPositiveTie = CareTaskAppHarness.Create(seasonStart, utcNow, 14, recurringUsesDefaultMaterial: false);
         AddAdjustment(hZeroWithPositiveTie.Season.CarePlan!, hZeroWithPositiveTie.RecurringAction.Id, "14d", "0d", "Zero", today, 0);
         AddAdjustment(hZeroWithPositiveTie.Season.CarePlan!, hZeroWithPositiveTie.RecurringAction.Id, "14d", "14d", "Positive", today, 14);
+        hZeroWithPositiveTie.RecurringExpectedCare.UpdateDate(today);
         var zeroRes = await hZeroWithPositiveTie.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hZeroWithPositiveTie.Zone.Id, null, null, null,
@@ -861,6 +876,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var hTie = CareTaskAppHarness.Create(seasonStart, utcNow, 14, recurringUsesDefaultMaterial: false);
         AddAdjustment(hTie.Season.CarePlan!, hTie.RecurringAction.Id, "14d", "14d", "Tie 1", today, 14);
         AddAdjustment(hTie.Season.CarePlan!, hTie.RecurringAction.Id, "14d", "21d", "Tie 2", today, 21);
+        hTie.RecurringExpectedCare.UpdateDate(today);
         var tieRes = await hTie.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hTie.Zone.Id, null, null, null,
@@ -871,6 +887,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var hFutureInvalid = CareTaskAppHarness.Create(seasonStart, utcNow, 14, recurringUsesDefaultMaterial: false);
         Assert.That(hFutureInvalid.Season.AdjustCarePlan(hFutureInvalid.RecurringAction.Id, "14d", "7d", "Valid today", today, 7).IsSuccess, Is.True);
         AddAdjustment(hFutureInvalid.Season.CarePlan!, hFutureInvalid.RecurringAction.Id, "7d", "0d", "Invalid future", today.AddDays(1), 0);
+        hFutureInvalid.RecurringExpectedCare.UpdateDate(today);
         var futureRes = await hFutureInvalid.CreateRoutineHandler().Handle(
             new CreateRoutineCareTaskCommand(
                 CareTaskTargetScope.Zone, hFutureInvalid.Zone.Id, null, null, null,
@@ -946,19 +963,19 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
 
         var emptyItemIdResult = validator.TestValidate(new CreateRoutineCareTaskCommand(
             CareTaskTargetScope.Zone, zoneId, null, null, null, executionDate, CareTaskExecutionMethod.Personal, seasonId, stageId, null, null, null,
-            [new PlannedResourceInputDto { InventoryItemId = Guid.Empty, PlannedQuantity = 1m }]));
+            [new PlannedResourceInput { InventoryItemId = Guid.Empty, PlannedQuantity = 1m }]));
         emptyItemIdResult.ShouldHaveValidationErrorFor("PlannedResources[0]")
             .WithErrorCode(CareTaskValidationCodes.PlannedResourcesItemIdRequired);
 
         var zeroQtyResult = validator.TestValidate(new CreateRoutineCareTaskCommand(
             CareTaskTargetScope.Zone, zoneId, null, null, null, executionDate, CareTaskExecutionMethod.Personal, seasonId, stageId, null, null, null,
-            [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 0m }]));
+            [new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 0m }]));
         zeroQtyResult.ShouldHaveValidationErrorFor("PlannedResources[0]")
             .WithErrorCode(CareTaskValidationCodes.PlannedResourcesInvalidQuantity);
 
         var negativeQtyResult = validator.TestValidate(new CreateRoutineCareTaskCommand(
             CareTaskTargetScope.Zone, zoneId, null, null, null, executionDate, CareTaskExecutionMethod.Personal, seasonId, stageId, null, null, null,
-            [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = -1m }]));
+            [new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = -1m }]));
         negativeQtyResult.ShouldHaveValidationErrorFor("PlannedResources[0]")
             .WithErrorCode(CareTaskValidationCodes.PlannedResourcesInvalidQuantity);
 
@@ -975,7 +992,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
             null,
             WorkInstructions: new string('W', 2000),
             Notes: new string('N', 1000),
-            PlannedResources: [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 0.0001m }]));
+            PlannedResources: [new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 0.0001m }]));
         validBoundaryResult.ShouldNotHaveAnyValidationErrors();
     }
 
@@ -1008,8 +1025,8 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 CareTaskExecutionMethod.Worker,
                 PlannedResources:
                 [
-                    new PlannedResourceInputDto { InventoryItemId = materialFertilizer.Id, PlannedQuantity = 4m },
-                    new PlannedResourceInputDto { InventoryItemId = toolPruner.Id, PlannedQuantity = 1m }
+                    new PlannedResourceInput { InventoryItemId = materialFertilizer.Id, PlannedQuantity = 4m },
+                    new PlannedResourceInput { InventoryItemId = toolPruner.Id, PlannedQuantity = 1m }
                 ],
                 _validRowVersionBase64),
             CancellationToken.None);
@@ -1084,7 +1101,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 "Keep",
                 "Keep",
                 CareTaskExecutionMethod.Personal,
-                [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 2m }],
+                [new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 2m }],
                 _validRowVersionBase64),
             CancellationToken.None);
 
@@ -1096,7 +1113,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 "Keep",
                 "Keep",
                 CareTaskExecutionMethod.Personal,
-                [new PlannedResourceInputDto { InventoryItemId = foreignItem.Id, PlannedQuantity = 2m }],
+                [new PlannedResourceInput { InventoryItemId = foreignItem.Id, PlannedQuantity = 2m }],
                 _validRowVersionBase64),
             CancellationToken.None);
 
@@ -1152,21 +1169,21 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
 
         var emptyItemResult = validator.TestValidate(new UpdateCareTaskDetailsCommand(
             taskId, null, null, CareTaskExecutionMethod.Personal,
-            [new PlannedResourceInputDto { InventoryItemId = Guid.Empty, PlannedQuantity = 1m }],
+            [new PlannedResourceInput { InventoryItemId = Guid.Empty, PlannedQuantity = 1m }],
             _validRowVersionBase64));
         emptyItemResult.ShouldHaveValidationErrorFor("PlannedResources[0]")
             .WithErrorCode(CareTaskValidationCodes.PlannedResourcesItemIdRequired);
 
         var zeroQtyResult = validator.TestValidate(new UpdateCareTaskDetailsCommand(
             taskId, null, null, CareTaskExecutionMethod.Personal,
-            [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 0m }],
+            [new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 0m }],
             _validRowVersionBase64));
         zeroQtyResult.ShouldHaveValidationErrorFor("PlannedResources[0]")
             .WithErrorCode(CareTaskValidationCodes.PlannedResourcesInvalidQuantity);
 
         var negativeQtyResult = validator.TestValidate(new UpdateCareTaskDetailsCommand(
             taskId, null, null, CareTaskExecutionMethod.Personal,
-            [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = -1m }],
+            [new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = -1m }],
             _validRowVersionBase64));
         negativeQtyResult.ShouldHaveValidationErrorFor("PlannedResources[0]")
             .WithErrorCode(CareTaskValidationCodes.PlannedResourcesInvalidQuantity);
@@ -1176,7 +1193,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
             WorkInstructions: new string('W', 2000),
             Notes: new string('N', 1000),
             CareTaskExecutionMethod.Personal,
-            [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 0.0001m }],
+            [new PlannedResourceInput { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 0.0001m }],
             _validRowVersionBase64));
         validBoundaryResult.ShouldNotHaveAnyValidationErrors();
     }

@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Common.Logging;
 using HQSCare.Application.Features.Auth.Commands.Login;
 using HQSCare.Application.UnitTests.Common;

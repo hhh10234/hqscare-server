@@ -1,12 +1,12 @@
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Features.InputCoordination.DTOs;
+using HQSCare.Application.Features.InputCoordination.Contracts;
 using HQSCare.Domain.Common;
 using MediatR;
 
 namespace HQSCare.Application.Features.InputCoordination.Queries.GetCampaignItems;
 
-internal sealed class GetCampaignItemsQueryHandler(IInputCoordinationQueries queries) : IRequestHandler<GetCampaignItemsQuery, Result<PaginatedList<CampaignItemDto>>>
+internal sealed class GetCampaignItemsQueryHandler(IInputCoordinationQueries queries) : IRequestHandler<GetCampaignItemsQuery, Result<PaginatedList<CampaignItemResponse>>>
 {
-    public async Task<Result<PaginatedList<CampaignItemDto>>> Handle(GetCampaignItemsQuery request, CancellationToken ct) =>
-        await queries.GetItemsAsync(request.CampaignId, request.Page, ct);
+    public async Task<Result<PaginatedList<CampaignItemResponse>>> Handle(GetCampaignItemsQuery request, CancellationToken ct) =>
+        await queries.GetItemsAsync(request.CampaignId, request.PageNumber, request.PageSize, ct);
 }

@@ -12,23 +12,23 @@ namespace HQSCare.Application.Features.OfferResponses.Commands.RespondToAllocati
 
 internal sealed class RespondToAllocationCommandHandler(IOfferResponseContext context, OfferNotifier notifier,
     IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
-    : IRequestHandler<RespondToAllocationCommand, Result<OfferResponseResultDto>>
+    : IRequestHandler<RespondToAllocationCommand, Result<OfferResultResponse>>
 {
-    public async Task<Result<OfferResponseResultDto>> Handle(RespondToAllocationCommand command, CancellationToken ct)
+    public async Task<Result<OfferResultResponse>> Handle(RespondToAllocationCommand command, CancellationToken ct)
     {
         var loaded = await context.GetOwnAllocationAsync(command.OrchardId, command.AllocationId, actor.Id, ct);
         if (loaded is null)
         {
-            return Result.Failure<OfferResponseResultDto>(ContractAllocationErrors.NotFound(command.AllocationId));
+            return Result.Failure<OfferResultResponse>(ContractAllocationErrors.NotFound(command.AllocationId));
         }
         if (loaded.ContractStatus != OutputContractStatus.Open)
         {
-            return Result.Failure<OfferResponseResultDto>(OutputContract.NotOpenError(loaded.ContractStatus));
+            return Result.Failure<OfferResultResponse>(OutputContract.NotOpenError(loaded.ContractStatus));
         }
         var allocation = loaded.Entity;
         if (!allocation.RowVersion.SequenceEqual(command.RowVersion))
         {
-            return Result.Failure<OfferResponseResultDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure<OfferResultResponse>(CommonErrors.ConcurrencyConflict);
         }
         var accept = command.Action == RespondToAllocationCommand.AcceptAction;
         var now = clock.GetUtcNow();
@@ -36,7 +36,7 @@ internal sealed class RespondToAllocationCommandHandler(IOfferResponseContext co
         var responded = accept ? allocation.Accept(today, now) : allocation.Decline(command.Reason, today, now);
         if (responded.IsFailure)
         {
-            return Result.Failure<OfferResponseResultDto>(responded.Error);
+            return Result.Failure<OfferResultResponse>(responded.Error);
         }
         await histories.AddAsync(ChangeHistory.Create("ContractAllocation", allocation.Id, "Update",
             "AllocatedQuantity,AcceptedQuantity,ResponseStatus,RespondedAt,DeclineReason", null,
@@ -45,7 +45,7 @@ internal sealed class RespondToAllocationCommandHandler(IOfferResponseContext co
         await notifier.ToCooperativeAsync(accept ? "AllocationAccepted" : "AllocationDeclined",
             accept ? OfferResponseMessage.AllocationAccepted(loaded.OrchardName, allocation.AcceptedQuantity)
                 : OfferResponseMessage.AllocationDeclined(loaded.OrchardName), "ContractAllocation", allocation.Id, now, ct);
-        return Result.Success(new OfferResponseResultDto(allocation.Id, allocation.ResponseStatus, allocation.AllocatedQuantity,
+        return Result.Success(new OfferResultResponse(allocation.Id, allocation.ResponseStatus, allocation.AllocatedQuantity,
             allocation.AcceptedQuantity));
     }
 }

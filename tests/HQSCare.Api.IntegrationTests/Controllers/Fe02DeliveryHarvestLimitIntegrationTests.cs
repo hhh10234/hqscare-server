@@ -189,9 +189,9 @@ public class Fe02DeliveryHarvestLimitIntegrationTests
         await ReadLotAsync(await CreateLotAsync(byQuintal, harvestId, 0.1m), HttpStatusCode.Created);
     }
 
-    // AC-W1-10 (D6): a new lot needs a harvest record; lots created before v0.6 without one, or for an item in another unit, stay editable.
+    // AC-W1-10 (D6): a new lot needs a harvest record; lots created before v0.6 without one, or for an item in another unit, can only be lowered.
     [Test]
-    public async Task MissingHarvest_IsRejected_AndLegacyLotsStayEditable()
+    public async Task MissingHarvest_IsRejected_AndLegacyLotsCanOnlyBeLowered()
     {
         var byKg = await SeedContractAsync(MassUnit.Kg, allocated: 50m, legacyLot: 10m);
         var byBox = await SeedContractAsync(null, allocated: 50m, legacyLot: 10m);
@@ -204,7 +204,10 @@ public class Fe02DeliveryHarvestLimitIntegrationTests
 
         foreach (var legacy in new[] { byKg.LegacyLotId!.Value, byBox.LegacyLotId!.Value })
         {
-            await ReadLotAsync(await UpdateLotAsync(legacy, await LotRowVersionAsync(legacy), 20m), HttpStatusCode.OK);
+            // Without a harvest record there is no PHI evidence, so a legacy lot can be lowered but never raised.
+            await AssertProblemAsync(await UpdateLotAsync(legacy, await LotRowVersionAsync(legacy), 20m), HttpStatusCode.Conflict,
+                "DeliveryLot.PhiEvidenceInsufficient");
+            await ReadLotAsync(await UpdateLotAsync(legacy, await LotRowVersionAsync(legacy), 5m), HttpStatusCode.OK);
         }
     }
 

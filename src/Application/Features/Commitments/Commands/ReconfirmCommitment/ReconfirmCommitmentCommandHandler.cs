@@ -1,7 +1,8 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.Commitments.DTOs;
+using HQSCare.Application.Features.Commitments.Common;
+using HQSCare.Application.Features.Commitments.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -11,14 +12,14 @@ using MediatR;
 namespace HQSCare.Application.Features.Commitments.Commands.ReconfirmCommitment;
 
 internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard guard, IChangeHistoryRepository histories,
-    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock) : IRequestHandler<ReconfirmCommitmentCommand, Result<CommitmentMutationDto>>
+    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock) : IRequestHandler<ReconfirmCommitmentCommand, Result<CommitmentMutationResponse>>
 {
-    public async Task<Result<CommitmentMutationDto>> Handle(ReconfirmCommitmentCommand command, CancellationToken ct)
+    public async Task<Result<CommitmentMutationResponse>> Handle(ReconfirmCommitmentCommand command, CancellationToken ct)
     {
         var loaded = await guard.LoadAsync(command.OrchardId, command.CommitmentId, command.RowVersion, ct, allowAwaitingOnClosed: true);
         if (loaded.IsFailure)
         {
-            return Result.Failure<CommitmentMutationDto>(loaded.Error);
+            return Result.Failure<CommitmentMutationResponse>(loaded.Error);
         }
         var commitment = loaded.Value;
         var item = commitment.SupplyRequestItem!;
@@ -29,7 +30,7 @@ internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard 
         var blocked = await guard.CheckQuantityChangeAsync(commitment, quantityChanges, ct);
         if (blocked.IsFailure)
         {
-            return Result.Failure<CommitmentMutationDto>(blocked.Error);
+            return Result.Failure<CommitmentMutationResponse>(blocked.Error);
         }
         var hasActiveLots = quantityChanges && await guard.HasActiveLotsAsync(commitment, ct);
         var now = clock.GetUtcNow();
@@ -37,7 +38,7 @@ internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard 
             item.ResponseDeadline, item.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed, hasActiveLots);
         if (result.IsFailure)
         {
-            return Result.Failure<CommitmentMutationDto>(result.Error);
+            return Result.Failure<CommitmentMutationResponse>(result.Error);
         }
         // The ChangeHistory CHECK accepts only Create/Update/Delete/StatusChange, so a reconfirmation is an Update (GBR-13).
         var fields = commitment.CommittedQuantity != previousQuantity
@@ -50,7 +51,7 @@ internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard 
             await guard.NotifyIfAllocatedAsync(commitment, now,
                 allocation => CommitmentChangeMessage.Revised(allocation, previousQuantity, commitment.CommittedQuantity, null), ct);
         }
-        return Result.Success(CommitmentMutationDto.From(commitment));
+        return Result.Success(CommitmentMutationResponse.From(commitment));
     }
 
     private static string Snapshot(OutputCommitment commitment) => JsonSerializer.Serialize(new

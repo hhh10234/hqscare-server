@@ -1,10 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
-using HQSCare.Application.Features.Plants;
-using HQSCare.Application.Features.Plants.Commands.RegisterPlants;
-using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Contracts;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
+using HQSCare.Application.Features.Plants.Common;
 
 namespace HQSCare.Application.UnitTests.Features.Plants;
 
@@ -43,7 +42,7 @@ public sealed class PlantRegistrationSnapshotHelperTests
     [Test]
     public void ComputeToken_WithDifferentPositionOrder_ProducesIdenticalToken()
     {
-        var pos1 = new PositionPlantClassificationDto(
+        var pos1 = new PositionPlantClassificationResponse(
             Guid.Parse("11111111-1111-1111-1111-111111111111"),
             "POS-01",
             IsOccupied: true,
@@ -51,7 +50,7 @@ public sealed class PlantRegistrationSnapshotHelperTests
             ActivePlantRowVersion: [1, 2, 3],
             HasAnyHistory: true);
 
-        var pos2 = new PositionPlantClassificationDto(
+        var pos2 = new PositionPlantClassificationResponse(
             Guid.Parse("22222222-2222-2222-2222-222222222222"),
             "POS-02",
             IsOccupied: false,
@@ -96,7 +95,7 @@ public sealed class PlantRegistrationSnapshotHelperTests
     [Test]
     public void GenerateCanonicalJsonBytes_ContainsExpectedVersionTagAndFields()
     {
-        var pos = new PositionPlantClassificationDto(
+        var pos = new PositionPlantClassificationResponse(
             Guid.NewGuid(),
             "POS-01",
             IsOccupied: true,
@@ -170,7 +169,7 @@ public sealed class PlantRegistrationSnapshotHelperTests
     [Test]
     public void ComputeToken_WithNormalizationEquivalentInputs_ProducesIdenticalTokens()
     {
-        var pos = new PositionPlantClassificationDto(
+        var pos = new PositionPlantClassificationResponse(
             Guid.NewGuid(), "POS-01", IsOccupied: true, ActivePlantId: Guid.NewGuid(), ActivePlantRowVersion: [1, 2], HasAnyHistory: true);
 
         var token1 = PlantRegistrationSnapshotHelper.ComputeToken(
@@ -235,7 +234,7 @@ public sealed class PlantRegistrationSnapshotHelperTests
     [Test]
     public void ComputeToken_CollisionResistance_WithDelimitersQuotesAndSpecialCharacters()
     {
-        var pos = new PositionPlantClassificationDto(
+        var pos = new PositionPlantClassificationResponse(
             Guid.NewGuid(), "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false);
 
         var tokenNormal = PlantRegistrationSnapshotHelper.ComputeToken(
@@ -288,7 +287,7 @@ public sealed class PlantRegistrationSnapshotHelperTests
     [Test]
     public void ComputeToken_CollisionResistance_WithDistinctUnicodeStrings()
     {
-        var pos = new PositionPlantClassificationDto(
+        var pos = new PositionPlantClassificationResponse(
             Guid.NewGuid(), "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false);
 
         var tokenVietnamese1 = PlantRegistrationSnapshotHelper.ComputeToken(
@@ -342,7 +341,7 @@ public sealed class PlantRegistrationSnapshotHelperTests
     {
         // Specific regression test for delimiter collision ambiguity:
         // statusReason = "a;b", notes = "c" vs statusReason = "a", notes = "b;c"
-        var pos = new PositionPlantClassificationDto(
+        var pos = new PositionPlantClassificationResponse(
             Guid.NewGuid(), "POS-01", IsOccupied: false, ActivePlantId: null, ActivePlantRowVersion: null, HasAnyHistory: false);
 
         var tokenPair1 = PlantRegistrationSnapshotHelper.ComputeToken(

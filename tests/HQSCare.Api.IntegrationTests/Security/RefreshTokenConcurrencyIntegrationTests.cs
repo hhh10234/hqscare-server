@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
@@ -134,7 +134,7 @@ public class RefreshTokenConcurrencyIntegrationTests
             Password = password
         });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var authData = await loginRes.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(authData, Is.Not.Null);
         var initialRefreshToken = authData!.RefreshToken;
 
@@ -163,7 +163,7 @@ public class RefreshTokenConcurrencyIntegrationTests
 
         // 7. Assert child token from winning request can refresh successfully (409 did not kill session)
         var successResponse = responses.First(r => r.StatusCode == HttpStatusCode.OK);
-        var successData = await successResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        var successData = await successResponse.Content.ReadFromJsonAsync<AuthResponse>(_jsonOptions);
         Assert.That(successData, Is.Not.Null);
         var childRefreshToken = successData!.RefreshToken;
 

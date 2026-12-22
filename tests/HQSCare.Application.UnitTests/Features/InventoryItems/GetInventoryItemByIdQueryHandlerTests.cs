@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItemById;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
@@ -32,7 +32,7 @@ public class GetInventoryItemByIdQueryHandlerTests
     }
 
     private GetInventoryItemByIdQueryHandler CreateHandler() =>
-        new(_orchardRepository, _inventoryItemQueries, _currentUser);
+        new(new FakeOrchardQueries { OwnershipOrchards = _orchardRepository.Orchards }, _inventoryItemQueries, _currentUser);
 
     [Test]
     public async Task WhenOrchardNotFound_ShouldReturnOrchardNotFound()
@@ -91,7 +91,7 @@ public class GetInventoryItemByIdQueryHandlerTests
     public async Task WhenItemExists_ShouldReturnItemDto()
     {
         var itemId = Guid.NewGuid();
-        var expectedDto = new InventoryItemDto(
+        var expectedDto = new InventoryItemResponse(
             itemId,
             _orchard.Id,
             InventoryItemType.ConsumableMaterial,

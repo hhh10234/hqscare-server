@@ -1,5 +1,5 @@
 using FluentValidation;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Allocations.Validation;
 
 namespace HQSCare.Application.Features.OfferResponses.Commands.RequestCommitmentAdjustment;
 

@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
 using System.Data.Common;
+using HQSCare.Application.Common.Helpers;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -25,7 +26,6 @@ internal sealed class UploadCareTaskPhotoCommandHandler(
     ILogger<UploadCareTaskPhotoCommandHandler> logger)
     : IRequestHandler<UploadCareTaskPhotoCommand, Result<UploadCareTaskPhotoResult>>
 {
-    private const int PrefixLength = 12;
     private const long MinPhotoBytes = 1024L;
     private const long MaxPhotoBytes = 10L * 1024 * 1024;
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -46,6 +46,11 @@ internal sealed class UploadCareTaskPhotoCommandHandler(
             return Result.Failure<UploadCareTaskPhotoResult>(CareTaskErrors.NotFound(request.TaskId));
         }
 
+        if (task.ExecutionMethod == CareTaskExecutionMethod.Worker)
+        {
+            return Result.Failure<UploadCareTaskPhotoResult>(CareTaskErrors.OnlyWorkerCanReportCompletion);
+        }
+
         var ownerId = orchard.OwnerId.Value;
 
         var normalizedIdemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
@@ -64,13 +69,15 @@ internal sealed class UploadCareTaskPhotoCommandHandler(
 
         await using var gatePermit = gateResult.Value;
 
-        var prefixResult = await request.FileSource.ReadPrefixAsync(PrefixLength, ct);
+        var prefixResult = await request.FileSource.ReadPrefixAsync(PhotoBinaryHeaderHelper.MagicPrefixBytes, ct);
         if (prefixResult.IsFailure)
         {
             return Result.Failure<UploadCareTaskPhotoResult>(prefixResult.Error);
         }
 
-        if (!HasValidImageMagicHeader(prefixResult.Value))
+        var prefix = prefixResult.Value;
+        if (prefix is null || prefix.Length < PhotoBinaryHeaderHelper.MagicPrefixBytes ||
+            !PhotoBinaryHeaderHelper.HasValidImageMagicHeader(prefix))
         {
             return Result.Failure<UploadCareTaskPhotoResult>(CareTaskErrors.PhotoAttachment.InvalidBinaryFormat);
         }
@@ -123,7 +130,7 @@ internal sealed class UploadCareTaskPhotoCommandHandler(
         }
 
         var validated = validationResult.Value;
-        var safeFileName = NormalizeFileName(buffered.FileName);
+        var safeFileName = PhotoBinaryHeaderHelper.NormalizeFileName(buffered.FileName);
 
         try
         {
@@ -158,7 +165,7 @@ internal sealed class UploadCareTaskPhotoCommandHandler(
         }
 
         var finalized = finalizeResult.Value;
-        var dto = new AttachmentDto(
+        var dto = new AttachmentResponse(
             finalized.AttachmentId,
             task.Id,
             safeFileName,
@@ -305,7 +312,7 @@ internal sealed class UploadCareTaskPhotoCommandHandler(
         }
 
         var (width, height) = TryReadImageDimensionsFromHeader(buffered.Content, existing.ContentType);
-        var dto = new AttachmentDto(
+        var dto = new AttachmentResponse(
             existing.Id,
             taskId,
             existing.FileName,
@@ -316,48 +323,6 @@ internal sealed class UploadCareTaskPhotoCommandHandler(
             existing.UploadedAt);
 
         return Result.Success(new UploadCareTaskPhotoResult(dto, IsIdempotentReplay: true));
-    }
-
-    private static string NormalizeFileName(string rawFileName)
-    {
-        var name = Path.GetFileName(string.IsNullOrWhiteSpace(rawFileName) ? "photo.bin" : rawFileName.Trim());
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            name = "photo.bin";
-        }
-
-        return name.Length > Attachment.MaxFileNameLength
-            ? name[..Attachment.MaxFileNameLength]
-            : name;
-    }
-
-    private static bool HasValidImageMagicHeader(byte[] prefix)
-    {
-        if (prefix is null || prefix.Length < PrefixLength)
-        {
-            return false;
-        }
-
-        // JPEG: FF D8 FF
-        if (prefix[0] == 0xFF && prefix[1] == 0xD8 && prefix[2] == 0xFF)
-        {
-            return true;
-        }
-
-        // PNG: 89 50 4E 47 0D 0A 1A 0A
-        if (prefix.AsSpan(0, PngSignature.Length).SequenceEqual(PngSignature))
-        {
-            return true;
-        }
-
-        // WebP: RIFF....WEBP
-        if (prefix[0] == (byte)'R' && prefix[1] == (byte)'I' && prefix[2] == (byte)'F' && prefix[3] == (byte)'F' &&
-            prefix[8] == (byte)'W' && prefix[9] == (byte)'E' && prefix[10] == (byte)'B' && prefix[11] == (byte)'P')
-        {
-            return true;
-        }
-
-        return false;
     }
 
     private static (int Width, int Height) TryReadImageDimensionsFromHeader(MemoryStream content, string contentType)

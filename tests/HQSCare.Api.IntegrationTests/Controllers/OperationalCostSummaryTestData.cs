@@ -4,8 +4,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.Dashboards.OrchardOperational.DTOs;
-using HQSCare.Application.Features.OperationalCostSummaries.DTOs;
+using HQSCare.Application.Features.Dashboards.Contracts;
+using HQSCare.Application.Features.OperationalCostSummaries.Contracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -66,12 +66,12 @@ internal static class OperationalCostSummaryTestData
         return query;
     }
 
-    public static async Task<OperationalCostSummaryDto> GetSummaryAsync(HttpClient client, Guid orchardId, string query)
+    public static async Task<OperationalCostSummaryResponse> GetSummaryAsync(HttpClient client, Guid orchardId, string query)
     {
         var url = SummaryUrl(orchardId, query);
         using var response = await client.GetAsync(url);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var result = await response.Content.ReadFromJsonAsync<OperationalCostSummaryDto>(JsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<OperationalCostSummaryResponse>(JsonOptions);
         Assert.That(result, Is.Not.Null);
         return result!;
     }
@@ -502,11 +502,11 @@ internal static class OperationalCostSummaryTestData
         _verifiedTaskIds.Clear();
     }
 
-    public static async Task<OrchardOperationalDashboardDto> GetDashboardAsync(HttpClient client)
+    public static async Task<OrchardOperationalDashboardResponse> GetDashboardAsync(HttpClient client)
     {
         using var response = await client.GetAsync("/api/dashboards/orchard-operational");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var result = await response.Content.ReadFromJsonAsync<OrchardOperationalDashboardDto>(JsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<OrchardOperationalDashboardResponse>(JsonOptions);
         Assert.That(result, Is.Not.Null);
         return result!;
     }

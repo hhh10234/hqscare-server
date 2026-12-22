@@ -2,7 +2,7 @@ using System.Data.Common;
 using System.Security.Cryptography;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Findings;
 using HQSCare.Application.Features.Findings.Commands.UploadFindingPhoto;
 using HQSCare.Application.Features.Findings.Queries.GetFindingPhoto;
 using HQSCare.Application.UnitTests.Common;
@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Findings.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Findings;
 
@@ -357,8 +358,10 @@ public sealed class UploadFindingPhotoCommandHandlerTests
         });
     }
 
-    [Test]
-    public async Task Handle_WhenIdempotentReplayMatches_ShouldReturnExistingAttachmentWithIsReplayTrueWithoutUploadingOrReconciling()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Handle_WhenIdempotentReplayMatches_ShouldReturnExistingAttachmentWithIsReplayTrueWithoutUploadingOrReconciling(
+        bool publiclyVisible)
     {
         var payload = CreatePngPayload(128, 96);
         var existing = Attachment.Create(
@@ -384,7 +387,7 @@ public sealed class UploadFindingPhotoCommandHandlerTests
             FixedNow.AddMinutes(25)));
         _leaseService.NextVerifyReplayResult = Result.Success(existing.Id);
 
-        var streamSource = new StubPhotoUploadStreamSource(payload, "canopy.png", "image/png");
+        var streamSource = new StubPhotoUploadStreamSource(payload, "canopy.png", "image/png", publiclyVisible, startPosition: 7);
         var handler = CreateHandler();
 
         var result = await handler.Handle(
@@ -658,7 +661,8 @@ public sealed class UploadFindingPhotoCommandHandlerTests
                 a.DocumentKind == documentKind));
     }
 
-    private sealed class StubPhotoUploadStreamSource(byte[] payload, string fileName, string contentType) : IPhotoUploadStreamSource
+    private sealed class StubPhotoUploadStreamSource(
+        byte[] payload, string fileName, string contentType, bool publiclyVisible = false, int startPosition = 0) : IPhotoUploadStreamSource
     {
         public int ReadPrefixCallCount { get; private set; }
         public int BufferAndHashCallCount { get; private set; }
@@ -675,7 +679,7 @@ public sealed class UploadFindingPhotoCommandHandlerTests
         {
             ct.ThrowIfCancellationRequested();
             BufferAndHashCallCount++;
-            var ms = new MemoryStream(payload, writable: false);
+            var ms = new MemoryStream(payload, 0, payload.Length, writable: false, publiclyVisible) { Position = startPosition };
             return Task.FromResult(Result.Success(
                 new BufferedPhotoStream(ms, payload.LongLength, ComputeSha256Hex(payload), fileName, contentType)));
         }
@@ -967,7 +971,7 @@ public sealed class GetFindingPhotoQueryHandlerTests
 
     private GetFindingPhotoQueryHandler CreateHandler() =>
         new(
-            _orchardRepo,
+            new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards },
             _findingRepo,
             _attachmentRepo,
             _fileStorage,

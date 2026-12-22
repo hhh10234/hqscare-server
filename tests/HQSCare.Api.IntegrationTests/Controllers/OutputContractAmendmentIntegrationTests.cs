@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -76,10 +76,10 @@ public sealed class OutputContractAmendmentIntegrationTests
         return json.RootElement.GetProperty("rowVersion").GetString()!;
     }
 
-    private static object Item(Seed s, decimal required = 100m, DateOnly? deadline = null, Guid? id = null, bool keepId = true) => new
+    private static object Item(Seed s, decimal required = 100m, DateOnly? deadline = null, Guid? id = null, bool keepId = true, decimal price = 1000m) => new
     {
         id = keepId ? id ?? s.ItemId : (Guid?)null, fruitTypeId = s.FruitTypeId, varietyId = (Guid?)s.VarietyId, unitId = s.UnitId,
-        qualityCriteria = "Grade A", grade = (string?)null, requiredQuantity = required, agreedUnitPrice = 1000m,
+        qualityCriteria = "Grade A", grade = (string?)null, requiredQuantity = required, agreedUnitPrice = price,
         deliveryDeadline = deadline ?? s.Today.AddDays(20)
     };
 
@@ -105,6 +105,81 @@ public sealed class OutputContractAmendmentIntegrationTests
         Assert.That(text, Does.Contain(code));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Amend_WhenInvalidLineFollowsValidLine_LeavesPersistedContractUntouched(bool invalidPrice)
+    {
+        var s = await SeedAsync();
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(token);
+        var version = await RowVersionAsync(s.ContractId);
+        var valid = Item(s, required: 20m, keepId: false);
+        var invalid = Item(s, required: invalidPrice ? 30m : 0m, keepId: false, price: invalidPrice ? -1m : 1000m);
+        var expectedField = invalidPrice ? "items[1].agreedUnitPrice" : "items[1].requiredQuantity";
+
+        using var response = await PutAsync(s, Body(version, [valid, invalid], buyer: "Changed buyer"));
+        await AssertProblemAsync(response, HttpStatusCode.BadRequest, "OutputContract.Items.InvalidValue");
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var contract = await db.OutputContracts.AsNoTracking().Include(c => c.ContractItems)
+            .SingleAsync(c => c.Id == s.ContractId);
+        var amendmentCount = await db.ContractAmendments.CountAsync(a => a.OutputContractId == s.ContractId);
+        var updateCount = await db.ChangeHistories.CountAsync(h => h.EntityId == s.ContractId && h.Action == "Update");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(problem.RootElement.GetProperty("validationErrors").EnumerateArray()
+                .Select(error => error.GetProperty("field").GetString()), Does.Contain(expectedField));
+            Assert.That(Convert.ToBase64String(contract.RowVersion), Is.EqualTo(version));
+            Assert.That(contract.BuyerName, Is.EqualTo("Buyer"));
+            Assert.That(contract.ContractItems.Select(line => line.Id), Is.EqualTo(new[] { s.ItemId }));
+            Assert.That(amendmentCount, Is.Zero);
+            Assert.That(updateCount, Is.Zero);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Amend_WhenInvalidLineFollowsValidLine_DoesNotLeakIntoNextSave(bool invalidPrice)
+    {
+        var s = await SeedAsync();
+        int trackedAddedLines;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var contract = await db.OutputContracts.Include(c => c.ContractItems).SingleAsync(c => c.Id == s.ContractId);
+            var valid = new ContractItemAmendment(null, s.FruitTypeId, s.VarietyId, s.UnitId,
+                "Pending line", null, 20m, 1000m, s.Today.AddDays(20));
+            var invalid = invalidPrice ? valid with { AgreedUnitPrice = -1m } : valid with { RequiredQuantity = 0m };
+            var usage = new Dictionary<Guid, ContractItemUsage>();
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                contract.Amend("Rejected buyer", contract.SigningDate, contract.ExpiryDate, contract.Notes,
+                    [valid, invalid], [], usage, hasAppendix: false));
+            trackedAddedLines = db.ChangeTracker.Entries<ContractItem>().Count(line => line.State == EntityState.Added);
+
+            var kept = valid with { Id = s.ItemId, RequiredQuantity = 120m };
+            var retest = contract.Amend("Accepted buyer", contract.SigningDate, contract.ExpiryDate, contract.Notes,
+                [kept], [], usage, hasAppendix: false);
+            Assert.That(retest.IsSuccess, Is.True);
+            await db.SaveChangesAsync();
+        }
+
+        using var verificationScope = _factory.Services.CreateScope();
+        var verificationDb = verificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var saved = await verificationDb.OutputContracts.AsNoTracking().Include(c => c.ContractItems)
+            .SingleAsync(c => c.Id == s.ContractId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(trackedAddedLines, Is.Zero);
+            Assert.That(saved.BuyerName, Is.EqualTo("Accepted buyer"));
+            Assert.That(saved.ContractItems.Select(line => line.Id), Is.EqualTo(new[] { s.ItemId }));
+            Assert.That(saved.ContractItems.Single(line => line.Id == s.ItemId).RequiredQuantity, Is.EqualTo(120m));
+        });
+    }
+
     [Test]
     public async Task Amend_ValidatesUsage_RecordsHistoryAppendixAndNotifiesSuppliers()
     {
@@ -117,6 +192,13 @@ public sealed class OutputContractAmendmentIntegrationTests
         await AssertProblemAsync(await PutAsync(s, Body(version, [Item(s)])), HttpStatusCode.BadRequest, "OutputContract.NoChanges");
         await AssertProblemAsync(await PutAsync(s, Body(version, [Item(s, required: 7m)])), HttpStatusCode.BadRequest, "ContractItem.RequiredBelowAccepted");
         await AssertProblemAsync(await PutAsync(s, Body(version, [Item(s, deadline: s.Today.AddDays(9))])), HttpStatusCode.Conflict, "ContractItem.InUse");
+        using var pastDeadline = await PutAsync(s, Body(version, [Item(s, deadline: s.Today.AddDays(-1))]));
+        await AssertProblemAsync(pastDeadline, HttpStatusCode.BadRequest, "OutputContract.DeliveryDeadline.InPast");
+        using (var problem = JsonDocument.Parse(await pastDeadline.Content.ReadAsStringAsync()))
+        {
+            Assert.That(problem.RootElement.GetProperty("validationErrors")[0].GetProperty("field").GetString(),
+                Is.EqualTo("items[0].deliveryDeadline"));
+        }
         await AssertProblemAsync(await PutAsync(s, Body(version, [Item(s, keepId: false)], [s.ItemId])), HttpStatusCode.Conflict, "ContractItem.InUse");
         await AssertProblemAsync(await PutAsync(s, Body(version, [Item(s, id: Guid.NewGuid())])), HttpStatusCode.NotFound, "ContractItem.NotFound");
 

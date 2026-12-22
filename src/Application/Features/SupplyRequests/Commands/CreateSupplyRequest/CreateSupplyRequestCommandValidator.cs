@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Features.SupplyRequests.Validation;
 
 namespace HQSCare.Application.Features.SupplyRequests.Commands.CreateSupplyRequest;
 

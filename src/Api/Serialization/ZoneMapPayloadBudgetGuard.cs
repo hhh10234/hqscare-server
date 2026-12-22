@@ -1,11 +1,12 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using HQSCare.Application.Features.Orchards.Common;
 
 namespace HQSCare.Api.Serialization;
 
@@ -13,7 +14,7 @@ internal sealed class ZoneMapPayloadBudgetGuard(IOptions<JsonOptions> jsonOption
 {
     private readonly JsonSerializerOptions _serializerOptions = CreateEffectiveOptions(jsonOptions);
 
-    public Result EnsureWithinBudget(ZoneMapListDto payload, CancellationToken ct = default)
+    public Result EnsureWithinBudget(ZoneMapListResponse payload, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(payload);
         ct.ThrowIfCancellationRequested();

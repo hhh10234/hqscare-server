@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Common.Logging;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;

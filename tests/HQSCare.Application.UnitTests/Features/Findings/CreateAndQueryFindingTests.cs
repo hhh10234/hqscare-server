@@ -3,7 +3,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Findings;
 using HQSCare.Application.Features.Findings.Commands.CreateFinding;
-using HQSCare.Application.Features.Findings.DTOs;
+using HQSCare.Application.Features.Findings.Contracts;
 using HQSCare.Application.Features.Findings.Queries.GetFindingById;
 using HQSCare.Application.Features.Findings.Queries.GetFindingsPaged;
 using HQSCare.Application.UnitTests.Common;
@@ -13,6 +13,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Findings.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.Findings;
 
@@ -334,7 +335,7 @@ public sealed class CreateAndQueryFindingTests
         _findingQueries.Items.Add(CreateSummary(FindingStatus.UnderTreatment));
         _findingQueries.Items.Add(CreateSummary(FindingStatus.Resolved, TodayInVietnam));
 
-        var handler = new GetFindingsPagedQueryHandler(_orchardRepo, _findingQueries, _currentUser);
+        var handler = new GetFindingsPagedQueryHandler(new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, _findingQueries, _currentUser);
 
         var unresolvedResult = await handler.Handle(
             new GetFindingsPagedQuery(_primaryOrchard.Id, 1, 20, null, IsUnresolved: true),
@@ -382,8 +383,8 @@ public sealed class CreateAndQueryFindingTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(pageZero.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageNumberInvalid), Is.True);
-            Assert.That(sizeTooLarge.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageSizeInvalid), Is.True);
+            Assert.That(pageZero.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageNumberOutOfRange), Is.True);
+            Assert.That(sizeTooLarge.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageSizeOutOfRange), Is.True);
             Assert.That(conflictingFilter.Errors.Any(e => e.ErrorCode == FindingValidationCodes.StatusFilterConflicting), Is.True);
             Assert.That(offsetOverflow.Errors.Any(e => e.ErrorCode == CommonValidationCodes.PageNumberOutOfRange), Is.True);
             Assert.That(invertedDates.Errors.Any(e => e.ErrorCode == FindingValidationCodes.DateRangeInvalid), Is.True);
@@ -416,7 +417,7 @@ public sealed class CreateAndQueryFindingTests
             })
             .ToArray();
 
-        _findingQueries.Details[( _primaryOrchard.Id, findingId )] = new FindingDetailDto
+        _findingQueries.Details[( _primaryOrchard.Id, findingId )] = new FindingDetailResponse
         {
             Id = findingId,
             MemberOrchardId = _primaryOrchard.Id,
@@ -435,7 +436,7 @@ public sealed class CreateAndQueryFindingTests
             LinkedCorrectiveTasks = top20Tasks
         };
 
-        var handler = new GetFindingByIdQueryHandler(_orchardRepo, _findingQueries, _currentUser);
+        var handler = new GetFindingByIdQueryHandler(new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, _findingQueries, _currentUser);
         var result = await handler.Handle(new GetFindingByIdQuery(_primaryOrchard.Id, findingId), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -457,7 +458,7 @@ public sealed class CreateAndQueryFindingTests
     [Test]
     public async Task UT_FND_019_GetFindingById_ForeignOrMissingFinding_ReturnsFindingNotFound()
     {
-        var handler = new GetFindingByIdQueryHandler(_orchardRepo, _findingQueries, _currentUser);
+        var handler = new GetFindingByIdQueryHandler(new FakeOrchardQueries { OwnershipOrchards = _orchardRepo.Orchards }, _findingQueries, _currentUser);
         var result = await handler.Handle(new GetFindingByIdQuery(_primaryOrchard.Id, Guid.NewGuid()), CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -480,7 +481,7 @@ public sealed class CreateAndQueryFindingTests
             _timeProvider,
             _clientIpProvider);
 
-    private FindingSummaryDto CreateSummary(FindingStatus status, DateOnly? resolvedDate = null) =>
+    private FindingSummaryResponse CreateSummary(FindingStatus status, DateOnly? resolvedDate = null) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -567,10 +568,10 @@ public sealed class CreateAndQueryFindingTests
 
     private sealed class FakeFindingQueries : IFindingQueries
     {
-        public List<FindingSummaryDto> Items { get; } = [];
-        public Dictionary<(Guid OrchardId, Guid FindingId), FindingDetailDto> Details { get; } = [];
+        public List<FindingSummaryResponse> Items { get; } = [];
+        public Dictionary<(Guid OrchardId, Guid FindingId), FindingDetailResponse> Details { get; } = [];
 
-        public Task<PaginatedList<FindingSummaryDto>> GetPagedAsync(
+        public Task<PaginatedList<FindingSummaryResponse>> GetPagedAsync(
             Guid orchardId,
             int pageNumber,
             int pageSize,
@@ -581,7 +582,7 @@ public sealed class CreateAndQueryFindingTests
             DateOnly? toDate,
             CancellationToken ct = default)
         {
-            IEnumerable<FindingSummaryDto> query = Items;
+            IEnumerable<FindingSummaryResponse> query = Items;
 
             if (isUnresolved == true)
             {
@@ -611,10 +612,10 @@ public sealed class CreateAndQueryFindingTests
 
             var filtered = query.ToList();
             var paged = filtered.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
-            return Task.FromResult(new PaginatedList<FindingSummaryDto>(paged, filtered.Count, pageNumber, pageSize));
+            return Task.FromResult(new PaginatedList<FindingSummaryResponse>(paged, filtered.Count, pageNumber, pageSize));
         }
 
-        public Task<FindingDetailDto?> GetByIdAsync(Guid orchardId, Guid findingId, CancellationToken ct = default) =>
+        public Task<FindingDetailResponse?> GetByIdAsync(Guid orchardId, Guid findingId, CancellationToken ct = default) =>
             Task.FromResult(Details.TryGetValue((orchardId, findingId), out var detail) ? detail : null);
     }
 }

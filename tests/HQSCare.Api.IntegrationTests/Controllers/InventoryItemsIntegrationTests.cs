@@ -3,13 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.InputProducts.Commands.CreateInputProduct;
-using HQSCare.Application.Features.InputProducts.DTOs;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InputProducts.Contracts;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -105,7 +104,7 @@ public class InventoryItemsIntegrationTests
         var command = new CreateInputProductCommand(name, "Category", "Package", null, null, null);
         using var postResponse = await adminClient.PostAsJsonAsync("/api/input-products", command);
         Assert.That(postResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await postResponse.Content.ReadFromJsonAsync<CreateInputProductResponseDto>();
+        var created = await postResponse.Content.ReadFromJsonAsync<CreateInputProductResponse>();
         Assert.That(created, Is.Not.Null);
         var id = created!.Id;
 
@@ -113,7 +112,7 @@ public class InventoryItemsIntegrationTests
         {
             using var getResponse = await adminClient.GetAsync($"/api/input-products/{id}");
             Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var detail = await getResponse.Content.ReadFromJsonAsync<InputProductDto>(JsonOptions);
+            var detail = await getResponse.Content.ReadFromJsonAsync<InputProductResponse>(JsonOptions);
             Assert.That(detail, Is.Not.Null);
 
             var updateReq = new UpdateInputProductStatusRequest(false, detail!.RowVersion);
@@ -124,18 +123,18 @@ public class InventoryItemsIntegrationTests
         return id;
     }
 
-    private static async Task<InventoryItemDto> CreateItemAsync(
+    private static async Task<InventoryItemResponse> CreateItemAsync(
         HttpClient client, Guid orchardId, CreateInventoryItemRequest request)
     {
         using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = await response.Content.ReadFromJsonAsync<CreateInventoryItemResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<CreateInventoryItemResponse>();
         Assert.That(created, Is.Not.Null);
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/orchards/{orchardId}/inventory-items/{created!.Id}"));
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
         return detail;
@@ -175,18 +174,18 @@ public class InventoryItemsIntegrationTests
         return detail!;
     }
 
-    private static async Task<IReadOnlyList<InventoryItemDto>> GetListAsync(
+    private static async Task<IReadOnlyList<InventoryItemResponse>> GetListAsync(
         HttpClient client, Guid orchardId, string query)
     {
         using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?{query}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var list = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(list, Is.Not.Null);
         return list!.Items;
     }
 
     private static async Task ReceiveMaterialAsync(
-        HttpClient client, Guid orchardId, InventoryItemDto item, decimal packageQuantity)
+        HttpClient client, Guid orchardId, InventoryItemResponse item, decimal packageQuantity)
     {
         var request = new RecordMaterialStockReceiptRequest(
             new DateTimeOffset(2026, 11, 8, 14, 30, 0, TimeSpan.FromHours(7)),
@@ -201,7 +200,7 @@ public class InventoryItemsIntegrationTests
     }
 
     private static async Task PurchaseToolAsync(
-        HttpClient client, Guid orchardId, InventoryItemDto tool, int quantity)
+        HttpClient client, Guid orchardId, InventoryItemResponse tool, int quantity)
     {
         var request = new RecordToolPurchaseRequest(
             new DateTimeOffset(2026, 11, 8, 14, 30, 0, TimeSpan.FromHours(7)),
@@ -527,7 +526,7 @@ public class InventoryItemsIntegrationTests
         Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created.Id}");
-        var updated = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var updated = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(updated, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -563,7 +562,7 @@ public class InventoryItemsIntegrationTests
         await SeedMovementAsync(item.Id);
 
         using var get1 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var latest1 = await get1.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var latest1 = await get1.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(latest1, Is.Not.Null);
 
         var changeUnitReq = new UpdateInventoryItemRequest(
@@ -579,7 +578,7 @@ public class InventoryItemsIntegrationTests
         await AssertProblemAsync(changeUnitResponse, HttpStatusCode.Conflict, "InventoryItem.UnitCannotBeChanged");
 
         using var get2 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var latest2 = await get2.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var latest2 = await get2.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(latest2, Is.Not.Null);
 
         var changeNameReq = new UpdateInventoryItemRequest(
@@ -615,14 +614,14 @@ public class InventoryItemsIntegrationTests
         adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         using var getProd = await adminClient.GetAsync($"/api/input-products/{productId}");
-        var prodDetail = await getProd.Content.ReadFromJsonAsync<InputProductDto>(JsonOptions);
+        var prodDetail = await getProd.Content.ReadFromJsonAsync<InputProductResponse>(JsonOptions);
         using var statusResp = await adminClient.PutAsJsonAsync(
             $"/api/input-products/{productId}/status",
             new UpdateInputProductStatusRequest(false, prodDetail!.RowVersion));
         Assert.That(statusResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         using var getItem = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var freshItem = await getItem.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var freshItem = await getItem.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
 
         var updateReq = new UpdateInventoryItemRequest(
             "Renamed Item Kept Inactive Product",
@@ -686,7 +685,7 @@ public class InventoryItemsIntegrationTests
         Assert.That(retireResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         using var get1 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var detail1 = await get1.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail1 = await get1.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail1!.Status, Is.EqualTo(InventoryItemStatus.Retired));
 
         // 2. PUT update on retired item -> 409 ItemRetired
@@ -709,7 +708,7 @@ public class InventoryItemsIntegrationTests
         Assert.That(reactivateResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         using var get2 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
-        var detail2 = await get2.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail2 = await get2.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail2!.Status, Is.EqualTo(InventoryItemStatus.Active));
 
         // 5. Reactivate again -> 409 AlreadyActive
@@ -750,14 +749,14 @@ public class InventoryItemsIntegrationTests
         // Without searchTerm -> 4 items
         using var allResp = await client.GetAsync(route);
         Assert.That(allResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var allList = await allResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var allList = await allResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(allList, Is.Not.Null);
         Assert.That(allList!.Metadata.TotalCount, Is.EqualTo(4));
 
         // Filter itemType=ReusableTool
         using var toolResp = await client.GetAsync($"{route}?itemType=ReusableTool&searchTerm={tag}");
         Assert.That(toolResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var toolList = await toolResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var toolList = await toolResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(toolList, Is.Not.Null);
         Assert.That(toolList!.Items, Has.Count.EqualTo(1));
         Assert.That(toolList.Items[0].Id, Is.EqualTo(item3.Id));
@@ -765,7 +764,7 @@ public class InventoryItemsIntegrationTests
         // Filter status=Retired
         using var retiredResp = await client.GetAsync($"{route}?status=Retired&searchTerm={tag}");
         Assert.That(retiredResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var retiredList = await retiredResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var retiredList = await retiredResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(retiredList, Is.Not.Null);
         Assert.That(retiredList!.Items, Has.Count.EqualTo(1));
         Assert.That(retiredList.Items[0].Id, Is.EqualTo(item2.Id));
@@ -773,7 +772,7 @@ public class InventoryItemsIntegrationTests
         // SearchTerm -> 3 items, ordered by ItemName
         using var searchResp = await client.GetAsync($"{route}?searchTerm={tag}");
         Assert.That(searchResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var searchList = await searchResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var searchList = await searchResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(searchList, Is.Not.Null);
         Assert.That(searchList!.Items, Has.Count.EqualTo(3));
         Assert.That(searchList.Metadata.TotalCount, Is.EqualTo(3));
@@ -784,7 +783,7 @@ public class InventoryItemsIntegrationTests
         // Pagination: pageSize=2
         using var pageResp = await client.GetAsync($"{route}?searchTerm={tag}&pageSize=2&pageNumber=1");
         Assert.That(pageResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var pagedList = await pageResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var pagedList = await pageResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(pagedList, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -905,12 +904,12 @@ public class InventoryItemsIntegrationTests
 
         using var page1Resp = await client.GetAsync($"{route}&pageNumber=1");
         Assert.That(page1Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page1 = await page1Resp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var page1 = await page1Resp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(page1, Is.Not.Null);
 
         using var page2Resp = await client.GetAsync($"{route}&pageNumber=2");
         Assert.That(page2Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2 = await page2Resp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var page2 = await page2Resp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(page2, Is.Not.Null);
 
         var combinedIds = page1!.Items.Concat(page2!.Items).Select(x => x.Id).ToArray();
@@ -980,7 +979,7 @@ public class InventoryItemsIntegrationTests
 
         // Verify A's item is unchanged
         using var getA = await clientA.GetAsync($"/api/orchards/{orchardAId}/inventory-items/{itemA.Id}");
-        var freshA = await getA.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var freshA = await getA.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(freshA!.ItemName, Is.EqualTo("Owner A Item"));
         Assert.That(freshA.Status, Is.EqualTo(InventoryItemStatus.Active));
     }
@@ -1071,7 +1070,7 @@ public class InventoryItemsIntegrationTests
 
         // Verify original item unchanged
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{original.Id}");
-        var unchanged = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var unchanged = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(unchanged, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -1109,12 +1108,12 @@ public class InventoryItemsIntegrationTests
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
 
         using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
         Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(list, Is.Not.Null);
         Assert.That(list!.Items, Has.Count.EqualTo(1));
         var listItem = list.Items[0];
@@ -1154,12 +1153,12 @@ public class InventoryItemsIntegrationTests
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
 
         using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
         Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(list, Is.Not.Null);
         Assert.That(list!.Items, Has.Count.EqualTo(1));
         var listItem = list.Items[0];
@@ -1195,12 +1194,12 @@ public class InventoryItemsIntegrationTests
 
         using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
 
         using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
         Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.That(list, Is.Not.Null);
         Assert.That(list!.Items, Has.Count.EqualTo(1));
         var listItem = list.Items[0];

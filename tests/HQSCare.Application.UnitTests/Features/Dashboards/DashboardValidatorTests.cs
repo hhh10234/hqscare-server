@@ -1,10 +1,10 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.Dashboards.Common.Queries.GetRecordDetail;
-using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
-using HQSCare.Application.Features.Dashboards.CooperativeCoordination.Queries.GetCooperativeCoordinationIndicator;
-using HQSCare.Application.Features.Dashboards.OrchardOperational;
-using HQSCare.Application.Features.Dashboards.OrchardOperational.Queries.GetOrchardOperationalIndicator;
+using HQSCare.Application.Features.Dashboards.Common;
+using HQSCare.Application.Features.Dashboards.Queries.GetCooperativeCoordinationIndicator;
+using HQSCare.Application.Features.Dashboards.Queries.GetOrchardOperationalIndicator;
+using HQSCare.Application.Features.Dashboards.Queries.GetRecordDetail;
+using HQSCare.Application.Features.Dashboards.Validation;
 using NUnit.Framework;
 
 namespace HQSCare.Application.UnitTests.Features.Dashboards;

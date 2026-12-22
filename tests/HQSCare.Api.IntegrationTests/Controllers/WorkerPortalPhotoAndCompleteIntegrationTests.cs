@@ -12,11 +12,12 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.WorkerPortal.DTOs;
+using HQSCare.Application.Features.WorkerPortal.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Infrastructure.Options;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
@@ -26,7 +27,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NUnit.Framework;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -38,7 +41,7 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 /// </summary>
 [TestFixture]
 [NonParallelizable]
-public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
+public sealed partial class WorkerPortalPhotoAndCompleteIntegrationTests
 {
     private const long _tenMiB = 10L * 1024 * 1024;
     private const long _twelveMiB = 12L * 1024 * 1024;
@@ -103,6 +106,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
             {
                 services.AddSingleton<IStartupFilter>(new LocalRemoteIpStartupFilter(IPAddress.Parse("127.0.0.1")));
                 services.AddSingleton<IInterceptor>(_sqlTxObserver);
+                DecorateService<HQSCare.Application.Features.WorkerPortal.IWorkerReworkProjection>(services, (inner, _) => new ProjectionFault(inner, () => _simulatePublicationFault && ++_injectedFaults > 0));
                 DecorateService<IFileStorage>(services, (inner, _) => new HookableFileStorage(inner, _harness));
                 DecorateService<IWorkerPortalTransactionFactory>(services, (inner, _) => new SpyTransactionFactory(inner, _harness));
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
@@ -178,7 +182,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         Assert.That(uploadResp.StatusCode, Is.EqualTo(HttpStatusCode.Created), $"Expected 201 Created, got {uploadResp.StatusCode}: {uploadBody}");
         AssertSecurityHeaders(uploadResp);
 
-        var dto = JsonSerializer.Deserialize<WorkerAttachmentDto>(uploadBody, TestJsonOptions.CaseInsensitive);
+        var dto = JsonSerializer.Deserialize<WorkerAttachmentResponse>(uploadBody, TestJsonOptions.CaseInsensitive);
         Assert.That(dto, Is.Not.Null);
 
         using (var scope = _factory.Services.CreateScope())
@@ -260,6 +264,124 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
     }
 
     [Test]
+    public async Task UploadWorkerPhoto_CompetingCapacityGuardsAndReplay_KeepAdmissionOrderAndLedger()
+    {
+        var (_, _, _, taskId, _) = await SeedOpenTaskAsync(startTask: true);
+        var (workerToken, _, _) = await JoinWorkerAsync(taskId, "Tran Worker Quota", "0903111224");
+        var jpegBytes = CreateValidStaticJpegBytes();
+        var committedKey = $"idem-quota-{Guid.NewGuid():N}";
+
+        var utcToday = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.StorageVolumeAccountings.Where(x => x.Id == 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.MaxVolumeBytes, _tenMiB));
+        await db.Set<DailyStorageIngestionLedger>().AddAsync(DailyStorageIngestionLedger.Create(utcToday, 0, _tenMiB));
+        await db.SaveChangesAsync();
+
+        using var upload = await PostWorkerPhotoAsync(taskId, workerToken, jpegBytes, "field.jpg", "image/jpeg", committedKey);
+        Assert.That(upload.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+
+        var baseline = await db.StorageVolumeAccountings.AsNoTracking().SingleAsync();
+        var dailyBaseline = await db.Set<DailyStorageIngestionLedger>().AsNoTracking().SingleAsync(x => x.DateUtc == utcToday);
+        Assert.That(dailyBaseline.IngestedBytes, Is.EqualTo(_tenMiB));
+
+        await db.StorageVolumeAccountings.Where(x => x.Id == 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.MaxVolumeBytes, baseline.TotalAllocatedBytes)
+                .SetProperty(x => x.LastObservedMetricTimestamp, (DateTimeOffset?)null));
+        await db.Set<DailyStorageIngestionLedger>().Where(x => x.DateUtc == utcToday)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.MaxDailyIngestionBytes, dailyBaseline.IngestedBytes));
+
+        using var physical = await PostWorkerPhotoAsync(taskId, workerToken, jpegBytes, "physical.jpg", "image/jpeg");
+        await AssertProblemErrorAsync(physical, HttpStatusCode.ServiceUnavailable, StorageErrors.CapacityUnknownOrExceeded.Code);
+
+        using var replay = await PostWorkerPhotoAsync(taskId, workerToken, jpegBytes, "field.jpg", "image/jpeg", committedKey);
+        Assert.That(replay.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var now = _timeProvider.GetUtcNow();
+        await db.StorageVolumeAccountings.Where(x => x.Id == 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastObservedMetricTimestamp, (DateTimeOffset?)now));
+        using var logical = await PostWorkerPhotoAsync(taskId, workerToken, jpegBytes, "logical.jpg", "image/jpeg");
+        await AssertProblemErrorAsync(logical, HttpStatusCode.InsufficientStorage, StorageErrors.CapacityUnknownOrExceeded.Code);
+
+        await db.StorageVolumeAccountings.Where(x => x.Id == 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.MaxVolumeBytes, _tenGiB));
+        using var daily = await PostWorkerPhotoAsync(taskId, workerToken, jpegBytes, "daily.jpg", "image/jpeg");
+        await AssertProblemErrorAsync(daily, HttpStatusCode.TooManyRequests, StorageErrors.DailyIngestionCeilingExceeded.Code);
+
+        using var readbackScope = _factory.Services.CreateScope();
+        var readback = readbackScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var accounting = await readback.StorageVolumeAccountings.AsNoTracking().SingleAsync();
+        var ledger = await readback.Set<DailyStorageIngestionLedger>().AsNoTracking().SingleAsync(x => x.DateUtc == utcToday);
+        var reservations = await readback.Set<TaskPhotoUploadReservation>().CountAsync(x => x.TaskId == taskId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(accounting.TotalAllocatedBytes, Is.EqualTo(baseline.TotalAllocatedBytes));
+            Assert.That(accounting.OutstandingWriterLiabilityBytes, Is.EqualTo(baseline.OutstandingWriterLiabilityBytes));
+            Assert.That(ledger.IngestedBytes, Is.EqualTo(dailyBaseline.IngestedBytes));
+            Assert.That(reservations, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task StorageTelemetryWriter_WorkerUploadRejectsStaleAndThresholdTelemetryUntilFresh()
+    {
+        var (_, _, _, taskId, _) = await SeedOpenTaskAsync(startTask: true);
+        var (workerToken, _, _) = await JoinWorkerAsync(taskId, "Worker Physical Telemetry", "0903111225");
+        var jpegBytes = CreateValidStaticJpegBytes();
+        var now = _timeProvider.GetUtcNow();
+        var utcToday = DateOnly.FromDateTime(now.UtcDateTime);
+        var photoStorage = _factory.Services.GetRequiredService<IOptions<PhotoStorageOptions>>().Value;
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var baseline = await db.StorageVolumeAccountings.AsNoTracking().SingleAsync();
+        await db.Set<DailyStorageIngestionLedger>().AddAsync(DailyStorageIngestionLedger.Create(utcToday, 0, _tenMiB));
+        await db.SaveChangesAsync();
+
+        Task<int> SetPhysicalObservationAsync(long bytes, DateTimeOffset observedAt) =>
+            db.StorageVolumeAccountings.Where(x => x.Id == 1)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastPhysicalBytesObserved, (long?)bytes)
+                    .SetProperty(x => x.LastObservedMetricTimestamp, (DateTimeOffset?)observedAt)
+                    .SetProperty(x => x.LastTelemetryPolledAt, (DateTimeOffset?)now));
+
+        await SetPhysicalObservationAsync(0L, now.AddHours(-2).AddSeconds(-1));
+        using var stale = await PostWorkerPhotoAsync(taskId, workerToken, jpegBytes, "stale.jpg", "image/jpeg");
+        await AssertProblemErrorAsync(stale, HttpStatusCode.ServiceUnavailable, StorageErrors.CapacityUnknownOrExceeded.Code);
+
+        await SetPhysicalObservationAsync(photoStorage.MaxPhysicalThresholdBytes, now);
+        using var threshold = await PostWorkerPhotoAsync(taskId, workerToken, jpegBytes, "threshold.jpg", "image/jpeg");
+        await AssertProblemErrorAsync(threshold, HttpStatusCode.ServiceUnavailable, StorageErrors.CapacityUnknownOrExceeded.Code);
+
+        using var readbackScope = _factory.Services.CreateScope();
+        var readback = readbackScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var accounting = await readback.StorageVolumeAccountings.AsNoTracking().SingleAsync();
+        var ledger = await readback.Set<DailyStorageIngestionLedger>().AsNoTracking().SingleAsync(x => x.DateUtc == utcToday);
+        var taskReservations = readback.Set<TaskPhotoUploadReservation>().Where(x => x.TaskId == taskId);
+        var reservations = await taskReservations.CountAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(accounting.TotalAllocatedBytes, Is.EqualTo(baseline.TotalAllocatedBytes));
+            Assert.That(accounting.OutstandingWriterLiabilityBytes, Is.EqualTo(baseline.OutstandingWriterLiabilityBytes));
+            Assert.That(ledger.IngestedBytes, Is.Zero);
+            Assert.That(reservations, Is.Zero);
+        });
+
+        await SetPhysicalObservationAsync(0L, now);
+        using var recovered = await PostWorkerPhotoAsync(taskId, workerToken, jpegBytes, "recovered.jpg", "image/jpeg");
+        Assert.That(recovered.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+
+        var recoveredLedger = await readback.Set<DailyStorageIngestionLedger>().AsNoTracking()
+            .SingleAsync(x => x.DateUtc == utcToday);
+        var recoveredReservations = await taskReservations.CountAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(recoveredLedger.IngestedBytes, Is.EqualTo(_tenMiB));
+            Assert.That(recoveredReservations, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task IT_WPT_023_GetWorkerPhoto_StreamsUploadedBinaryForAuthorizedWorker_AndMasksForeignTaskWith404()
     {
         var (_, _, _, taskAId, _) = await SeedOpenTaskAsync(startTask: true);
@@ -314,7 +436,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
 
         using var completeReq = new HttpRequestMessage(HttpMethod.Post, $"/api/worker-portal/tasks/{taskId}/complete");
         completeReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
-        completeReq.Content = JsonContent.Create(new CompleteWorkerTaskRequestDto([photo1.Id, photo2.Id], "All rows weeded thoroughly", inProgressRv));
+        completeReq.Content = JsonContent.Create(new CompleteWorkerTaskRequest([photo1.Id, photo2.Id], "All rows weeded thoroughly", inProgressRv));
 
         using var completeResp = await _client.SendAsync(completeReq);
         var completeBody = await completeResp.Content.ReadAsStringAsync();
@@ -322,7 +444,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         Assert.That(completeResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), $"Expected 200 OK on Complete, got {completeResp.StatusCode}: {completeBody}");
         AssertSecurityHeaders(completeResp);
 
-        var completeDto = JsonSerializer.Deserialize<WorkerCompleteTaskResponseDto>(completeBody, TestJsonOptions.CaseInsensitive);
+        var completeDto = JsonSerializer.Deserialize<WorkerCompleteTaskResponse>(completeBody, TestJsonOptions.CaseInsensitive);
         Assert.That(completeDto, Is.Not.Null);
 
         using var scope = _factory.Services.CreateScope();
@@ -377,7 +499,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
 
         using var req = new HttpRequestMessage(HttpMethod.Post, $"/api/worker-portal/tasks/{taskId}/complete");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
-        req.Content = JsonContent.Create(new CompleteWorkerTaskRequestDto([photo.Id], "Trying to skip InProgress", currentRv));
+        req.Content = JsonContent.Create(new CompleteWorkerTaskRequest([photo.Id], "Trying to skip InProgress", currentRv));
 
         using var resp = await _client.SendAsync(req);
         await AssertProblemErrorAsync(resp, HttpStatusCode.Conflict, CareTaskErrors.InvalidStatusTransition.Code);
@@ -393,7 +515,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         using (var emptyReq = new HttpRequestMessage(HttpMethod.Post, $"/api/worker-portal/tasks/{taskId}/complete"))
         {
             emptyReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
-            emptyReq.Content = JsonContent.Create(new CompleteWorkerTaskRequestDto([], null, initialRv));
+            emptyReq.Content = JsonContent.Create(new CompleteWorkerTaskRequest([], null, initialRv));
             using var emptyResp = await _client.SendAsync(emptyReq);
             await AssertValidationProblemAsync(emptyResp, HttpStatusCode.BadRequest, CareTaskValidationCodes.PhotoAttachmentIdsRequired);
         }
@@ -403,7 +525,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         using (var limitReq = new HttpRequestMessage(HttpMethod.Post, $"/api/worker-portal/tasks/{taskId}/complete"))
         {
             limitReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
-            limitReq.Content = JsonContent.Create(new CompleteWorkerTaskRequestDto(elevenIds, null, initialRv));
+            limitReq.Content = JsonContent.Create(new CompleteWorkerTaskRequest(elevenIds, null, initialRv));
             using var limitResp = await _client.SendAsync(limitReq);
             await AssertValidationProblemAsync(limitResp, HttpStatusCode.BadRequest, CareTaskValidationCodes.PhotoAttachmentIdsExceedsLimit);
         }
@@ -413,7 +535,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         using (var dupReq = new HttpRequestMessage(HttpMethod.Post, $"/api/worker-portal/tasks/{taskId}/complete"))
         {
             dupReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
-            dupReq.Content = JsonContent.Create(new CompleteWorkerTaskRequestDto([dupId, dupId], null, initialRv));
+            dupReq.Content = JsonContent.Create(new CompleteWorkerTaskRequest([dupId, dupId], null, initialRv));
             using var dupResp = await _client.SendAsync(dupReq);
             await AssertValidationProblemAsync(dupResp, HttpStatusCode.BadRequest, WorkerPortalValidationCodes.PhotoAttachmentIdsDuplicate);
         }
@@ -422,7 +544,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         using (var invalidItemReq = new HttpRequestMessage(HttpMethod.Post, $"/api/worker-portal/tasks/{taskId}/complete"))
         {
             invalidItemReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
-            invalidItemReq.Content = JsonContent.Create(new CompleteWorkerTaskRequestDto([Guid.Empty], null, initialRv));
+            invalidItemReq.Content = JsonContent.Create(new CompleteWorkerTaskRequest([Guid.Empty], null, initialRv));
             using var invalidItemResp = await _client.SendAsync(invalidItemReq);
             await AssertValidationProblemAsync(invalidItemResp, HttpStatusCode.BadRequest, WorkerPortalValidationCodes.PhotoAttachmentIdsInvalidItem);
         }
@@ -440,7 +562,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         using (var completeReq = new HttpRequestMessage(HttpMethod.Post, $"/api/worker-portal/tasks/{taskId}/complete"))
         {
             completeReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
-            completeReq.Content = JsonContent.Create(new CompleteWorkerTaskRequestDto([photo.Id], "Done", currentRv));
+            completeReq.Content = JsonContent.Create(new CompleteWorkerTaskRequest([photo.Id], "Done", currentRv));
             using var completeResp = await _client.SendAsync(completeReq);
             Assert.That(completeResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         }
@@ -677,7 +799,14 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
             await db.Attachments.AddRangeAsync(ownerRefAtt, ownerStagingAtt, brokenAtt);
 
             var dbTask = await db.CareTasks.SingleAsync(t => t.Id == taskAId);
+            // A new owner report is forbidden for hired work. Reconstruct a pre-existing
+            // owner report from a personal task before representing the legacy handoff.
+            var blocked = dbTask.ReportCompletion(_baseUtc.AddHours(-2), [ownerRefAtt.Id], "Owner round 1");
+            Assert.That(blocked.Error.Code, Is.EqualTo(CareTaskErrors.OnlyWorkerCanReportCompletion.Code));
+            var method = db.Entry(dbTask).Property(t => t.ExecutionMethod);
+            method.CurrentValue = CareTaskExecutionMethod.Personal;
             Assert.That(dbTask.ReportCompletion(_baseUtc.AddHours(-2), [ownerRefAtt.Id], "Owner round 1").IsSuccess, Is.True);
+            method.CurrentValue = CareTaskExecutionMethod.Worker;
             await db.SaveChangesAsync();
             Assert.That(dbTask.RequestRework(ownerIdA, ownerIdA, "Retake closeups", _baseUtc.AddHours(-1)).IsSuccess, Is.True);
             await db.SaveChangesAsync();
@@ -866,7 +995,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         using var anonClient = _factory.CreateClient();
         using var bootResp = await anonClient.PostAsJsonAsync("/api/worker-portal/bootstrap", new { invitationToken = rawToken });
         Assert.That(bootResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var boot = (await bootResp.Content.ReadFromJsonAsync<WorkerBootstrapResponseDto>(TestJsonOptions.CaseInsensitive))!;
+        var boot = (await bootResp.Content.ReadFromJsonAsync<WorkerBootstrapResponse>(TestJsonOptions.CaseInsensitive))!;
 
         using var joinClient = _factory.CreateClient();
         joinClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", boot.AccessToken);
@@ -874,7 +1003,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/join",
             new { name = workerName, phoneNumber = phone });
         Assert.That(joinResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var sessionDto = (await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionDto>(TestJsonOptions.CaseInsensitive))!;
+        var sessionDto = (await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionResponse>(TestJsonOptions.CaseInsensitive))!;
 
         var sid = Guid.Parse(new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler { MapInboundClaims = false }
             .ReadJwtToken(sessionDto.AccessToken).Claims.First(c => c.Type == "sid").Value);
@@ -889,7 +1018,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         req.Content = JsonContent.Create(new { note = "Started work", issueFlag = "None", rowVersion });
         using var resp = await _client.SendAsync(req);
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = (await resp.Content.ReadFromJsonAsync<WorkerProgressUpdateResponseDto>(TestJsonOptions.CaseInsensitive))!;
+        var dto = (await resp.Content.ReadFromJsonAsync<WorkerProgressUpdateResponse>(TestJsonOptions.CaseInsensitive))!;
         return dto.RowVersion;
     }
 
@@ -925,7 +1054,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         return await _client.SendAsync(request);
     }
 
-    private async Task<WorkerAttachmentDto> UploadWorkerPhotoSuccessfullyAsync(
+    private async Task<WorkerAttachmentResponse> UploadWorkerPhotoSuccessfullyAsync(
         Guid taskId,
         string workerToken,
         byte[] payload,
@@ -935,7 +1064,7 @@ public sealed class WorkerPortalPhotoAndCompleteIntegrationTests
         using var resp = await PostWorkerPhotoAsync(taskId, workerToken, payload, fileName, contentType, $"idem-{Guid.NewGuid():N}");
         var text = await resp.Content.ReadAsStringAsync();
         Assert.That(resp.StatusCode, Is.EqualTo(HttpStatusCode.Created), $"Worker photo upload prerequisite failed: {text}");
-        var dto = JsonSerializer.Deserialize<WorkerAttachmentDto>(text, TestJsonOptions.CaseInsensitive);
+        var dto = JsonSerializer.Deserialize<WorkerAttachmentResponse>(text, TestJsonOptions.CaseInsensitive);
         Assert.That(dto, Is.Not.Null);
         return dto!;
     }

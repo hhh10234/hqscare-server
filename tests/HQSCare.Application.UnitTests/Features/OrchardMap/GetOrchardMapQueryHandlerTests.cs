@@ -1,12 +1,13 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.OrchardMap;
-using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.OrchardMap.Contracts;
 using HQSCare.Application.Features.OrchardMap.Queries.GetOrchardMap;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.OrchardMap.Common;
 
 namespace HQSCare.Application.UnitTests.Features.OrchardMap;
 
@@ -17,7 +18,7 @@ public class GetOrchardMapQueryHandlerTests
     private static readonly DateTimeOffset _utcNow = new(2026, 10, 28, 17, 30, 0, TimeSpan.Zero);
     private static readonly DateOnly _vietnamToday = new(2026, 10, 29);
 
-    private static readonly GeoJsonPolygonDto _boundary = new(
+    private static readonly GeoJsonPolygon _boundary = new(
         "Polygon",
         [[[106.0, 10.0], [106.5, 10.0], [106.5, 10.5], [106.0, 10.5], [106.0, 10.0]]]);
 
@@ -51,10 +52,10 @@ public class GetOrchardMapQueryHandlerTests
         return TestHandlerFactory.Create<GetOrchardMapQueryHandler>(provider);
     }
 
-    private void SeedOwnOrchard(GeoJsonPolygonDto? boundary)
+    private void SeedOwnOrchard(GeoJsonPolygon? boundary)
     {
         _orchardMapQueries.OrchardsByOwnerId[_ownerId] =
-            new OrchardMapHeaderDto(_orchardId, "Green Valley Orchard", OrchardStatus.Active, boundary);
+            new OrchardMapHeaderResponse(_orchardId, "Green Valley Orchard", OrchardStatus.Active, boundary);
     }
 
     private static GetOrchardMapQuery NoFilters() => new(null, null, null, null, null);
@@ -76,7 +77,7 @@ public class GetOrchardMapQueryHandlerTests
     public async Task Handle_UsesCurrentUserIdToFindOrchard()
     {
         _orchardMapQueries.OrchardsByOwnerId[Guid.NewGuid()] =
-            new OrchardMapHeaderDto(Guid.NewGuid(), "Other Owner Orchard", OrchardStatus.Active, _boundary);
+            new OrchardMapHeaderResponse(Guid.NewGuid(), "Other Owner Orchard", OrchardStatus.Active, _boundary);
 
         var result = await CreateHandler().Handle(NoFilters(), CancellationToken.None);
 
@@ -193,8 +194,8 @@ public class GetOrchardMapQueryHandlerTests
     public async Task Handle_ReturnsLayersAndTruncatedLayersFromQueries()
     {
         SeedOwnOrchard(_boundary);
-        var zone = new MapZoneDto(Guid.NewGuid(), "Zone 1", _boundary, 2, 1);
-        _orchardMapQueries.LayersResult = new OrchardMapLayersDto([zone], [], [], [OrchardMapLayer.Positions]);
+        var zone = new MapZoneResponse(Guid.NewGuid(), "Zone 1", _boundary, 2, 1);
+        _orchardMapQueries.LayersResult = new OrchardMapLayersResponse([zone], [], [], [OrchardMapLayer.Positions]);
 
         var result = await CreateHandler().Handle(NoFilters(), CancellationToken.None);
 

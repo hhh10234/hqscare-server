@@ -2,13 +2,15 @@ using System.Globalization;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
-using HQSCare.Application.Features.Inspections.DTOs;
+using HQSCare.Application.Features.Inspections.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.Inspections.Common;
+using HQSCare.Application.Features.Orchards.Common;
 
 namespace HQSCare.Application.Features.Inspections.Commands.CreateInspection;
 
@@ -23,11 +25,11 @@ internal sealed class CreateInspectionCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider)
-    : IRequestHandler<CreateInspectionCommand, Result<InspectionDetailDto>>
+    : IRequestHandler<CreateInspectionCommand, Result<InspectionDetailResponse>>
 {
     private static readonly TimeZoneInfo VietnamTimeZone = TimeZoneInfo.FindSystemTimeZoneById(VietnamTime.TimeZoneId);
 
-    public async Task<Result<InspectionDetailDto>> Handle(
+    public async Task<Result<InspectionDetailResponse>> Handle(
         CreateInspectionCommand request,
         CancellationToken cancellationToken)
     {
@@ -37,19 +39,34 @@ internal sealed class CreateInspectionCommandHandler(
         // SPEC §10.2: future inspectionDate is rejected pre-DB as business root Inspection.FutureDateNotAllowed.
         if (request.InspectionDate!.Value > todayInVietnam)
         {
-            return Result.Failure<InspectionDetailDto>(InspectionResultErrors.FutureDateNotAllowed);
+            return Result.Failure<InspectionDetailResponse>(InspectionResultErrors.FutureDateNotAllowed);
         }
 
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<InspectionDetailDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<InspectionDetailResponse>(MemberOrchardErrors.NotFound(request.OrchardId));
+        }
+
+        InspectionResult? existing = null;
+        if (request.ExistingInspectionId is { } inspectionId)
+        {
+            existing = await inspectionResultRepository.GetByIdAsync(inspectionId, cancellationToken);
+            if (existing is null || existing.MemberOrchardId != orchard.Id)
+            {
+                return Result.Failure<InspectionDetailResponse>(InspectionResultErrors.NotFound(inspectionId));
+            }
+
+            if (!RowVersionHelper.TryParse(request.RowVersion, out var original) || !existing.RowVersion.AsSpan().SequenceEqual(original))
+            {
+                return Result.Failure<InspectionDetailResponse>(CommonErrors.ConcurrencyConflict);
+            }
         }
 
         if (!WireEnumParser.TryParseExact<InspectionScope>(request.Scope, out var scope) ||
             !WireEnumParser.TryParseExact<InspectionOutcome>(request.Result, out var outcome))
         {
-            return Result.Failure<InspectionDetailDto>(InspectionResultErrors.InvalidScope);
+            return Result.Failure<InspectionDetailResponse>(InspectionResultErrors.InvalidScope);
         }
 
         Zone? targetZone = null;
@@ -66,7 +83,7 @@ internal sealed class CreateInspectionCommandHandler(
                 targetZone = await zoneRepository.GetByIdAsync(request.TargetZoneId!.Value, cancellationToken);
                 if (targetZone is null || targetZone.MemberOrchardId != orchard.Id)
                 {
-                    return Result.Failure<InspectionDetailDto>(ZoneErrors.NotFound(request.TargetZoneId.Value));
+                    return Result.Failure<InspectionDetailResponse>(ZoneErrors.NotFound(request.TargetZoneId.Value));
                 }
 
                 ancestorZoneName = targetZone.ZoneName;
@@ -77,7 +94,7 @@ internal sealed class CreateInspectionCommandHandler(
                 targetRowZone = targetRow is not null ? await zoneRepository.GetByIdAsync(targetRow.ZoneId, cancellationToken) : null;
                 if (targetRow is null || targetRowZone is null || targetRowZone.MemberOrchardId != orchard.Id)
                 {
-                    return Result.Failure<InspectionDetailDto>(PlantingRowErrors.NotFound(request.TargetRowId.Value));
+                    return Result.Failure<InspectionDetailResponse>(PlantingRowErrors.NotFound(request.TargetRowId.Value));
                 }
 
                 ancestorZoneName = targetRowZone.ZoneName;
@@ -90,7 +107,7 @@ internal sealed class CreateInspectionCommandHandler(
                 var plantZone = targetPlant?.PlantPosition?.PlantingRow?.Zone;
                 if (targetPlant is null || plantZone is null || plantZone.MemberOrchardId != orchard.Id)
                 {
-                    return Result.Failure<InspectionDetailDto>(PlantErrors.NotFound(request.TargetPlantId.Value));
+                    return Result.Failure<InspectionDetailResponse>(PlantErrors.NotFound(request.TargetPlantId.Value));
                 }
 
                 ancestorZoneName = plantZone.ZoneName;
@@ -115,7 +132,7 @@ internal sealed class CreateInspectionCommandHandler(
                     || lifecycle.Adoptions.Any(a => a.MemberOrchardId == orchard.Id));
             if (plannedCareAction is null || !isAccessibleForOrchard)
             {
-                return Result.Failure<InspectionDetailDto>(
+                return Result.Failure<InspectionDetailResponse>(
                     CareActionErrors.NotFound(request.PlannedCareActionId.Value));
             }
         }
@@ -141,33 +158,54 @@ internal sealed class CreateInspectionCommandHandler(
 
         if (inspectionResult.IsFailure)
         {
-            return Result.Failure<InspectionDetailDto>(inspectionResult.Error);
+            return Result.Failure<InspectionDetailResponse>(inspectionResult.Error);
         }
 
         var entity = inspectionResult.Value;
-        await inspectionResultRepository.AddAsync(entity, cancellationToken);
-
-        var history = ChangeHistory.Create(
-            "InspectionResult",
-            entity.Id,
-            "Create",
-            null,
-            null,
-            JsonSerializer.Serialize(new
+        var before = existing is null ? null : Snapshot(existing);
+        var hasFindings = existing is not null
+            && await inspectionResultRepository.HasFindingsAsync(existing.Id, cancellationToken);
+        if (existing is null)
+        {
+            await inspectionResultRepository.AddAsync(entity, cancellationToken);
+        }
+        else
+        {
+            var corrected = existing.Correct(entity, hasFindings);
+            if (corrected.IsFailure)
             {
-                entity.InspectionDate,
-                Scope = entity.Scope.ToString(),
-                Result = entity.Result.ToString(),
-                entity.PlannedCareActionId
-            }),
-            null,
-            currentUser.Id,
-            ActorType.User,
-            utcNow,
-            clientIpProvider.ClientIp);
-        await changeHistoryRepository.AddAsync(history, cancellationToken);
+                return Result.Failure<InspectionDetailResponse>(corrected.Error);
+            }
+            entity = existing;
+        }
 
-        return Result.Success(new InspectionDetailDto(() => entity.CreatedAt != default ? entity.CreatedAt : utcNow)
+        var after = Snapshot(entity);
+        if (before != after)
+        {
+            var history = ChangeHistory.Create(
+                "InspectionResult",
+                entity.Id,
+                existing is null ? "Create" : "Update",
+                existing is null ? null : "InspectionDetails",
+                before,
+                existing is null ? JsonSerializer.Serialize(new
+                {
+                    entity.InspectionDate,
+                    Scope = entity.Scope.ToString(),
+                    Result = entity.Result.ToString(),
+                    entity.PlannedCareActionId
+                }) : after,
+                request.Reason?.Trim(),
+                currentUser.Id,
+                ActorType.User,
+                utcNow,
+                clientIpProvider.ClientIp);
+            await changeHistoryRepository.AddAsync(history, cancellationToken);
+        }
+
+        return Result.Success(new InspectionDetailResponse(
+            () => entity.CreatedAt != default ? entity.CreatedAt : utcNow,
+            () => Convert.ToBase64String(entity.RowVersion))
         {
             Id = entity.Id,
             MemberOrchardId = entity.MemberOrchardId,
@@ -181,7 +219,20 @@ internal sealed class CreateInspectionCommandHandler(
             TargetPlantCode = targetPlantCode,
             PlannedCareActionId = entity.PlannedCareActionId,
             Result = entity.Result,
-            Notes = entity.Notes
+            Notes = entity.Notes,
+            HasFindings = hasFindings
         });
     }
+
+    private static string Snapshot(InspectionResult entity) => JsonSerializer.Serialize(new
+    {
+        entity.InspectionDate,
+        Scope = entity.Scope.ToString(),
+        Result = entity.Result.ToString(),
+        entity.PlannedCareActionId,
+        entity.TargetZoneId,
+        entity.TargetRowId,
+        entity.TargetPlantId,
+        entity.Notes
+    });
 }

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Auth.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -19,7 +19,7 @@ internal static class TestAuthHelpers
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", loginRequest);
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(authData, Is.Not.Null);
         return authData!.AccessToken;
     }
@@ -39,7 +39,7 @@ internal static class TestAuthHelpers
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(authData, Is.Not.Null);
 
         return (authData!.AccessToken, username, email, password, userId);
@@ -71,7 +71,7 @@ internal static class TestAuthHelpers
         return user.Id;
     }
 
-    public static async Task<(Guid UserId, string Username, string Email, string Password, AuthResponseDto Auth)> RegisterAndLoginUserAsync(
+    public static async Task<(Guid UserId, string Username, string Email, string Password, AuthResponse Auth)> RegisterAndLoginUserAsync(
         this HttpClient client,
         CustomWebApplicationFactory factory,
         string? role = null)
@@ -87,7 +87,7 @@ internal static class TestAuthHelpers
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>(TestJsonOptions.CaseInsensitive);
         Assert.That(authData, Is.Not.Null);
 
         return (userId, username, email, password, authData!);

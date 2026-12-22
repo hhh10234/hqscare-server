@@ -4,11 +4,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
-using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -16,6 +15,7 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
@@ -162,7 +162,7 @@ public class LocalInventoryItemsIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(response.Headers.Location, Is.Not.Null);
 
-        var dto = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(dto, Is.Not.Null);
@@ -236,7 +236,7 @@ public class LocalInventoryItemsIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(response.Headers.Location, Is.Not.Null);
 
-        var dto = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(dto, Is.Not.Null);
@@ -476,7 +476,7 @@ public class LocalInventoryItemsIntegrationTests
             contentOmitted);
 
         Assert.That(responseOmitted.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await responseOmitted.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var dto = await responseOmitted.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(dto, Is.Not.Null);
@@ -542,7 +542,7 @@ public class LocalInventoryItemsIntegrationTests
             contentToolOmitted);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(dto, Is.Not.Null);
@@ -565,7 +565,7 @@ public class LocalInventoryItemsIntegrationTests
             content);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(dto, Is.Not.Null);
@@ -582,7 +582,7 @@ public class LocalInventoryItemsIntegrationTests
         SetAuthorizationHeader(tokenB);
         var matRequest = new CreateLocalMaterialRequest("Material Orchard B", unitB.Id, 1.0m, null);
         var createMatResponse = await _client.PostAsJsonAsync($"/api/orchards/{orchardB.Id}/inventory-items/materials", matRequest);
-        var createdMat = await createMatResponse.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var createdMat = await createMatResponse.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
 
         SetAuthorizationHeader(tokenA);
         var mismatchResponse = await _client.GetAsync($"/api/orchards/{orchardA.Id}/inventory-items/{createdMat!.Id}");
@@ -599,7 +599,7 @@ public class LocalInventoryItemsIntegrationTests
 
         var matRequest = new CreateLocalMaterialRequest("Material Orchard A", unitA.Id, 1.0m, null);
         var createMatResponse = await _client.PostAsJsonAsync($"/api/orchards/{orchardA.Id}/inventory-items/materials", matRequest);
-        var createdMat = await createMatResponse.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var createdMat = await createMatResponse.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
 
         var foreignResponse = await _client.GetAsync($"/api/orchards/{orchardB.Id}/inventory-items/{createdMat!.Id}");
         await AssertProblemDetailsAsync(foreignResponse, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
@@ -626,12 +626,12 @@ public class LocalInventoryItemsIntegrationTests
 
         var matRequest = new CreateLocalMaterialRequest("Detail Test Material", unit.Id, 1.25m, packageUnitId);
         var createResponse = await _client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/inventory-items/materials", matRequest);
-        var createdItem = await createResponse.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var createdItem = await createResponse.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
 
         var response = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items/{createdItem!.Id}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var dto = await response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var dto = await response.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(dto, Is.Not.Null);
@@ -658,13 +658,13 @@ public class LocalInventoryItemsIntegrationTests
         var item1Response = await _client.PostAsJsonAsync(
             $"/api/orchards/{orchard.Id}/inventory-items/materials",
             new CreateLocalMaterialRequest("Alpha Item", unit.Id, 1.0m, null));
-        var item1 = await item1Response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var item1 = await item1Response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
 
         // Item 2: Name "Beta Tool", Tool, Active
         var item2Response = await _client.PostAsJsonAsync(
             $"/api/orchards/{orchard.Id}/inventory-items/tools",
             new CreateLocalToolRequest("Beta Tool", unit.Id));
-        var item2 = await item2Response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var item2 = await item2Response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
 
         // Item 3: Name "Beta Tool", Material, Active (same name to test secondary sort by Id ASC!)
         // The API now rejects a second active item with the same name (SPEC §22.6), but rows saved before that rule
@@ -673,7 +673,7 @@ public class LocalInventoryItemsIntegrationTests
             $"/api/orchards/{orchard.Id}/inventory-items/materials",
             new CreateLocalMaterialRequest("Beta Tool legacy", unit.Id, 2.0m, packageUnitId));
         Assert.That(item3Response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var item3 = await item3Response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var item3 = await item3Response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
         using (var renameScope = _factory.Services.CreateScope())
         {
             var db = renameScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -685,7 +685,7 @@ public class LocalInventoryItemsIntegrationTests
         var item4Response = await _client.PostAsJsonAsync(
             $"/api/orchards/{orchard.Id}/inventory-items/tools",
             new CreateLocalToolRequest("Gamma Retired", unit.Id));
-        var item4 = await item4Response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        var item4 = await item4Response.Content.ReadFromJsonAsync<LocalInventoryItemResponse>(JsonOptions);
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -698,7 +698,7 @@ public class LocalInventoryItemsIntegrationTests
         // Test status omitted -> returns all 4 items
         var omittedStatusResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?pageNumber=1&pageSize=10");
         Assert.That(omittedStatusResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var omittedList = await omittedStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var omittedList = await omittedStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(omittedList, Is.Not.Null);
@@ -708,7 +708,7 @@ public class LocalInventoryItemsIntegrationTests
         // Test status=Active -> returns 3 active items
         var activeStatusResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?status=Active");
         Assert.That(activeStatusResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var activeList = await activeStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var activeList = await activeStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(activeList, Is.Not.Null);
@@ -719,7 +719,7 @@ public class LocalInventoryItemsIntegrationTests
         // Test status=Retired -> returns 1 retired item
         var retiredStatusResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?status=Retired");
         Assert.That(retiredStatusResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var retiredList = await retiredStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var retiredList = await retiredStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(retiredList, Is.Not.Null);
@@ -730,7 +730,7 @@ public class LocalInventoryItemsIntegrationTests
         // Test searchTerm="Beta" -> returns the 2 Beta Tool items
         var searchResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?searchTerm=Beta");
         Assert.That(searchResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var searchList = await searchResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var searchList = await searchResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(searchList, Is.Not.Null);
@@ -741,7 +741,7 @@ public class LocalInventoryItemsIntegrationTests
         // Test itemType=ConsumableMaterial -> returns 2 material items (item1 and item3)
         var materialFilterResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?itemType=ConsumableMaterial");
         Assert.That(materialFilterResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var materialList = await materialFilterResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var materialList = await materialFilterResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(materialList, Is.Not.Null);
@@ -756,7 +756,7 @@ public class LocalInventoryItemsIntegrationTests
         // Test itemType=ReusableTool -> returns 2 tool items (item2 and item4)
         var toolFilterResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?itemType=ReusableTool");
         Assert.That(toolFilterResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var toolList = await toolFilterResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var toolList = await toolFilterResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(toolList, Is.Not.Null);
@@ -781,7 +781,7 @@ public class LocalInventoryItemsIntegrationTests
         // Page 1 of size 2
         var page1Response = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?pageNumber=1&pageSize=2");
         Assert.That(page1Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page1 = await page1Response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var page1 = await page1Response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(page1, Is.Not.Null);
@@ -799,7 +799,7 @@ public class LocalInventoryItemsIntegrationTests
         // Page 2 of size 2
         var page2Response = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?pageNumber=2&pageSize=2");
         Assert.That(page2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2 = await page2Response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        var page2 = await page2Response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemResponse>>(JsonOptions);
         Assert.Multiple(() =>
         {
             Assert.That(page2, Is.Not.Null);

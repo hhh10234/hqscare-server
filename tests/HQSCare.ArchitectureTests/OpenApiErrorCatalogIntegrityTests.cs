@@ -4,6 +4,23 @@ using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
+using HQSCare.Application.Features.CareSchedule.Validation;
+using HQSCare.Application.Features.CropSeasons.Validation;
+using HQSCare.Application.Features.DeliveryLots.Validation;
+using HQSCare.Application.Features.Findings.Validation;
+using HQSCare.Application.Features.HarvestGrades.Validation;
+using HQSCare.Application.Features.HarvestRecords.Validation;
+using HQSCare.Application.Features.InputProducts.Validation;
+using HQSCare.Application.Features.Inspections.Validation;
+using HQSCare.Application.Features.InventoryItems.Validation;
+using HQSCare.Application.Features.MaterialConsumption.Validation;
+using HQSCare.Application.Features.OperationalCostSummaries.Validation;
+using HQSCare.Application.Features.OperationalExpenses.Validation;
+using HQSCare.Application.Features.Orchards.Validation;
+using HQSCare.Application.Features.ProtocolCompliance.Validation;
+using HQSCare.Application.Features.SupplyRequests.Validation;
+using HQSCare.Application.Features.VarietyLifecycles.Validation;
+using HQSCare.Application.Features.WorkerPortal.Validation;
 
 namespace HQSCare.ArchitectureTests;
 
@@ -41,6 +58,13 @@ public class OpenApiErrorCatalogIntegrityTests
             ("PhiEvidence.NotFound", 404, "errorCode"),
             ("PhiEvidence.ApplicationAlreadyRecorded", 409, "errorCode")
         ];
+        (string Code, int Status, string Location)[] calendarDomainCodes =
+        [
+            ("CareTask.VerificationDateOutOfRange", 400, "errorCode"),
+            ("CareTask.NextOccurrenceDateOutOfRange", 409, "errorCode"),
+            ("CropSeason.CarePlanDateOutOfRange", 400, "errorCode"),
+            ("CropSeason.CarePlanOccurrenceDateOutOfRange", 409, "errorCode")
+        ];
         string[] phiApplicationCodes =
         [
             "PhiEvidence.Content.Invalid",
@@ -61,18 +85,17 @@ public class OpenApiErrorCatalogIntegrityTests
             // Orchard Layout Evolution Step 1 (+49 codes: 10 Domain + 39 Application validation codes),
             // Cooperative VietGAP Protocol Governance (+55 net codes: +14 Domain net [-1 CrossOrchardInventoryItem, +15 new] + 41 Application net [-1 DefaultInventoryItemIdInvalid, +42 new]),
             // VietGAP PHI #99 (+8 Domain codes, +4 evidence validation codes, +1 protocol compliance period validation code),
-            // mandatory care scheduling #99 (+1 Domain duplicate-occurrence conflict)
-            // FE-02 wave 1 terms reconfirmation (+2 Domain: OutputCommitment.TermsChanged, OutputCommitment.NoReconfirmationNeeded)
-            // and FE-02 wave 1 harvest-bound delivery (+4 Domain: DeliveryLot.TermsReconfirmationRequired, DeliveryLot.HarvestUnitMismatch,
-            // DeliveryLot.ExceedsHarvestRemaining, HarvestRecord.BelowDeliveredQuantity)
-            // and FE-02 wave 2 receipt and rejected-quantity disposition (+10 Domain: 9 DeliveryLot + SupplyRequestItem.DowngradedPriceInvalid)
-            // and FE-02 wave 3 registration close, offer responses and commitment adjustments (+16 Domain: 9 OfferResponseErrors + 7 CommitmentAdjustmentErrors;
-            // +2 Application: ContractAllocation.Response.InvalidValue, CommitmentAdjustment.Input.InvalidValue).
+            // mandatory care scheduling #99 (+1 Domain duplicate-occurrence conflict),
+            // pagination error code unification (-6 redundant pagination validation codes),
+            // InputCoordination flat query pagination normalization (-4 redundant pagination validation codes),
+            // four calendar boundary Domain codes from RF-26–31 and four catalog validation codes.
+            // and output coordination: reconfirmation (+2 Domain), harvest-bound delivery (+4), receipt and disposition (+10),
+            // registration close, offer responses and adjustments (+16 Domain, +2 Application).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4 + 10 + 18), "Merged error catalog must contain 1337 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1 + 3 + 49 + 55 + 13 + 1 + 2 + 4 + 10 + 18), "Non-G6, non-staging error catalog must contain 1326 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1 + 3 + 10 + 14 + 8 + 1 + 2 + 4 + 10 + 16), "Non-G6, non-staging Domain layer must declare 551 error codes.");
-            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2 + 39 + 41 + 5 + 2), "Application layer must declare 763 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1371), "Merged error catalog must contain 1371 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1360), "Non-G6, non-staging error catalog must contain 1360 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(572), "Non-G6, non-staging Domain layer must declare 572 error codes.");
+            Assert.That(appCount, Is.EqualTo(776), "Application layer must declare 776 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             var duplicateCareTask = fullCatalog[CareTaskErrors.ExpectedCareTaskAlreadyExists.Code];
@@ -81,6 +104,9 @@ public class OpenApiErrorCatalogIntegrityTests
             Assert.That(catalog.Where(entry => phiDomainCodes.Any(expected => expected.Code == entry.Code))
                 .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
                 Is.EquivalentTo(phiDomainCodes.Select(expected => (expected.Code, "Domain", expected.Status, expected.Location))));
+            Assert.That(catalog.Where(entry => calendarDomainCodes.Any(expected => expected.Code == entry.Code))
+                .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
+                Is.EquivalentTo(calendarDomainCodes.Select(expected => (expected.Code, "Domain", expected.Status, expected.Location))));
             Assert.That(catalog.Where(entry => phiApplicationCodes.Contains(entry.Code))
                 .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
                 Is.EquivalentTo(phiApplicationCodes.Select(code => (code, "Application", 400, "validationErrorItem"))));
@@ -151,7 +177,8 @@ public class OpenApiErrorCatalogIntegrityTests
             "SupplementaryRequest.NotFound", "SupplementaryRequest.ShortageConditionNotMet",
             "SupplementaryRequest.AdditionalQuantityMustBePositive", "SupplementaryRequest.ResponseInformationRequired",
             "SupplementaryRequest.ResponseInformationTooLong", "SupplementaryRequest.QuantityExceedsRemaining",
-            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue", "SupplementaryRequest.AlreadyClosed"
+            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue", "SupplementaryRequest.AlreadyClosed",
+            "SupplementaryRequest.EditHasDeliveries"
         ];
         Assert.That(catalog.Values.Where(entry => entry.Code.StartsWith("SupplementaryRequest.", StringComparison.Ordinal))
             .Select(entry => entry.Code), Is.EquivalentTo(expectedCodes));
@@ -497,6 +524,13 @@ public class OpenApiErrorCatalogIntegrityTests
             ],
             [("Application", "Unit")] =
             [
+                "Unit.InputProductLinks.NullItem",
+                "Unit.InputProductLinks.Duplicate",
+                "Unit.InputProductId.Required",
+                "Unit.IsStockUnit.Required",
+                "Unit.IsPurchaseUnit.Required",
+                "Unit.IsDefaultPurchase.Required",
+                "Unit.InputProductId.Invalid",
                 "Unit.IsActive.Required",
                 "Unit.Code.Required",
                 "Unit.Code.TooLong",
@@ -1199,6 +1233,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "CareTask.CrossOrchardTarget",
             "CareTask.InvitationNotAllowed",
             "CareTask.InvitationInvalid",
+            "CareTask.ExecutionDateOutsideDueWindow",
             "CareTask.PastExecutionDateNotAllowed",
             "CareTask.DetailsLockedAfterStart",
             "CareTask.CropSeasonRequired",
@@ -1209,6 +1244,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "CareTask.CompletionReportRequired",
             "CareTask.DuplicateAssignment",
             "CareTask.InsufficientMaterialReservation",
+            "CareTask.OnlyWorkerCanReportCompletion",
             "CareTask.OnlyOwnerCanVerify",
             "CareTask.InvalidStructuralAdjustmentInterval",
             "CareTask.AmbiguousCarePlanAdjustment",
@@ -1604,6 +1640,7 @@ public class OpenApiErrorCatalogIntegrityTests
 
         string[] domainCodes =
         [
+            WorkerPortalErrors.TaskAlreadyAssigned.Code,
             WorkerPortalErrors.InvitationRejected.Code,
             WorkerPortalErrors.InvitationNotFound.Code,
             WorkerPortalErrors.CredentialRejected.Code,
@@ -1814,8 +1851,8 @@ public class OpenApiErrorCatalogIntegrityTests
             CommonValidationCodes.CropSeasonIdInvalid,
             CommonValidationCodes.ZoneIdInvalid,
             CommonValidationCodes.StageIdInvalid,
-            CommonValidationCodes.PageNumberInvalid,
-            CommonValidationCodes.PageSizeInvalid,
+            CommonValidationCodes.PageNumberOutOfRange,
+            CommonValidationCodes.PageSizeOutOfRange,
             CareScheduleValidationCodes.DateRangeInvalid,
             CareScheduleValidationCodes.CareTypeInvalid,
             CareScheduleValidationCodes.StatusInvalid,
@@ -1914,8 +1951,8 @@ public class OpenApiErrorCatalogIntegrityTests
             CommonValidationCodes.OrchardIdInvalid,
             CommonValidationCodes.InspectionIdInvalid,
             CommonValidationCodes.FindingIdInvalid,
-            CommonValidationCodes.PageNumberInvalid,
-            CommonValidationCodes.PageSizeInvalid,
+            CommonValidationCodes.PageNumberOutOfRange,
+            CommonValidationCodes.PageSizeOutOfRange,
             CareTaskValidationCodes.ExecutionDatePastDateNotAllowed,
             CareTaskValidationCodes.TreatmentRequired,
             CareTaskValidationCodes.TreatmentTooLong,
@@ -1963,8 +2000,8 @@ public class OpenApiErrorCatalogIntegrityTests
             Assert.That(CommonValidationCodes.OrchardIdInvalid, Is.EqualTo("Common.OrchardId.Invalid"));
             Assert.That(CommonValidationCodes.InspectionIdInvalid, Is.EqualTo("Common.InspectionId.Invalid"));
             Assert.That(CommonValidationCodes.FindingIdInvalid, Is.EqualTo("Common.FindingId.Invalid"));
-            Assert.That(CommonValidationCodes.PageNumberInvalid, Is.EqualTo("Common.PageNumber.Invalid"));
-            Assert.That(CommonValidationCodes.PageSizeInvalid, Is.EqualTo("Common.PageSize.Invalid"));
+            Assert.That(CommonValidationCodes.PageNumberOutOfRange, Is.EqualTo("Common.PageNumber.OutOfRange"));
+            Assert.That(CommonValidationCodes.PageSizeOutOfRange, Is.EqualTo("Common.PageSize.OutOfRange"));
             Assert.That(CareTaskValidationCodes.ExecutionDatePastDateNotAllowed, Is.EqualTo("CareTask.ExecutionDate.PastDateNotAllowed"));
             Assert.That(CareTaskValidationCodes.TreatmentRequired, Is.EqualTo("CareTask.Treatment.Required"));
             Assert.That(CareTaskValidationCodes.TreatmentTooLong, Is.EqualTo("CareTask.Treatment.TooLong"));

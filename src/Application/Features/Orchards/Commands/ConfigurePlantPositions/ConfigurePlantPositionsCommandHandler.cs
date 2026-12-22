@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -162,10 +162,10 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
 
             if (isExactNoOp)
             {
-                var noOpPositions = existingPositions.Select(p => new PlantPositionTotalStateDto(
+                var noOpPositions = existingPositions.Select(p => new PlantPositionTotalStateResponse(
                     p.Id,
                     p.PositionCode,
-                    new PositionCoordinatesDto(p.Coordinates.X, p.Coordinates.Y),
+                    new PositionCoordinates(p.Coordinates.X, p.Coordinates.Y),
                     RowVersionHelper.ToBase64(p.RowVersion),
                     positionsWithPlants.Contains(p.Id),
                     "Unchanged"
@@ -183,7 +183,7 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
         var now = timeProvider.GetUtcNow();
         var histories = new List<ChangeHistory>();
         var newPositions = new List<PlantPosition>();
-        var totalState = new List<PlantPositionTotalStateDto>();
+        var totalState = new List<PlantPositionTotalStateResponse>();
 
         if (isGenerate)
         {
@@ -225,20 +225,20 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
                         actorType: ActorType.User,
                         changedAt: now));
 
-                    totalState.Add(new PlantPositionTotalStateDto(
+                    totalState.Add(new PlantPositionTotalStateResponse(
                         existing.Id,
                         existing.PositionCode,
-                        new PositionCoordinatesDto(candidate.Coordinates.X, candidate.Coordinates.Y),
+                        new PositionCoordinates(candidate.Coordinates.X, candidate.Coordinates.Y),
                         () => RowVersionHelper.ToBase64(existing.RowVersion),
                         positionsWithPlants.Contains(existing.Id),
                         "Updated"));
                 }
                 else
                 {
-                    totalState.Add(new PlantPositionTotalStateDto(
+                    totalState.Add(new PlantPositionTotalStateResponse(
                         existing.Id,
                         existing.PositionCode,
-                        new PositionCoordinatesDto(existing.Coordinates.X, existing.Coordinates.Y),
+                        new PositionCoordinates(existing.Coordinates.X, existing.Coordinates.Y),
                         RowVersionHelper.ToBase64(existing.RowVersion),
                         positionsWithPlants.Contains(existing.Id),
                         "Unchanged"));
@@ -307,10 +307,10 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
                     actorType: ActorType.User,
                     changedAt: now));
 
-                totalState.Add(new PlantPositionTotalStateDto(
+                totalState.Add(new PlantPositionTotalStateResponse(
                     newPos.Id,
                     newPos.PositionCode,
-                    new PositionCoordinatesDto(candidate.Coordinates.X, candidate.Coordinates.Y),
+                    new PositionCoordinates(candidate.Coordinates.X, candidate.Coordinates.Y),
                     () => RowVersionHelper.ToBase64(newPos.RowVersion),
                     false,
                     "Created"));
@@ -322,10 +322,10 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
             foreach (var existing in existingPositions)
             {
                 ct.ThrowIfCancellationRequested();
-                totalState.Add(new PlantPositionTotalStateDto(
+                totalState.Add(new PlantPositionTotalStateResponse(
                     existing.Id,
                     existing.PositionCode,
-                    new PositionCoordinatesDto(existing.Coordinates.X, existing.Coordinates.Y),
+                    new PositionCoordinates(existing.Coordinates.X, existing.Coordinates.Y),
                     RowVersionHelper.ToBase64(existing.RowVersion),
                     positionsWithPlants.Contains(existing.Id),
                     "Unchanged"));
@@ -356,10 +356,10 @@ internal sealed class ConfigurePlantPositionsCommandHandler(
                     actorType: ActorType.User,
                     changedAt: now));
 
-                totalState.Add(new PlantPositionTotalStateDto(
+                totalState.Add(new PlantPositionTotalStateResponse(
                     newPos.Id,
                     newPos.PositionCode,
-                    new PositionCoordinatesDto(candidate.Coordinates.X, candidate.Coordinates.Y),
+                    new PositionCoordinates(candidate.Coordinates.X, candidate.Coordinates.Y),
                     () => RowVersionHelper.ToBase64(newPos.RowVersion),
                     false,
                     "Created"));

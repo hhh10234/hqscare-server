@@ -9,8 +9,9 @@ using HQSCare.Application.Features.Orchards.Commands.DeletePlantingRow;
 using HQSCare.Application.Features.Orchards.Commands.DeleteZone;
 using HQSCare.Application.Features.Orchards.Commands.UpdatePlantingRow;
 using HQSCare.Application.Features.Orchards.Commands.UpdateZone;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
-using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Contracts;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardBoundary;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRowById;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRows;
@@ -23,6 +24,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.Orchards.Validation;
 
 namespace HQSCare.Application.UnitTests.ParityGaps;
 
@@ -43,7 +45,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     private static readonly string[] ExpectedPlantingRowRvRequiredOnly =
         [PlantingRowValidationCodes.RowVersionRequired];
 
-    private static GeoJsonPolygonDto CreateBoundaryDto() =>
+    private static GeoJsonPolygon CreateBoundaryDto() =>
         new(
             "Polygon",
             [
@@ -56,7 +58,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
                 ]
             ]);
 
-    private static GeoJsonPolygonDto CreateBoundaryWithHoleDto() =>
+    private static GeoJsonPolygon CreateBoundaryWithHoleDto() =>
         new(
             "Polygon",
             [
@@ -76,7 +78,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
                 ]
             ]);
 
-    private static GeoJsonPolygonDto CreateZoneDto() =>
+    private static GeoJsonPolygon CreateZoneDto() =>
         new(
             "Polygon",
             [
@@ -89,7 +91,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
                 ]
             ]);
 
-    private static GeoJsonPolygonDto CreateBowtiePolygonDto() =>
+    private static GeoJsonPolygon CreateBowtiePolygonDto() =>
         new(
             "Polygon",
             [
@@ -102,7 +104,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
                 ]
             ]);
 
-    private static GeoJsonLineStringDto CreateLineDto() =>
+    private static GeoJsonLineString CreateLineDto() =>
         new(
             "LineString",
             [
@@ -146,7 +148,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,
-            BoundaryResponse = new BoundaryDto(orchardId, CreateBoundaryDto(), "AAAAAA==")
+            BoundaryResponse = new BoundaryResponse(orchardId, CreateBoundaryDto(), "AAAAAA==")
         };
         var handler = new GetOrchardBoundaryQueryHandler(queries, new FakeCurrentUser(ownerId));
 
@@ -262,27 +264,27 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     [Test]
     public void UT_OBZ_018_GeoJsonPolygonParser_WithAllMalformedGeometryVariants_ShouldReturnFalse()
     {
-        GeoJsonPolygonDto[] invalidDtos =
+        GeoJsonPolygon[] invalidDtos =
         [
-            new GeoJsonPolygonDto("polygon", CreateBoundaryDto().Coordinates),
-            new GeoJsonPolygonDto("POLYGON", CreateBoundaryDto().Coordinates),
-            new GeoJsonPolygonDto(string.Empty, CreateBoundaryDto().Coordinates),
-            new GeoJsonPolygonDto("MultiPolygon", CreateBoundaryDto().Coordinates),
-            new GeoJsonPolygonDto("Polygon", []),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.80, 10.00], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.80, 10.00], [105.70, 10.00], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.80, 10.00], [105.80, 10.10], [105.70, 10.10]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70], [105.80, 10.00], [105.80, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.80], [105.80, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00, 0.0], [105.80, 10.00], [105.80, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.80, 10.00, 0.0], [105.80, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [double.NaN, 10.00], [105.80, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [double.PositiveInfinity, 10.00], [105.80, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.80, double.NegativeInfinity], [105.80, 10.10], [105.70, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[185.0, 10.00], [105.80, 10.00], [105.80, 10.10], [185.0, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[-181.0, 10.00], [105.80, 10.00], [105.80, 10.10], [-181.0, 10.00]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, 91.0], [105.80, 10.00], [105.80, 10.10], [105.70, 91.0]]]),
-            new GeoJsonPolygonDto("Polygon", [[[105.70, -91.0], [105.80, 10.00], [105.80, 10.10], [105.70, -91.0]]]),
+            new GeoJsonPolygon("polygon", CreateBoundaryDto().Coordinates),
+            new GeoJsonPolygon("POLYGON", CreateBoundaryDto().Coordinates),
+            new GeoJsonPolygon(string.Empty, CreateBoundaryDto().Coordinates),
+            new GeoJsonPolygon("MultiPolygon", CreateBoundaryDto().Coordinates),
+            new GeoJsonPolygon("Polygon", []),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.80, 10.00], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.80, 10.00], [105.70, 10.00], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.80, 10.00], [105.80, 10.10], [105.70, 10.10]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70], [105.80, 10.00], [105.80, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.80], [105.80, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00, 0.0], [105.80, 10.00], [105.80, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.80, 10.00, 0.0], [105.80, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [double.NaN, 10.00], [105.80, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [double.PositiveInfinity, 10.00], [105.80, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.80, double.NegativeInfinity], [105.80, 10.10], [105.70, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[185.0, 10.00], [105.80, 10.00], [105.80, 10.10], [185.0, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[-181.0, 10.00], [105.80, 10.00], [105.80, 10.10], [-181.0, 10.00]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, 91.0], [105.80, 10.00], [105.80, 10.10], [105.70, 91.0]]]),
+            new GeoJsonPolygon("Polygon", [[[105.70, -91.0], [105.80, 10.00], [105.80, 10.10], [105.70, -91.0]]]),
             CreateBowtiePolygonDto()
         ];
 
@@ -471,7 +473,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
             CancellationToken.None);
 
         var invalidGeoResult = await handler.Handle(
-            new ConfigureOrchardBoundaryCommand(orchard.Id, new GeoJsonPolygonDto("Polygon", []), ValidRowVersionBase64),
+            new ConfigureOrchardBoundaryCommand(orchard.Id, new GeoJsonPolygon("Polygon", []), ValidRowVersionBase64),
             CancellationToken.None);
 
         var outsideZonesResult = await handler.Handle(
@@ -562,7 +564,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
             new CreateZoneCommand(orchard.Id, "  Zone One  ", CreateZoneDto()),
             CancellationToken.None);
 
-        var secondZoneDto = new GeoJsonPolygonDto(
+        var secondZoneDto = new GeoJsonPolygon(
             "Polygon",
             [[[105.76, 10.06], [105.79, 10.06], [105.79, 10.09], [105.76, 10.09], [105.76, 10.06]]]);
         var secondResult = await handler.Handle(
@@ -666,17 +668,17 @@ public sealed class SliceU1SpatialApplicationParityGapTests
             orchardRepo, zoneRepo, zoneRepo, historyRepo, new FakeCurrentUser(realOwnerId), TimeProvider.System);
 #endif
         var invalidGeoResult = await ownerHandler.Handle(
-            new CreateZoneCommand(orchard.Id, "Zone 3", new GeoJsonPolygonDto("Polygon", [])),
+            new CreateZoneCommand(orchard.Id, "Zone 3", new GeoJsonPolygon("Polygon", [])),
             CancellationToken.None);
 
-        var outsideDto = new GeoJsonPolygonDto(
+        var outsideDto = new GeoJsonPolygon(
             "Polygon",
             [[[105.78, 10.08], [105.85, 10.08], [105.85, 10.15], [105.78, 10.15], [105.78, 10.08]]]);
         var outsideResult = await ownerHandler.Handle(
             new CreateZoneCommand(orchard.Id, "Zone 4", outsideDto),
             CancellationToken.None);
 
-        var overlapDto = new GeoJsonPolygonDto(
+        var overlapDto = new GeoJsonPolygon(
             "Polygon",
             [[[105.72, 10.02], [105.76, 10.02], [105.76, 10.06], [105.72, 10.06], [105.72, 10.02]]]);
         var overlapResult = await ownerHandler.Handle(
@@ -761,7 +763,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var handler = new UpdateZoneCommandHandler(
             orchardRepo, zoneRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 
-        var shiftedSelfOverlappingDto = new GeoJsonPolygonDto(
+        var shiftedSelfOverlappingDto = new GeoJsonPolygon(
             "Polygon",
             [[[105.72, 10.02], [105.77, 10.02], [105.77, 10.06], [105.72, 10.06], [105.72, 10.02]]]);
         var command = new UpdateZoneCommand(
@@ -806,7 +808,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var emptyZoneResult = validator.TestValidate(
             new UpdateZoneCommand(Guid.NewGuid(), Guid.Empty, "Zone", CreateZoneDto(), ValidRowVersionBase64));
         var lowercaseTypeResult = validator.TestValidate(
-            new UpdateZoneCommand(Guid.NewGuid(), Guid.NewGuid(), "Zone", new GeoJsonPolygonDto("polygon", CreateZoneDto().Coordinates), ValidRowVersionBase64));
+            new UpdateZoneCommand(Guid.NewGuid(), Guid.NewGuid(), "Zone", new GeoJsonPolygon("polygon", CreateZoneDto().Coordinates), ValidRowVersionBase64));
 
         var ownerId = Guid.NewGuid();
         var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
@@ -848,13 +850,13 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var badRvRes = await handler.Handle(
             new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", CreateZoneDto(), SevenByteRowVersionBase64), CancellationToken.None);
         var invalidGeoRes = await handler.Handle(
-            new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", new GeoJsonPolygonDto("Polygon", []), ValidRowVersionBase64), CancellationToken.None);
+            new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", new GeoJsonPolygon("Polygon", []), ValidRowVersionBase64), CancellationToken.None);
         var outsideRes = await handler.Handle(
-            new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", new GeoJsonPolygonDto("Polygon", [[[105.72, 10.02], [105.85, 10.02], [105.85, 10.12], [105.72, 10.12], [105.72, 10.02]]]), ValidRowVersionBase64), CancellationToken.None);
+            new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", new GeoJsonPolygon("Polygon", [[[105.72, 10.02], [105.85, 10.02], [105.85, 10.12], [105.72, 10.12], [105.72, 10.02]]]), ValidRowVersionBase64), CancellationToken.None);
         var overlapRes = await handler.Handle(
-            new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", new GeoJsonPolygonDto("Polygon", [[[105.76, 10.06], [105.79, 10.06], [105.79, 10.09], [105.76, 10.09], [105.76, 10.06]]]), ValidRowVersionBase64), CancellationToken.None);
+            new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", new GeoJsonPolygon("Polygon", [[[105.76, 10.06], [105.79, 10.06], [105.79, 10.09], [105.76, 10.09], [105.76, 10.06]]]), ValidRowVersionBase64), CancellationToken.None);
         var excludeRowRes = await handler.Handle(
-            new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", new GeoJsonPolygonDto("Polygon", [[[105.70, 10.00], [105.71, 10.00], [105.71, 10.01], [105.70, 10.01], [105.70, 10.00]]]), ValidRowVersionBase64), CancellationToken.None);
+            new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", new GeoJsonPolygon("Polygon", [[[105.70, 10.00], [105.71, 10.00], [105.71, 10.01], [105.70, 10.01], [105.70, 10.00]]]), ValidRowVersionBase64), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -971,7 +973,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     {
         var orchardId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
-        var expectedDto = new ZoneDto(zoneId, orchardId, "Zone Alpha", CreateZoneDto(), ValidRowVersionBase64);
+        var expectedDto = new ZoneResponse(zoneId, orchardId, "Zone Alpha", CreateZoneDto(), ValidRowVersionBase64);
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,
@@ -1027,7 +1029,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     [Test]
     public void UT_PLR_009_GeoJsonLineStringParser_With8Decimal3SegmentLine_ShouldRoundTripViaToGeoJsonAndIsValid()
     {
-        var dto = new GeoJsonLineStringDto(
+        var dto = new GeoJsonLineString(
             "LineString",
             [
                 [105.72000001, 10.02000001],
@@ -1062,13 +1064,13 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     [Test]
     public void UT_PLR_010_GeoJsonLineStringParser_Wgs84ExactExtremesAndOutOfBounds_ShouldValidateCorrectly()
     {
-        var extremeDto = new GeoJsonLineStringDto("LineString", [[-180.0, -90.0], [180.0, 90.0]]);
-        GeoJsonLineStringDto[] outOfRangeDtos =
+        var extremeDto = new GeoJsonLineString("LineString", [[-180.0, -90.0], [180.0, 90.0]]);
+        GeoJsonLineString[] outOfRangeDtos =
         [
-            new GeoJsonLineStringDto("LineString", [[105.72, 10.02], [180.0001, 10.04]]),
-            new GeoJsonLineStringDto("LineString", [[105.72, 10.02], [-180.0001, 10.04]]),
-            new GeoJsonLineStringDto("LineString", [[105.72, 10.02], [105.74, 90.0001]]),
-            new GeoJsonLineStringDto("LineString", [[105.72, 10.02], [105.74, -90.0001]])
+            new GeoJsonLineString("LineString", [[105.72, 10.02], [180.0001, 10.04]]),
+            new GeoJsonLineString("LineString", [[105.72, 10.02], [-180.0001, 10.04]]),
+            new GeoJsonLineString("LineString", [[105.72, 10.02], [105.74, 90.0001]]),
+            new GeoJsonLineString("LineString", [[105.72, 10.02], [105.74, -90.0001]])
         ];
 
         var extremeOk = GeoJsonLineStringParser.TryParseLineString(extremeDto, out var extremeLine, out var extremeErr);
@@ -1093,16 +1095,16 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     [Test]
     public void UT_PLR_011_GeoJsonLineStringParser_InvalidTypesPosLengthsNonFiniteAndEmptyFromLineString_ShouldFailOrReturnNull()
     {
-        GeoJsonLineStringDto[] invalidDtos =
+        GeoJsonLineString[] invalidDtos =
         [
-            new GeoJsonLineStringDto("LINESTRING", [[105.72, 10.02], [105.74, 10.04]]),
-            new GeoJsonLineStringDto("linestring", [[105.72, 10.02], [105.74, 10.04]]),
-            new GeoJsonLineStringDto("Polygon", [[105.72, 10.02], [105.74, 10.04]]),
-            new GeoJsonLineStringDto("LineString", [[105.72], [105.74, 10.04]]),
-            new GeoJsonLineStringDto("LineString", [[105.72, 10.02, 0.0], [105.74, 10.04]]),
-            new GeoJsonLineStringDto("LineString", [[double.NaN, 10.02], [105.74, 10.04]]),
-            new GeoJsonLineStringDto("LineString", [[double.PositiveInfinity, 10.02], [105.74, 10.04]]),
-            new GeoJsonLineStringDto("LineString", [[105.72, double.NegativeInfinity], [105.74, 10.04]])
+            new GeoJsonLineString("LINESTRING", [[105.72, 10.02], [105.74, 10.04]]),
+            new GeoJsonLineString("linestring", [[105.72, 10.02], [105.74, 10.04]]),
+            new GeoJsonLineString("Polygon", [[105.72, 10.02], [105.74, 10.04]]),
+            new GeoJsonLineString("LineString", [[105.72], [105.74, 10.04]]),
+            new GeoJsonLineString("LineString", [[105.72, 10.02, 0.0], [105.74, 10.04]]),
+            new GeoJsonLineString("LineString", [[double.NaN, 10.02], [105.74, 10.04]]),
+            new GeoJsonLineString("LineString", [[double.PositiveInfinity, 10.02], [105.74, 10.04]]),
+            new GeoJsonLineString("LineString", [[105.72, double.NegativeInfinity], [105.74, 10.04]])
         ];
 
         Assert.Multiple(() =>
@@ -1141,11 +1143,11 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public void UT_PLR_015_CreatePlantingRowCommandValidator_MalformedLineVariants_ShouldFailWithInvalidFormat()
     {
         var validator = new CreatePlantingRowCommandValidator();
-        GeoJsonLineStringDto[] invalidGeos =
+        GeoJsonLineString[] invalidGeos =
         [
-            new GeoJsonLineStringDto("Point", [[105.72, 10.02], [105.74, 10.04]]),
-            new GeoJsonLineStringDto("LineString", [[105.72, 10.02]]),
-            new GeoJsonLineStringDto("LineString", [[185.0, 10.02], [105.74, 10.04]])
+            new GeoJsonLineString("Point", [[105.72, 10.02], [105.74, 10.04]]),
+            new GeoJsonLineString("LineString", [[105.72, 10.02]]),
+            new GeoJsonLineString("LineString", [[185.0, 10.02], [105.74, 10.04]])
         ];
 
         Assert.Multiple(() =>
@@ -1282,9 +1284,9 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var nullName = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null!, CreateLineDto(), ValidRowVersionBase64));
         var blankName = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "   ", CreateLineDto(), ValidRowVersionBase64));
         var nullGeo = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", null!, ValidRowVersionBase64));
-        var badGeoType = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", new GeoJsonLineStringDto("Point", [[105.72, 10.02], [105.74, 10.04]]), ValidRowVersionBase64));
-        var shortGeo = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", new GeoJsonLineStringDto("LineString", [[105.72, 10.02]]), ValidRowVersionBase64));
-        var outOfRangeGeo = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", new GeoJsonLineStringDto("LineString", [[181.0, 10.02], [105.74, 10.04]]), ValidRowVersionBase64));
+        var badGeoType = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", new GeoJsonLineString("Point", [[105.72, 10.02], [105.74, 10.04]]), ValidRowVersionBase64));
+        var shortGeo = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", new GeoJsonLineString("LineString", [[105.72, 10.02]]), ValidRowVersionBase64));
+        var outOfRangeGeo = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", new GeoJsonLineString("LineString", [[181.0, 10.02], [105.74, 10.04]]), ValidRowVersionBase64));
         var nullRv = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", CreateLineDto(), null!));
         var emptyRv = validator.TestValidate(new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Row", CreateLineDto(), string.Empty));
 
@@ -1343,7 +1345,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
 
         var handler = new UpdatePlantingRowCommandHandler(
             orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, new FakeCurrentUser(ownerId), TimeProvider.System);
-        var updatedLineDto = new GeoJsonLineStringDto("LineString", [[105.722, 10.022], [105.742, 10.042]]);
+        var updatedLineDto = new GeoJsonLineString("LineString", [[105.722, 10.022], [105.742, 10.042]]);
         var result = await handler.Handle(
             new UpdatePlantingRowCommand(orchard.Id, zone.Id, row.Id, "  Updated Row  ", updatedLineDto, ValidRowVersionBase64),
             CancellationToken.None);
@@ -1635,12 +1637,12 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var orchardId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
         var defaultQuery = new GetPlantingRowsQuery(orchardId, zoneId);
-        var dto = new PlantingRowDto(Guid.NewGuid(), zoneId, "Row 1", CreateLineDto(), ValidRowVersionBase64);
+        var dto = new PlantingRowResponse(Guid.NewGuid(), zoneId, "Row 1", CreateLineDto(), ValidRowVersionBase64);
         var queries = new FakeOrchardQueries
         {
             OrchardBelongsToOwnerResult = true,
             ZoneBelongsToOrchardResult = true,
-            PlantingRowsPagedResponse = new PaginatedList<PlantingRowDto>([dto], 1, defaultQuery.PageNumber, defaultQuery.PageSize)
+            PlantingRowsPagedResponse = new PaginatedList<PlantingRowResponse>([dto], 1, defaultQuery.PageNumber, defaultQuery.PageSize)
         };
         var handler = new GetPlantingRowsQueryHandler(queries, new FakeCurrentUser(Guid.NewGuid()));
 

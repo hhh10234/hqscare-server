@@ -1,5 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Features.HarvestRecords.DTOs;
+using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Application.Features.SeasonProductionSummaries;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
@@ -11,9 +11,9 @@ internal sealed class GetHarvestRecordQueryHandler(
     ISeasonProductionSummaryQueries seasonQueries,
     IHarvestRecordQueries recordQueries,
     ICurrentUser currentUser)
-    : IRequestHandler<GetHarvestRecordQuery, Result<HarvestRecordDto>>
+    : IRequestHandler<GetHarvestRecordQuery, Result<HarvestRecordResponse>>
 {
-    public async Task<Result<HarvestRecordDto>> Handle(
+    public async Task<Result<HarvestRecordResponse>> Handle(
         GetHarvestRecordQuery request,
         CancellationToken cancellationToken)
     {
@@ -21,7 +21,7 @@ internal sealed class GetHarvestRecordQueryHandler(
         if (ownerId is null || ownerId.Value != currentUser.Id)
         {
             // harvest data is private to the orchard owner; 404 avoids leaking season existence
-            return Result.Failure<HarvestRecordDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+            return Result.Failure<HarvestRecordResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
         var record = await recordQueries.GetByIdAsync(
@@ -31,7 +31,7 @@ internal sealed class GetHarvestRecordQueryHandler(
 
         if (record is null)
         {
-            return Result.Failure<HarvestRecordDto>(HarvestRecordErrors.NotFound(request.HarvestRecordId));
+            return Result.Failure<HarvestRecordResponse>(HarvestRecordErrors.NotFound(request.HarvestRecordId));
         }
 
         return Result.Success(record);

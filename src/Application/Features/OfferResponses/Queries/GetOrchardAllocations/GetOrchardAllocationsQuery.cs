@@ -6,4 +6,4 @@ namespace HQSCare.Application.Features.OfferResponses.Queries.GetOrchardAllocati
 
 // UC-092: allocations of the owner's orchard, optionally only those awaiting an answer.
 public sealed record GetOrchardAllocationsQuery(Guid OrchardId, OfferResponseStatus? ResponseStatus)
-    : IQuery<Result<IReadOnlyList<OrchardAllocationDto>>>;
+    : IQuery<Result<IReadOnlyList<OrchardAllocationResponse>>>;

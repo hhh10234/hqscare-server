@@ -1,10 +1,10 @@
 using System.Globalization;
 using FluentValidation;
 using FluentValidation.TestHelper;
-using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordToolPurchase;
 using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
+using HQSCare.Application.Features.InventoryItems.Validation;
 
 namespace HQSCare.Application.UnitTests.Features.InventoryItems;
 

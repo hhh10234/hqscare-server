@@ -1,4 +1,4 @@
-using HQSCare.Application.Features.Units.DTOs;
+using HQSCare.Application.Features.Units.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using MediatR;
@@ -6,14 +6,14 @@ using MediatR;
 namespace HQSCare.Application.Features.Units.Queries.GetUnitById;
 
 internal sealed class GetUnitByIdQueryHandler(IUnitQueries queries)
-    : IRequestHandler<GetUnitByIdQuery, Result<UnitDto>>
+    : IRequestHandler<GetUnitByIdQuery, Result<UnitResponse>>
 {
-    public async Task<Result<UnitDto>> Handle(
+    public async Task<Result<UnitResponse>> Handle(
         GetUnitByIdQuery request, CancellationToken cancellationToken)
     {
         var unit = await queries.GetByIdAsync(request.Id, cancellationToken);
         return unit is null
-            ? Result.Failure<UnitDto>(UnitErrors.NotFound(request.Id))
+            ? Result.Failure<UnitResponse>(UnitErrors.NotFound(request.Id))
             : Result.Success(unit);
     }
 }

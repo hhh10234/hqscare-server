@@ -3,7 +3,7 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareSchedule;
-using HQSCare.Application.Features.CareSchedule.DTOs;
+using HQSCare.Application.Features.CareSchedule.Contracts;
 using HQSCare.Application.Features.CareSchedule.Queries.GetCareSchedule;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
@@ -13,6 +13,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using HQSCare.Application.Features.CareSchedule.Common;
 
 namespace HQSCare.Application.UnitTests.Features.CareSchedule;
 
@@ -211,7 +212,7 @@ public sealed class GetCareScheduleQueryHandlerTests
     [Test]
     public async Task UT_SKD_003_SeasonWithoutSeasonalPlan_ReturnsHasSeasonalPlanFalseWithActualTasksOnly()
     {
-        var unlinkedTasks = new List<CareScheduleItemDto>
+        var unlinkedTasks = new List<CareScheduleItemResponse>
         {
             BuildActualItem("TSK-NP-1", new DateOnly(2026, 11, 20), "Scheduled", "Overdue", isOverdue: true, cropSeasonId: _seasonWithoutPlan.Id, cropSeasonName: _seasonWithoutPlan.SeasonName),
             BuildActualItem("TSK-NP-2", new DateOnly(2026, 11, 25), "Scheduled", "Normal", cropSeasonId: _seasonWithoutPlan.Id, cropSeasonName: _seasonWithoutPlan.SeasonName)
@@ -249,7 +250,7 @@ public sealed class GetCareScheduleQueryHandlerTests
     [Test]
     public async Task UT_SKD_004_ClosedSeasonWithHistoricalPlan_PreservesHistoricalTasksAndZeroExpectedCares()
     {
-        var closedItems = new List<CareScheduleItemDto>
+        var closedItems = new List<CareScheduleItemResponse>
         {
             BuildActualItem("TSK-B-1", new DateOnly(2026, 10, 10), "Verified", "Normal", cropSeasonId: _seasonB.Id, cropSeasonName: _seasonB.SeasonName),
             BuildActualItem("TSK-B-2", new DateOnly(2026, 10, 15), "Cancelled", "Normal", cropSeasonId: _seasonB.Id, cropSeasonName: _seasonB.SeasonName)
@@ -324,7 +325,7 @@ public sealed class GetCareScheduleQueryHandlerTests
     public async Task UT_SKD_006_ReconciliationFutureExpectedAfterVerified_PropagatesPlannedExpectedAndHistory(string subCase, bool includeCancelled)
     {
         var expectedId = Guid.NewGuid();
-        var items = new List<CareScheduleItemDto>
+        var items = new List<CareScheduleItemResponse>
         {
             BuildActualItem($"TSK-{subCase}-V1", new DateOnly(2026, 11, 10), "Verified", "Normal", expectedCareId: expectedId),
             BuildActualItem($"TSK-{subCase}-V2", new DateOnly(2026, 11, 20), "Verified", "Normal", expectedCareId: expectedId)
@@ -373,7 +374,7 @@ public sealed class GetCareScheduleQueryHandlerTests
         bool includeCancelled)
     {
         var expectedId = Guid.NewGuid();
-        var items = new List<CareScheduleItemDto>
+        var items = new List<CareScheduleItemResponse>
         {
             BuildActualItem($"TSK-{subCase}-V1", new DateOnly(2026, 11, 10), "Verified", "Normal", expectedCareId: expectedId),
             BuildActualItem($"TSK-{subCase}-V2", new DateOnly(2026, 11, 20), "Verified", "Normal", expectedCareId: expectedId)
@@ -412,7 +413,7 @@ public sealed class GetCareScheduleQueryHandlerTests
     {
         var exp08Id = Guid.NewGuid();
         var exp09Id = Guid.NewGuid();
-        var items = new List<CareScheduleItemDto>
+        var items = new List<CareScheduleItemResponse>
         {
             BuildActualItem("TSK-C2", new DateOnly(2026, 11, 24), "Cancelled", "Normal", expectedCareId: exp09Id),
             BuildActualItem("TSK-C3", new DateOnly(2026, 11, 25), "Cancelled", "Normal", expectedCareId: exp09Id),
@@ -451,7 +452,7 @@ public sealed class GetCareScheduleQueryHandlerTests
     public async Task UT_SKD_009_LinkedIdSubsumptionDisplayRule_PropagatesOpenTaskAndHidesPostponedExpected()
     {
         var exp10Id = Guid.NewGuid();
-        var items = new List<CareScheduleItemDto>
+        var items = new List<CareScheduleItemResponse>
         {
             BuildActualItem("TSK-OPEN", new DateOnly(2026, 11, 10), "Scheduled", "Overdue", isOverdue: true, expectedCareId: exp10Id)
         };
@@ -582,7 +583,7 @@ public sealed class GetCareScheduleQueryHandlerTests
     [Test]
     public async Task UT_SKD_012_CareTypeRecurringFilter_ForwardsCareTypeAndPropagatesMatchingItems()
     {
-        var recurringSubset = new List<CareScheduleItemDto>
+        var recurringSubset = new List<CareScheduleItemResponse>
         {
             BuildActualItem("TSK-B-1", new DateOnly(2026, 11, 1), "Verified", "Normal"),
             BuildActualItem("TSK-B-2", new DateOnly(2026, 11, 2), "Cancelled", "Normal"),
@@ -1050,7 +1051,7 @@ public sealed class GetCareScheduleQueryHandlerTests
             await handler.Handle(new GetCareScheduleQuery(OrchardId: _orchardAlpha.Id), CancellationToken.None));
     }
 
-    private List<CareScheduleItemDto> BuildMasterOverviewItems() =>
+    private List<CareScheduleItemResponse> BuildMasterOverviewItems() =>
     [
         BuildActualItem("TSK-B-1", new DateOnly(2026, 11, 1), "Verified", "Normal", cropSeasonId: _seasonB.Id, cropSeasonName: _seasonB.SeasonName),
         BuildActualItem("TSK-B-2", new DateOnly(2026, 11, 2), "Cancelled", "Normal", cropSeasonId: _seasonB.Id, cropSeasonName: _seasonB.SeasonName),
@@ -1063,21 +1064,21 @@ public sealed class GetCareScheduleQueryHandlerTests
         BuildActualItem("TSK-N-2", new DateOnly(2026, 11, 29), "Scheduled", "Normal", taskType: "Corrective")
     ];
 
-    private static CareScheduleResponseDto BuildResponse(
+    private static CareScheduleResponse BuildResponse(
         Guid orchardId,
         string orchardName,
         Guid? cropSeasonId,
         string? cropSeasonName,
         bool? hasSeasonalPlan,
         DateOnly asOfDate,
-        CareScheduleSummaryDto summary,
-        IReadOnlyList<CareScheduleItemDto> items,
+        CareScheduleSummaryResponse summary,
+        IReadOnlyList<CareScheduleItemResponse> items,
         int pageNumber,
         int pageSize,
         int totalCount)
     {
         var totalPages = pageSize > 0 ? (int)Math.Ceiling(totalCount / (double)pageSize) : 0;
-        return new CareScheduleResponseDto
+        return new CareScheduleResponse
         {
             OrchardId = orchardId,
             OrchardName = orchardName,
@@ -1086,7 +1087,7 @@ public sealed class GetCareScheduleQueryHandlerTests
             HasSeasonalPlan = hasSeasonalPlan,
             AsOfDate = asOfDate,
             SummaryMetrics = summary,
-            PagedTimeline = new PagedTimelineDto
+            PagedTimeline = new PagedTimelineResponse
             {
                 Items = items,
                 Metadata = new PaginationMetadata(
@@ -1100,7 +1101,7 @@ public sealed class GetCareScheduleQueryHandlerTests
         };
     }
 
-    private static CareScheduleSummaryDto BuildSummary(
+    private static CareScheduleSummaryResponse BuildSummary(
         int totalItems,
         int overdueCount,
         int dueCount,
@@ -1116,7 +1117,7 @@ public sealed class GetCareScheduleQueryHandlerTests
             PlannedCount = plannedCount
         };
 
-    private static CareScheduleItemDto BuildActualItem(
+    private static CareScheduleItemResponse BuildActualItem(
         string targetDescription,
         DateOnly scheduledDate,
         string status,
@@ -1156,7 +1157,7 @@ public sealed class GetCareScheduleQueryHandlerTests
             RowVersion = rowVersion
         };
 
-    private static CareScheduleItemDto BuildExpectedItem(
+    private static CareScheduleItemResponse BuildExpectedItem(
         string targetDescription,
         DateOnly scheduledDate,
         string operationalState,
@@ -1169,7 +1170,7 @@ public sealed class GetCareScheduleQueryHandlerTests
         string? cropSeasonStageName = null)
     {
         var itemId = id ?? Guid.NewGuid();
-        return new CareScheduleItemDto
+        return new CareScheduleItemResponse
         {
             Id = itemId,
             ItemKind = "ExpectedCare",
@@ -1205,8 +1206,8 @@ public sealed class GetCareScheduleQueryHandlerTests
 
     private sealed class FakeCareScheduleQueries : ICareScheduleQueries
     {
-        public CareScheduleResponseDto? Response { get; set; }
-        public Func<CareScheduleResponseDto?>? ResponseFactory { get; set; }
+        public CareScheduleResponse? Response { get; set; }
+        public Func<CareScheduleResponse?>? ResponseFactory { get; set; }
         public Exception? ExceptionToThrow { get; set; }
         public Action? OnBeforeReturn { get; set; }
         public int CallCount { get; private set; }
@@ -1225,7 +1226,7 @@ public sealed class GetCareScheduleQueryHandlerTests
         public DateOnly LastAsOfDate { get; private set; }
         public CancellationToken LastCancellationToken { get; private set; }
 
-        public Task<CareScheduleResponseDto?> GetScheduleTimelineAsync(
+        public Task<CareScheduleResponse?> GetScheduleTimelineAsync(
             Guid orchardId,
             Guid ownerId,
             Guid? cropSeasonId,

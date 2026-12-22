@@ -7,7 +7,7 @@ public sealed record SettlementStatementResponse(Guid Id, Guid MemberOrchardId, 
     SettlementStatementStatus Status, string? StatementNumber, decimal SaleAmount, decimal DeductionAmount, decimal PayableAmount,
     decimal OutstandingBalance, DateTimeOffset? IssuedAt, DateTimeOffset? RespondedAt, string? DisputeReason, DateTimeOffset? CancelledAt,
     string? CancellationReason, DateOnly? PaymentDate, SettlementPaymentMethod? PaymentMethod, string? PaymentReference,
-    Guid? PaymentAttachmentId, bool HasUnsettledReturns, IReadOnlyList<SettlementLineResponse> Lines,
+    Guid? PaymentAttachmentId, string? PaymentAttachmentFileName, bool HasUnsettledReturns, IReadOnlyList<SettlementLineResponse> Lines,
     IReadOnlyList<SettlementDeductionResponse> Deductions, byte[] RowVersion);
 
 public sealed record SettlementLineResponse(Guid Id, SettlementLineKind Kind, Guid DeliveryLotId, string LotCode, string ItemName, string? Grade,

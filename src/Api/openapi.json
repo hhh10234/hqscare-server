@@ -95670,6 +95670,7 @@
           "paymentMethod",
           "paymentReference",
           "paymentAttachmentId",
+          "paymentAttachmentFileName",
           "hasUnsettledReturns",
           "lines",
           "deductions",
@@ -95778,6 +95779,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "paymentAttachmentFileName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "hasUnsettledReturns": {
             "type": "boolean"

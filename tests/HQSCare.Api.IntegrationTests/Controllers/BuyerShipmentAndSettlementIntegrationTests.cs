@@ -172,6 +172,7 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
         await OkAsync(await PayAsync(seed, again, receipt));
         again = (await StatementsAsync(seed)).Single(s => s.Id == again.Id);
         Assert.That(again.Status, Is.EqualTo("Paid"));
+        Assert.That(again.ReceiptFileName, Is.EqualTo("receipt.pdf"));
         Assert.That((await _coop.GetAsync($"{seed.Contract}/attachments/{again.Receipt}/content")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await RevenueAsync(seed.A.SeasonId), Is.EqualTo([(975_000m, again.Number)]));
 
@@ -433,7 +434,7 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
     private sealed record StatementLine(string Kind, decimal Quantity);
 
     private sealed record Statement(Guid Id, Guid OrchardId, string Kind, string Status, string? Number, decimal Sale, decimal Payable, decimal Balance,
-        bool HasUnsettledReturns, Guid? Receipt, StatementLine[] Lines, string RowVersion);
+        bool HasUnsettledReturns, Guid? Receipt, string? ReceiptFileName, StatementLine[] Lines, string RowVersion);
 
     private async Task<Statement[]> StatementsAsync(Seed seed)
     {
@@ -442,6 +443,7 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
             s.GetProperty("kind").GetString()!, s.GetProperty("status").GetString()!, s.GetProperty("statementNumber").GetString(), s.GetProperty("saleAmount").GetDecimal(),
             s.GetProperty("payableAmount").GetDecimal(), s.GetProperty("outstandingBalance").GetDecimal(), s.GetProperty("hasUnsettledReturns").GetBoolean(),
             s.GetProperty("paymentAttachmentId").ValueKind == JsonValueKind.Null ? null : s.GetProperty("paymentAttachmentId").GetGuid(),
+            s.GetProperty("paymentAttachmentFileName").GetString(),
             s.GetProperty("lines").EnumerateArray().Select(l => new StatementLine(l.GetProperty("kind").GetString()!, l.GetProperty("quantity").GetDecimal())).ToArray(),
             s.GetProperty("rowVersion").GetString()!)).ToArray();
     }

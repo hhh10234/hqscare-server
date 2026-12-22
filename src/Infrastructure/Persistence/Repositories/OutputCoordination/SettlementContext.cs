@@ -96,14 +96,14 @@ internal sealed class SettlementContext(ApplicationDbContext db) : ISettlementCo
             .ThenBy(s => s.CreatedAt).ToListAsync(ct);
         var ids = statements.Select(s => s.Id).ToArray();
         var receipts = await db.Set<Attachment>().AsNoTracking().Where(a => a.EntityType == EntityType && ids.Contains(a.EntityId))
-            .Select(a => new { a.EntityId, a.Id }).ToDictionaryAsync(a => a.EntityId, a => a.Id, ct);
+            .Select(a => new { a.EntityId, a.Id, a.FileName }).ToDictionaryAsync(a => a.EntityId, ct);
         var unsettled = (await db.BuyerReturnLines.AsNoTracking()
             .Where(r => r.SettlementStatementId == null && r.BuyerReturn!.BuyerShipment!.OutputContractId == contractId)
             .Select(r => r.BuyerShipmentLine!.DeliveryLot!.MemberOrchardId).Distinct().ToListAsync(ct)).ToHashSet();
         return statements.Select(s => new SettlementStatementResponse(s.Id, s.MemberOrchardId, s.MemberOrchard!.OrchardName, s.Kind, s.Status,
             s.StatementNumber, s.SaleAmount, s.DeductionAmount, s.PayableAmount, s.OutstandingBalance, s.IssuedAt, s.RespondedAt, s.DisputeReason,
             s.CancelledAt, s.CancellationReason, s.PaymentDate, s.PaymentMethod, s.PaymentReference,
-            receipts.TryGetValue(s.Id, out var receipt) ? receipt : null, s.IsActive && unsettled.Contains(s.MemberOrchardId),
+            receipts.GetValueOrDefault(s.Id)?.Id, receipts.GetValueOrDefault(s.Id)?.FileName, s.IsActive && unsettled.Contains(s.MemberOrchardId),
             s.Lines.Select(ToLine).ToArray(), s.Deductions.Select(ToDeduction).ToArray(), s.RowVersion)).ToArray();
     }
 

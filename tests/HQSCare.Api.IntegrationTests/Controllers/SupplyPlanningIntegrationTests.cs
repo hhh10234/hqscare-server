@@ -124,7 +124,7 @@ public sealed class SupplyPlanningIntegrationTests
         for (var run = 0; run < 2; run++)
         {
             using var job = _factory.Services.CreateScope();
-            await new Fe02DeadlineReminderCycleExecutor(job.ServiceProvider.GetRequiredService<ApplicationDbContext>())
+            await new SupplyDeadlineReminderCycleExecutor(job.ServiceProvider.GetRequiredService<ApplicationDbContext>())
                 .RunAsync(seed.Today.AddDays(6), DateTimeOffset.UtcNow, CancellationToken.None);
         }
         using var verify = _factory.Services.CreateScope();

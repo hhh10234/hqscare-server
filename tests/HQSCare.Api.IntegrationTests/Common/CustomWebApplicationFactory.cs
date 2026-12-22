@@ -251,7 +251,7 @@ public class CustomWebApplicationFactory(
                     .Where(d => d.ServiceType == typeof(IHostedService)
                              && (d.ImplementationType == typeof(CareDueReminderJob)
                                  || d.ImplementationType == typeof(StageReviewReminderJob)
-                                 || d.ImplementationType == typeof(Fe02DeadlineReminderJob)))
+                                 || d.ImplementationType == typeof(SupplyDeadlineReminderJob)))
                     .ToList();
 
                 foreach (var descriptor in reminderDescriptors)

@@ -295,7 +295,7 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
         foreach (var day in new[] { 0, 1, 1, 2, 3, 4 })
         {
             using var scope = _factory.Services.CreateScope();
-            await new Fe02DeadlineReminderCycleExecutor(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>())
+            await new SupplyDeadlineReminderCycleExecutor(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>())
                 .RunAsync(seed.Today.AddDays(day), DateTimeOffset.UtcNow, CancellationToken.None);
         }
         using var verify = _factory.Services.CreateScope();

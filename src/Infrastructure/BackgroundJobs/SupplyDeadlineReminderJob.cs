@@ -8,12 +8,12 @@ using Microsoft.Extensions.Options;
 namespace HQSCare.Infrastructure.BackgroundJobs;
 
 // JOB-06 (GBR-144): daily at 07:00 Vietnam time, deadline reminders for the output-contract flow.
-public sealed class Fe02DeadlineReminderJob(
+public sealed class SupplyDeadlineReminderJob(
     IServiceScopeFactory scopeFactory,
-    IFe02DeadlineReminderCoordinationLock coordinationLock,
+    ISupplyDeadlineReminderCoordinationLock coordinationLock,
     TimeProvider timeProvider,
     IOptions<ReminderJobsOptions> options,
-    ILogger<Fe02DeadlineReminderJob> logger,
+    ILogger<SupplyDeadlineReminderJob> logger,
     Func<bool>? isDocumentGenerationRun = null)
     : BackgroundService
 {
@@ -38,7 +38,7 @@ public sealed class Fe02DeadlineReminderJob(
                     if (lease.ShouldProceed)
                     {
                         await using var scope = scopeFactory.CreateAsyncScope();
-                        var executor = scope.ServiceProvider.GetRequiredService<Fe02DeadlineReminderCycleExecutor>();
+                        var executor = scope.ServiceProvider.GetRequiredService<SupplyDeadlineReminderCycleExecutor>();
                         await executor.RunAsync(today, now, stoppingToken);
                     }
                 }
@@ -50,7 +50,7 @@ public sealed class Fe02DeadlineReminderJob(
             catch (Exception ex)
             {
                 failed = true;
-                logger.LogError("Fe02DeadlineReminderJob cycle failed. ErrorCode={ErrorCode}", ReminderErrorClassifier.MapToSafeErrorCode(ex));
+                logger.LogError("SupplyDeadlineReminderJob cycle failed. ErrorCode={ErrorCode}", ReminderErrorClassifier.MapToSafeErrorCode(ex));
             }
             var delay = failed ? options.Value.RetryBackoff : ReminderScheduleHelper.ComputeNextWakeDelay(timeProvider.GetUtcNow(), DispatchTimeVietnam);
             try

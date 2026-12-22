@@ -21,7 +21,7 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 /// </summary>
 [TestFixture]
 [NonParallelizable]
-public class Fe02OfferResponseIntegrationTests
+public class OfferResponseIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
@@ -160,7 +160,7 @@ public class Fe02OfferResponseIntegrationTests
         {
             using var scope = _factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await new HQSCare.Infrastructure.BackgroundJobs.Fe02DeadlineReminderCycleExecutor(db).RunAsync(day, DateTimeOffset.UtcNow, CancellationToken.None);
+            await new HQSCare.Infrastructure.BackgroundJobs.SupplyDeadlineReminderCycleExecutor(db).RunAsync(day, DateTimeOffset.UtcNow, CancellationToken.None);
         }
         using var verify = _factory.Services.CreateScope();
         var verifyDb = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -205,7 +205,7 @@ public class Fe02OfferResponseIntegrationTests
         var s = await SeedAsync("OFFER-TERMS", 20_000m);
         var commitmentId = await CommitAsync(s, 20m);
         await CloseAndAllocateAsync(s, 10m);
-        await Fe02OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
 
         UseToken(s.OwnerToken);
         var withdrawPath = $"/api/orchards/{s.OrchardId}/output-commitments/{commitmentId}/withdraw";
@@ -222,7 +222,7 @@ public class Fe02OfferResponseIntegrationTests
         foreach (var day in new[] { today, today, today.AddDays(1), today.AddDays(2), today.AddDays(3) })
         {
             using var job = _factory.Services.CreateScope();
-            await new HQSCare.Infrastructure.BackgroundJobs.Fe02DeadlineReminderCycleExecutor(job.ServiceProvider.GetRequiredService<ApplicationDbContext>())
+            await new HQSCare.Infrastructure.BackgroundJobs.SupplyDeadlineReminderCycleExecutor(job.ServiceProvider.GetRequiredService<ApplicationDbContext>())
                 .RunAsync(day, DateTimeOffset.UtcNow, CancellationToken.None);
         }
 
@@ -257,7 +257,7 @@ public class Fe02OfferResponseIntegrationTests
             recipients = new[] { new { memberOrchardId = s.OrchardId, additionalQuantity = 10m } }, deliveryDeadline = day.AddDays(8), responseInformation = "Warehouse"
         });
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
-        await Fe02OfferTestData.AcceptPendingSupplementaryAsync(_factory.Services, s.OrchardId);
+        await OfferTestData.AcceptPendingSupplementaryAsync(_factory.Services, s.OrchardId);
 
         var (id, version, _, _) = await SupplementaryAsync(s);
         var corrected = await _client.PutAsJsonAsync($"/api/output-contracts/{s.ContractId}/supplementary-requests/{id}", new

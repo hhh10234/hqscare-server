@@ -39,7 +39,7 @@ public sealed class HostedWorkerRegistrationTests
             "SeasonalCarePlanEffectiveAdjustmentProcessor",
             "CareDueReminderJob",
             "StageReviewReminderJob",
-            "Fe02DeadlineReminderJob",
+            "SupplyDeadlineReminderJob",
             "MonitorMandatoryProtocolDeadlinesJob",
             "StorageTelemetryWriter"
         ];

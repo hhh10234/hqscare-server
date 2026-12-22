@@ -69,7 +69,7 @@ public class DeliveryLotsIntegrationTests
         var (allocationActorToken, _, _, _, allocationActorId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", allocationActorToken);
         var pairs = new[] { new AllocationPair(supplyId, orchardId, 5m) };
-        await Fe02OfferTestData.CloseRegistrationForItemAsync(_factory.Services, supplyId);
+        await OfferTestData.CloseRegistrationForItemAsync(_factory.Services, supplyId);
         var previewResponse = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/allocations/preview", new { pairs });
         Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var preview = await previewResponse.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
@@ -77,7 +77,7 @@ public class DeliveryLotsIntegrationTests
         var allocationResponse = await _client.PutAsJsonAsync($"/api/output-contracts/{contractId}/allocations",
             new { pairs, preview!.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
         Assert.That(allocationResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        await Fe02OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, orchardId);
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, orchardId);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-1);
         var harvestId = await PhiHarvestTestData.SeedDeliverableHarvestAsync(_factory, seasonId, actor, allocationActorId, harvestDate);

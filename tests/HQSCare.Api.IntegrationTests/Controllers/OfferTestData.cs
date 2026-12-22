@@ -9,7 +9,7 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 
 // FE-02 AMENDMENT-v0.8: older flows allocate during registration and deliver at once; these helpers close registration
 // and accept pending allocations or supplementary requests the way the cooperative and the orchard now must.
-internal static class Fe02OfferTestData
+internal static class OfferTestData
 {
     public static async Task CloseRegistrationForItemAsync(IServiceProvider services, Guid supplyRequestItemId)
     {

@@ -39,8 +39,8 @@ public static partial class DependencyInjection
 
         services.AddSingleton<ICareDueReminderCoordinationLock, RedisCareDueReminderCoordinationLock>();
         services.AddSingleton<IStageReviewReminderCoordinationLock, RedisStageReviewReminderCoordinationLock>();
-        services.AddSingleton<IFe02DeadlineReminderCoordinationLock, RedisFe02DeadlineReminderCoordinationLock>();
-        services.AddScoped<Fe02DeadlineReminderCycleExecutor>();
+        services.AddSingleton<ISupplyDeadlineReminderCoordinationLock, RedisSupplyDeadlineReminderCoordinationLock>();
+        services.AddScoped<SupplyDeadlineReminderCycleExecutor>();
         services.AddSingleton<IMandatoryProtocolComplianceCoordinationLock, RedisMandatoryProtocolComplianceCoordinationLock>();
     }
 
@@ -60,7 +60,7 @@ public static partial class DependencyInjection
             services.AddHostedService<SeasonalCarePlanEffectiveAdjustmentProcessor>();
             services.AddHostedService<CareDueReminderJob>();
             services.AddHostedService<StageReviewReminderJob>();
-            services.AddHostedService<Fe02DeadlineReminderJob>();
+            services.AddHostedService<SupplyDeadlineReminderJob>();
             services.AddHostedService<MonitorMandatoryProtocolDeadlinesJob>();
             services.AddHostedService<StorageTelemetryWriter>();
         }

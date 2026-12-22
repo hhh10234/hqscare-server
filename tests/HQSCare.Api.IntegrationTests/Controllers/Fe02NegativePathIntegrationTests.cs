@@ -77,14 +77,14 @@ public class Fe02NegativePathIntegrationTests
         Assert.That(commitment.StatusCode, Is.EqualTo(HttpStatusCode.Created), await commitment.Content.ReadAsStringAsync());
         UseToken(s.RepresentativeToken);
         var pairs = new[] { new AllocationPair(s.SupplyItemId, s.OrchardId, quantity) };
-        await Fe02OfferTestData.CloseRegistrationForItemAsync(_factory.Services, s.SupplyItemId);
+        await OfferTestData.CloseRegistrationForItemAsync(_factory.Services, s.SupplyItemId);
         var previewResponse = await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/allocations/preview", new { pairs });
         Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK), await previewResponse.Content.ReadAsStringAsync());
         var preview = await previewResponse.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
         var apply = await _client.PutAsJsonAsync($"/api/output-contracts/{s.ContractId}/allocations",
             new { pairs, preview!.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
         Assert.That(apply.StatusCode, Is.EqualTo(HttpStatusCode.OK), await apply.Content.ReadAsStringAsync());
-        await Fe02OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
     }
 
     /// <summary>

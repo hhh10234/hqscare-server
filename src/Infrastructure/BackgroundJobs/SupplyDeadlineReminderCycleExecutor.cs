@@ -10,7 +10,7 @@ namespace HQSCare.Infrastructure.BackgroundJobs;
 
 // JOB-06 (GBR-144, AMENDMENT-v0.8 B5). Each reminder carries a deduplication key, so a restart on the same day sends nothing twice.
 // Messages are fixed English templates (GBR-135).
-public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
+public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
 {
     public const int MaxResponseReminders = 3;
 
@@ -28,7 +28,7 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
         {
             pending.Add((Notification.Create(x.OwnerId, "AllocationResponseReminder",
                 $"A supply allocation awaits your response by {x.Allocation.ResponseDeadline:dd/MM/yyyy}.", now, "ContractAllocation", x.Allocation.Id,
-                $"fe02:allocation-response:{x.Allocation.Id:N}:{day}"), x.Allocation.MarkReminded));
+                $"supply:allocation-response:{x.Allocation.Id:N}:{day}"), x.Allocation.MarkReminded));
         }
         var supplementary = await db.SupplementaryRequests
             .Where(s => s.Status == SupplementaryRequestStatus.Open && s.ResponseStatus == OfferResponseStatus.Pending && s.ResponseDeadline >= today &&
@@ -38,7 +38,7 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
         {
             pending.Add((Notification.Create(x.OwnerId, "SupplementaryResponseReminder",
                 $"A supplementary request awaits your response by {x.Request.ResponseDeadline:dd/MM/yyyy}.", now, "SupplementaryRequest", x.Request.Id,
-                $"fe02:supplementary-response:{x.Request.Id:N}:{day}"), x.Request.MarkReminded));
+                $"supply:supplementary-response:{x.Request.Id:N}:{day}"), x.Request.MarkReminded));
         }
 
         // B7 (AMENDMENT-v0.9 §8): commitments awaiting reconfirmation of changed terms, and issued settlement statements (MSG-119).
@@ -51,7 +51,7 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
         {
             pending.Add((Notification.Create(x.OwnerId, "CommitmentReconfirmationReminder",
                 $"The terms of supply request {x.RequestCode} have changed; your commitment awaits reconfirmation.", now, "OrchardSupplyRequest", x.OrchardSupplyRequestId,
-                $"fe02:reconfirmation:{x.Commitment.Id:N}:{day}"), x.Commitment.MarkReconfirmationReminded));
+                $"supply:reconfirmation:{x.Commitment.Id:N}:{day}"), x.Commitment.MarkReconfirmationReminded));
         }
         var statements = await db.SettlementStatements
             .Where(s => s.Status == SettlementStatementStatus.Issued && s.ReminderCount < MaxResponseReminders && s.MemberOrchard!.OwnerId != null)
@@ -60,7 +60,7 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
         {
             pending.Add((Notification.Create(x.OwnerId, "SettlementStatementReminder",
                 $"Settlement statement {x.Statement.StatementNumber} awaits your confirmation.", now, "SettlementStatement", x.Statement.Id,
-                $"fe02:settlement-response:{x.Statement.Id:N}:{day}"), x.Statement.MarkReminded));
+                $"supply:settlement-response:{x.Statement.Id:N}:{day}"), x.Statement.MarkReminded));
         }
 
         // 2. Orchards that have not committed, one day before the response deadline of an item still open for registration.
@@ -78,7 +78,7 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
         {
             pending.Add((Notification.Create(x.OwnerId, "CommitmentDeadlineReminder",
                 $"Supply request {x.RequestCode} closes for commitments tomorrow.", now, "SupplyRequestItem", x.ItemId,
-                $"fe02:commitment-due:{x.ItemId:N}:{x.OrchardId:N}"), null));
+                $"supply:commitment-due:{x.ItemId:N}:{x.OrchardId:N}"), null));
         }
 
         // 3. Orchards that have not delivered their accepted allocation, two days before the delivery deadline.
@@ -94,7 +94,7 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
         {
             pending.Add((Notification.Create(x.OwnerId, "DeliveryDeadlineReminder",
                 "Your accepted allocation is not fully delivered and the delivery deadline is in 2 days.", now, "ContractAllocation", x.Id,
-                $"fe02:delivery-due:{x.Id:N}"), null));
+                $"supply:delivery-due:{x.Id:N}"), null));
         }
 
         // 4. The cooperative, once a contract item is past its delivery deadline without enough accepted quantity.
@@ -120,7 +120,7 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
                 {
                     pending.Add((Notification.Create(user, "ContractItemDeliveryOverdue",
                         $"An item of contract {item.ContractCode} is past its delivery deadline without enough accepted quantity.", now, "ContractItem", item.Id,
-                        $"fe02:item-overdue:{item.Id:N}:{user:N}"), null));
+                        $"supply:item-overdue:{item.Id:N}:{user:N}"), null));
                 }
             }
             foreach (var tranche in lateTranches)
@@ -129,7 +129,7 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
                 {
                     pending.Add((Notification.Create(user, "DeliveryTrancheOverdue",
                         $"Delivery tranche {tranche.Sequence} of contract {tranche.ContractCode} is past its deadline and not shipped in full.", now,
-                        "ContractItem", tranche.ItemId, $"fe02:tranche-overdue:{tranche.ItemId:N}:{tranche.Sequence}:{tranche.Deadline:yyyyMMdd}:{user:N}"), null));
+                        "ContractItem", tranche.ItemId, $"supply:tranche-overdue:{tranche.ItemId:N}:{tranche.Sequence}:{tranche.Deadline:yyyyMMdd}:{user:N}"), null));
                 }
             }
         }

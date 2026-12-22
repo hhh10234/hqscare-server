@@ -5,19 +5,19 @@ using Microsoft.Extensions.Options;
 
 namespace HQSCare.Infrastructure.BackgroundJobs;
 
-public interface IFe02DeadlineReminderCoordinationLock
+public interface ISupplyDeadlineReminderCoordinationLock
 {
     ValueTask<CoordinationLockLease> TryAcquireAsync(CancellationToken cancellationToken);
 }
 
-public sealed class RedisFe02DeadlineReminderCoordinationLock(
+public sealed class RedisSupplyDeadlineReminderCoordinationLock(
     IServiceProvider serviceProvider,
     IOptions<RedisOptions> redisOptions,
     IOptions<ReminderJobsOptions> jobOptions,
-    ILogger<RedisFe02DeadlineReminderCoordinationLock> logger)
-    : IFe02DeadlineReminderCoordinationLock
+    ILogger<RedisSupplyDeadlineReminderCoordinationLock> logger)
+    : ISupplyDeadlineReminderCoordinationLock
 {
-    public const string LockKeySuffix = "lock:reminder:fe02-deadlines:processor";
+    public const string LockKeySuffix = "lock:reminder:supply-deadlines:processor";
 
     public ValueTask<CoordinationLockLease> TryAcquireAsync(CancellationToken cancellationToken) =>
         RedisReminderLockHelper.TryAcquireAsync(serviceProvider, redisOptions.Value.KeyPrefix, LockKeySuffix, jobOptions.Value.LockTtl, logger,

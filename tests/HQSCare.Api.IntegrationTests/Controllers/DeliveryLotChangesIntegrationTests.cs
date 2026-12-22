@@ -465,7 +465,7 @@ public class DeliveryLotChangesIntegrationTests
         var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         As(htxToken);
         var previewPath = $"/api/output-contracts/{s.ContractId}/allocations/preview";
-        await Fe02OfferTestData.CloseRegistrationForItemAsync(_factory.Services, s.SupplyId);
+        await OfferTestData.CloseRegistrationForItemAsync(_factory.Services, s.SupplyId);
         var below = await _client.PostAsJsonAsync(previewPath, new { pairs = new[] { new { supplyRequestItemId = s.SupplyId, memberOrchardId = s.OrchardId, quantity = 7m } } });
         await AssertProblemAsync(below, HttpStatusCode.BadRequest, "ContractAllocation.BelowDeliveredQuantity");
         var atDelivered = await _client.PostAsJsonAsync(previewPath, new { pairs = new[] { new { supplyRequestItemId = s.SupplyId, memberOrchardId = s.OrchardId, quantity = 8m } } });

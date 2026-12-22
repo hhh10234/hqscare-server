@@ -35,8 +35,8 @@ public class Fe02MigrationUpgradeIntegrationTests
             await HistoricalMigrationDatabase.InsertFruitAsync(db, fruit, "INFO-FRUIT", ct);
             await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, orchardLegacyCode, ct);
             await db.Units.AddAsync(unit, ct);
-            await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             await db.SaveChangesAsync();
+            await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO SupplementaryRequests
                     (Id,ContractItemId,MemberOrchardId,AdditionalQuantity,RequestDate,DeliveryDeadline,Status,Notes,CreatedAt)
@@ -133,7 +133,9 @@ public class Fe02MigrationUpgradeIntegrationTests
             // Project legacy columns only: this schema predates the completion columns of the current model.
             var contract = await readDb.OutputContracts.AsNoTracking().Where(x => x.Id == contractId)
                 .Select(x => new { x.BuyerName, x.Notes, x.SigningDate, x.RowVersion }).SingleAsync();
-            var item = await readDb.ContractItems.AsNoTracking().SingleAsync(x => x.Id == itemId);
+            // Contract items gained the tolerance column (AMENDMENT-v0.9) after this schema; read only the legacy ones.
+            var item = await readDb.ContractItems.AsNoTracking().Where(x => x.Id == itemId)
+                .Select(x => new { x.RequiredQuantity, x.AgreedUnitPrice, x.OutputContractId }).SingleAsync();
             // Supply requests also gained closure columns after this schema; read only the legacy ones.
             var request = await readDb.OrchardSupplyRequests.AsNoTracking().Where(x => x.Id == requestId)
                 .Select(x => new { x.OutputContractId, x.PublishedDate, x.Notes, x.RowVersion }).SingleAsync();

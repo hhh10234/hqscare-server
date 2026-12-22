@@ -29,7 +29,8 @@ public class FulfillmentContributionsIntegrationTests
     private static readonly string[] _ownerFields =
     [
         "contractId", "contractItemId", "unitId", "totalCommitted", "totalAllocated", "totalDelivered",
-        "totalAccepted", "totalRejected", "pendingInspectionQuantity", "deliveryDeadline"
+        "totalReceived", "totalShrinkage", "totalAccepted", "totalRejected", "totalShipped", "totalReturned",
+        "pendingInspectionQuantity", "deliveryDeadline"
     ];
     private static readonly DateOnly _day = new(2026, 11, 16);
     private static readonly DateTimeOffset _now = new(2026, 11, 16, 8, 0, 0, TimeSpan.Zero);

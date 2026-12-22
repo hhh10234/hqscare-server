@@ -85,7 +85,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 DeliveryLotErrors.MassConservationViolationCode, DeliveryLotErrors.RejectionReasonRequiredCode,
                 DeliveryLotErrors.RejectionDispositionRequiredCode, DeliveryLotErrors.DestructionReasonRequiredCode, DeliveryLotErrors.DowngradedPriceMissingCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotInspectedCode, OutputContractErrors.ContractAlreadyCompletedCode,
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotInspectedCode, DeliveryLotErrors.AcceptedBelowShippedCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
                 DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
         });

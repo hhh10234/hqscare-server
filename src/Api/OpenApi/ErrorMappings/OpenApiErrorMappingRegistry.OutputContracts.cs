@@ -22,7 +22,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputContractValidationCodes.BuyerNameRequired, OutputContractValidationCodes.BuyerNameTooLong,
                 OutputContractValidationCodes.SigningDateRequired, OutputContractValidationCodes.ExpiryDateRequired,
                 OutputContractValidationCodes.ExpiryDatePrecedesSigning, OutputContractValidationCodes.ItemsRequired,
-                OutputContractValidationCodes.NotesTooLong, OutputContractValidationCodes.ItemsRequiredField,
+                OutputContractValidationCodes.NotesTooLong, OutputContractValidationCodes.PenaltyTermsTooLong, OutputContractValidationCodes.ItemsRequiredField,
                 OutputContractValidationCodes.ItemsInvalidValue, OutputContractValidationCodes.DeliveryDeadlineInPast,
                 OutputContractValidationCodes.UploadRowVersionsInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, AttachmentErrors.InvalidUploadPurposeCode,
@@ -52,12 +52,11 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
                 OutputContractValidationCodes.RowVersionRequired, OutputContractValidationCodes.HandoverDateRequired,
-                OutputContractValidationCodes.HandoverDateInFuture, OutputContractValidationCodes.BuyerDeliveriesRequired,
-                OutputContractValidationCodes.BuyerDeliveriesInvalidValue, OutputContractValidationCodes.FinalUploadIdsRequired,
+                OutputContractValidationCodes.HandoverDateInFuture, OutputContractValidationCodes.FinalUploadIdsRequired,
                 OutputContractValidationCodes.FinalUploadIdsInvalidValue, OutputContractValidationCodes.PrimaryFinalUploadIdNotInFinalUploads,
                 OutputContractValidationCodes.UploadRowVersionsInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractCompletionConditionsNotMetCode,
-                OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantityCode, OutputContractErrors.FinalHandoverDocumentRequiredCode,
+                OutputContractErrors.FinalHandoverDocumentRequiredCode,
                 AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, AttachmentErrors.UploadNotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
@@ -74,11 +73,9 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
                 OutputContractValidationCodes.RowVersionRequired, OutputContractValidationCodes.ReasonRequired, OutputContractValidationCodes.ReasonTooLong,
                 OutputContractValidationCodes.HandoverDateRequired, OutputContractValidationCodes.HandoverDateInFuture,
-                OutputContractValidationCodes.BuyerDeliveriesRequired, OutputContractValidationCodes.BuyerDeliveriesInvalidValue,
                 OutputContractValidationCodes.FinalUploadIdsInvalidValue, OutputContractValidationCodes.PrimaryFinalUploadIdNotInFinalUploads,
                 OutputContractValidationCodes.UploadRowVersionsInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputContractErrors.DeliveryLotAwaitingInspectionCode,
-                OutputContractErrors.BuyerDeliveriesMismatchCode, OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantityCode,
                 AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, AttachmentErrors.UploadNotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
@@ -111,7 +108,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputContractValidationCodes.BuyerNameRequired, OutputContractValidationCodes.BuyerNameTooLong,
                 OutputContractValidationCodes.SigningDateRequired, OutputContractValidationCodes.ExpiryDateRequired,
                 OutputContractValidationCodes.ExpiryDatePrecedesSigning, OutputContractValidationCodes.ItemsRequired,
-                OutputContractValidationCodes.NotesTooLong, OutputContractValidationCodes.ItemsRequiredField,
+                OutputContractValidationCodes.NotesTooLong, OutputContractValidationCodes.PenaltyTermsTooLong, OutputContractValidationCodes.ItemsRequiredField,
                 OutputContractValidationCodes.ItemsInvalidValue, OutputContractValidationCodes.DeliveryDeadlineInPast,
                 OutputContractValidationCodes.UploadRowVersionsInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NoChangesCode, ContractItemErrors.RequiredBelowAcceptedCode,
@@ -153,6 +150,24 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
                 FulfillmentValidationCodes.AttachmentIdRequired);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, AttachmentErrors.NotFoundCode, AttachmentErrors.ContentNotFoundCode);
+        });
+
+        ForAction<OutputContractsController>(nameof(OutputContractsController.SetDeliveryScheduleAsync), "OutputContracts_SetDeliverySchedule", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired, OutputContractValidationCodes.ScheduleInvalidValue, OutputContractValidationCodes.RowVersionRequired);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractItemErrors.ScheduleQuantityMismatchCode,
+                ContractItemErrors.ScheduleDeadlineInvalidCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode,
+                ContractItemErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, ContractItemErrors.TrancheLockedCode,
+                OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode,
+                CommonErrors.ConcurrencyConflict.Code);
         });
     }
 }

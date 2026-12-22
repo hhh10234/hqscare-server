@@ -4,7 +4,7 @@ using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Commitments.Commands.SubmitCommitments;
 
-public sealed record SubmitCommitmentsCommand(Guid OrchardId, IReadOnlyList<SubmitCommitmentItem> Items)
+public sealed record SubmitCommitmentsCommand(Guid OrchardId, IReadOnlyList<SubmitCommitmentItem> Items, bool ConfirmAboveExpectedYield = false)
     : ICommand<Result<CommitmentBatchResultResponse>>, ICommitmentMutationCommand
 {
     public Guid OutputContractId => Guid.Empty;

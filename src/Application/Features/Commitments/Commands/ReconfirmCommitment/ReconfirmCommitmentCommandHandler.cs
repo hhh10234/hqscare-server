@@ -32,6 +32,15 @@ internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard 
         {
             return Result.Failure<CommitmentMutationResponse>(blocked.Error);
         }
+        if (command.Quantity is { } raised && raised > previousQuantity)
+        {
+            var yield = await guard.CheckExpectedYieldAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, raised,
+                commitment.Id, command.ConfirmAboveExpectedYield, ct);
+            if (yield.IsFailure)
+            {
+                return Result.Failure<CommitmentMutationResponse>(yield.Error);
+            }
+        }
         var hasActiveLots = quantityChanges && await guard.HasActiveLotsAsync(commitment, ct);
         var now = clock.GetUtcNow();
         var result = commitment.Reconfirm(command.TermsVersion!.Value, item.CurrentCommitmentTerms, command.Quantity, clock.GetVietnamToday(), now,
@@ -42,8 +51,8 @@ internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard 
         }
         // The ChangeHistory CHECK accepts only Create/Update/Delete/StatusChange, so a reconfirmation is an Update (GBR-13).
         var fields = commitment.CommittedQuantity != previousQuantity
-            ? "AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice,CommittedQuantity,CommitmentDate,CommittedAt"
-            : "AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice";
+            ? "AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice,AcceptedServiceFeePerUnit,CommittedQuantity,CommitmentDate,CommittedAt"
+            : "AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice,AcceptedServiceFeePerUnit";
         await histories.AddAsync(ChangeHistory.Create("OutputCommitment", commitment.Id, "Update", fields, previous, Snapshot(commitment), null,
             actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         if (commitment.CommittedQuantity != previousQuantity)
@@ -56,6 +65,7 @@ internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard 
 
     private static string Snapshot(OutputCommitment commitment) => JsonSerializer.Serialize(new
     {
-        commitment.AcceptedTermsVersion, commitment.AcceptedQualityCriteria, commitment.AcceptedMemberPurchasePrice, commitment.CommittedQuantity
+        commitment.AcceptedTermsVersion, commitment.AcceptedQualityCriteria, commitment.AcceptedMemberPurchasePrice, commitment.AcceptedServiceFeePerUnit,
+        commitment.CommittedQuantity
     });
 }

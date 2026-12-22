@@ -6,7 +6,13 @@ namespace HQSCare.Application.Features.OfferResponses;
 public sealed record OrchardAllocationResponse(Guid Id, Guid SupplyRequestItemId, Guid OutputContractId, string ContractCode, string RequestCode,
     string FruitTypeName, string? VarietyName, string? Grade, string UnitCode, decimal AllocatedQuantity, decimal AcceptedQuantity,
     OfferResponseStatus ResponseStatus, DateOnly? ResponseDeadline, string? DeclineReason, DateOnly DeliveryDeadline,
-    Guid? CommitmentId, decimal? CommittedQuantity, decimal? PendingAdjustmentQuantity, byte[] RowVersion);
+    Guid? CommitmentId, decimal? CommittedQuantity, decimal? PendingAdjustmentQuantity, byte[] RowVersion)
+{
+    // B6 (AMENDMENT-v0.9 §8): what the cooperative pays for the quantity the orchard is asked to accept.
+    public decimal? MemberPurchasePrice { get; init; }
+    public decimal? DowngradedMemberPrice { get; init; }
+    public decimal ServiceFeePerUnit { get; init; }
+}
 
 public sealed record OfferResultResponse(Guid Id, OfferResponseStatus ResponseStatus, decimal OfferedQuantity, decimal AcceptedQuantity);
 

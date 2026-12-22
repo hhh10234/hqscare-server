@@ -34,7 +34,8 @@ public sealed record ContractCommitmentSummaryResponse(Guid ContractId, IReadOnl
 
 // AwaitingReconfirmationQuantity is the part of TotalCommitted whose terms changed after the orchard committed (UC-026 Step 3.2).
 public sealed record ContractCommitmentItemSummaryResponse(Guid ContractItemId, Guid UnitId, decimal RequiredQuantity,
-    decimal TotalCommitted, decimal Shortage, decimal Surplus, bool IsProvisional, decimal AwaitingReconfirmationQuantity);
+    decimal TotalCommitted, decimal Shortage, decimal Surplus, bool IsProvisional, decimal AwaitingReconfirmationQuantity,
+    int ParticipatingOrchards);
 
 public sealed record OrchardCommitmentDetailResponse(Guid Id, Guid MemberOrchardId, Guid SupplyRequestItemId,
     Guid ContractItemId, decimal CommittedQuantity, DateOnly CommitmentDate, DateTimeOffset CommittedAt,
@@ -45,4 +46,4 @@ public sealed record OrchardCommitmentDetailResponse(Guid Id, Guid MemberOrchard
 public sealed record OutputCommitmentDetailResponse(Guid Id, Guid MemberOrchardId, Guid SupplyRequestItemId,
     decimal CommittedQuantity, DateOnly CommitmentDate, DateTimeOffset CommittedAt, string? Notes,
     DateTimeOffset? DeletedAt, byte[] RowVersion, int AcceptedTermsVersion, int CurrentTermsVersion, bool NeedsReconfirmation,
-    string? AcceptedQualityCriteria, decimal? AcceptedMemberPurchasePrice);
+    string? AcceptedQualityCriteria, decimal? AcceptedMemberPurchasePrice, decimal AcceptedServiceFeePerUnit);

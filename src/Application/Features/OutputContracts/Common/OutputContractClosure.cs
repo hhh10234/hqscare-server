@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Features.OutputContracts.Contracts;
+using HQSCare.Application.Features.OutputContracts.Mapping;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -7,13 +8,14 @@ using HQSCare.Domain.Repositories;
 
 namespace HQSCare.Application.Features.OutputContracts.Common;
 
-// Shared by close short and cancel (GBR-121): the steps after the contract itself has been ended by the domain.
+// Shared by complete, close short and cancel (GBR-121, B1): the steps after the contract itself has been ended by the domain.
 internal static class OutputContractClosure
 {
     public static async Task CloseDependentsAsync(OutputContract contract, IOutputContractClosureStore store, IChangeHistoryRepository histories,
         Guid actorId, string? clientIp, DateTimeOffset now, CancellationToken ct)
     {
-        var reason = contract.ClosureReason!;
+        // A completed contract has no closure reason of its own.
+        var reason = contract.ClosureReason ?? "The output contract has been completed.";
         foreach (var request in contract.OrchardSupplyRequests.Where(r => r.Status != SupplyRequestStatus.Closed).ToArray())
         {
             var previous = request.Status;
@@ -45,10 +47,9 @@ internal static class OutputContractClosure
         {
             Id = contract.Id, ContractCode = contract.ContractCode, BuyerName = contract.BuyerName, SigningDate = contract.SigningDate,
             ExpiryDate = contract.ExpiryDate, Status = contract.Status, HandoverDate = contract.HandoverDate,
-            FinalHandoverDocumentRef = contract.FinalHandoverDocumentRef, Notes = contract.Notes, CompletedAt = contract.CompletedAt,
+            FinalHandoverDocumentRef = contract.FinalHandoverDocumentRef, Notes = contract.Notes, PenaltyTerms = contract.PenaltyTerms, CompletedAt = contract.CompletedAt,
             ClosureReason = contract.ClosureReason, ClosedAt = contract.ClosedAt,
             PrimaryAttachmentId = contract.PrimaryFinalAttachmentId, FinalAttachmentIds = finalAttachmentIds,
-            Items = contract.ContractItems.OrderBy(i => i.Id).Select(i => new OutputContractItemResponse(i.Id, i.FruitTypeId, i.VarietyId, i.UnitId,
-                i.QualityCriteria, i.Grade, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline, i.QuantityDeliveredToBuyer)).ToArray()
+            Items = contract.ContractItems.OrderBy(i => i.Id).Select(OutputContractItemMapping.ToResponse).ToArray()
         };
 }

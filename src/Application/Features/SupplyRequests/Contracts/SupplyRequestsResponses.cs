@@ -22,6 +22,9 @@ public sealed record SupplyRequestItemResponse(Guid Id, Guid ContractItemId, dec
 {
     // AMENDMENT-v0.7 §A4: optional substandard purchase price, shown to owners like the member purchase price.
     public decimal? DowngradedMemberPrice { get; init; }
+
+    // AMENDMENT-v0.9 §1: deducted per sold unit when the cooperative pays the orchard; zero means no fee.
+    public decimal ServiceFeePerUnit { get; init; }
 }
 
 public sealed record SupplyRequestMutationResponse

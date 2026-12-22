@@ -75,7 +75,9 @@ public class Phase1PersistenceIntegrationTests
         "SupplementaryRequests",
         "SupplierDeliveryLines",
         "SupplyRequestItems",
-        "TaskResources"
+        "TaskResources",
+        // FE-02 AMENDMENT-v0.9: rows owned by a shipment, a return, a contract item or a settlement statement.
+        "BuyerReturnLines", "BuyerShipmentLines", "ContractDeliveryTranches", "SettlementDeductions", "SettlementLines"
     ];
 
     [SetUp]
@@ -713,7 +715,22 @@ public class Phase1PersistenceIntegrationTests
         ("FK_ContractAmendments_Users_ActorId", "ContractAmendments", "ActorId", "Users", "Id", "NO_ACTION"),
         ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", "NO_ACTION"),
         // FE-02 AMENDMENT-v0.8 B4: commitment adjustment requests.
-        ("FK_CommitmentAdjustmentRequests_OutputCommitments_OutputCommitmentId", "CommitmentAdjustmentRequests", "OutputCommitmentId", "OutputCommitments", "Id", "NO_ACTION")
+        ("FK_CommitmentAdjustmentRequests_OutputCommitments_OutputCommitmentId", "CommitmentAdjustmentRequests", "OutputCommitmentId", "OutputCommitments", "Id", "NO_ACTION"),
+        // FE-02 AMENDMENT-v0.9: shipments, buyer returns, delivery tranches and member settlement.
+        ("FK_BuyerShipments_OutputContracts_OutputContractId", "BuyerShipments", "OutputContractId", "OutputContracts", "Id", "NO_ACTION"),
+        ("FK_BuyerShipmentLines_BuyerShipments_BuyerShipmentId", "BuyerShipmentLines", "BuyerShipmentId", "BuyerShipments", "Id", "CASCADE"),
+        ("FK_BuyerShipmentLines_DeliveryLots_DeliveryLotId", "BuyerShipmentLines", "DeliveryLotId", "DeliveryLots", "Id", "NO_ACTION"),
+        ("FK_BuyerReturns_BuyerShipments_BuyerShipmentId", "BuyerReturns", "BuyerShipmentId", "BuyerShipments", "Id", "NO_ACTION"),
+        ("FK_BuyerReturnLines_BuyerReturns_BuyerReturnId", "BuyerReturnLines", "BuyerReturnId", "BuyerReturns", "Id", "CASCADE"),
+        ("FK_BuyerReturnLines_BuyerShipmentLines_BuyerShipmentLineId", "BuyerReturnLines", "BuyerShipmentLineId", "BuyerShipmentLines", "Id", "NO_ACTION"),
+        ("FK_BuyerReturnLines_SettlementStatements_SettlementStatementId", "BuyerReturnLines", "SettlementStatementId", "SettlementStatements", "Id", "NO_ACTION"),
+        ("FK_ContractDeliveryTranches_ContractItems_ContractItemId", "ContractDeliveryTranches", "ContractItemId", "ContractItems", "Id", "CASCADE"),
+        ("FK_SettlementStatements_OutputContracts_OutputContractId", "SettlementStatements", "OutputContractId", "OutputContracts", "Id", "NO_ACTION"),
+        ("FK_SettlementStatements_MemberOrchards_MemberOrchardId", "SettlementStatements", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
+        ("FK_SettlementLines_SettlementStatements_SettlementStatementId", "SettlementLines", "SettlementStatementId", "SettlementStatements", "Id", "CASCADE"),
+        ("FK_SettlementLines_DeliveryLots_DeliveryLotId", "SettlementLines", "DeliveryLotId", "DeliveryLots", "Id", "NO_ACTION"),
+        ("FK_SettlementDeductions_SettlementStatements_SettlementStatementId", "SettlementDeductions", "SettlementStatementId", "SettlementStatements", "Id", "CASCADE"),
+        ("FK_SettlementDeductions_InputHandoverLines_InputHandoverLineId", "SettlementDeductions", "InputHandoverLineId", "InputHandoverLines", "Id", "NO_ACTION")
     ];
 
     private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedOrchardLayoutVersionForeignKeys =
@@ -853,7 +870,7 @@ public class Phase1PersistenceIntegrationTests
                 case 2: changed.ChildColumn += "_Unexpected"; break;
                 case 3: changed.PrincipalTable += "_Unexpected"; break;
                 case 4: changed.PrincipalColumn += "_Unexpected"; break;
-                case 5: changed.Action = "CASCADE"; break;
+                case 5: changed.Action = definition.Action == "CASCADE" ? "NO_ACTION" : "CASCADE"; break;
             }
             Assert.Multiple(() =>
             {
@@ -945,6 +962,9 @@ public class Phase1PersistenceIntegrationTests
             // NO_ACTION / RESTRICT actions (78)
             ("FK_CampaignItems_InputProducts_InputProductId", "CampaignItems", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
             ("FK_CampaignItems_Units_UnitId", "CampaignItems", "UnitId", "Units", "Id", "NO_ACTION"),
+        ("FK_CampaignItems_Units_StockUnitIdSnapshot", "CampaignItems", "StockUnitIdSnapshot", "Units", "Id", "NO_ACTION"),
+        ("FK_InputProductUnits_InputProducts_InputProductId", "InputProductUnits", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
+        ("FK_InputProductUnits_Units_UnitId", "InputProductUnits", "UnitId", "Units", "Id", "NO_ACTION"),
             ("FK_CarePlanAdjustments_CareActions_CareActionId", "CarePlanAdjustments", "CareActionId", "CareActions", "Id", "NO_ACTION"),
             ("FK_CarePlanAdjustments_CropSeasonStages_TargetCropSeasonStageId", "CarePlanAdjustments", "TargetCropSeasonStageId", "CropSeasonStages", "Id", "NO_ACTION"),
             ("FK_CareTasks_CropSeasonStages_CropSeasonStageId", "CareTasks", "CropSeasonStageId", "CropSeasonStages", "Id", "NO_ACTION"),
@@ -1049,7 +1069,7 @@ public class Phase1PersistenceIntegrationTests
         Assert.Multiple(() =>
         {
             // The historical contract stays fixed; independently approved deltas are checked in full, not ignored.
-            Assert.That(expectedForeignKeys, Has.Count.EqualTo(113));
+            Assert.That(expectedForeignKeys, Has.Count.EqualTo(116));
             Assert.That(foreignKeys.Where(IsOrchardLayoutVersionForeignKey), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));
             var orchardLayoutModelForeignKeys = allModelForeignKeys.Where(fk => IsOrchardLayoutVersionForeignKey(GetForeignKeyDefinition(fk))).ToList();
             Assert.That(orchardLayoutModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));
@@ -1067,10 +1087,6 @@ public class Phase1PersistenceIntegrationTests
             Assert.That(foreignKeys.Where(IsFe02ForeignKey), Is.EquivalentTo(_expectedFe02ForeignKeys));
             var fe02ModelForeignKeys = allModelForeignKeys.Where(fk => IsFe02ForeignKey(GetForeignKeyDefinition(fk))).ToList();
             Assert.That(fe02ModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedFe02ForeignKeys));
-            foreach (var foreignKey in fe02ModelForeignKeys)
-            {
-                Assert.That(foreignKey.DeleteBehavior, Is.EqualTo(DeleteBehavior.Restrict));
-            }
             Assert.That(foreignKeys.Where(IsSecurityOperationForeignKey), Is.EquivalentTo(_expectedSecurityOperationForeignKeys));
             Assert.That(securityOperationModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedSecurityOperationForeignKeys));
             foreach (var foreignKey in securityOperationModelForeignKeys)

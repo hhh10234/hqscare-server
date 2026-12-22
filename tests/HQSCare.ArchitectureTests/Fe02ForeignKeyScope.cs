@@ -20,7 +20,22 @@ internal static class Fe02ForeignKeyScope
         ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", DeleteBehavior.Restrict),
         // FE-02 AMENDMENT-v0.8 B4 (UC-094): commitment adjustment requests.
         ("FK_CommitmentAdjustmentRequests_OutputCommitments_OutputCommitmentId", "CommitmentAdjustmentRequests", "OutputCommitmentId", "OutputCommitments", "Id",
-            DeleteBehavior.Restrict)
+            DeleteBehavior.Restrict),
+        // FE-02 AMENDMENT-v0.9: shipments, buyer returns, delivery tranches and member settlement; only rows owned by a parent cascade.
+        ("FK_BuyerShipments_OutputContracts_OutputContractId", "BuyerShipments", "OutputContractId", "OutputContracts", "Id", DeleteBehavior.Restrict),
+        ("FK_BuyerShipmentLines_BuyerShipments_BuyerShipmentId", "BuyerShipmentLines", "BuyerShipmentId", "BuyerShipments", "Id", DeleteBehavior.Cascade),
+        ("FK_BuyerShipmentLines_DeliveryLots_DeliveryLotId", "BuyerShipmentLines", "DeliveryLotId", "DeliveryLots", "Id", DeleteBehavior.Restrict),
+        ("FK_BuyerReturns_BuyerShipments_BuyerShipmentId", "BuyerReturns", "BuyerShipmentId", "BuyerShipments", "Id", DeleteBehavior.Restrict),
+        ("FK_BuyerReturnLines_BuyerReturns_BuyerReturnId", "BuyerReturnLines", "BuyerReturnId", "BuyerReturns", "Id", DeleteBehavior.Cascade),
+        ("FK_BuyerReturnLines_BuyerShipmentLines_BuyerShipmentLineId", "BuyerReturnLines", "BuyerShipmentLineId", "BuyerShipmentLines", "Id", DeleteBehavior.Restrict),
+        ("FK_BuyerReturnLines_SettlementStatements_SettlementStatementId", "BuyerReturnLines", "SettlementStatementId", "SettlementStatements", "Id", DeleteBehavior.Restrict),
+        ("FK_ContractDeliveryTranches_ContractItems_ContractItemId", "ContractDeliveryTranches", "ContractItemId", "ContractItems", "Id", DeleteBehavior.Cascade),
+        ("FK_SettlementStatements_OutputContracts_OutputContractId", "SettlementStatements", "OutputContractId", "OutputContracts", "Id", DeleteBehavior.Restrict),
+        ("FK_SettlementStatements_MemberOrchards_MemberOrchardId", "SettlementStatements", "MemberOrchardId", "MemberOrchards", "Id", DeleteBehavior.Restrict),
+        ("FK_SettlementLines_SettlementStatements_SettlementStatementId", "SettlementLines", "SettlementStatementId", "SettlementStatements", "Id", DeleteBehavior.Cascade),
+        ("FK_SettlementLines_DeliveryLots_DeliveryLotId", "SettlementLines", "DeliveryLotId", "DeliveryLots", "Id", DeleteBehavior.Restrict),
+        ("FK_SettlementDeductions_SettlementStatements_SettlementStatementId", "SettlementDeductions", "SettlementStatementId", "SettlementStatements", "Id", DeleteBehavior.Cascade),
+        ("FK_SettlementDeductions_InputHandoverLines_InputHandoverLineId", "SettlementDeductions", "InputHandoverLineId", "InputHandoverLines", "Id", DeleteBehavior.Restrict)
     ];
 
     public static (string Name, string Child, string Column, string Parent, string Key, DeleteBehavior Action) Describe(IForeignKey foreignKey)

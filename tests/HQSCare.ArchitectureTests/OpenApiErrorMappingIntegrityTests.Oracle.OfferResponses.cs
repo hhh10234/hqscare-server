@@ -121,7 +121,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
             StatusErrors = new()
             {
-                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("CommitmentAdjustment.Input.InvalidValue", "validationErrorItem"), ("CommitmentAdjustment.InvalidQuantity", "errorCode"), ("CommitmentAdjustment.BelowDelivered", "errorCode"), ("CommitmentAdjustment.TextRequired", "errorCode"), ("OutputCommitment.SupplyRequestClosed", "errorCode")],
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("CommitmentAdjustment.Input.InvalidValue", "validationErrorItem"), ("CommitmentAdjustment.InvalidQuantity", "errorCode"), ("CommitmentAdjustment.BelowDelivered", "errorCode"), ("CommitmentAdjustment.TextRequired", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
                 [409] = [("CommitmentAdjustment.NoAcceptedAllocation", "errorCode"), ("CommitmentAdjustment.PendingExists", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
@@ -171,7 +171,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
-                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                [409] = [("OutputCommitment.AboveExpectedYield", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
                     ("OutputCommitment.TermsChanged", "errorCode"), ("OutputCommitment.NoReconfirmationNeeded", "errorCode"), ("OutputCommitment.RegistrationClosed", "errorCode"), ("OutputCommitment.AllocationAccepted", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }

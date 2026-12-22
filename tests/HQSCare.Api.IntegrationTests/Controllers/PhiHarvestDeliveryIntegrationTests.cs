@@ -202,9 +202,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var contract = await db.OutputContracts.Include(c => c.ContractItems).SingleAsync(c => c.Id == fixture.ContractId);
-            var itemId = contract.ContractItems.Single().Id;
             var closedContract = contract.CloseShort(HarvestRecordTestData.VietnamToday(), "Buyer declined the lot",
-                new Dictionary<Guid, decimal> { [itemId] = 0m }, new Dictionary<Guid, decimal> { [itemId] = 0m },
                 false, null, TimeProvider.System.GetUtcNow());
             Assert.That(closedContract.IsSuccess, Is.True, closedContract.Error?.Description);
             await db.SaveChangesAsync();

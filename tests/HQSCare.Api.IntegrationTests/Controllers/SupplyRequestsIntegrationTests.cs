@@ -187,6 +187,16 @@ public class SupplyRequestsIntegrationTests
         Assert.That((await _client.PutAsJsonAsync($"/api/supply-requests/{id}", patch)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var final = JsonDocument.Parse(await _client.GetStringAsync($"/api/supply-requests/{id}"));
         Assert.That(final.RootElement.GetProperty("items").GetArrayLength(), Is.EqualTo(2), "Omitted items must remain unchanged.");
+
+        // B4 (AMENDMENT-v0.9 §8): only a listed row is deleted, and never one that is updated in the same request.
+        var addedId = final.RootElement.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()).Single(i => i != itemId);
+        var finalToken = final.RootElement.GetProperty("rowVersion").GetString();
+        Assert.That((await _client.PutAsJsonAsync($"/api/supply-requests/{id}", new { rowVersion = finalToken, notes = "Remove", patch.items, removedItemIds = new[] { itemId } })).StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest));
+        using var removed = await _client.PutAsJsonAsync($"/api/supply-requests/{id}", new { rowVersion = finalToken, notes = "Remove", patch.items, removedItemIds = new[] { addedId } });
+        Assert.That(removed.StatusCode, Is.EqualTo(HttpStatusCode.OK), await removed.Content.ReadAsStringAsync());
+        using var afterRemoval = JsonDocument.Parse(await _client.GetStringAsync($"/api/supply-requests/{id}"));
+        Assert.That(afterRemoval.RootElement.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()), Is.EqualTo([itemId]));
     }
 
     [Test]

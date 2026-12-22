@@ -174,6 +174,113 @@ public class Fe02OfferResponseIntegrationTests
         });
     }
 
+    // B2, B3, B6 (AMENDMENT-v0.9 §8): closing the request early neither blocks the allocation nor a later adjustment request,
+    // and the orchard sees the price it is asked to accept.
+    [Test]
+    public async Task ClosedRequest_StillAllowsAllocationAndAdjustment()
+    {
+        var s = await SeedAsync("OFFER-EARLY", 20_000m);
+        var commitmentId = await CommitAsync(s, 20m);
+        UseToken(s.RepresentativeToken);
+        var closed = await _client.PostAsJsonAsync($"/api/supply-requests/{s.RequestId}/close", new { rowVersion = await RequestRowVersionAsync(s.RequestId), reason = "Enough supply" });
+        Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.OK), await closed.Content.ReadAsStringAsync());
+        await AllocateAsync(s, 10m);
+
+        UseToken(s.OwnerToken);
+        using var pending = JsonDocument.Parse(await _client.GetStringAsync($"/api/orchards/{s.OrchardId}/allocations?responseStatus=Pending"));
+        var allocation = pending.RootElement.EnumerateArray().Single();
+        Assert.That(allocation.GetProperty("memberPurchasePrice").GetDecimal(), Is.EqualTo(20_000m));
+        var accept = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/allocations/{allocation.GetProperty("id").GetGuid()}/response",
+            new { action = "Accept", reason = (string?)null, rowVersion = allocation.GetProperty("rowVersion").GetString() });
+        Assert.That(accept.StatusCode, Is.EqualTo(HttpStatusCode.OK), await accept.Content.ReadAsStringAsync());
+        var requested = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/output-commitments/{commitmentId}/adjustment-requests",
+            new { requestedQuantity = 8m, reason = "Hail damage", rowVersion = await CommitmentRowVersionAsync(commitmentId) });
+        Assert.That(requested.StatusCode, Is.EqualTo(HttpStatusCode.OK), await requested.Content.ReadAsStringAsync());
+    }
+
+    // C1, B7: a lower price lets an orchard leave before its first delivery although it accepted the allocation, and it is reminded until it answers.
+    [Test]
+    public async Task ChangedTerms_AfterAcceptedAllocation_RemindThenWithdrawClearsTheAllocation()
+    {
+        var s = await SeedAsync("OFFER-TERMS", 20_000m);
+        var commitmentId = await CommitAsync(s, 20m);
+        await CloseAndAllocateAsync(s, 10m);
+        await Fe02OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
+
+        UseToken(s.OwnerToken);
+        var withdrawPath = $"/api/orchards/{s.OrchardId}/output-commitments/{commitmentId}/withdraw";
+        await AssertErrorAsync(await _client.PostAsJsonAsync(withdrawPath, new { reason = "Leaving", rowVersion = await CommitmentRowVersionAsync(commitmentId) }),
+            HttpStatusCode.Conflict, "OutputCommitment.AllocationAccepted");
+
+        UseToken(s.RepresentativeToken);
+        var change = await _client.PostAsJsonAsync($"/api/supply-requests/{s.RequestId}/changes", new
+        {
+            rowVersion = await RequestRowVersionAsync(s.RequestId), reason = "Market price fell", items = new[] { new { id = s.SupplyItemId, memberPurchasePrice = 15_000m } }
+        });
+        Assert.That(change.StatusCode, Is.EqualTo(HttpStatusCode.OK), await change.Content.ReadAsStringAsync());
+        var today = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
+        foreach (var day in new[] { today, today, today.AddDays(1), today.AddDays(2), today.AddDays(3) })
+        {
+            using var job = _factory.Services.CreateScope();
+            await new HQSCare.Infrastructure.BackgroundJobs.Fe02DeadlineReminderCycleExecutor(job.ServiceProvider.GetRequiredService<ApplicationDbContext>())
+                .RunAsync(day, DateTimeOffset.UtcNow, CancellationToken.None);
+        }
+
+        UseToken(s.OwnerToken);
+        var withdrawn = await _client.PostAsJsonAsync(withdrawPath, new { reason = "Price too low", rowVersion = await CommitmentRowVersionAsync(commitmentId) });
+        Assert.That(withdrawn.StatusCode, Is.EqualTo(HttpStatusCode.OK), await withdrawn.Content.ReadAsStringAsync());
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var allocation = await db.ContractAllocations.AsNoTracking().SingleAsync(a => a.MemberOrchardId == s.OrchardId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(allocation.AllocatedQuantity, Is.Zero);
+            Assert.That(allocation.AcceptedQuantity, Is.Zero);
+        });
+        Assert.That(await db.Notifications.AsNoTracking().CountAsync(n => n.EventType == "CommitmentReconfirmationReminder" && n.UserId == s.Owner), Is.EqualTo(3));
+    }
+
+    // B5: declining finishes a supplementary request; correcting an open one asks the orchard again.
+    [Test]
+    public async Task SupplementaryRequest_CorrectionAsksAgain_AndDeclineCloses()
+    {
+        var s = await SeedAsync("OFFER-SUPP", 20_000m);
+        UseToken(s.RepresentativeToken);
+        Guid itemId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            itemId = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ContractItems.AsNoTracking().SingleAsync(i => i.OutputContractId == s.ContractId)).Id;
+        }
+        var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
+        var created = await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/items/{itemId}/supplementary-requests", new
+        {
+            recipients = new[] { new { memberOrchardId = s.OrchardId, additionalQuantity = 10m } }, deliveryDeadline = day.AddDays(8), responseInformation = "Warehouse"
+        });
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
+        await Fe02OfferTestData.AcceptPendingSupplementaryAsync(_factory.Services, s.OrchardId);
+
+        var (id, version, _, _) = await SupplementaryAsync(s);
+        var corrected = await _client.PutAsJsonAsync($"/api/output-contracts/{s.ContractId}/supplementary-requests/{id}", new
+        {
+            additionalQuantity = 15m, deliveryDeadline = day.AddDays(8), responseInformation = "Warehouse", notes = (string?)null, expectedVersion = version, reason = "More needed"
+        });
+        Assert.That(corrected.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await corrected.Content.ReadAsStringAsync());
+        Assert.That((await SupplementaryAsync(s)).Response, Is.EqualTo("Pending"));
+
+        UseToken(s.OwnerToken);
+        var declined = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/supplementary-requests/{id}/response", new { action = "Decline", reason = "No more fruit" });
+        Assert.That(declined.StatusCode, Is.EqualTo(HttpStatusCode.OK), await declined.Content.ReadAsStringAsync());
+        var (_, _, status, response) = await SupplementaryAsync(s);
+        Assert.That((status, response), Is.EqualTo(("Closed", "Declined")));
+    }
+
+    private async Task<(Guid Id, string Version, string Status, string Response)> SupplementaryAsync(Scenario s)
+    {
+        using var json = JsonDocument.Parse(await _client.GetStringAsync("/api/supplementary-requests"));
+        var row = json.RootElement.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("outputContractId").GetGuid() == s.ContractId);
+        return (row.GetProperty("id").GetGuid(), row.GetProperty("rowVersion").GetString()!, row.GetProperty("status").GetString()!, row.GetProperty("responseStatus").GetString()!);
+    }
+
     [Test]
     public async Task OfferEndpoints_RejectWrongRoleAndForeignOrchard()
     {
@@ -187,7 +294,7 @@ public class Fe02OfferResponseIntegrationTests
         Assert.That((await _client.GetAsync($"/api/orchards/{s.OrchardId}/allocations")).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
-    private async Task<Scenario> SeedAsync(string prefix)
+    private async Task<Scenario> SeedAsync(string prefix, decimal? price = null)
     {
         var (ownerToken, _, _, _, owner) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (representativeToken, _, _, _, representativeId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
@@ -199,7 +306,7 @@ public class Fe02OfferResponseIntegrationTests
         var contract = OutputContract.Create($"OF-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
         var item = contract.AddItem(variety.FruitTypeId, (await PhiHarvestTestData.KgUnitAsync(db)).Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
         var request = OrchardSupplyRequest.Create(contract.Id, $"OR-{suffix}").Value;
-        var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10)).Value;
+        var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10), price).Value;
         request.Publish(day);
         await db.AddRangeAsync(contract, request);
         await db.SaveChangesAsync();
@@ -222,6 +329,11 @@ public class Fe02OfferResponseIntegrationTests
         var close = await _client.PostAsJsonAsync($"/api/supply-requests/{s.RequestId}/close-registration",
             new { rowVersion = await RequestRowVersionAsync(s.RequestId) });
         Assert.That(close.StatusCode, Is.EqualTo(HttpStatusCode.OK), await close.Content.ReadAsStringAsync());
+        await AllocateAsync(s, quantity);
+    }
+
+    private async Task AllocateAsync(Scenario s, decimal quantity)
+    {
         var pairs = new[] { new AllocationPair(s.SupplyItemId, s.OrchardId, quantity) };
         var previewResponse = await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/allocations/preview", new { pairs });
         Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK), await previewResponse.Content.ReadAsStringAsync());

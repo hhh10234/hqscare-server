@@ -1,4 +1,5 @@
 using System.Globalization;
+using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -38,6 +39,28 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
             pending.Add((Notification.Create(x.OwnerId, "SupplementaryResponseReminder",
                 $"A supplementary request awaits your response by {x.Request.ResponseDeadline:dd/MM/yyyy}.", now, "SupplementaryRequest", x.Request.Id,
                 $"fe02:supplementary-response:{x.Request.Id:N}:{day}"), x.Request.MarkReminded));
+        }
+
+        // B7 (AMENDMENT-v0.9 §8): commitments awaiting reconfirmation of changed terms, and issued settlement statements (MSG-119).
+        var reconfirmations = await db.OutputCommitments
+            .Where(c => c.DeletedAt == null && c.ReconfirmationReminderCount < MaxResponseReminders && c.MemberOrchard!.OwnerId != null &&
+                c.AcceptedTermsVersion < c.SupplyRequestItem!.TermsVersion && c.SupplyRequestItem.ContractItem!.OutputContract!.Status == OutputContractStatus.Open)
+            .Select(c => new { Commitment = c, OwnerId = c.MemberOrchard!.OwnerId!.Value, c.SupplyRequestItem!.OrchardSupplyRequestId,
+                c.SupplyRequestItem.OrchardSupplyRequest!.RequestCode }).ToListAsync(ct);
+        foreach (var x in reconfirmations)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "CommitmentReconfirmationReminder",
+                $"The terms of supply request {x.RequestCode} have changed; your commitment awaits reconfirmation.", now, "OrchardSupplyRequest", x.OrchardSupplyRequestId,
+                $"fe02:reconfirmation:{x.Commitment.Id:N}:{day}"), x.Commitment.MarkReconfirmationReminded));
+        }
+        var statements = await db.SettlementStatements
+            .Where(s => s.Status == SettlementStatementStatus.Issued && s.ReminderCount < MaxResponseReminders && s.MemberOrchard!.OwnerId != null)
+            .Select(s => new { Statement = s, OwnerId = s.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
+        foreach (var x in statements.Where(x => x.Statement.IssuedAt?.ToVietnamDate() < today))
+        {
+            pending.Add((Notification.Create(x.OwnerId, "SettlementStatementReminder",
+                $"Settlement statement {x.Statement.StatementNumber} awaits your confirmation.", now, "SettlementStatement", x.Statement.Id,
+                $"fe02:settlement-response:{x.Statement.Id:N}:{day}"), x.Statement.MarkReminded));
         }
 
         // 2. Orchards that have not committed, one day before the response deadline of an item still open for registration.
@@ -80,7 +103,14 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
                 (db.DeliveryLots.Where(l => l.SupplyRequestItem!.ContractItemId == i.Id && l.Status == DeliveryLotStatus.Inspected)
                     .Sum(l => l.AcceptedQuantity) ?? 0m) < i.RequiredQuantity)
             .Select(i => new { i.Id, i.OutputContract!.ContractCode }).ToListAsync(ct);
-        if (overdue.Count > 0)
+        // UC-101: a delivery tranche past its deadline while the net shipped quantity does not cover it yet.
+        var yesterday = today.AddDays(-1);
+        var scheduled = await db.ContractItems.AsNoTracking().Include(i => i.DeliveryTranches).Include(i => i.OutputContract)
+            .Where(i => i.OutputContract!.Status == OutputContractStatus.Open && i.DeliveryTranches.Any(t => t.Deadline <= yesterday)).ToListAsync(ct);
+        var lateTranches = scheduled.SelectMany(i => i.DeliveryTranches.Where(t => t.Deadline < today &&
+                i.QuantityDeliveredToBuyer < i.DeliveryTranches.Where(p => p.Sequence <= t.Sequence).Sum(p => p.Quantity))
+            .Select(t => new { ItemId = i.Id, i.OutputContract!.ContractCode, t.Sequence, t.Deadline })).ToArray();
+        if (overdue.Count > 0 || lateTranches.Length > 0)
         {
             var representatives = await db.Users.AsNoTracking()
                 .Where(u => u.IsActive && !u.IsDeleted && u.Role == Roles.CooperativeRepresentative).Select(u => u.Id).ToListAsync(ct);
@@ -91,6 +121,15 @@ public sealed class Fe02DeadlineReminderCycleExecutor(ApplicationDbContext db)
                     pending.Add((Notification.Create(user, "ContractItemDeliveryOverdue",
                         $"An item of contract {item.ContractCode} is past its delivery deadline without enough accepted quantity.", now, "ContractItem", item.Id,
                         $"fe02:item-overdue:{item.Id:N}:{user:N}"), null));
+                }
+            }
+            foreach (var tranche in lateTranches)
+            {
+                foreach (var user in representatives)
+                {
+                    pending.Add((Notification.Create(user, "DeliveryTrancheOverdue",
+                        $"Delivery tranche {tranche.Sequence} of contract {tranche.ContractCode} is past its deadline and not shipped in full.", now,
+                        "ContractItem", tranche.ItemId, $"fe02:tranche-overdue:{tranche.ItemId:N}:{tranche.Sequence}:{tranche.Deadline:yyyyMMdd}:{user:N}"), null));
                 }
             }
         }

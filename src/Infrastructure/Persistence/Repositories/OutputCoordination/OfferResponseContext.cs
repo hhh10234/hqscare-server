@@ -15,6 +15,8 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
             .Select(a => (Guid?)a.SupplyRequestItem!.ContractItem!.OutputContractId).SingleOrDefaultAsync(ct),
         OfferTarget.Supplementary => db.SupplementaryRequests.AsNoTracking().Where(s => s.Id == id)
             .Select(s => (Guid?)s.ContractItem!.OutputContractId).SingleOrDefaultAsync(ct),
+        OfferTarget.SettlementStatement => db.SettlementStatements.AsNoTracking().Where(s => s.Id == id)
+            .Select(s => (Guid?)s.OutputContractId).SingleOrDefaultAsync(ct),
         _ => db.CommitmentAdjustmentRequests.AsNoTracking().Where(r => r.Id == id)
             .Select(r => (Guid?)r.OutputCommitment!.SupplyRequestItem!.ContractItem!.OutputContractId).SingleOrDefaultAsync(ct)
     };
@@ -102,7 +104,11 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
                         r.OutputCommitment!.MemberOrchardId == orchardId && r.OutputCommitment.SupplyRequestItemId == a.SupplyRequestItemId &&
                         r.OutputCommitment.DeletedAt == null)
                     .Select(r => (decimal?)r.RequestedQuantity).FirstOrDefault(),
-                a.RowVersion))
+                a.RowVersion)
+            {
+                MemberPurchasePrice = a.SupplyRequestItem.MemberPurchasePrice, DowngradedMemberPrice = a.SupplyRequestItem.DowngradedMemberPrice,
+                ServiceFeePerUnit = a.SupplyRequestItem.ServiceFeePerUnit
+            })
             .ToListAsync(ct);
     }
 

@@ -20,13 +20,15 @@ internal sealed class StagedContractUploads(ApplicationDbContext db, IContractFi
     {
         if (!actor.IsInRole(Roles.CooperativeRepresentative)) { throw new InvalidOperationException("Staging requires an authorized cooperative representative."); }
         if (!Enum.IsDefined(input.Purpose) || input.Purpose == ContractDocumentPurpose.Commercial && input.TargetContractId.HasValue ||
-            input.Purpose is ContractDocumentPurpose.FinalDeliveryReceipt or ContractDocumentPurpose.Amendment && !input.TargetContractId.HasValue)
+            input.Purpose != ContractDocumentPurpose.Commercial && !input.TargetContractId.HasValue)
         { return Result.Failure<StagedContractUploadReceipt>(AttachmentErrors.InvalidUploadPurpose); }
         if (input.TargetContractId.HasValue)
         {
             var contract = await db.OutputContracts.AsNoTracking().SingleOrDefaultAsync(c => c.Id == input.TargetContractId, ct);
             if (contract is null) { return Result.Failure<StagedContractUploadReceipt>(AttachmentErrors.UploadNotFound); }
-            if (contract.Status != OutputContractStatus.Open) { return Result.Failure<StagedContractUploadReceipt>(OutputContract.NotOpenError(contract.Status)); }
+            // A settlement is paid after the contract ended (UC-099); every other document belongs to an open contract.
+            if (contract.Status != OutputContractStatus.Open && input.Purpose != ContractDocumentPurpose.SettlementPayment)
+            { return Result.Failure<StagedContractUploadReceipt>(OutputContract.NotOpenError(contract.Status)); }
         }
         var validation = await ContractFileContentValidator.ValidateAsync(input.Content, input.OriginalFileName, input.ContentType, ct);
         if (!validation.IsValid)
@@ -83,6 +85,8 @@ internal sealed class StagedContractUploads(ApplicationDbContext db, IContractFi
     {
         ContractDocumentPurpose.Commercial => ContractUploadPurpose.Commercial,
         ContractDocumentPurpose.FinalDeliveryReceipt => ContractUploadPurpose.FinalDeliveryReceipt,
+        ContractDocumentPurpose.BuyerShipment => ContractUploadPurpose.BuyerShipment,
+        ContractDocumentPurpose.SettlementPayment => ContractUploadPurpose.SettlementPayment,
         _ => ContractUploadPurpose.Amendment
     };
 
@@ -90,6 +94,8 @@ internal sealed class StagedContractUploads(ApplicationDbContext db, IContractFi
     {
         ContractUploadPurpose.Commercial => ContractDocumentPurpose.Commercial,
         ContractUploadPurpose.FinalDeliveryReceipt => ContractDocumentPurpose.FinalDeliveryReceipt,
+        ContractUploadPurpose.BuyerShipment => ContractDocumentPurpose.BuyerShipment,
+        ContractUploadPurpose.SettlementPayment => ContractDocumentPurpose.SettlementPayment,
         _ => ContractDocumentPurpose.Amendment
     };
 

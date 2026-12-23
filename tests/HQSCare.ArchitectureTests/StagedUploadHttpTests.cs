@@ -53,6 +53,9 @@ public sealed class StagedUploadHttpTests
     [TestCase("invalid-target")]
     [TestCase("missing-file")]
     [TestCase("metadata-limit")]
+    [TestCase("missing-purpose")]
+    [TestCase("too-many-parts")]
+    [TestCase("filename-limit")]
     public async Task Upload_InvalidMultipart_RejectsBeforeStaging(string variant)
     {
         await using var host = await UploadHost.StartAsync();
@@ -114,9 +117,14 @@ public sealed class StagedUploadHttpTests
         {
             var file = new ByteArrayContent(fileSize.HasValue ? new byte[fileSize.Value] : "%PDF-1.7\nTest"u8.ToArray());
             file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-            form.Add(file, "file", "test.pdf");
+            form.Add(file, "file", variant == "filename-limit" ? new string('a', 1021) + ".pdf" : "test.pdf");
         }
-        form.Add(new StringContent(variant == "invalid-purpose" ? "99" : "Commercial"), "purpose");
+        if (variant != "missing-purpose") { form.Add(new StringContent(variant == "invalid-purpose" ? "99" : "Commercial"), "purpose"); }
+        if (variant == "too-many-parts")
+        {
+            form.Add(new StringContent(Guid.NewGuid().ToString("D")), "targetContractId");
+            form.Add(new StringContent("one more"), "extra");
+        }
         if (variant == "duplicate-purpose") { form.Add(new StringContent("Commercial"), "purpose"); }
         if (variant == "unknown") { form.Add(new StringContent("unexpected"), "unexpected"); }
         if (variant == "invalid-target") { form.Add(new StringContent("not-a-guid"), "targetContractId"); }

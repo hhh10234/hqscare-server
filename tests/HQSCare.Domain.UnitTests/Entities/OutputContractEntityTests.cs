@@ -324,6 +324,8 @@ public class OutputContractEntityTests
 
         Assert.That(inspectResult.IsFailure, Is.True);
         Assert.That(inspectResult.Error.Code, Is.EqualTo(DeliveryLotErrors.MassConservationViolationCode));
+        Assert.That((lot.Status, lot.AcceptedQuantity, lot.QualityResult, lot.InspectedBy, lot.InspectedAt),
+            Is.EqualTo((DeliveryLotStatus.Received, (decimal?)null, (string?)null, (Guid?)null, (DateTimeOffset?)null)));
     }
 
     [Test]
@@ -401,6 +403,7 @@ public class OutputContractEntityTests
             Assert.That(lot.AcceptedQuantity, Is.EqualTo(90m));
             Assert.That(lot.RejectedQuantity, Is.EqualTo(10m));
             Assert.That(lot.InspectedBy, Is.EqualTo(inspectorId));
+            Assert.That(lot.InspectedAt, Is.EqualTo(inspectTime));
         });
     }
 

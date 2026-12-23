@@ -28,6 +28,7 @@ public class CreateSupplementaryRequestsHandlerTests
 
     [TestCase("valid")]
     [TestCase("pending-qc")]
+    [TestCase("ended")]
     [TestCase("foreign")]
     [TestCase("missing")]
     [TestCase("oversized-batch")]
@@ -48,6 +49,7 @@ public class CreateSupplementaryRequestsHandlerTests
                     new Dictionary<Guid, Guid> { [first] = Guid.NewGuid(), [second] = Guid.NewGuid() })
         };
         if (variant == "missing") { store.Context = null; }
+        if (variant == "ended") { Assert.That(contract.CloseShort(day, "The buyer stopped", false, null, DateTimeOffset.UtcNow).IsSuccess, Is.True); }
         var history = new FakeChangeHistoryRepository();
         var command = new CreateSupplementaryRequestsCommand(contract.Id, item.Id,
             [new SupplementaryRecipient(first, 10m), new SupplementaryRecipient(second, 10m)], day,
@@ -76,7 +78,7 @@ public class CreateSupplementaryRequestsHandlerTests
         {
             Assert.That(result.IsFailure, Is.True);
             var code = variant is "pending-qc" or "oversized-batch" ? "SupplementaryRequest.QuantityExceedsRemaining" :
-                variant == "deadline-after-lock" ? "Common.ValidationFailed" : variant == "foreign" ? "MemberOrchard.NotFound" : "OutputContract.NotFound";
+                variant == "ended" ? "OutputContract.ContractNotOpen" : variant == "deadline-after-lock" ? "Common.ValidationFailed" : variant == "foreign" ? "MemberOrchard.NotFound" : "OutputContract.NotFound";
             Assert.That(result.Error.Code, Is.EqualTo(code));
             Assert.That(store.Added, Is.Empty);
             Assert.That(store.Notifications, Is.Empty);

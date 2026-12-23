@@ -329,6 +329,32 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
         return (client, id);
     }
 
+    // GBR-156: a wrong delivery note is replaced without touching the quantities of the shipment.
+    [Test]
+    public async Task DeliveryNote_UploadedByMistake_IsReplacedOnTheSameShipment()
+    {
+        var seed = await SeedAsync();
+        await OkAsync(await ShipAsync(seed, "GH-NOTE", [(seed.A.LotId, 10m)], uploads: [await UploadAsync("BuyerShipment", seed.ContractId, "wrong note.pdf")]));
+        var wrong = (await DeliveryNotesAsync(seed)).Single();
+        var right = await UploadAsync("BuyerShipment", seed.ContractId, "right note.pdf");
+
+        using var response = await _coop.PostAsJsonAsync($"{seed.Contract}/attachments/{wrong.Id}/removal",
+            new { reason = "Note of another truck", replacementUploadId = right.Id, replacementUploadRowVersion = right.RowVersion });
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await response.Content.ReadAsStringAsync());
+
+        var notes = await DeliveryNotesAsync(seed);
+        Assert.That(notes.Select(n => (n.Name, n.Reason)), Is.EquivalentTo(((string, string?)[])[("wrong note.pdf", "Note of another truck"), ("right note.pdf", null)]));
+        Assert.That((await _coop.GetAsync($"{seed.Contract}/attachments/{wrong.Id}/content")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await _coop.GetAsync($"{seed.Contract}/attachments/{notes.Single(n => n.Reason is null).Id}/content")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    private async Task<(Guid Id, string? Name, string? Reason)[]> DeliveryNotesAsync(Seed seed)
+    {
+        using var json = await GetAsync(_coop, seed.Contract + "/shipments");
+        return json.RootElement.EnumerateArray().Single().GetProperty("documents").EnumerateArray()
+            .Select(d => (d.GetProperty("attachmentId").GetGuid(), d.GetProperty("fileName").GetString(), d.GetProperty("removalReason").GetString())).ToArray();
+    }
+
     private async Task<Seed> SeedAsync(decimal tolerance = 10m, Seed? sameOrchards = null)
     {
         using var scope = _factory.Services.CreateScope();

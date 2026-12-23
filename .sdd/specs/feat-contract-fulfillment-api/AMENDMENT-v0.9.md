@@ -99,3 +99,15 @@ Tìm thấy khi đối chiếu demo ngày 23/12/2026 (người dùng duyệt “
 - **C12** (UC-032, GBR-122): hạn giao ở `GET /api/orchards/{orchardId}/supply-contributions` lấy từ thông báo nhu cầu mà vườn tham gia, muộn nhất nếu có nhiều;
   vườn chỉ có yêu cầu bổ sung thì lấy hạn của yêu cầu đó. Sửa hạn giao của hợp đồng không đổi hạn vườn đã đồng ý. HTX vẫn thấy hạn của hợp đồng.
 - **C11, C13, C14** chỉ sửa ở FE: form xác nhận lại đủ giá mua hàng dưới chuẩn và hạn giao; nhãn khi HTX đóng đăng ký sớm; bảng đóng góp vừa màn hình laptop.
+
+Tìm thấy khi rà lại code ngày 23/12/2026 (người dùng yêu cầu thiếu gì thì sửa ngay):
+- **C15** (UC-027): thêm `GET /api/output-contracts/{id}/allocations` (HTX), trả từng chỉ tiêu theo dòng thông báo nhu cầu và vườn. Trước đó bảng phân bổ đọc tổng theo mặt hàng
+  hợp đồng nên sai ở hai chỗ: vườn cam kết ở hai thông báo của cùng mặt hàng thì mỗi dòng hiện tổng của cả hai, áp dụng là nhân đôi; chỉ tiêu của vườn không có cam kết
+  thì không hiện và làm lần áp dụng sau luôn báo bản xem trước đã cũ.
+- **C16** (UC-092, UC-093) sửa ở FE: trang chủ vườn chỉ hiện đề nghị còn hiệu lực. Hợp đồng đã kết thúc hoặc yêu cầu đã đóng thì ẩn; quá hạn trả lời thì ghi “Hết hạn trả lời” và bỏ nút.
+- **C17** (GBR-141): chỉ tiêu quá hạn trả lời thì HTX áp dụng lại phương án là vườn được hỏi lại, thêm 2 ngày, kể cả khi số lượng giữ nguyên.
+- **C18** (UC-030, UC-093, GBR-143): HTX sửa hoặc đóng yêu cầu bổ sung thì báo cho vườn (`SupplementaryChanged` MSG-136, `SupplementaryClosed` MSG-137, không kèm lý do của HTX).
+  Vườn trả lời kèm `rowVersion`; trả lời bản cũ → 409 `Common.ConcurrencyConflict`.
+- **C19** (UC-095): ngày chuyến giao không được trước ngày lô về đến HTX → 400 `BuyerShipment.DateInvalid`. Ngày về = ngày sớm hơn giữa ngày giao vườn khai và ngày cân
+  (vườn có thể khai ngày giao muộn hơn, HTX có thể nhập phiếu cân trễ). `shipment-proposal` trả thêm `arrivedOn`.
+- **C20** (UC-094) sửa ở FE: xin điều chỉnh cam kết về 0 được, vì vườn mất mùa có thể không giao được nữa.

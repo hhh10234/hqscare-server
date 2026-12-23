@@ -18,6 +18,29 @@ namespace HQSCare.Api.IntegrationTests.Storage;
 [NonParallelizable]
 public sealed class StagedUploadConsistencyTests
 {
+    // UC-023 Step 5.1 (MSG-17): a Word file is checked by its content, not by its name.
+    [Test]
+    public async Task Upload_FalseWordFile_Returns400AndStoresNothing()
+    {
+        var storage = new ControlledStorage { OnUpload = _ => throw new InvalidOperationException("A refused file must not reach the storage.") };
+        await using var factory = new StorageFactory(storage);
+        using var client = factory.CreateClient();
+        var (token, _, _, _, actor) = await client.CreateAndLoginUserAsync(factory, Roles.CooperativeRepresentative);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var form = new MultipartFormDataContent();
+        var bytes = new ByteArrayContent("This is not a Word file."u8.ToArray());
+        bytes.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        form.Add(bytes, "file", "contract.docx");
+        form.Add(new StringContent("Commercial"), "purpose");
+        using var response = await client.PostAsync("/api/contract-document-uploads", form);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), text);
+        Assert.That(text, Does.Contain("InvalidFileContent").Or.Contain("UnsupportedFileType"));
+        using var scope = factory.Services.CreateScope();
+        Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
+            .SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM StagedUploads WHERE UploadedBy={actor} AND Status<>'Deleted'").SingleAsync(), Is.Zero);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task Upload_FailureOrCleanupWinner_PreservesRecoverableLedgerAndNeverDeletes(bool cleanupWins)

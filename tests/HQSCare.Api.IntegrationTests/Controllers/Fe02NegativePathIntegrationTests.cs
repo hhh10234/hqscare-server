@@ -169,6 +169,9 @@ public class Fe02NegativePathIntegrationTests
         Assert.That(body, Does.Contain("DeliveryLot.NotFound"), "Another orchard season or zone must look absent.");
         Assert.That(body, Does.Not.Contain("FOREIGN"), "The error must not echo the other orchard's data.");
         Assert.That(await CountLotsAsync(s.OrchardId), Is.Zero);
+        using var after = _factory.Services.CreateScope();
+        Assert.That(await after.ServiceProvider.GetRequiredService<ApplicationDbContext>().ChangeHistories
+            .AnyAsync(h => h.EntityType == "DeliveryLot" && h.NewValues!.Contains(s.OrchardId.ToString())), Is.False);
     }
 
     [Test]

@@ -21,6 +21,12 @@ public sealed record OrchardAllocationResponse(Guid Id, Guid SupplyRequestItemId
     public bool ContractOpen { get; init; }
 }
 
+// UC-027: one quota of the contract for the cooperative, per supply request item and orchard. DeliveredQuantity counts as in GBR-127, so
+// the quota cannot go below it.
+public sealed record ContractAllocationResponse(Guid Id, Guid SupplyRequestItemId, Guid ContractItemId, Guid MemberOrchardId,
+    decimal AllocatedQuantity, decimal AcceptedQuantity, OfferResponseStatus ResponseStatus, DateOnly? ResponseDeadline, bool ResponseExpired,
+    string? DeclineReason, decimal DeliveredQuantity);
+
 public sealed record OfferResultResponse(Guid Id, OfferResponseStatus ResponseStatus, decimal OfferedQuantity, decimal AcceptedQuantity);
 
 // UC-094: adjustment requests of one contract for the cooperative.

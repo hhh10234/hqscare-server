@@ -28,5 +28,6 @@ public interface IOfferResponseContext
 
     Task<IReadOnlyList<OrchardAllocationResponse>?> ListOrchardAllocationsAsync(Guid orchardId, Guid ownerId, OfferResponseStatus? status,
         CancellationToken ct);
+    Task<IReadOnlyList<ContractAllocationResponse>?> ListContractAllocationsAsync(Guid contractId, DateOnly today, CancellationToken ct);
     Task<IReadOnlyList<CommitmentAdjustmentResponse>?> ListContractAdjustmentsAsync(Guid contractId, CancellationToken ct);
 }

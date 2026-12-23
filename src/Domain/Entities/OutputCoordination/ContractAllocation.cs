@@ -64,13 +64,14 @@ public sealed class ContractAllocation : BaseAuditableEntity
 
     // AMENDMENT-v0.8 B2: an increase above the accepted part asks the orchard again (pending, answer within 2 days);
     // a decrease applies at once to both quantities. The orchard keeps delivering its accepted part while it decides.
+    // An offer left unanswered past its deadline is asked again whatever the new quantity is (GBR-141).
     public Result Offer(decimal quantity, DateOnly today)
     {
         if (quantity < 0)
         {
             return Result.Failure(ContractAllocationErrors.NegativeAllocatedQuantity);
         }
-        var increased = quantity > AllocatedQuantity;
+        var askAgain = quantity > AllocatedQuantity || ResponseExpired(today);
         AllocatedQuantity = quantity;
         AllocationDate = today;
         if (quantity <= AcceptedQuantity)
@@ -83,7 +84,7 @@ public sealed class ContractAllocation : BaseAuditableEntity
             }
             return Result.Success();
         }
-        if (increased || ResponseStatus != OfferResponseStatus.Pending)
+        if (askAgain || ResponseStatus != OfferResponseStatus.Pending)
         {
             ResponseStatus = OfferResponseStatus.Pending;
             ResponseDeadline = today.AddDays(ResponseDays);
@@ -93,6 +94,8 @@ public sealed class ContractAllocation : BaseAuditableEntity
         }
         return Result.Success();
     }
+
+    public bool ResponseExpired(DateOnly today) => ResponseStatus == OfferResponseStatus.Pending && ResponseDeadline < today;
 
     public Result Accept(DateOnly today, DateTimeOffset now)
     {

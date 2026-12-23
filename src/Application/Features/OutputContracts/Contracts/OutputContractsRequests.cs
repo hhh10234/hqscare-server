@@ -30,6 +30,9 @@ public sealed record UpdateOutputContractRequest(byte[] RowVersion, string? Reas
     IReadOnlyDictionary<string, string> UploadRowVersions, string? PenaltyTerms = null);
 
 // UC-101: an empty list removes the schedule, so the item is delivered in one go.
+// GBR-156: the replacement is an upload staged with the purpose of the removed document.
+public sealed record RemoveContractDocumentRequest(string? Reason, Guid? ReplacementUploadId = null, string? ReplacementUploadRowVersion = null);
+
 public sealed record DeliveryScheduleRequest(byte[] RowVersion, IReadOnlyList<DeliveryTrancheBody> Tranches);
 
 public sealed record DeliveryTrancheBody(decimal? Quantity, DateOnly? Deadline);

@@ -79,6 +79,8 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
             });
         }
         await AssertErrorAsync(await ShipAsync(seed, "GH-01", [(seed.A.LotId, 60.0001m)]), HttpStatusCode.BadRequest, "BuyerShipment.ExceedsUnshipped");
+        // The seeded lots reached the cooperative two days ago, so nothing can have left for the buyer before that.
+        await AssertErrorAsync(await ShipAsync(seed with { Today = seed.Today.AddDays(-3) }, "GH-01", [(seed.A.LotId, 60m)]), HttpStatusCode.BadRequest, "BuyerShipment.DateInvalid");
         var document = await UploadAsync("BuyerShipment", seed.ContractId, "delivery note.pdf");
         await OkAsync(await ShipAsync(seed, "GH-01", [(seed.A.LotId, 60m), (seed.B.LotId, 40m)], uploads: [document]));
         await AssertErrorAsync(await ShipAsync(seed, "gh-01", [(seed.B.LotId, 1m)]), HttpStatusCode.Conflict, "BuyerShipment.CodeAlreadyExists");

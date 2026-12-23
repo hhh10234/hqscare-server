@@ -69,6 +69,7 @@ public class OutputContractsIntegrationTests
     {
         await LoginAsync(Roles.CooperativeRepresentative);
         var command = await CommandAsync();
+        command = command with { Items = [command.Items[0] with { Grade = "A" }, command.Items[0] with { Grade = "B" }] };
         var response = await _client.PostAsJsonAsync("/api/output-contracts", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var created = await response.Content.ReadFromJsonAsync<OutputContractDetailResponse>(_json);
@@ -81,7 +82,8 @@ public class OutputContractsIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(detail!.BuyerName, Is.EqualTo(command.BuyerName));
-            Assert.That(detail.Items, Has.Count.EqualTo(1));
+            Assert.That(detail.Items.Select(i => i.Grade), Is.EquivalentTo(["A", "B"]));
+            Assert.That(detail.Status, Is.EqualTo(HQSCare.Domain.Enums.OutputContractStatus.Open));
             Assert.That(detail.RowVersion, Is.EqualTo(created.RowVersion));
         });
         var duplicate = await _client.PostAsJsonAsync("/api/output-contracts", command);
@@ -90,6 +92,8 @@ public class OutputContractsIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.That(await db.OutputContracts.CountAsync(c => c.ContractCode == command.ContractCode), Is.EqualTo(1));
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == created.Id && h.EntityType == "OutputContract"), Is.EqualTo(1));
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == created.Id && h.ChangedBy == _actorId), Is.EqualTo(1));
+        Assert.That(await db.Attachments.AnyAsync(a => a.EntityId == created.Id), Is.False);
     }
 
     [Test]
@@ -123,6 +127,7 @@ public class OutputContractsIntegrationTests
         Assert.That(await db.OutputContracts.CountAsync(c => c.ContractCode == command.ContractCode), Is.EqualTo(1));
         Assert.That(await db.ContractItems.CountAsync(i => i.OutputContractId == winner!.Id), Is.EqualTo(1));
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == winner!.Id), Is.EqualTo(1));
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityType == "OutputContract" && h.ChangedBy == _actorId), Is.EqualTo(1), "The losing request must leave no history.");
     }
 
     [Test]
@@ -184,7 +189,19 @@ public class OutputContractsIntegrationTests
             "expiry" => command with { ExpiryDate = command.SigningDate!.Value.AddDays(-1) },
             _ => command with { Items = [command.Items[0] with { DeliveryDeadline = command.SigningDate!.Value.AddDays(-1) }] }
         };
-        await AssertProblemAsync(await _client.PostAsJsonAsync("/api/output-contracts", command), HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        var response = await _client.PostAsJsonAsync("/api/output-contracts", command);
+        await AssertProblemAsync(response, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        using (var problem = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+        {
+            var expected = variant switch
+            {
+                "empty-items" => ("items", "OutputContract.Items.Required"),
+                "expiry" => ("expiryDate", "OutputContract.ExpiryDate.PrecedesSigning"),
+                _ => ("items[0].deliveryDeadline", "OutputContract.DeliveryDeadline.InPast")
+            };
+            Assert.That(problem.RootElement.GetProperty("validationErrors").EnumerateArray()
+                .Select(e => (e.GetProperty("field").GetString()!, e.GetProperty("code").GetString()!)), Does.Contain(expected));
+        }
         using var scope = _factory.Services.CreateScope();
         Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutputContracts
             .AnyAsync(c => c.ContractCode == command.ContractCode), Is.False);

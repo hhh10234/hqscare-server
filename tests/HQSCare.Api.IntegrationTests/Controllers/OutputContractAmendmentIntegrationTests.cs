@@ -266,6 +266,28 @@ public sealed class OutputContractAmendmentIntegrationTests
         Assert.That((await _client.GetAsync($"/api/output-contracts/{s.ContractId}/amendments")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
+    // UC-088 Steps 6.3 and 6.4 (MSG-13, MSG-73).
+    [Test]
+    public async Task Amend_StaleOrEndedContract_IsRefused()
+    {
+        var s = await SeedAsync();
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(token);
+        using var stale = await PutAsync(s, Body("AAAAAAAAAAE=", [Item(s)], buyer: "Changed buyer"));
+        await AssertProblemAsync(stale, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var contract = await db.OutputContracts.Include(c => c.ContractItems).SingleAsync(c => c.Id == s.ContractId);
+            Assert.That(contract.CloseShort(s.Today, "The buyer stopped", false, null, DateTimeOffset.UtcNow).IsSuccess, Is.True);
+            await db.SaveChangesAsync();
+        }
+        using var ended = await PutAsync(s, Body(await RowVersionAsync(s.ContractId), [Item(s)], buyer: "Changed buyer"));
+        await AssertProblemAsync(ended, HttpStatusCode.Conflict, "OutputContract.ContractNotOpen");
+        using var verify = _factory.Services.CreateScope();
+        Assert.That(await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().ContractAmendments.AnyAsync(a => a.OutputContractId == s.ContractId), Is.False);
+    }
+
     private async Task<(Guid Id, string RowVersion)> UploadAsync(Guid contractId)
     {
         using var form = UploadForm("Amendment", contractId);

@@ -12,6 +12,13 @@ public sealed record OrchardAllocationResponse(Guid Id, Guid SupplyRequestItemId
     public decimal? MemberPurchasePrice { get; init; }
     public decimal? DowngradedMemberPrice { get; init; }
     public decimal ServiceFeePerUnit { get; init; }
+
+    // UC-028 step 2: what the orchard has delivered for this allocation (cancelled lots excluded) and how much of it passed inspection.
+    public decimal DeliveredQuantity { get; init; }
+    public decimal InspectedAcceptedQuantity { get; init; }
+
+    // False once the contract is completed, closed short or cancelled: no lot can be recorded for the allocation any more.
+    public bool ContractOpen { get; init; }
 }
 
 public sealed record OfferResultResponse(Guid Id, OfferResponseStatus ResponseStatus, decimal OfferedQuantity, decimal AcceptedQuantity);

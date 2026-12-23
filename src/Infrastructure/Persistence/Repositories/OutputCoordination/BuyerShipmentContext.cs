@@ -14,7 +14,7 @@ internal sealed class BuyerShipmentContext(ApplicationDbContext db) : IBuyerShip
         await db.DeliveryLots.AsNoTracking()
             .Where(l => lotIds.Contains(l.Id) && l.Status == DeliveryLotStatus.Inspected && l.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
             .Select(l => new ShipmentLotContext(l.Id, l.LotCode, l.SupplyRequestItem!.ContractItemId, l.AcceptedQuantity ?? 0m,
-                db.BuyerShipmentLines.Where(s => s.DeliveryLotId == l.Id).Sum(s => (decimal?)s.Quantity) ?? 0m))
+                db.BuyerShipmentLines.Where(s => s.DeliveryLotId == l.Id).Sum(s => (decimal?)s.Quantity) ?? 0m, l.DeliveryDate, l.ReceivedAt))
             .ToListAsync(ct);
 
     public Task<bool> CodeExistsAsync(Guid contractId, string shipmentCode, CancellationToken ct) =>
@@ -41,7 +41,7 @@ internal sealed class BuyerShipmentContext(ApplicationDbContext db) : IBuyerShip
         var items = await db.ContractItems.AsNoTracking().Where(i => i.OutputContractId == contractId).OrderBy(i => i.Id).ToListAsync(ct);
         var lots = await db.DeliveryLots.AsNoTracking()
             .Where(l => l.Status == DeliveryLotStatus.Inspected && l.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
-            .Select(l => new { l.Id, l.LotCode, l.MemberOrchardId, l.MemberOrchard!.OrchardName, l.Grade, l.DeliveryDate, l.SupplyRequestItem!.ContractItemId,
+            .Select(l => new { l.Id, l.LotCode, l.MemberOrchardId, l.MemberOrchard!.OrchardName, l.Grade, l.DeliveryDate, l.ReceivedAt, l.SupplyRequestItem!.ContractItemId,
                 Accepted = l.AcceptedQuantity ?? 0m,
                 Shipped = db.BuyerShipmentLines.Where(s => s.DeliveryLotId == l.Id).Sum(s => (decimal?)s.Quantity) ?? 0m }).ToListAsync(ct);
         var quotas = await OrchardQuotas.LoadAsync(db, contractId, ct);
@@ -59,7 +59,10 @@ internal sealed class BuyerShipmentContext(ApplicationDbContext db) : IBuyerShip
                 }));
             return new ShipmentProposalItemResponse(item.Id, item.RequiredQuantity, item.TolerancePercent, item.QuantityDeliveredToBuyer, remaining,
                 shippable.OrderBy(l => l.DeliveryDate).ThenBy(l => l.LotCode, StringComparer.Ordinal)
-                    .Select(l => new ShipmentProposalLineResponse(l.Id, l.LotCode, l.OrchardName, l.Grade, l.DeliveryDate, l.Accepted - l.Shipped, proposed[l.Id]))
+                    .Select(l => new ShipmentProposalLineResponse(l.Id, l.LotCode, l.OrchardName, l.Grade, l.DeliveryDate, l.Accepted - l.Shipped, proposed[l.Id])
+                    {
+                        ArrivedOn = LotArrival.On(l.DeliveryDate, l.ReceivedAt)
+                    })
                     .ToArray());
         }).ToArray());
     }

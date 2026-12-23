@@ -40,7 +40,8 @@ internal sealed class RecordShipmentCommandHandler(IBuyerShipmentContext context
         }
         var created = BuyerShipment.Create(contract.Id, command.ShipmentCode, command.ShipmentDate!.Value, command.Note,
             command.Lines.Select(l => new BuyerShipmentLot(l.DeliveryLotId, lots[l.DeliveryLotId].LotCode, l.Quantity!.Value,
-                lots[l.DeliveryLotId].Accepted - lots[l.DeliveryLotId].Shipped)).ToArray(), clock.GetVietnamToday());
+                lots[l.DeliveryLotId].Accepted - lots[l.DeliveryLotId].Shipped,
+                LotArrival.On(lots[l.DeliveryLotId].DeliveryDate, lots[l.DeliveryLotId].ReceivedAt))).ToArray(), clock.GetVietnamToday());
         if (created.IsFailure)
         {
             return Result.Failure<ShipmentMutationResponse>(created.Error);

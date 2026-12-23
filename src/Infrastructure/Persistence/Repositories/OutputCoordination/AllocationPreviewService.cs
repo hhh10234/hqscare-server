@@ -44,9 +44,12 @@ internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataPro
         {
             return Result.Failure<AllocationPatchResult>(ContractAllocationErrors.SnapshotStale);
         }
-        var current = await db.ContractAllocations.AsNoTracking().Where(a => a.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
+        // GBR-141: a quota the orchard left unanswered past its deadline is not settled, so the same quantity is offered again.
+        var today = clock.GetVietnamToday();
+        var settled = await db.ContractAllocations.AsNoTracking().Where(a => a.SupplyRequestItem!.ContractItem!.OutputContractId == contractId &&
+                !(a.ResponseStatus == OfferResponseStatus.Pending && a.ResponseDeadline < today))
             .Select(a => new AllocationPair(a.SupplyRequestItemId, a.MemberOrchardId, a.AllocatedQuantity)).ToListAsync(ct);
-        var changed = pairs.Where(p => !current.Any(c => c.SupplyRequestItemId == p.SupplyRequestItemId && c.MemberOrchardId == p.MemberOrchardId && c.Quantity == p.Quantity)).ToArray();
+        var changed = pairs.Where(p => !settled.Any(c => c.SupplyRequestItemId == p.SupplyRequestItemId && c.MemberOrchardId == p.MemberOrchardId && c.Quantity == p.Quantity)).ToArray();
         return Result.Success(new AllocationPatchResult(preview.Value.Pairs, changed, preview.Value.Warnings));
     }
 

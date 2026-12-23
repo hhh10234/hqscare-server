@@ -87626,6 +87626,17 @@
           "serviceFeePerUnit": {
             "type": "number",
             "format": "double"
+          },
+          "deliveredQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "inspectedAcceptedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "contractOpen": {
+            "type": "boolean"
           }
         }
       },

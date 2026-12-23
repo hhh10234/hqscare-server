@@ -107,7 +107,12 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
                 a.RowVersion)
             {
                 MemberPurchasePrice = a.SupplyRequestItem.MemberPurchasePrice, DowngradedMemberPrice = a.SupplyRequestItem.DowngradedMemberPrice,
-                ServiceFeePerUnit = a.SupplyRequestItem.ServiceFeePerUnit
+                ServiceFeePerUnit = a.SupplyRequestItem.ServiceFeePerUnit,
+                DeliveredQuantity = db.DeliveryLots.Where(l => l.MemberOrchardId == orchardId && l.SupplyRequestItemId == a.SupplyRequestItemId &&
+                    l.Status != DeliveryLotStatus.Cancelled).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
+                InspectedAcceptedQuantity = db.DeliveryLots.Where(l => l.MemberOrchardId == orchardId && l.SupplyRequestItemId == a.SupplyRequestItemId &&
+                    l.Status == DeliveryLotStatus.Inspected).Sum(l => l.AcceptedQuantity) ?? 0m,
+                ContractOpen = a.SupplyRequestItem.ContractItem.OutputContract.Status == OutputContractStatus.Open
             })
             .ToListAsync(ct);
     }

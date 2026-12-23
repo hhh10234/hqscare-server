@@ -46,7 +46,12 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                 item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
                     .Where(x => x.MemberOrchardId == orchardId && (x.Status == DeliveryLotStatus.Delivered || x.Status == DeliveryLotStatus.Received))
                     .Sum(x => (decimal?)(x.Status == DeliveryLotStatus.Received ? x.ReceivedQuantity ?? x.DeliveredQuantity : x.DeliveredQuantity)) ?? 0m,
-                item.DeliveryDeadline)
+                // The deadline the orchard agreed to, not the contract's: the buyer may have allowed more time in an amendment (GBR-122).
+                item.SupplyRequestItems.Where(x => x.OutputCommitments.Any(c => c.MemberOrchardId == orchardId && c.DeletedAt == null) ||
+                        x.ContractAllocations.Any(a => a.MemberOrchardId == orchardId) || x.DeliveryLots.Any(l => l.MemberOrchardId == orchardId))
+                    .Max(x => (DateOnly?)x.DeliveryDeadline) ??
+                    context.SupplementaryRequests.Where(x => x.MemberOrchardId == orchardId && x.ContractItemId == item.Id).Max(x => (DateOnly?)x.DeliveryDeadline) ??
+                    item.DeliveryDeadline)
             {
                 TotalReceived = item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
                     .Where(x => x.MemberOrchardId == orchardId && x.Status != DeliveryLotStatus.Cancelled && x.ReceivedQuantity != null).Sum(x => x.ReceivedQuantity) ?? 0m,

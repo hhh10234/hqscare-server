@@ -147,6 +147,57 @@ public class OfferResponseIntegrationTests
         });
     }
 
+    // UC-028 step 2: the orchard chooses what to deliver for from its allocations, so each one carries the quantities already
+    // delivered and accepted, and whether its contract still takes deliveries.
+    [Test]
+    public async Task OrchardAllocations_CarryDeliveredAndAcceptedQuantities_UntilTheContractEnds()
+    {
+        var s = await SeedAsync("OFFER-QTY");
+        await CommitAsync(s, 20m);
+        await CloseAndAllocateAsync(s, 20m);
+        UseToken(s.OwnerToken);
+        var before = await SingleAllocationAsync(s.OrchardId);
+        var accept = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/allocations/{before.GetProperty("id").GetGuid()}/response",
+            new { action = "Accept", reason = (string?)null, rowVersion = before.GetProperty("rowVersion").GetString() });
+        Assert.That(accept.StatusCode, Is.EqualTo(HttpStatusCode.OK), await accept.Content.ReadAsStringAsync());
+        var harvestId = await PhiHarvestTestData.SeedDeliverableHarvestAsync(_factory, s.SeasonId, s.Owner, s.RepresentativeId,
+            HarvestRecordTestData.VietnamToday().AddDays(-1));
+        var lotId = await CreateLotAsync(s, harvestId, 5m);
+        await CreateLotAsync(s, harvestId, 3m, cancelled: true);
+
+        UseToken(s.RepresentativeToken);
+        var received = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/receipt",
+            new { receivedQuantity = 5m, rowVersion = await LotRowVersionAsync(lotId), weighingNote = (string?)null });
+        Assert.That(received.StatusCode, Is.EqualTo(HttpStatusCode.OK), await received.Content.ReadAsStringAsync());
+        var inspected = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", new
+        {
+            rowVersion = await LotRowVersionAsync(lotId), acceptedQuantity = 4m, rejectedQuantity = 1m, qualityResult = "Good",
+            rejectionReason = "Bruised", downgradedQuantity = 0m, returnedQuantity = 1m, destroyedQuantity = 0m
+        });
+        Assert.That(inspected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await inspected.Content.ReadAsStringAsync());
+
+        UseToken(s.OwnerToken);
+        var open = await SingleAllocationAsync(s.OrchardId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(before.GetProperty("deliveredQuantity").GetDecimal(), Is.Zero);
+            Assert.That(open.GetProperty("acceptedQuantity").GetDecimal(), Is.EqualTo(20m));
+            Assert.That(open.GetProperty("deliveredQuantity").GetDecimal(), Is.EqualTo(5m));
+            Assert.That(open.GetProperty("inspectedAcceptedQuantity").GetDecimal(), Is.EqualTo(4m));
+            Assert.That(open.GetProperty("contractOpen").GetBoolean(), Is.True);
+        });
+
+        UseToken(s.RepresentativeToken);
+        var closed = await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/close-short", new
+        {
+            rowVersion = await ContractRowVersionAsync(s.ContractId), reason = "Buyer ended the agreement", handoverDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
+            finalUploadIds = Array.Empty<Guid>(), primaryFinalUploadId = (Guid?)null, uploadRowVersions = new Dictionary<string, string>()
+        });
+        Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.OK), await closed.Content.ReadAsStringAsync());
+        UseToken(s.OwnerToken);
+        Assert.That((await SingleAllocationAsync(s.OrchardId)).GetProperty("contractOpen").GetBoolean(), Is.False);
+    }
+
     [Test]
     public async Task Job06_RemindsAPendingAllocationOncePerDay_AtMostThreeTimes()
     {
@@ -353,6 +404,40 @@ public class OfferResponseIntegrationTests
         deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
         deliveredQuantity = quantity, deliveryInformation = "Collection point", harvestRecordId = harvestId, confirmAboveAllocation = true,
     };
+
+    private async Task<JsonElement> SingleAllocationAsync(Guid orchardId)
+    {
+        using var json = JsonDocument.Parse(await _client.GetStringAsync($"/api/orchards/{orchardId}/allocations"));
+        return json.RootElement.EnumerateArray().Single().Clone();
+    }
+
+    private async Task<Guid> CreateLotAsync(Scenario s, Guid harvestId, decimal quantity, bool cancelled = false)
+    {
+        var created = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", LotBody(s, harvestId, quantity));
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var id = json.RootElement.GetProperty("id").GetGuid();
+        if (cancelled)
+        {
+            var cancel = await _client.PostAsJsonAsync($"/api/delivery-lots/{id}/cancel", new { rowVersion = await LotRowVersionAsync(id), reason = "Truck broke down" });
+            Assert.That(cancel.StatusCode, Is.EqualTo(HttpStatusCode.OK), await cancel.Content.ReadAsStringAsync());
+        }
+        return id;
+    }
+
+    private async Task<byte[]> LotRowVersionAsync(Guid id)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return (await db.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == id)).RowVersion;
+    }
+
+    private async Task<byte[]> ContractRowVersionAsync(Guid id)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return (await db.OutputContracts.AsNoTracking().SingleAsync(c => c.Id == id)).RowVersion;
+    }
 
     private async Task<byte[]> RequestRowVersionAsync(Guid id)
     {

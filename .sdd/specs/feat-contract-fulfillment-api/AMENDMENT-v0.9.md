@@ -92,3 +92,10 @@ B9 (câu chữ tiếng Việt của thông báo) sửa ở FE.
 Hai chỗ giữ nguyên code, SRS sửa theo (người dùng duyệt “Sửa SRS” 22/12/2026):
 - **C3** (GBR-140): đóng đăng ký chặn cả sửa và rút cam kết → 409 `OutputCommitment.RegistrationClosed`. Ngoại lệ duy nhất là rút khi điều khoản đổi (GBR-132). Vườn vẫn từ chối được chỉ tiêu (UC-092).
 - **C6** (UC-027 bước 6): chỉ cảnh báo dưới mục tiêu và vượt cam kết phải xác nhận. `ContractAllocation.TermsNotReconfirmed` chỉ để HTX biết, vì vườn chưa xác nhận lại thì chưa giao được.
+
+Tìm thấy khi đối chiếu demo ngày 23/12/2026 (người dùng duyệt “Sửa cả 6 lỗi”):
+- **C9, C10** (UC-028 bước 2): `GET /api/orchards/{orchardId}/allocations` trả thêm `contractOpen`, `deliveredQuantity` (không tính lô hủy) và `inspectedAcceptedQuantity`.
+  FE chỉ cho chọn mặt hàng của hợp đồng đang mở và hiện chỉ tiêu, đã giao, đạt chuẩn của từng mặt hàng.
+- **C12** (UC-032, GBR-122): hạn giao ở `GET /api/orchards/{orchardId}/supply-contributions` lấy từ thông báo nhu cầu mà vườn tham gia, muộn nhất nếu có nhiều;
+  vườn chỉ có yêu cầu bổ sung thì lấy hạn của yêu cầu đó. Sửa hạn giao của hợp đồng không đổi hạn vườn đã đồng ý. HTX vẫn thấy hạn của hợp đồng.
+- **C11, C13, C14** chỉ sửa ở FE: form xác nhận lại đủ giá mua hàng dưới chuẩn và hạn giao; nhãn khi HTX đóng đăng ký sớm; bảng đóng góp vừa màn hình laptop.

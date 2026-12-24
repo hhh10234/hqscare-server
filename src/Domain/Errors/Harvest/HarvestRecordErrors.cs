@@ -34,6 +34,7 @@ public static class HarvestRecordErrors
     public const string CorrectionReasonExceedsLengthCode = "HarvestRecord.CorrectionReasonExceedsLength";
     public const string HarvestDateBeforeSeasonStartCode = "HarvestRecord.HarvestDateBeforeSeasonStart";
     public const string MeasurementUnitInactiveCode = "HarvestRecord.MeasurementUnitInactive";
+    public const string BelowDeliveredQuantityCode = "HarvestRecord.BelowDeliveredQuantity";
 
     [ErrorMetadata(NotFoundCode,
         Description = "The harvest record was not found.",
@@ -304,4 +305,13 @@ public static class HarvestRecordErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error MeasurementUnitInactive =
         Error.Conflict(MeasurementUnitInactiveCode, "The selected measurement unit is inactive and cannot be used for new harvest data.");
+
+    [ErrorMetadata(
+        Description = "The corrected harvest is smaller than what its delivery lots already use.",
+        Conditions = "Correcting a harvest record to a total in kg below the kilograms of its non-cancelled delivery lots (GBR-134, MSG-102).",
+        Distinctions = "Checked after the new total is computed; cancel or lower the lots first.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error BelowDeliveredQuantity =
+        Error.Conflict(BelowDeliveredQuantityCode, "The corrected harvest is less than the quantity already used by delivery lots.");
 }

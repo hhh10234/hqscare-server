@@ -12,10 +12,20 @@ public sealed record SupplyRequestItemChange(Guid ItemId, DateOnly? ResponseDead
     string? QualityCriteria, decimal? MemberPurchasePrice);
 
 public sealed record SupplyRequestItemTerms(DateOnly ResponseDeadline, decimal QuantityNeeded, string QualityCriteria,
-    decimal? MemberPurchasePrice);
+    decimal? MemberPurchasePrice)
+{
+    // GBR-131: new quality criteria or a lower member purchase price must be accepted again; raising a price, setting it for
+    // the first time, changing the quantity or extending a deadline does not.
+    public static bool RequiresReconfirmation(SupplyRequestItemTerms before, SupplyRequestItemTerms after) =>
+        !string.Equals(before.QualityCriteria, after.QualityCriteria, StringComparison.Ordinal) ||
+        before.MemberPurchasePrice is { } oldPrice && after.MemberPurchasePrice is { } newPrice && newPrice < oldPrice;
+}
 
 public sealed record SupplyRequestItemRevision(Guid ItemId, Guid ContractItemId, SupplyRequestItemTerms Before,
-    SupplyRequestItemTerms After);
+    SupplyRequestItemTerms After, int TermsVersionBefore = 1, int TermsVersionAfter = 1)
+{
+    public bool ReconfirmationRequired => TermsVersionAfter > TermsVersionBefore;
+}
 
 public sealed class OrchardSupplyRequest : BaseAuditableEntity
 {
@@ -181,11 +191,11 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         return Result.Success();
     }
 
-    // GBR-123: after publishing, a deadline may only move later (not before today, not past delivery) and a quantity may
-    // always grow. Lowering a quantity or changing criteria/price needs the item to have no active commitment.
+    // GBR-123: after publishing, a deadline may only move later (not before today, not past delivery). Quantity, criteria and
+    // member price may change even with commitments (AMENDMENT-v0.6 D2); GBR-131 decides whether the terms version rises.
     // All changes are validated before any is applied.
     public Result<IReadOnlyList<SupplyRequestItemRevision>> ApplyChanges(IReadOnlyList<SupplyRequestItemChange> changes,
-        DateOnly today, IReadOnlySet<Guid> itemsWithActiveCommitments)
+        DateOnly today)
     {
         var status = EnsurePublished();
         if (status.IsFailure)
@@ -204,16 +214,17 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             var after = new SupplyRequestItemTerms(change.ResponseDeadline ?? before.ResponseDeadline,
                 change.QuantityNeeded ?? before.QuantityNeeded, change.QualityCriteria?.Trim() ?? before.QualityCriteria,
                 change.MemberPurchasePrice ?? before.MemberPurchasePrice);
-            var checkedChange = Check(item, before, after, today, itemsWithActiveCommitments.Contains(item.Id));
+            var checkedChange = Check(item, before, after, today);
             if (checkedChange.IsFailure)
             {
                 return Result.Failure<IReadOnlyList<SupplyRequestItemRevision>>(checkedChange.Error);
             }
-            revisions.Add((item, new SupplyRequestItemRevision(item.Id, item.ContractItemId, before, after)));
+            var nextVersion = SupplyRequestItemTerms.RequiresReconfirmation(before, after) ? item.TermsVersion + 1 : item.TermsVersion;
+            revisions.Add((item, new SupplyRequestItemRevision(item.Id, item.ContractItemId, before, after, item.TermsVersion, nextVersion)));
         }
         foreach (var (item, revision) in revisions)
         {
-            item.ApplyPublishedChange(revision.After);
+            item.ApplyPublishedChange(revision.After, revision.TermsVersionAfter);
         }
         return Result.Success<IReadOnlyList<SupplyRequestItemRevision>>(revisions.Select(r => r.Revision).ToArray());
     }
@@ -232,8 +243,7 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         _ => Result.Failure(OrchardSupplyRequestErrors.InvalidStatusTransition)
     };
 
-    private static Result Check(SupplyRequestItem item, SupplyRequestItemTerms before, SupplyRequestItemTerms after, DateOnly today,
-        bool hasActiveCommitments)
+    private static Result Check(SupplyRequestItem item, SupplyRequestItemTerms before, SupplyRequestItemTerms after, DateOnly today)
     {
         if (after == before)
         {
@@ -263,12 +273,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         {
             return Result.Failure(SupplyRequestItemErrors.QualityCriteriaRequired);
         }
-        if (after.MemberPurchasePrice is { } price && !SupplyRequestItem.IsValidMemberPurchasePrice(price))
-        {
-            return Result.Failure(SupplyRequestItemErrors.MemberPurchasePriceInvalid);
-        }
-        var restricted = after.QuantityNeeded < before.QuantityNeeded || after.QualityCriteria != before.QualityCriteria ||
-            after.MemberPurchasePrice != before.MemberPurchasePrice;
-        return restricted && hasActiveCommitments ? Result.Failure(SupplyRequestItemErrors.HasActiveCommitments) : Result.Success();
+        return after.MemberPurchasePrice is { } price && !SupplyRequestItem.IsValidMemberPurchasePrice(price)
+            ? Result.Failure(SupplyRequestItemErrors.MemberPurchasePriceInvalid)
+            : Result.Success();
     }
 }

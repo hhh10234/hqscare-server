@@ -16,14 +16,18 @@ internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard g
 {
     public async Task<Result<CommitmentMutationResponse>> Handle(WithdrawCommitmentCommand command, CancellationToken ct)
     {
-        var loaded = await guard.LoadAsync(command.OrchardId, command.CommitmentId, command.RowVersion, ct);
+        var loaded = await guard.LoadAsync(command.OrchardId, command.CommitmentId, command.RowVersion, ct, allowAwaitingOnClosed: true);
         if (loaded.IsFailure)
         {
             return Result.Failure<CommitmentMutationResponse>(loaded.Error);
         }
         var commitment = loaded.Value;
+        var item = commitment.SupplyRequestItem!;
         var now = clock.GetUtcNow();
-        var result = commitment.Withdraw(clock.GetVietnamToday(), now, commitment.SupplyRequestItem!.ResponseDeadline);
+        // GBR-132 / D3: an orchard that has not delivered may leave terms it no longer accepts, even past the deadline.
+        var hasActiveLots = commitment.NeedsReconfirmation(item.TermsVersion) && await guard.HasActiveLotsAsync(commitment, ct);
+        var result = commitment.Withdraw(clock.GetVietnamToday(), now, item.ResponseDeadline, item.TermsVersion,
+            item.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed, hasActiveLots);
         if (result.IsFailure)
         {
             return Result.Failure<CommitmentMutationResponse>(result.Error);
@@ -33,7 +37,6 @@ internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard g
             actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         await guard.NotifyIfAllocatedAsync(commitment, now,
             allocation => CommitmentChangeMessage.Withdrawn(allocation, commitment.CommittedQuantity, command.Reason), ct);
-        return Result.Success(new CommitmentMutationResponse(commitment.Id, commitment.SupplyRequestItemId, commitment.CommittedQuantity,
-            commitment.DeletedAt, () => commitment.RowVersion));
+        return Result.Success(CommitmentMutationResponse.From(commitment));
     }
 }

@@ -19,6 +19,7 @@ public sealed class SubmitCommitmentsCommandValidator : AbstractValidator<Submit
             item.RuleFor(x => x.Quantity).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
                 .WithErrorCode(CommitmentValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.Notes).MaximumLength(500).WithErrorCode(CommitmentValidationCodes.ItemsInvalidValue);
+            item.RuleFor(x => x.TermsVersion).Must(v => v is null or >= 1).WithErrorCode(CommitmentValidationCodes.ItemsInvalidValue);
         }).WithErrorCode(CommitmentValidationCodes.ItemsInvalidValue);
     }
 }

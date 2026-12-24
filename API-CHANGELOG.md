@@ -24,6 +24,23 @@
 
 ## [Chưa phát hành]
 
+### FE-02 đợt 1 · Phiên bản điều khoản và xác nhận lại cam kết
+
+Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.6.md`. Bản 281 operations (thêm `Commitments_Reconfirm`).
+
+- 🔧 **CHANGED** — `POST /api/supply-requests/{id}/changes` không còn trả 409 `SupplyRequestItem.HasActiveCommitments`: giảm số lượng cần, đổi tiêu chuẩn và đổi giá đều được khi đã có cam kết. Đổi tiêu chuẩn hoặc hạ giá thu mua (cả giá cũ và mới có giá trị) làm `termsVersion` của mặt hàng tăng 1. Khi đó thông báo `SupplyRequestChanged` có câu yêu cầu xác nhận lại và mặt hàng ghi `(reconfirm)`.
+- ➕ **ADDED** — `SupplyRequestItemDto.termsVersion` (int, bắt đầu từ 1) ở mọi phản hồi thông báo nhu cầu.
+- ➕ **ADDED** — `POST /api/orchards/{orchardId}/output-commitments` nhận `items[].termsVersion` và `PUT /api/orchards/{orchardId}/output-commitments/{id}` nhận `termsVersion` (tùy chọn, ≥ 1; sai → 400 `OutputCommitment.Items.InvalidValue` / `OutputCommitment.Update.InvalidValue`). Khác phiên bản hiện tại → 409 `OutputCommitment.TermsChanged`, không ghi gì. Gửi/sửa thành công nghĩa là đồng ý điều khoản hiện tại.
+- ➕ **ADDED** — `POST /api/orchards/{orchardId}/output-commitments/{id}/reconfirm` (`Commitments_Reconfirm`, Chủ vườn). Body `{ termsVersion, quantity?, rowVersion }`, HTTP 200 trả `CommitmentMutationDto`. Lỗi: 404 `OutputCommitment.NotFound`; 409 `OutputContract.ContractNotOpen`/`ContractAlreadyCompleted`; 400 `OutputCommitment.SupplyRequestClosed` khi request đã đóng mà cam kết không chờ xác nhận lại, hoặc khi tăng số lượng sau khi đóng; 409 `Common.ConcurrencyConflict`; 400 `OutputCommitment.AlreadyWithdrawn`; 409 `OutputCommitment.TermsChanged`; 409 `OutputCommitment.NoReconfirmationNeeded`; 400 `OutputCommitment.ResponseDeadlineExpired` khi quá hạn mà tăng số lượng hoặc đã có lô.
+- 🔧 **CHANGED** — `POST …/output-commitments/{id}/withdraw`: cam kết đang chờ xác nhận lại rút được cả khi quá hạn phản hồi hoặc request đã đóng, nếu vườn chưa có lô không huỷ cho mặt hàng.
+- ➕ **ADDED** — `CommitmentMutationDto.acceptedTermsVersion`; `OutputCommitmentDetailDto.acceptedTermsVersion`, `currentTermsVersion`, `needsReconfirmation`, `acceptedQualityCriteria?`, `acceptedMemberPurchasePrice?`; `OrchardCommitmentDetailDto.acceptedTermsVersion`, `needsReconfirmation`; `ContractCommitmentItemSummaryDto.awaitingReconfirmationQuantity`.
+- ➕ **ADDED** — Xem trước và áp dụng phân bổ trả thêm cảnh báo `ContractAllocation.TermsNotReconfirmed` (`contractItemId`, `supplyRequestItemId`, `memberOrchardId`) cho mỗi cặp có chỉ tiêu > 0 mà cam kết đang chờ xác nhận lại. Chỉ là cảnh báo, áp dụng không cần cờ xác nhận.
+- 🔧 **CHANGED** — `POST /api/orchards/{orchardId}/delivery-lots` bắt buộc `harvestRecordId` (thiếu → 400 `DeliveryLot.Field.Required`). Lô cũ không có bản ghi thu hoạch vẫn sửa, huỷ được như trước.
+- ➕ **ADDED** — Tạo lô: 409 `DeliveryLot.TermsReconfirmationRequired` khi cam kết của vườn cho mặt hàng đang chờ xác nhận lại; 400 `DeliveryLot.HarvestUnitMismatch` khi mặt hàng không có mã đơn vị `KG`, `TA` hoặc `TAN`; 400 `DeliveryLot.ExceedsHarvestRemaining` khi kg của các lô không huỷ cùng bản ghi thu hoạch (mọi hợp đồng) cộng lô này vượt tổng thu hoạch. Lô quy về kg theo đơn vị của mặt hàng (TA ×100, TAN ×1000).
+- ➕ **ADDED** — `PUT /api/delivery-lots/{id}`: tăng số lượng khi cam kết đang chờ xác nhận lại → 409 `DeliveryLot.TermsReconfirmationRequired`; tăng vượt phần thu hoạch còn lại (không tính chính lô) → 400 `DeliveryLot.ExceedsHarvestRemaining`. Giảm số lượng, đổi ngày, đổi thông tin giao và huỷ lô vẫn được. Lệnh này nay khoá cùng dòng mùa vụ như tạo lô.
+- ➕ **ADDED** — `PUT /api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}`: tổng kg mới thấp hơn lượng các lô không huỷ đang dùng → 409 `HarvestRecord.BelowDeliveredQuantity`. `HarvestRecordDto` (danh sách và chi tiết) thêm `deliveredQuantityKg` và `remainingQuantityKg` (= max(`totalHarvestedQuantityKg` − `deliveredQuantityKg`, 0)).
+- 🔧 **CHANGED** — Nội dung thông báo `OutputContractAmended` gửi chủ vườn: `The cooperative has amended an output contract: {n} item(s) you supply changed in supply request(s) {codes}. Check the supply request for the current terms.` Không còn mã hợp đồng và lý do; `{codes}` là mã các thông báo nhu cầu Published/Closed chứa mặt hàng bị đổi, sắp xếp, không trùng.
+
 ### FE-CROP-CATALOG-1214 · Danh mục cây trồng (2026-12-14)
 
 - ➕ **ADDED** — `GET /api/crop-catalog/fruit-types` (`CropCatalog_GetFruitTypes`) phân trang loại theo `PageNumber` mặc định 1 và `PageSize` mặc định 12, kèm tổng số giống và chỉ báo tên giống khớp trên toàn nhóm.

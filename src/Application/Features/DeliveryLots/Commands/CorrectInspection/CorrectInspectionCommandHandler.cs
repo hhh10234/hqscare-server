@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.Common;
 using HQSCare.Application.Features.DeliveryLots.Contracts;
 using HQSCare.Application.Features.HarvestRecords;
@@ -37,10 +38,13 @@ internal sealed class CorrectInspectionCommandHandler(IDeliveryLotRepository lot
         {
             return Result.Failure<InspectedDeliveryLotResponse>(CommonErrors.ConcurrencyConflict);
         }
-        var before = new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade, lot.RejectionReason, lot.InspectedAt, lot.InspectedBy };
+        var before = new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade, lot.RejectionReason,
+            lot.DowngradedQuantity, lot.ReturnedQuantity, lot.DestroyedQuantity, lot.DestructionReason, lot.InspectedAt, lot.InspectedBy };
         var now = clock.GetUtcNow();
         var corrected = lot.CorrectInspection(command.AcceptedQuantity!.Value, command.RejectedQuantity!.Value, command.QualityResult,
-            now, actor.Id, command.Grade, command.RejectionReason);
+            now, actor.Id, command.Grade, command.RejectionReason,
+            InspectDeliveryLotCommand.Disposition(command.DowngradedQuantity, command.ReturnedQuantity, command.DestroyedQuantity, command.DestructionReason),
+            lot.SupplyRequestItem.DowngradedMemberPrice.HasValue, lot.SupplyRequestItem.ContractItem.Grade);
         if (corrected.IsFailure)
         {
             return Result.Failure<InspectedDeliveryLotResponse>(corrected.Error);
@@ -58,7 +62,7 @@ internal sealed class CorrectInspectionCommandHandler(IDeliveryLotRepository lot
         await histories.AddAsync(ChangeHistory.Create("DeliveryLot", lot.Id, "Update", string.Join(',', corrected.Value),
             JsonSerializer.Serialize(before),
             JsonSerializer.Serialize(new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade, lot.RejectionReason,
-                lot.InspectedAt, lot.InspectedBy }), command.Reason!.Trim(), actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
+                lot.DowngradedQuantity, lot.ReturnedQuantity, lot.DestroyedQuantity, lot.DestructionReason, lot.InspectedAt, lot.InspectedBy }), command.Reason!.Trim(), actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         var ownerId = await context.GetOwnerAsync(lot.MemberOrchardId, ct);
         if (ownerId.HasValue)
         {

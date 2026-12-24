@@ -39,8 +39,11 @@ internal sealed class InspectDeliveryLotCommandHandler(IDeliveryLotRepository lo
         }
         var acceptedQuantity = command.AcceptedQuantity!.Value;
         var rejectedQuantity = command.RejectedQuantity!.Value;
+        var disposition = InspectDeliveryLotCommand.Disposition(command.DowngradedQuantity, command.ReturnedQuantity,
+            command.DestroyedQuantity, command.DestructionReason);
+        var hasDowngradedPrice = lot.SupplyRequestItem.DowngradedMemberPrice.HasValue;
         var validation = lot.ValidateInspection(acceptedQuantity, rejectedQuantity,
-            command.QualityResult, command.RejectionReason);
+            command.QualityResult, command.RejectionReason, disposition, hasDowngradedPrice);
         if (validation.IsFailure)
         {
             return Result.Failure<InspectedDeliveryLotResponse>(validation.Error);
@@ -59,15 +62,16 @@ internal sealed class InspectDeliveryLotCommandHandler(IDeliveryLotRepository lo
         var ownerId = await context.GetOwnerAsync(lot.MemberOrchardId, ct);
         var now = clock.GetUtcNow();
         var inspected = lot.Inspect(acceptedQuantity, rejectedQuantity, command.QualityResult,
-            now, actor.Id, command.Grade, command.RejectionReason);
+            now, actor.Id, command.Grade, command.RejectionReason, disposition, hasDowngradedPrice, lot.SupplyRequestItem.ContractItem.Grade);
         if (inspected.IsFailure)
         {
             return Result.Failure<InspectedDeliveryLotResponse>(inspected.Error);
         }
-        await histories.AddAsync(ChangeHistory.Create("DeliveryLot", lot.Id, "Update", "Status,AcceptedQuantity,RejectedQuantity,QualityResult,Grade,RejectionReason,InspectedAt,InspectedBy",
-            JsonSerializer.Serialize(new { Status = DeliveryLotStatus.Delivered }),
+        await histories.AddAsync(ChangeHistory.Create("DeliveryLot", lot.Id, "Update", "Status,AcceptedQuantity,RejectedQuantity,QualityResult,Grade,RejectionReason,RejectionDisposition,InspectedAt,InspectedBy",
+            JsonSerializer.Serialize(new { Status = DeliveryLotStatus.Received }),
             JsonSerializer.Serialize(new { lot.Status, lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade,
-                lot.RejectionReason, lot.InspectedAt, lot.InspectedBy }), null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
+                lot.RejectionReason, lot.DowngradedQuantity, lot.ReturnedQuantity, lot.DestroyedQuantity, lot.DestructionReason,
+                lot.InspectedAt, lot.InspectedBy }), null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         if (ownerId.HasValue)
         {
             await notifications.AddAsync(Notification.Create(ownerId.Value, "DeliveryInspected", "Your delivery lot has been inspected.", now,

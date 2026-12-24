@@ -18,7 +18,10 @@ public static class SupplyRequestItemMapping
             var c = entries[i.ContractItemId];
             return new SupplyRequestItemResponse(
                 i.Id, i.ContractItemId, i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline, i.MemberPurchasePrice,
-                c.FruitTypeId, c.FruitTypeName, c.VarietyId, c.VarietyName, c.UnitId, c.UnitName, c.UnitCode, c.Grade, i.TermsVersion);
+                c.FruitTypeId, c.FruitTypeName, c.VarietyId, c.VarietyName, c.UnitId, c.UnitName, c.UnitCode, c.Grade, i.TermsVersion)
+            {
+                DowngradedMemberPrice = i.DowngradedMemberPrice
+            };
         }).ToArray();
     }
 }

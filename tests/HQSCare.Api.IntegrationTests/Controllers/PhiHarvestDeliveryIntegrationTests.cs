@@ -351,7 +351,8 @@ public sealed class PhiHarvestDeliveryIntegrationTests
             reason,
             qualityResult,
             grade,
-            rejectionReason
+            rejectionReason,
+            returnedQuantity = rejected > 0m ? rejected : (decimal?)null
         }, ct);
 
     private async Task<InspectionState> ReadInspectionStateAsync(Fixture fixture, Guid deliveryId)
@@ -733,8 +734,10 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         Assert.That(detail.RootElement.GetProperty("phiAssessment").GetProperty("reasonCodes").EnumerateArray()
             .Select(r => r.GetString()), Does.Contain("MissingHarvestEvidence"));
 
+        // AMENDMENT-v0.6 D6: a new lot without a harvest record is now rejected before the PHI check.
         using var rejectedCreate = await owner.PostAsJsonAsync(CreateUrl(fixture), DeliveryBody(fixture, null));
-        await AssertProblemAsync(rejectedCreate, HttpStatusCode.Conflict, "DeliveryLot.PhiEvidenceInsufficient");
+        await AssertProblemAsync(rejectedCreate, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        Assert.That(await rejectedCreate.Content.ReadAsStringAsync(), Does.Contain("DeliveryLot.Field.Required"));
 
         using var rejectedInspect = await InspectAsync(representative, unlinked, 4m, 6m);
         await AssertProblemAsync(rejectedInspect, HttpStatusCode.Conflict, "DeliveryLot.PhiEvidenceInsufficient");

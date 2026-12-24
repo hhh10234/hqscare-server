@@ -1,6 +1,7 @@
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 
@@ -136,7 +137,10 @@ public class Fe02MigrationUpgradeIntegrationTests
             // Supply requests also gained closure columns after this schema; read only the legacy ones.
             var request = await readDb.OrchardSupplyRequests.AsNoTracking().Where(x => x.Id == requestId)
                 .Select(x => new { x.OutputContractId, x.PublishedDate, x.Notes, x.RowVersion }).SingleAsync();
-            var commitment = await readDb.OutputCommitments.AsNoTracking().SingleAsync(x => x.Id == commitmentId);
+            // Commitments gained the accepted-terms columns (AMENDMENT-v0.6) after this schema; read only the legacy ones.
+            var commitment = await readDb.OutputCommitments.AsNoTracking().Where(x => x.Id == commitmentId)
+                .Select(x => new { x.CommittedQuantity, x.DeletedAt, x.CommitmentDate, x.CommittedAt, x.Notes, x.SupplyRequestItemId, x.RowVersion })
+                .SingleAsync();
             var allocation = await readDb.ContractAllocations.AsNoTracking().SingleAsync(x => x.Id == allocationId);
             Assert.Multiple(() =>
             {
@@ -163,10 +167,12 @@ public class Fe02MigrationUpgradeIntegrationTests
                 Assert.That(allocation.RowVersion, Has.Length.EqualTo(8));
                 Assert.That(contract.RowVersion, Is.Not.EqualTo(commitment.RowVersion));
             });
-            var duplicateResult = OutputCommitment.Create(orchard.Id, supplyItemId, 10m, day, now, day.AddDays(5));
-            Assert.That(duplicateResult.IsSuccess, Is.True);
-            readDb.OutputCommitments.Add(duplicateResult.Value);
-            Assert.ThrowsAsync<DbUpdateException>(() => readDb.SaveChangesAsync());
+            // Insert the duplicate with legacy columns only, so the unique index rejects it rather than a column of a later schema.
+            var duplicate = Assert.ThrowsAsync<SqlException>(() => readDb.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO OutputCommitments (Id,MemberOrchardId,SupplyRequestItemId,CommittedQuantity,CommitmentDate,CommittedAt,CreatedAt)
+                VALUES ({Guid.NewGuid()},{orchard.Id},{supplyItemId},{10m},{day},{now},{now});
+                """));
+            Assert.That(duplicate!.Number, Is.AnyOf(2601, 2627), duplicate.Message);
         }
         finally
         {

@@ -45,11 +45,11 @@ public class DeliveryLotChangesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, actor, "LOTCHG");
+            var (orchard, zone, variety, season, _, _) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, actor, "LOTCHG");
             var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
             var suffix = Guid.NewGuid().ToString("N");
             var contract = OutputContract.Create($"LC-{suffix}", "Buyer", day, day.AddMonths(1)).Value;
-            var item = contract.AddItem(variety.FruitTypeId, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
+            var item = contract.AddItem(variety.FruitTypeId, (await PhiHarvestTestData.KgUnitAsync(db)).Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
             var request = OrchardSupplyRequest.Create(contract.Id, $"LR-{suffix}").Value;
             var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10), 5000m).Value;
             request.Publish(day);

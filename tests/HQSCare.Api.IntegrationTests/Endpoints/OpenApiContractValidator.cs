@@ -51,6 +51,7 @@ internal static class OpenApiContractValidator
             ["get /api/output-contracts/{id}/commitments/summary"] = new("get", "/api/output-contracts/{id}/commitments/summary", false, 200, true),
             ["put /api/orchards/{orchardId}/output-commitments/{id}"] = new("put", "/api/orchards/{orchardId}/output-commitments/{id}", true, 200, true),
             ["post /api/orchards/{orchardId}/output-commitments/{id}/withdraw"] = new("post", "/api/orchards/{orchardId}/output-commitments/{id}/withdraw", true, 200, true),
+            ["post /api/orchards/{orchardId}/output-commitments/{id}/reconfirm"] = new("post", "/api/orchards/{orchardId}/output-commitments/{id}/reconfirm", true, 200, true),
             ["post /api/orchards/{orchardId}/output-commitments"] = new("post", "/api/orchards/{orchardId}/output-commitments", true, 201, true),
             ["get /api/orchards/{orchardId}/output-commitments"] = new("get", "/api/orchards/{orchardId}/output-commitments", false, 200, true),
             ["get /api/orchards/{orchardId}/output-commitments/{id}"] = new("get", "/api/orchards/{orchardId}/output-commitments/{id}", false, 200, true),

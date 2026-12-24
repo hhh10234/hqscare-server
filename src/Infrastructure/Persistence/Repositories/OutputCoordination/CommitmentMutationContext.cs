@@ -44,6 +44,10 @@ internal sealed class CommitmentMutationContext(ApplicationDbContext db) : IComm
     public async Task<IReadOnlyList<SupplyRequestItem>> LoadItemsAsync(IReadOnlyList<Guid> ids, CancellationToken ct) =>
         await db.SupplyRequestItems.Include(i => i.OrchardSupplyRequest).Where(i => ids.Contains(i.Id)).ToListAsync(ct);
 
+    public Task<bool> HasActiveLotsAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) =>
+        db.DeliveryLots.AsNoTracking().AnyAsync(l => l.MemberOrchardId == orchardId && l.SupplyRequestItemId == supplyRequestItemId &&
+            l.Status != DeliveryLotStatus.Cancelled, ct);
+
     public Task<CommitmentAllocationInfo?> GetAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) =>
         db.ContractAllocations.AsNoTracking().Where(a => a.MemberOrchardId == orchardId && a.SupplyRequestItemId == supplyRequestItemId)
             .Select(a => new CommitmentAllocationInfo(a.MemberOrchard!.OrchardName, a.AllocatedQuantity)).SingleOrDefaultAsync(ct);

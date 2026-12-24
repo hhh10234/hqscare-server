@@ -26,11 +26,6 @@ internal sealed class SupplyRequestMutationStore(ApplicationDbContext db) : ISup
             """, ct);
     }
 
-    public async Task<IReadOnlySet<Guid>> GetItemIdsWithActiveCommitmentsAsync(Guid requestId, CancellationToken ct) =>
-        (await db.OutputCommitments.AsNoTracking()
-            .Where(c => c.DeletedAt == null && c.SupplyRequestItem!.OrchardSupplyRequestId == requestId)
-            .Select(c => c.SupplyRequestItemId).Distinct().ToListAsync(ct)).ToHashSet();
-
     public async Task StageChangedRecipientsAsync(Guid requestId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null)

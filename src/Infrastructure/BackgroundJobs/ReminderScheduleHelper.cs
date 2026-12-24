@@ -45,6 +45,14 @@ public static class ReminderScheduleHelper
     public static TimeSpan ComputeNextWakeDelay(
         DateTimeOffset utcNow,
         bool continuationPending = false,
+        TimeSpan? continuationDelay = null) =>
+        ComputeNextWakeDelay(utcNow, DailyDispatchTimeVietnam, continuationPending, continuationDelay);
+
+    // JOB-06 runs at its own time of day (07:00 Vietnam).
+    public static TimeSpan ComputeNextWakeDelay(
+        DateTimeOffset utcNow,
+        TimeOnly dispatchTimeVietnam,
+        bool continuationPending = false,
         TimeSpan? continuationDelay = null)
     {
         if (continuationPending)
@@ -55,11 +63,11 @@ public static class ReminderScheduleHelper
 
         var vnNow = TimeZoneInfo.ConvertTime(utcNow, _vietnamTimeZone);
         var todayVn = DateOnly.FromDateTime(vnNow.DateTime);
-        var targetLocalDate = TimeOnly.FromDateTime(vnNow.DateTime) < DailyDispatchTimeVietnam
+        var targetLocalDate = TimeOnly.FromDateTime(vnNow.DateTime) < dispatchTimeVietnam
             ? todayVn
             : todayVn.AddDays(1);
 
-        var targetLocalDateTime = targetLocalDate.ToDateTime(DailyDispatchTimeVietnam, DateTimeKind.Unspecified);
+        var targetLocalDateTime = targetLocalDate.ToDateTime(dispatchTimeVietnam, DateTimeKind.Unspecified);
         var nextDispatchUtc = new DateTimeOffset(targetLocalDateTime, _vietnamTimeZone.GetUtcOffset(targetLocalDateTime))
             .ToUniversalTime();
 

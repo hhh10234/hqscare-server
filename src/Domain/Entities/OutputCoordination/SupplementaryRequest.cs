@@ -54,6 +54,22 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = [];
 
+    // AMENDMENT-v0.8 B3: the orchard accepts or declines within 2 days; only an accepted request can be delivered.
+    public OfferResponseStatus ResponseStatus { get; private set; } = OfferResponseStatus.Accepted;
+
+    public DateOnly? ResponseDeadline { get; private set; }
+
+    public DateTimeOffset? RespondedAt { get; private set; }
+
+    public string? DeclineReason { get; private set; }
+
+    public int ReminderCount { get; private set; }
+
+    /// <summary>Whether the request still holds part of the shortage: accepted, or pending within its deadline.</summary>
+    public bool HoldsQuantity(DateOnly today) =>
+        ResponseStatus == OfferResponseStatus.Accepted ||
+        ResponseStatus == OfferResponseStatus.Pending && (ResponseDeadline is null || today <= ResponseDeadline);
+
     public ContractItem? ContractItem { get; private set; }
 
     public MemberOrchard? MemberOrchard { get; private set; }
@@ -123,6 +139,55 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
             string.IsNullOrWhiteSpace(notes) ? null : notes.Trim());
 
         return Result.Success(request);
+    }
+
+    // B3: a request created by the cooperative waits for the orchard's answer.
+    public void AwaitResponse(DateOnly today)
+    {
+        ResponseStatus = OfferResponseStatus.Pending;
+        ResponseDeadline = today.AddDays(ContractAllocation.ResponseDays);
+    }
+
+    public Result Accept(DateOnly today, DateTimeOffset now)
+    {
+        var open = EnsureAnswerable(today);
+        if (open.IsFailure)
+        {
+            return open;
+        }
+        ResponseStatus = OfferResponseStatus.Accepted;
+        RespondedAt = now;
+        return Result.Success();
+    }
+
+    public Result Decline(string? reason, DateOnly today, DateTimeOffset now)
+    {
+        var open = EnsureAnswerable(today);
+        if (open.IsFailure)
+        {
+            return open;
+        }
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+        {
+            return Result.Failure(OfferResponseErrors.DeclineReasonRequired);
+        }
+        ResponseStatus = OfferResponseStatus.Declined;
+        DeclineReason = reason.Trim();
+        RespondedAt = now;
+        return Result.Success();
+    }
+
+    public void MarkReminded() => ReminderCount++;
+
+    private Result EnsureAnswerable(DateOnly today)
+    {
+        if (Status != SupplementaryRequestStatus.Open || ResponseStatus != OfferResponseStatus.Pending)
+        {
+            return Result.Failure(OfferResponseErrors.NotPending);
+        }
+        return ResponseDeadline is { } deadline && today > deadline
+            ? Result.Failure(OfferResponseErrors.ResponsePeriodEnded)
+            : Result.Success();
     }
 
     // GBR-121: ending the output contract closes every open supplementary request; delivered lots stay as history.

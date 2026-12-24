@@ -180,6 +180,9 @@ public sealed class OutputCommitment : BaseAuditableEntity
             : Result.Success();
     }
 
+    // AMENDMENT-v0.8 B4: an approved adjustment request lowers the committed quantity.
+    public void ApplyAdjustment(decimal quantity) => CommittedQuantity = Math.Min(CommittedQuantity, quantity);
+
     public Result Revise(
         decimal newQuantity,
         DateOnly currentDate,

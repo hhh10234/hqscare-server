@@ -21,4 +21,4 @@ public interface ICommitmentMutationContext
     Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct);
 }
 
-public sealed record CommitmentAllocationInfo(string OrchardName, decimal AllocatedQuantity);
+public sealed record CommitmentAllocationInfo(string OrchardName, decimal AllocatedQuantity, decimal AcceptedQuantity = 0m);

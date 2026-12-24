@@ -14,4 +14,9 @@ public sealed record SupplementaryRequestDetailResponse(Guid Id, Guid ContractIt
     public byte[] RowVersion { get; init; } = [];
     public DateTimeOffset? ClosedAt { get; init; }
     public bool HasDeliveryLots { get; init; }
+
+    // AMENDMENT-v0.8 B3: the orchard's answer.
+    public OfferResponseStatus ResponseStatus { get; init; } = OfferResponseStatus.Accepted;
+    public DateOnly? ResponseDeadline { get; init; }
+    public string? DeclineReason { get; init; }
 }

@@ -56,6 +56,26 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         return Result.Success(commitment);
     }
 
+    // AMENDMENT-v0.8 B1/B4: after registration closes the quantity is fixed; once the orchard accepted an allocation it asks
+    // for an adjustment instead of revising or withdrawing.
+    public async Task<Result> CheckQuantityChangeAsync(OutputCommitment commitment, bool quantityChanges, CancellationToken ct,
+        bool leavingChangedTerms = false)
+    {
+        if (!quantityChanges)
+        {
+            return Result.Success();
+        }
+        var allocation = await context.GetAllocationAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct);
+        if (allocation is { AcceptedQuantity: > 0m })
+        {
+            return Result.Failure(OfferResponseErrors.CommitmentAllocationAccepted);
+        }
+        // GBR-132 / D3: an orchard may still leave terms it no longer accepts.
+        return !leavingChangedTerms && commitment.SupplyRequestItem?.OrchardSupplyRequest?.RegistrationClosed == true
+            ? Result.Failure(OfferResponseErrors.CommitmentRegistrationClosed)
+            : Result.Success();
+    }
+
     public Task<bool> HasActiveLotsAsync(OutputCommitment commitment, CancellationToken ct) =>
         context.HasActiveLotsAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct);
 

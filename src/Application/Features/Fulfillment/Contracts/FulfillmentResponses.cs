@@ -13,7 +13,14 @@ public sealed record ContractFulfillmentContributionResponse(
     decimal TotalAccepted,
     decimal TotalRejected,
     decimal PendingInspectionQuantity,
-    DateOnly DeliveryDeadline);
+    DateOnly DeliveryDeadline)
+{
+    // AMENDMENT-v0.8 B2: the orchard's answer to its allocation (latest allocation of the item).
+    public decimal AcceptedAllocation { get; init; }
+    public OfferResponseStatus? AllocationResponseStatus { get; init; }
+    public DateOnly? AllocationResponseDeadline { get; init; }
+    public string? AllocationDeclineReason { get; init; }
+}
 
 public sealed record FulfillmentItemSummaryResponse(
     Guid ContractItemId,

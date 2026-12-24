@@ -1,7 +1,10 @@
 using HQSCare.Application.Features.DeliveryLots.Commands.CancelDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.Commands.CorrectInspection;
 using HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.Commands.CorrectReceipt;
 using HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.Commands.ReceiveDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.Commands.RespondToReceipt;
 using HQSCare.Application.Features.DeliveryLots.Commands.UpdateDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.Contracts;
 using HQSCare.Application.Features.DeliveryLots.Queries.GetDeliveryLot;
@@ -66,7 +69,44 @@ public sealed class DeliveryLotsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> InspectAsync(Guid id, InspectDeliveryLotRequest body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new InspectDeliveryLotCommand(id, body.RowVersion, body.AcceptedQuantity,
-            body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason), ct));
+            body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason, body.DowngradedQuantity, body.ReturnedQuantity,
+            body.DestroyedQuantity, body.DestructionReason), ct));
+
+    // UC-091 (AMENDMENT-v0.7 §A2): record the weighed quantity of a lot awaiting receipt.
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("/api/delivery-lots/{id:guid}/receipt")]
+    [ProducesResponseType<DeliveryLotMutationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ReceiveAsync(Guid id, ReceiveDeliveryLotRequest body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new ReceiveDeliveryLotCommand(id, body.RowVersion, body.ReceivedQuantity, body.WeighingNote), ct));
+
+    // GBR-136: correct the weighing before inspection.
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("/api/delivery-lots/{id:guid}/receipt-corrections")]
+    [ProducesResponseType<DeliveryLotMutationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CorrectReceiptAsync(Guid id, CorrectReceiptRequest body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new CorrectReceiptCommand(id, body.RowVersion, body.Reason, body.ReceivedQuantity, body.WeighingNote), ct));
+
+    // UC-091 Step 5.1: the owner acknowledges or disputes the weighing of their own lot.
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPost("/api/delivery-lots/{id:guid}/receipt-response")]
+    [ProducesResponseType<DeliveryLotMutationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RespondToReceiptAsync(Guid id, RespondToReceiptRequest body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new RespondToReceiptCommand(id, body.RowVersion, body.Action, body.Reason), ct));
 
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("/api/delivery-lots/{id:guid}/inspection-corrections")]
@@ -78,7 +118,8 @@ public sealed class DeliveryLotsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CorrectInspectionAsync(Guid id, CorrectInspectionRequest body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new CorrectInspectionCommand(id, body.RowVersion, body.Reason, body.AcceptedQuantity,
-            body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason), ct));
+            body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason, body.DowngradedQuantity, body.ReturnedQuantity,
+            body.DestroyedQuantity, body.DestructionReason), ct));
 
     [HttpGet("/api/delivery-lots")]
     [ProducesResponseType<PaginatedList<DeliveryLotDetailResponse>>(StatusCodes.Status200OK)]

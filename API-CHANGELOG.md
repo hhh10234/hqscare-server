@@ -24,6 +24,20 @@
 
 ## [Chưa phát hành]
 
+### FE-02 đợt 2 · Tiếp nhận, cân lô và phân loại hàng không đạt
+
+Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.7.md`. Bản 285 operations (thêm `DeliveryLots_Receive`, `DeliveryLots_CorrectReceipt`, `DeliveryLots_RespondToReceipt`, `GradeSuggestions_Get`).
+
+- 💥 **BREAKING** — `DeliveryLotStatus` thêm `Received` (4) giữa `Delivered` và `Inspected`. `POST /api/delivery-lots/{id}/inspect` chỉ nhận lô `Received`; lô `Delivered` trả 400 `DeliveryLot.InvalidStatusForInspection`. Tổng nhận + loại phải bằng `receivedQuantity` (lô kiểm định trước đợt 2 vẫn so với `deliveredQuantity`). Sửa và huỷ lô vẫn chỉ được khi `Delivered`; lô đã tiếp nhận trả 409 `DeliveryLot.NotEditable`.
+- ➕ **ADDED** — `POST /api/delivery-lots/{id}/receipt` (`DeliveryLots_Receive`, Đại diện HTX). Body `{ rowVersion, receivedQuantity, weighingNote? }`, HTTP 200 trả `DeliveryLotMutationDto`. Lệch giữa khai và cân lớn hơn 5% số khai thì bắt buộc `weighingNote` (đúng 5% không cần). Lỗi: 400 `DeliveryLot.ReceivedQuantityInvalid`, `DeliveryLot.WeighingNoteRequired`, `DeliveryLot.ReceiptTextTooLong`; 404 `DeliveryLot.NotFound`; 409 `DeliveryLot.NotDelivered`, `OutputContract.ContractNotOpen`/`ContractAlreadyCompleted`, `Common.ConcurrencyConflict`. Chủ vườn nhận thông báo `DeliveryLotReceived` (không chứa ghi chú cân).
+- ➕ **ADDED** — `POST /api/delivery-lots/{id}/receipt-corrections` (`DeliveryLots_CorrectReceipt`, Đại diện HTX). Body `{ rowVersion, reason, receivedQuantity, weighingNote? }`; không đổi gì → 400 `DeliveryLot.NoChanges`, lô không ở `Received` → 409 `DeliveryLot.NotReceived`. Sửa cân xoá phản hồi cũ của chủ vườn và gửi lại `DeliveryLotReceived`.
+- ➕ **ADDED** — `POST /api/delivery-lots/{id}/receipt-response` (`DeliveryLots_RespondToReceipt`, Chủ vườn của lô). Body `{ rowVersion, action: "Acknowledge" | "Dispute", reason? }`; `Dispute` bắt buộc `reason` (400 `DeliveryLot.ReceiptDisputeReasonRequired`). Không bắt buộc trước khi kiểm định. Khiếu nại báo cho đại diện HTX.
+- ➕ **ADDED** — `inspect` và `inspection-corrections` nhận thêm `downgradedQuantity`, `returnedQuantity`, `destroyedQuantity`, `destructionReason`. Khi `rejectedQuantity` > 0, ba phần phải cộng đúng bằng số loại (400 `DeliveryLot.RejectionDispositionRequired`); phần huỷ > 0 cần `destructionReason` (400 `DeliveryLot.DestructionReasonRequired`); phần mua giá dưới chuẩn > 0 cần mặt hàng có `downgradedMemberPrice` (400 `DeliveryLot.DowngradedPriceMissing`). Bỏ `grade` thì phần đạt lấy hạng của mặt hàng hợp đồng.
+- ➕ **ADDED** — `DeliveryLotDetailDto` thêm `receivedQuantity`, `receivedAt`, `weighingNote`, `shrinkage` (= khai − cân), `receiptAcknowledgedAt`, `receiptDisputeReason`, `receiptDisputedAt`, `downgradedQuantity`, `returnedQuantity`, `destroyedQuantity`, `destructionReason`. Lượng tính cho hợp đồng/phân bổ: `Delivered` = khai, `Received` = cân, `Inspected` = đạt; lô `Received` tính vào phần chờ kiểm định. Phần thu hoạch đã dùng tính theo `receivedQuantity` nếu có.
+- ➕ **ADDED** — Giá mua hàng dưới chuẩn: tạo/sửa nháp nhận `items[].downgradedMemberPrice` (tùy chọn, > 0, tối đa 2 chữ số thập phân, thấp hơn giá thu mua; sai → 400 `OrchardSupplyRequest.Items.InvalidValue`). `POST /api/supply-requests/{id}/changes` nhận `items[].downgradedMemberPrice`; không thấp hơn giá thu mua → 400 `SupplyRequestItem.DowngradedPriceInvalid`. Đổi giá này không tăng `termsVersion`. `SupplyRequestItemDto.downgradedMemberPrice` có ở mọi phản hồi.
+- ➕ **ADDED** — `GET /api/grade-suggestions?varietyId=` (`GradeSuggestions_Get`, Đại diện HTX) trả mảng tên hạng đang dùng của giống (gộp các vườn, theo thứ tự hạng). Giống không tồn tại → 404 `Variety.NotFound`.
+- 🔧 **CHANGED** — Migration `AddDeliveryLotReceiptAndDisposition`: lô đã kiểm định có `receivedQuantity` = `deliveredQuantity`, `receivedAt`/`receivedBy` = lúc/người kiểm định; phần phân loại để trống.
+
 ### FE-02 đợt 1 · Phiên bản điều khoản và xác nhận lại cam kết
 
 Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.6.md`. Bản 281 operations (thêm `Commitments_Reconfirm`).

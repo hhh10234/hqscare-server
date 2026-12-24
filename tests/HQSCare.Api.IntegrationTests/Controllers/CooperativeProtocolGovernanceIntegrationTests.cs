@@ -1149,6 +1149,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
         var pairs = new[] { new AllocationPair(supplyId, orchard.OrchardId, 10m) };
+        await OfferTestData.CloseRegistrationForItemAsync(_factory.Services, supplyId);
         var previewResp = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/allocations/preview", new { pairs }, JsonOptions);
         Assert.That(previewResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var allocPreview = (await previewResp.Content.ReadFromJsonAsync<AllocationPreviewResponse>(JsonOptions))!;
@@ -1156,6 +1157,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var allocResp = await _client.PutAsJsonAsync($"/api/output-contracts/{contractId}/allocations",
             new { pairs, allocPreview.SnapshotToken, allocPreview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true }, JsonOptions);
         Assert.That(allocResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, orchard.OrchardId);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         var lotResp = await _client.PostAsJsonAsync($"/api/orchards/{orchard.OrchardId}/delivery-lots", new

@@ -17,7 +17,10 @@ internal static class Fe02ForeignKeyScope
         // FE-02 AMENDMENT-v0.5 §6 (UC-088): append-only contract amendment log.
         ("FK_ContractAmendments_OutputContracts_OutputContractId", "ContractAmendments", "OutputContractId", "OutputContracts", "Id", DeleteBehavior.Restrict),
         ("FK_ContractAmendments_Users_ActorId", "ContractAmendments", "ActorId", "Users", "Id", DeleteBehavior.Restrict),
-        ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", DeleteBehavior.Restrict)
+        ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", DeleteBehavior.Restrict),
+        // FE-02 AMENDMENT-v0.8 B4 (UC-094): commitment adjustment requests.
+        ("FK_CommitmentAdjustmentRequests_OutputCommitments_OutputCommitmentId", "CommitmentAdjustmentRequests", "OutputCommitmentId", "OutputCommitments", "Id",
+            DeleteBehavior.Restrict)
     ];
 
     public static (string Name, string Child, string Column, string Parent, string Key, DeleteBehavior Action) Describe(IForeignKey foreignKey)

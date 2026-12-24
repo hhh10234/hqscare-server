@@ -69,6 +69,7 @@ public class DeliveryLotsIntegrationTests
         var (allocationActorToken, _, _, _, allocationActorId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", allocationActorToken);
         var pairs = new[] { new AllocationPair(supplyId, orchardId, 5m) };
+        await OfferTestData.CloseRegistrationForItemAsync(_factory.Services, supplyId);
         var previewResponse = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/allocations/preview", new { pairs });
         Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var preview = await previewResponse.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
@@ -76,6 +77,7 @@ public class DeliveryLotsIntegrationTests
         var allocationResponse = await _client.PutAsJsonAsync($"/api/output-contracts/{contractId}/allocations",
             new { pairs, preview!.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
         Assert.That(allocationResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, orchardId);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-1);
         var harvestId = await PhiHarvestTestData.SeedDeliverableHarvestAsync(_factory, seasonId, actor, allocationActorId, harvestDate);
@@ -216,14 +218,16 @@ public class DeliveryLotsIntegrationTests
         using var contributions = JsonDocument.Parse(contributionsText);
         Assert.That(contributions.RootElement.GetProperty("items")[0].GetProperty("totalAccepted").GetDecimal(), Is.EqualTo(8m));
         Assert.That(contributionsText, Does.Not.Contain("buyerName").And.Not.Contain("agreedUnitPrice"));
+        // AMENDMENT-v0.8 F6: once the allocation is accepted the commitment can no longer be withdrawn.
         var withdraw = await _client.PostAsJsonAsync($"/api/orchards/{orchardId}/output-commitments/{commitmentId}/withdraw",
             new { rowVersion = commitmentToken, reason = "Workflow withdrawal" });
-        Assert.That(withdraw.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(withdraw.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await withdraw.Content.ReadAsStringAsync(), Does.Contain("OutputCommitment.AllocationAccepted"));
         using var withdrawnContributions = JsonDocument.Parse(await _client.GetStringAsync($"/api/orchards/{orchardId}/supply-contributions?itemId={itemId}"));
         var ownerTotals = withdrawnContributions.RootElement.GetProperty("items")[0];
         Assert.Multiple(() =>
         {
-            Assert.That(ownerTotals.GetProperty("totalCommitted").GetDecimal(), Is.Zero);
+            Assert.That(ownerTotals.GetProperty("totalCommitted").GetDecimal(), Is.EqualTo(20m));
             Assert.That(ownerTotals.GetProperty("totalAllocated").GetDecimal(), Is.EqualTo(5m));
             Assert.That(ownerTotals.GetProperty("totalDelivered").GetDecimal(), Is.EqualTo(102m));
             Assert.That(ownerTotals.GetProperty("totalAccepted").GetDecimal(), Is.EqualTo(8m));
@@ -233,7 +237,7 @@ public class DeliveryLotsIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", htxToken);
         using var htxContributions = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{contractId}/fulfillment?itemId={itemId}&orchardId={orchardId}"));
         var htxTotals = htxContributions.RootElement.GetProperty("items")[0];
-        Assert.That(htxTotals.GetProperty("totalCommitted").GetDecimal(), Is.Zero);
+        Assert.That(htxTotals.GetProperty("totalCommitted").GetDecimal(), Is.EqualTo(20m));
         Assert.That(htxTotals.GetProperty("totalAccepted").GetDecimal(), Is.EqualTo(8m));
         using var finalSummary = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{contractId}/fulfillment/summary?itemId={itemId}"));
         Assert.That(finalSummary.RootElement.GetProperty("items")[0].GetProperty("remainingQuantity").GetDecimal(), Is.EqualTo(92m));

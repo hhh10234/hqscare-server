@@ -80,6 +80,7 @@ public class AllocationsIntegrationTests
             contractId = contract.Id;
             orchardId = orchard.Id;
         }
+        await OfferTestData.CloseRegistrationForItemAsync(_factory.Services, supplyId);
         var response = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/allocations/preview",
             new { pairs = new[] { new AllocationPair(supplyId, orchardId, 60m) } });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());

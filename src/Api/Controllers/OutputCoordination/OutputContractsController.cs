@@ -3,6 +3,7 @@ using HQSCare.Application.Features.OutputContracts.Commands.CancelOutputContract
 using HQSCare.Application.Features.OutputContracts.Commands.CloseShortOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
+using HQSCare.Application.Features.OutputContracts.Commands.RemoveContractDocument;
 using HQSCare.Application.Features.OutputContracts.Commands.SetDeliverySchedule;
 using HQSCare.Application.Features.OutputContracts.Commands.UpdateOutputContract;
 using HQSCare.Application.Features.OutputContracts.Contracts;
@@ -156,5 +157,20 @@ public sealed class OutputContractsController : ApiControllerBase
         Response.Headers[HeaderNames.CacheControl] = "no-store, private";
         Response.ContentLength = content.Length;
         return File(content.Content, "application/octet-stream", content.FileName);
+    }
+
+    // GBR-156: a wrongly uploaded document leaves the contract with a reason; the right file may take its place in the same request.
+    [HttpPost("/api/output-contracts/{id:guid}/attachments/{attachmentId:guid}/removal")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RemoveAttachmentAsync(Guid id, Guid attachmentId, RemoveContractDocumentRequest body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new RemoveContractDocumentCommand(id, attachmentId, body.Reason, body.ReplacementUploadId,
+            body.ReplacementUploadRowVersion), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 }

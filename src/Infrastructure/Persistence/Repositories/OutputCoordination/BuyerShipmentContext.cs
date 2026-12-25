@@ -83,7 +83,11 @@ internal sealed class BuyerShipmentContext(ApplicationDbContext db) : IBuyerShip
                 s.Returns.OrderByDescending(r => r.CreatedAt).Select(r => new BuyerReturnResponse(r.Id, r.ReturnDate, r.ReasonGroup, r.Note, r.CreatedAt,
                     r.Lines.Select(l => new BuyerReturnLineResponse(l.BuyerShipmentLineId, l.Quantity)).ToList())).ToList(),
                 db.Set<Attachment>().Where(a => a.EntityType == nameof(BuyerShipment) && a.EntityId == s.Id).OrderBy(a => a.UploadedAt)
-                    .Select(a => new ShipmentDocumentResponse(a.Id, a.FileName, a.ContentType)).ToList()))
+                    .Select(a => new ShipmentDocumentResponse(a.Id, a.FileName, a.ContentType)
+                    {
+                        RemovedAt = db.ContractDocumentRemovals.Where(r => r.AttachmentId == a.Id).Select(r => (DateTimeOffset?)r.RemovedAt).FirstOrDefault(),
+                        RemovalReason = db.ContractDocumentRemovals.Where(r => r.AttachmentId == a.Id).Select(r => r.Reason).FirstOrDefault()
+                    }).ToList()))
             .ToListAsync(ct);
     }
 }

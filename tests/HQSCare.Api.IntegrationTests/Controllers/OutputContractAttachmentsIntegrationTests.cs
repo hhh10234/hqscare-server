@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.OutputContracts;
@@ -9,6 +10,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NUnit.Framework;
@@ -191,6 +193,142 @@ public sealed class OutputContractAttachmentsIntegrationTests
         Assert.That(_storage.Reads, Is.Empty);
     }
 
+    // GBR-156: the wrong file leaves the contract with a reason and the right one takes its place.
+    [Test]
+    public async Task Remove_WithReplacement_SwapsTheFileAndKeepsTheReason()
+    {
+        var contract = await SeedContractAsync();
+        var kept = await SeedAttachmentAsync(contract, DocumentKind.ContractDocument, "kept.pdf", DateTimeOffset.UtcNow.AddMinutes(-1));
+        var wrong = await SeedAttachmentAsync(contract, DocumentKind.ContractDocument, "wrong.pdf", DateTimeOffset.UtcNow.AddMinutes(-2));
+        var (uploadId, version) = await UploadAsync("Commercial", null, "right.pdf");
+
+        using var removed = await RemoveAsync(contract, wrong.Id, " Uploaded another buyer's contract ", uploadId, version);
+        Assert.That(removed.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await removed.Content.ReadAsStringAsync());
+
+        using var list = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{contract}/attachments"));
+        var items = list.RootElement.GetProperty("items").EnumerateArray().ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(items.Select(i => i.GetProperty("fileName").GetString()), Is.EqualTo((string[])["kept.pdf", "right.pdf", "wrong.pdf"]));
+            Assert.That(items[1].GetProperty("documentKind").GetString(), Is.EqualTo("Commercial"));
+            Assert.That(items[1].GetProperty("removedAt").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(items[2].GetProperty("removedAt").ValueKind, Is.Not.EqualTo(JsonValueKind.Null));
+            Assert.That(items[2].GetProperty("removalReason").GetString(), Is.EqualTo("Uploaded another buyer's contract"));
+            Assert.That(items[2].GetProperty("removedByName").GetString(), Is.Not.Empty);
+        });
+        using var gone = await _client.GetAsync($"/api/output-contracts/{contract}/attachments/{wrong.Id}/content");
+        await AssertProblemAsync(gone, HttpStatusCode.NotFound, "Attachment.NotFound");
+        using var right = await _client.GetAsync($"/api/output-contracts/{contract}/attachments/{items[1].GetProperty("id").GetGuid()}/content");
+        Assert.That(right.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var again = await RemoveAsync(contract, wrong.Id, "Again");
+        await AssertProblemAsync(again, HttpStatusCode.Conflict, "Attachment.AlreadyRemoved");
+
+        using var scope = _factory.Services.CreateScope();
+        var history = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ChangeHistories.AsNoTracking()
+            .SingleAsync(h => h.EntityType == "Attachment" && h.EntityId == wrong.Id);
+        Assert.That((history.Action, history.Reason), Is.EqualTo(("Delete", "Uploaded another buyer's contract")));
+        Assert.That(_storage.Objects.ContainsKey(wrong.FileUrl), Is.True, "The stored file stays as evidence; only reading it stops.");
+        Assert.That(_storage.Objects.ContainsKey(kept.FileUrl), Is.True);
+    }
+
+    [Test]
+    public async Task Remove_AmendmentAppendix_IsShownInTheAmendmentHistory()
+    {
+        var contract = await SeedContractAsync();
+        var first = await SeedAttachmentAsync(contract, DocumentKind.ContractAmendment, "appendix-wrong.pdf", DateTimeOffset.UtcNow);
+        await SeedAmendmentAsync(contract, first.Id);
+        var (uploadId, version) = await UploadAsync("Amendment", contract, "appendix-right.pdf");
+        using (var swapped = await RemoveAsync(contract, first.Id, "Wrong appendix", uploadId, version))
+        {
+            Assert.That(swapped.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await swapped.Content.ReadAsStringAsync());
+        }
+        var (current, removed) = await AppendixAsync(contract);
+        Assert.That((current is not null && current != first.Id, removed), Is.EqualTo((true, false)));
+
+        using (var taken = await RemoveAsync(contract, current!.Value, "No appendix was signed"))
+        {
+            Assert.That(taken.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await taken.Content.ReadAsStringAsync());
+        }
+        Assert.That(await AppendixAsync(contract), Is.EqualTo(((Guid?)null, true)));
+    }
+
+    [Test]
+    public async Task Remove_RefusesProtectedDocumentsAndWrongRequests()
+    {
+        var contract = await SeedContractAsync();
+        var other = await SeedContractAsync();
+        var receipt = await SeedAttachmentAsync(contract, DocumentKind.FinalDeliveryReceipt, "handover.pdf", DateTimeOffset.UtcNow);
+        var document = await SeedAttachmentAsync(contract, DocumentKind.ContractDocument, "contract.pdf", DateTimeOffset.UtcNow);
+
+        using var protectedKind = await RemoveAsync(contract, receipt.Id, "Wrong file");
+        await AssertProblemAsync(protectedKind, HttpStatusCode.BadRequest, "Attachment.RemovalNotAllowed");
+        using var blank = await RemoveAsync(contract, document.Id, "  ");
+        Assert.That(await blank.Content.ReadAsStringAsync(), Does.Contain("OutputContract.Reason.Required"));
+        Assert.That(blank.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var foreign = await RemoveAsync(other, document.Id, "Wrong file");
+        await AssertProblemAsync(foreign, HttpStatusCode.NotFound, "Attachment.NotFound");
+        // An appendix upload cannot stand in for a contract document, and a refused request removes nothing.
+        var (uploadId, version) = await UploadAsync("Amendment", contract, "appendix.pdf");
+        using var wrongPurpose = await RemoveAsync(contract, document.Id, "Wrong file", uploadId, version);
+        await AssertProblemAsync(wrongPurpose, HttpStatusCode.BadRequest, "Attachment.InvalidUploadPurpose");
+        using var still = await _client.GetAsync($"/api/output-contracts/{contract}/attachments/{document.Id}/content");
+        Assert.That(still.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using var owner = _factory.CreateClient();
+        var (ownerToken, _, _, _, _) = await owner.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        using var forbidden = await owner.PostAsJsonAsync($"/api/output-contracts/{contract}/attachments/{document.Id}/removal", new { reason = "Wrong file" });
+        Assert.That(forbidden.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var entity = await db.OutputContracts.SingleAsync(c => c.Id == contract);
+            Assert.That(entity.Cancel("Buyer left", false, DateTimeOffset.UtcNow).IsSuccess, Is.True);
+            await db.SaveChangesAsync();
+        }
+        using var ended = await RemoveAsync(contract, document.Id, "Wrong file");
+        await AssertProblemAsync(ended, HttpStatusCode.Conflict, "OutputContract.ContractNotOpen");
+    }
+
+    private Task<HttpResponseMessage> RemoveAsync(Guid contract, Guid attachment, string reason, Guid? uploadId = null, string? version = null) =>
+        _client.PostAsJsonAsync($"/api/output-contracts/{contract}/attachments/{attachment}/removal",
+            new { reason, replacementUploadId = uploadId, replacementUploadRowVersion = version });
+
+    private async Task<(Guid Id, string RowVersion)> UploadAsync(string purpose, Guid? contract, string fileName)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes($"%PDF-1.7\nDocument {Guid.NewGuid():N}"));
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        form.Add(file, "file", fileName);
+        form.Add(new StringContent(purpose), "purpose");
+        if (contract is { } target)
+        {
+            form.Add(new StringContent(target.ToString("D")), "targetContractId");
+        }
+        using var response = await _client.PostAsync("/api/contract-document-uploads", form);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), await response.Content.ReadAsStringAsync());
+        using var receipt = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return (receipt.RootElement.GetProperty("id").GetGuid(), receipt.RootElement.GetProperty("rowVersion").GetString()!);
+    }
+
+    private async Task SeedAmendmentAsync(Guid contract, Guid appendix)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var actor = await db.Users.Select(u => u.Id).FirstAsync();
+        db.Add(ContractAmendment.Create(contract, actor, DateTimeOffset.UtcNow, "New deadline", "{}", "{}", appendix));
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<(Guid? Id, bool Removed)> AppendixAsync(Guid contract)
+    {
+        using var json = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{contract}/amendments"));
+        var row = json.RootElement.GetProperty("items").EnumerateArray().Single();
+        var id = row.GetProperty("appendixAttachmentId");
+        return (id.ValueKind == JsonValueKind.Null ? null : id.GetGuid(), row.GetProperty("appendixRemoved").GetBoolean());
+    }
+
     [Test]
     public async Task OpenApi_DeclaresAttachmentListAndBinaryDownload()
     {
@@ -210,7 +348,7 @@ public sealed class OutputContractAttachmentsIntegrationTests
         });
     }
 
-    private static readonly string[] _dtoFields = ["id", "documentKind", "fileName", "contentType", "fileSize", "uploadedAt", "isPrimary"];
+    private static readonly string[] _dtoFields = ["id", "documentKind", "fileName", "contentType", "fileSize", "uploadedAt", "isPrimary", "removedAt", "removedByName", "removalReason"];
 
     private async Task<Guid> SeedContractAsync()
     {
@@ -270,8 +408,13 @@ public sealed class OutputContractAttachmentsIntegrationTests
         public ConcurrentBag<string> Reads { get; } = [];
         public bool FailReads { get; set; }
 
-        public Task<StoredContractFile> UploadAsync(string objectKey, Stream content, string contentType, CancellationToken ct)
-            => throw new InvalidOperationException("Not used by attachment reads.");
+        public async Task<StoredContractFile> UploadAsync(string objectKey, Stream content, string contentType, CancellationToken ct)
+        {
+            using var copy = new MemoryStream();
+            await content.CopyToAsync(copy, ct);
+            Objects[objectKey] = copy.ToArray();
+            return new StoredContractFile(objectKey, $"\"{Guid.NewGuid():N}\"", copy.Length);
+        }
 
         public Task<ContractFileRead?> OpenReadAsync(string objectKey, CancellationToken ct)
         {

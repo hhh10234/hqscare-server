@@ -99,6 +99,7 @@ public class OpenApiContractIntegrationTests
         ["post /api/output-contracts/{id}/close-short"] = "OutputContracts_CloseShort",
         ["post /api/output-contracts/{id}/cancel"] = "OutputContracts_Cancel",
         ["get /api/output-contracts/{id}/attachments"] = "OutputContracts_GetAttachments",
+        ["post /api/output-contracts/{id}/attachments/{attachmentId}/removal"] = "OutputContracts_RemoveAttachment",
         ["get /api/output-contracts/{id}/attachments/{attachmentId}/content"] = "OutputContracts_GetAttachmentContent",
         ["get /api/orchards/{orchardId}/supply-contributions"] = "OrchardSupplyContributions_GetPaged",
         ["get /api/output-contracts/{id}/fulfillment"] = "Fulfillment_GetContributions",

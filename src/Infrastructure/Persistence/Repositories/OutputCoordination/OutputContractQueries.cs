@@ -75,34 +75,48 @@ internal sealed class OutputContractQueries(ApplicationDbContext db) : IOutputCo
                 db.Users.IgnoreQueryFilters().Where(u => u.Id == a.ActorId).Select(u => u.FullName).FirstOrDefault(),
                 a.OccurredAt, a.Reason, a.PreviousValues, a.NewValues, a.AppendixAttachmentId))
             .ToListAsync(ct);
+        // GBR-156: the amendment keeps the appendix it was made with; the list points at the file that replaced it since then.
+        var replacements = await db.ContractDocumentRemovals.AsNoTracking().Where(r => r.OutputContractId == contractId)
+            .ToDictionaryAsync(r => r.AttachmentId, r => r.ReplacementAttachmentId, ct);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var appendix = rows[i].AppendixAttachmentId;
+            while (appendix is { } current && replacements.TryGetValue(current, out var next))
+            {
+                appendix = next;
+            }
+            rows[i] = rows[i] with { AppendixAttachmentId = appendix, AppendixRemoved = appendix is null && rows[i].AppendixAttachmentId is not null };
+        }
         return new PaginatedList<ContractAmendmentResponse>(rows, count, pageNumber, pageSize);
     }
 
     public async Task<PaginatedList<AttachmentMetadataResponse>> GetAttachmentsPagedAsync(Guid contractId, int pageNumber, int pageSize, CancellationToken ct)
     {
-        var query = ScopeAttachments(contractId);
+        var query = ContractDocuments.OfContractItself(db, contractId).AsNoTracking();
         var primary = await db.OutputContracts.AsNoTracking().Where(c => c.Id == contractId)
             .Select(c => c.PrimaryFinalAttachmentId).SingleOrDefaultAsync(ct);
         var count = await query.CountAsync(ct);
-        var rows = await query.OrderBy(a => a.UploadedAt).ThenBy(a => a.Id)
+        var rows = await query.OrderBy(a => db.ContractDocumentRemovals.Any(r => r.AttachmentId == a.Id)).ThenBy(a => a.UploadedAt).ThenBy(a => a.Id)
             .Skip((pageNumber - 1) * pageSize).Take(pageSize)
-            .Select(a => new { a.Id, a.DocumentKind, a.FileName, a.ContentType, a.FileSize, a.UploadedAt })
-            .ToListAsync(ct);
+            .Select(a => new
+            {
+                a.Id, a.DocumentKind, a.FileName, a.ContentType, a.FileSize, a.UploadedAt,
+                Removal = db.ContractDocumentRemovals.Where(r => r.AttachmentId == a.Id).Select(r => new
+                {
+                    r.RemovedAt, r.Reason, Name = db.Users.IgnoreQueryFilters().Where(u => u.Id == r.RemovedBy).Select(u => u.FullName).FirstOrDefault()
+                }).FirstOrDefault()
+            }).ToListAsync(ct);
         var items = rows.Select(a => new AttachmentMetadataResponse(a.Id, AttachmentDocumentKinds.ToApi(a.DocumentKind), a.FileName,
-            a.ContentType, a.FileSize, a.UploadedAt, a.Id == primary)).ToList();
+            a.ContentType, a.FileSize, a.UploadedAt, a.Id == primary)
+        {
+            RemovedAt = a.Removal?.RemovedAt, RemovedByName = a.Removal?.Name, RemovalReason = a.Removal?.Reason
+        }).ToList();
         return new PaginatedList<AttachmentMetadataResponse>(items, count, pageNumber, pageSize);
     }
 
-    // Shipment documents and payment receipts belong to their own record of the contract (GBR-24) but open through the same endpoint.
+    // Shipment documents and payment receipts open through the same endpoint; a removed document opens nowhere (GBR-156).
     public Task<ContractAttachmentFile?> FindAttachmentFileAsync(Guid contractId, Guid attachmentId, CancellationToken ct) =>
-        ScopeAttachments(contractId).Union(db.Set<Attachment>().AsNoTracking().Where(a =>
-                a.DocumentKind == DocumentKind.BuyerShipmentDocument && db.BuyerShipments.Any(s => s.Id == a.EntityId && s.OutputContractId == contractId) ||
-                a.DocumentKind == DocumentKind.SettlementPaymentReceipt && db.SettlementStatements.Any(s => s.Id == a.EntityId && s.OutputContractId == contractId)))
-            .Where(a => a.Id == attachmentId)
+        ContractDocuments.All(db, contractId).AsNoTracking()
+            .Where(a => a.Id == attachmentId && !db.ContractDocumentRemovals.Any(r => r.AttachmentId == a.Id))
             .Select(a => new ContractAttachmentFile(a.FileUrl, a.FileName)).SingleOrDefaultAsync(ct);
-
-    private IQueryable<Attachment> ScopeAttachments(Guid contractId) =>
-        db.Set<Attachment>().AsNoTracking().Where(a => a.EntityType == AttachmentEntityType && a.EntityId == contractId
-            && (a.DocumentKind == DocumentKind.ContractDocument || a.DocumentKind == DocumentKind.FinalDeliveryReceipt
-                || a.DocumentKind == DocumentKind.ContractAmendment));
 }

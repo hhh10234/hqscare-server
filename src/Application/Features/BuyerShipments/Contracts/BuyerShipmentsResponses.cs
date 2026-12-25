@@ -26,6 +26,11 @@ public sealed record BuyerReturnResponse(Guid Id, DateOnly ReturnDate, BuyerRetu
 
 public sealed record BuyerReturnLineResponse(Guid ShipmentLineId, decimal Quantity);
 
-public sealed record ShipmentDocumentResponse(Guid AttachmentId, string FileName, string ContentType);
+public sealed record ShipmentDocumentResponse(Guid AttachmentId, string FileName, string ContentType)
+{
+    // GBR-156: a removed delivery note is still named here with its reason but can no longer be read.
+    public DateTimeOffset? RemovedAt { get; init; }
+    public string? RemovalReason { get; init; }
+}
 
 public sealed record ShipmentMutationResponse(Guid Id);

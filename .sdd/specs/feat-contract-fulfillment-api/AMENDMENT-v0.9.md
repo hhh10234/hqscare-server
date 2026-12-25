@@ -111,3 +111,12 @@ Tìm thấy khi rà lại code ngày 23/12/2026 (người dùng yêu cầu thi�
 - **C19** (UC-095): ngày chuyến giao không được trước ngày lô về đến HTX → 400 `BuyerShipment.DateInvalid`. Ngày về = ngày sớm hơn giữa ngày giao vườn khai và ngày cân
   (vườn có thể khai ngày giao muộn hơn, HTX có thể nhập phiếu cân trễ). `shipment-proposal` trả thêm `arrivedOn`.
 - **C20** (UC-094) sửa ở FE: xin điều chỉnh cam kết về 0 được, vì vườn mất mùa có thể không giao được nữa.
+
+## §9. Gỡ tệp tải nhầm (UC-088 bước 4.1, UC-095 bước 7.1, GBR-156)
+Người dùng duyệt “Làm luôn” ngày 23/12/2026.
+- `POST /api/output-contracts/{id}/attachments/{attachmentId}/removal` `{reason, replacementUploadId?, replacementUploadRowVersion?}` → 204. Chỉ Đại diện HTX, chỉ khi hợp đồng đang mở, lý do bắt buộc.
+- Gỡ được: tệp hợp đồng, phụ lục sửa đổi, phiếu giao hàng của chuyến giao. Không gỡ: biên bản bàn giao, chứng từ trả tiền → 400 `Attachment.RemovalNotAllowed`. Đã gỡ rồi → 409 `Attachment.AlreadyRemoved`.
+- Tệp thay thế là một bản tải lên có cùng mục đích, nhận vào cùng chỗ (cùng loại, cùng hợp đồng hoặc cùng chuyến giao) trong một giao dịch. **(D15)** Phiếu giao hàng không có cách nào khác để thêm tệp đúng, vì chuyến giao đã lưu không sửa được.
+- Bảng `ContractDocumentRemovals` (Id, OutputContractId, AttachmentId duy nhất, RemovedBy, RemovedAt, Reason, ReplacementAttachmentId), chỉ thêm. **(D16)** Không thêm cột vào `Attachments` vì bảng này dùng chung với các tính năng khác.
+- Tệp đã gỡ: đọc nội dung → 404 `Attachment.NotFound`; danh sách vẫn hiện tên, người gỡ, thời điểm, lý do. **(D17)** Tệp trên Azure giữ nguyên, không xóa, để còn đối chiếu.
+- Lịch sử sửa đổi hợp đồng trỏ tới phụ lục thay thế mới nhất; phụ lục bị gỡ mà không thay thì `appendixRemoved = true`.

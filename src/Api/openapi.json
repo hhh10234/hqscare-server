@@ -1467,7 +1467,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.Apply.InvalidValue` (location: `validationErrorItem`): Allocation concurrency and confirmation inputs are invalid. Conditions: Snapshot/token or required confirmation values are missing, or reason exceeds 500 characters.\n- `ContractAllocation.BelowDeliveredQuantity` (location: `errorCode`): The new allocation is below the quantity the orchard has already delivered (MSG-86). Conditions: A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots).\n- `ContractAllocation.Pairs.InvalidValue` (location: `validationErrorItem`): Allocation pair is invalid. Conditions: Duplicate pair, empty target or invalid decimal(18,4) quantity.\n- `ContractAllocation.Pairs.Required` (location: `validationErrorItem`): Allocation pairs are required. Conditions: Pairs are null or empty.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.Apply.InvalidValue` (location: `validationErrorItem`): Allocation concurrency and confirmation inputs are invalid. Conditions: Snapshot/token or required confirmation values are missing, or reason exceeds 500 characters.\n- `ContractAllocation.BelowDeliveredQuantity` (location: `errorCode`): The new allocation is below the quantity the orchard has already delivered (MSG-86). Conditions: A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots).\n- `ContractAllocation.Pairs.InvalidValue` (location: `validationErrorItem`): Allocation pair is invalid. Conditions: Duplicate pair, empty target or invalid decimal(18,4) quantity.\n- `ContractAllocation.Pairs.Required` (location: `validationErrorItem`): Allocation pairs are required. Conditions: Pairs are null or empty.\n- `ContractAllocation.RegistrationOpen` (location: `errorCode`): Registration of the supply request is still open (MSG-109). Conditions: Previewing or applying an allocation for a supply request item whose response deadline has not passed while the request has not closed registration.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1529,6 +1529,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Pairs are null or empty."
+              },
+              {
+                "code": "ContractAllocation.RegistrationOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Previewing or applying an allocation for a supply request item whose response deadline has not passed while the request has not closed registration."
               },
               {
                 "code": "OutputContract.Id.Required",
@@ -1720,7 +1726,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.BelowDeliveredQuantity` (location: `errorCode`): The new allocation is below the quantity the orchard has already delivered (MSG-86). Conditions: A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots).\n- `ContractAllocation.Pairs.InvalidValue` (location: `validationErrorItem`): Allocation pair is invalid. Conditions: Duplicate pair, empty target or invalid decimal(18,4) quantity.\n- `ContractAllocation.Pairs.Required` (location: `validationErrorItem`): Allocation pairs are required. Conditions: Pairs are null or empty.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.BelowDeliveredQuantity` (location: `errorCode`): The new allocation is below the quantity the orchard has already delivered (MSG-86). Conditions: A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots).\n- `ContractAllocation.Pairs.InvalidValue` (location: `validationErrorItem`): Allocation pair is invalid. Conditions: Duplicate pair, empty target or invalid decimal(18,4) quantity.\n- `ContractAllocation.Pairs.Required` (location: `validationErrorItem`): Allocation pairs are required. Conditions: Pairs are null or empty.\n- `ContractAllocation.RegistrationOpen` (location: `errorCode`): Registration of the supply request is still open (MSG-109). Conditions: Previewing or applying an allocation for a supply request item whose response deadline has not passed while the request has not closed registration.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1776,6 +1782,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Pairs are null or empty."
+              },
+              {
+                "code": "ContractAllocation.RegistrationOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Previewing or applying an allocation for a supply request item whose response deadline has not passed while the request has not closed registration."
               },
               {
                 "code": "OutputContract.Id.Required",
@@ -9796,7 +9808,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AlreadyCommitted` (location: `errorCode`): An active commitment already exists for this orchard and supply item. Conditions: The filtered active-pair unique index rejects a duplicate.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AlreadyCommitted` (location: `errorCode`): An active commitment already exists for this orchard and supply item. Conditions: The filtered active-pair unique index rejects a duplicate.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9816,6 +9828,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The filtered active-pair unique index rejects a duplicate."
+              },
+              {
+                "code": "OutputCommitment.RegistrationClosed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Submitting a commitment or changing a committed quantity after the cooperative closed registration."
               },
               {
                 "code": "OutputCommitment.TermsChanged",
@@ -10255,7 +10273,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AllocationAccepted` (location: `errorCode`): The orchard has accepted an allocation for this item; request an adjustment instead. Conditions: Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10269,6 +10287,18 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputCommitment.AllocationAccepted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero."
+              },
+              {
+                "code": "OutputCommitment.RegistrationClosed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Submitting a commitment or changing a committed quantity after the cooperative closed registration."
               },
               {
                 "code": "OutputCommitment.TermsChanged",
@@ -10685,7 +10715,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.NoReconfirmationNeeded` (location: `errorCode`): The commitment already follows the current supply terms. Conditions: Reconfirming a commitment whose accepted terms version equals the item's current terms version.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AllocationAccepted` (location: `errorCode`): The orchard has accepted an allocation for this item; request an adjustment instead. Conditions: Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero.\n- `OutputCommitment.NoReconfirmationNeeded` (location: `errorCode`): The commitment already follows the current supply terms. Conditions: Reconfirming a commitment whose accepted terms version equals the item's current terms version.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10701,10 +10731,22 @@
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
               },
               {
+                "code": "OutputCommitment.AllocationAccepted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero."
+              },
+              {
                 "code": "OutputCommitment.NoReconfirmationNeeded",
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Reconfirming a commitment whose accepted terms version equals the item's current terms version."
+              },
+              {
+                "code": "OutputCommitment.RegistrationClosed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Submitting a commitment or changing a committed quantity after the cooperative closed registration."
               },
               {
                 "code": "OutputCommitment.TermsChanged",
@@ -10959,7 +11001,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AllocationAccepted` (location: `errorCode`): The orchard has accepted an allocation for this item; request an adjustment instead. Conditions: Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10973,6 +11015,18 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputCommitment.AllocationAccepted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero."
+              },
+              {
+                "code": "OutputCommitment.RegistrationClosed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Submitting a commitment or changing a committed quantity after the cooperative closed registration."
               },
               {
                 "code": "OutputContract.ContractAlreadyCompleted",
@@ -17760,7 +17814,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryLot.PhiEvidenceInsufficient` (location: `errorCode`): The lot lacks sufficient preharvest interval evidence. Conditions: The actual harvest date, applicable applications, verified coverage, or historical label basis cannot be established.\n- `DeliveryLot.PhiViolation` (location: `errorCode`): The lot was harvested before satisfying its preharvest interval. Conditions: At least one applicable actual application requires a later harvest date.\n- `DeliveryLot.TermsReconfirmationRequired` (location: `errorCode`): The orchard must reconfirm its commitment before delivering. Conditions: Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryLot.AllocationNotAccepted` (location: `errorCode`): The orchard has not accepted an allocation for this item. Conditions: Creating a lot outside a supplementary request while the orchard's accepted allocation quantity is zero.\n- `DeliveryLot.PhiEvidenceInsufficient` (location: `errorCode`): The lot lacks sufficient preharvest interval evidence. Conditions: The actual harvest date, applicable applications, verified coverage, or historical label basis cannot be established.\n- `DeliveryLot.PhiViolation` (location: `errorCode`): The lot was harvested before satisfying its preharvest interval. Conditions: At least one applicable actual application requires a later harvest date.\n- `DeliveryLot.SupplementaryNotAccepted` (location: `errorCode`): The orchard has not accepted this supplementary request. Conditions: Creating a lot for a supplementary request that is pending or declined.\n- `DeliveryLot.TermsReconfirmationRequired` (location: `errorCode`): The orchard must reconfirm its commitment before delivering. Conditions: Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17776,6 +17830,12 @@
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
               },
               {
+                "code": "DeliveryLot.AllocationNotAccepted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Creating a lot outside a supplementary request while the orchard's accepted allocation quantity is zero."
+              },
+              {
                 "code": "DeliveryLot.PhiEvidenceInsufficient",
                 "location": "errorCode",
                 "source": "operation",
@@ -17786,6 +17846,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "At least one applicable actual application requires a later harvest date."
+              },
+              {
+                "code": "DeliveryLot.SupplementaryNotAccepted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Creating a lot for a supplementary request that is pending or declined."
               },
               {
                 "code": "DeliveryLot.TermsReconfirmationRequired",
@@ -24348,151 +24414,6 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The output contract or filtered item does not exist."
-              }
-            ],
-            "x-applied-profiles": [ ]
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/grade-suggestions": {
-      "get": {
-        "tags": [
-          "GradeSuggestions"
-        ],
-        "operationId": "GradeSuggestions_Get",
-        "parameters": [
-          {
-            "name": "varietyId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Common.InvalidInput",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
-              },
-              {
-                "code": "Common.InvalidInputType",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
-              },
-              {
-                "code": "Common.Validation",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
-              },
-              {
-                "code": "Common.ValidationFailed",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
-              },
-              {
-                "code": "HarvestGrade.VarietyId.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "The route variety identifier is missing, null, or an empty GUID."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-model-binding-query",
-              "common-validation-behaviour"
-            ]
-          },
-          "401": {
-            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Auth.Unauthorized",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-auth-challenge"
-            ]
-          },
-          "403": {
-            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Auth.Forbidden",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-authz-forbid"
-            ]
-          },
-          "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The requested variety ID does not exist in the database.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Variety.NotFound",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The requested variety ID does not exist in the database."
               }
             ],
             "x-applied-profiles": [ ]
@@ -46110,6 +46031,1658 @@
               }
             ],
             "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/grade-suggestions": {
+      "get": {
+        "tags": [
+          "GradeSuggestions"
+        ],
+        "operationId": "GradeSuggestions_Get",
+        "parameters": [
+          {
+            "name": "varietyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestGrade.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route variety identifier is missing, null, or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The requested variety ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested variety ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/supply-requests/{id}/close-registration": {
+      "post": {
+        "tags": [
+          "OfferResponses"
+        ],
+        "operationId": "OfferResponses_CloseRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseRegistrationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplyRequestMutationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OrchardSupplyRequest.Id.Required` (location: `validationErrorItem`): Supply request identifier is required. Conditions: Request identifier is empty.\n- `OrchardSupplyRequest.InvalidStatusTransition` (location: `errorCode`): Invalid status transition for orchard supply request. Conditions: Attempting an invalid status transition (e.g. publishing an already published request).\n- `OrchardSupplyRequest.RowVersion.InvalidValue` (location: `validationErrorItem`): Row version must contain eight bytes. Conditions: Token length differs from SQL rowversion.\n- `OrchardSupplyRequest.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Token is null or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OrchardSupplyRequest.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Request identifier is empty."
+              },
+              {
+                "code": "OrchardSupplyRequest.InvalidStatusTransition",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting an invalid status transition (e.g. publishing an already published request)."
+              },
+              {
+                "code": "OrchardSupplyRequest.RowVersion.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Token length differs from SQL rowversion."
+              },
+              {
+                "code": "OrchardSupplyRequest.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Token is null or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `OrchardSupplyRequest.NotFound` (location: `errorCode`): The orchard supply request was not found. Conditions: The specified supply request identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "OrchardSupplyRequest.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified supply request identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OrchardSupplyRequest.AlreadyClosed` (location: `errorCode`): The supply request has already been closed. Conditions: Changing or closing a supply request whose status is Closed (MSG-13).\n- `OrchardSupplyRequest.RegistrationAlreadyClosed` (location: `errorCode`): Registration of the supply request is already closed. Conditions: Closing registration twice.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OrchardSupplyRequest.AlreadyClosed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Changing or closing a supply request whose status is Closed (MSG-13)."
+              },
+              {
+                "code": "OrchardSupplyRequest.RegistrationAlreadyClosed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Closing registration twice."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/allocations": {
+      "get": {
+        "tags": [
+          "OfferResponses"
+        ],
+        "operationId": "OfferResponses_GetOrchardAllocations",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "responseStatus",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/OfferResponseStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrchardAllocationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.Response.InvalidValue` (location: `validationErrorItem`): Allocation or supplementary request response is invalid. Conditions: Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "ContractAllocation.Response.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The requested orchard ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested orchard ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/allocations/{id}/response": {
+      "post": {
+        "tags": [
+          "OfferResponses"
+        ],
+        "operationId": "OfferResponses_RespondToAllocation",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllocationResponseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferResultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.DeclineReasonRequired` (location: `errorCode`): Declining requires a reason of at most 500 characters. Conditions: Decline without a reason or with a reason longer than 500 characters.\n- `ContractAllocation.Response.InvalidValue` (location: `validationErrorItem`): Allocation or supplementary request response is invalid. Conditions: Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes.\n- `ContractAllocation.ResponsePeriodEnded` (location: `errorCode`): The response period has ended (MSG-112). Conditions: Answering an allocation or supplementary request after its response deadline (Vietnam date).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "ContractAllocation.DeclineReasonRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Decline without a reason or with a reason longer than 500 characters."
+              },
+              {
+                "code": "ContractAllocation.Response.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes."
+              },
+              {
+                "code": "ContractAllocation.ResponsePeriodEnded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Answering an allocation or supplementary request after its response deadline (Vietnam date)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `ContractAllocation.NotFound` (location: `errorCode`): The contract allocation was not found. Conditions: The specified contract allocation identifier does not exist or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "ContractAllocation.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified contract allocation identifier does not exist or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `ContractAllocation.ResponseNotPending` (location: `errorCode`): The offer is not awaiting the orchard's answer. Conditions: Accepting or declining an allocation or supplementary request that is already accepted or declined.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "ContractAllocation.ResponseNotPending",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Accepting or declining an allocation or supplementary request that is already accepted or declined."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/supplementary-requests/{id}/response": {
+      "post": {
+        "tags": [
+          "OfferResponses"
+        ],
+        "operationId": "OfferResponses_RespondToSupplementary",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplementaryResponseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferResultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.DeclineReasonRequired` (location: `errorCode`): Declining requires a reason of at most 500 characters. Conditions: Decline without a reason or with a reason longer than 500 characters.\n- `ContractAllocation.Response.InvalidValue` (location: `validationErrorItem`): Allocation or supplementary request response is invalid. Conditions: Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes.\n- `ContractAllocation.ResponsePeriodEnded` (location: `errorCode`): The response period has ended (MSG-112). Conditions: Answering an allocation or supplementary request after its response deadline (Vietnam date).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "ContractAllocation.DeclineReasonRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Decline without a reason or with a reason longer than 500 characters."
+              },
+              {
+                "code": "ContractAllocation.Response.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes."
+              },
+              {
+                "code": "ContractAllocation.ResponsePeriodEnded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Answering an allocation or supplementary request after its response deadline (Vietnam date)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `SupplementaryRequest.NotFound` (location: `errorCode`): The supplementary request was not found. Conditions: The specified supplementary request identifier does not exist or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "SupplementaryRequest.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified supplementary request identifier does not exist or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `ContractAllocation.ResponseNotPending` (location: `errorCode`): The offer is not awaiting the orchard's answer. Conditions: Accepting or declining an allocation or supplementary request that is already accepted or declined.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "ContractAllocation.ResponseNotPending",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Accepting or declining an allocation or supplementary request that is already accepted or declined."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/output-commitments/{id}/adjustment-requests": {
+      "post": {
+        "tags": [
+          "OfferResponses"
+        ],
+        "operationId": "OfferResponses_RequestAdjustment",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitmentAdjustmentResultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CommitmentAdjustment.BelowDelivered` (location: `errorCode`): The requested quantity is below what the orchard has already delivered. Conditions: Requested quantity is lower than the counted delivered quantity of non-cancelled lots outside supplementary requests.\n- `CommitmentAdjustment.Input.InvalidValue` (location: `validationErrorItem`): Commitment adjustment input is invalid. Conditions: Missing identifier or quantity, decision other than Approve or Reject, reason or note over 500 characters, or row version not 8 bytes.\n- `CommitmentAdjustment.InvalidQuantity` (location: `errorCode`): The requested quantity must be lower than the committed quantity, not negative, with at most 4 decimal places. Conditions: Requested quantity < 0, >= committed quantity or more than 4 decimal places.\n- `CommitmentAdjustment.TextRequired` (location: `errorCode`): A reason (request) or note (rejection) of at most 500 characters is required. Conditions: Empty or longer than 500 characters.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputCommitment.SupplyRequestClosed` (location: `errorCode`): The supply request is closed. Conditions: Committing, revising or withdrawing on an item of a Closed supply request (MSG-82).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CommitmentAdjustment.BelowDelivered",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Requested quantity is lower than the counted delivered quantity of non-cancelled lots outside supplementary requests."
+              },
+              {
+                "code": "CommitmentAdjustment.Input.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Missing identifier or quantity, decision other than Approve or Reject, reason or note over 500 characters, or row version not 8 bytes."
+              },
+              {
+                "code": "CommitmentAdjustment.InvalidQuantity",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Requested quantity < 0, >= committed quantity or more than 4 decimal places."
+              },
+              {
+                "code": "CommitmentAdjustment.TextRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Empty or longer than 500 characters."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OutputCommitment.SupplyRequestClosed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Committing, revising or withdrawing on an item of a Closed supply request (MSG-82)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The requested orchard ID does not exist in the database.\n- `OutputCommitment.NotFound` (location: `errorCode`): The output commitment was not found. Conditions: The specified output commitment identifier does not exist or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested orchard ID does not exist in the database."
+              },
+              {
+                "code": "OutputCommitment.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified output commitment identifier does not exist or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CommitmentAdjustment.NoAcceptedAllocation` (location: `errorCode`): The orchard has no accepted allocation for this commitment. Conditions: Requesting an adjustment while the accepted allocation quantity is zero.\n- `CommitmentAdjustment.PendingExists` (location: `errorCode`): The commitment already has a pending adjustment request. Conditions: Requesting a second adjustment while one is pending.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CommitmentAdjustment.NoAcceptedAllocation",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Requesting an adjustment while the accepted allocation quantity is zero."
+              },
+              {
+                "code": "CommitmentAdjustment.PendingExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Requesting a second adjustment while one is pending."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/output-contracts/{id}/adjustment-requests": {
+      "get": {
+        "tags": [
+          "OfferResponses"
+        ],
+        "operationId": "OfferResponses_GetAdjustments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommitmentAdjustmentResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OutputContract.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route contract identifier is empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `OutputContract.NotFound` (location: `errorCode`): The output contract was not found. Conditions: The specified output contract identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "OutputContract.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified output contract identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/commitment-adjustments/{id}/decision": {
+      "post": {
+        "tags": [
+          "OfferResponses"
+        ],
+        "operationId": "OfferResponses_DecideAdjustment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentDecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitmentAdjustmentResultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CommitmentAdjustment.BelowDelivered` (location: `errorCode`): The requested quantity is below what the orchard has already delivered. Conditions: Requested quantity is lower than the counted delivered quantity of non-cancelled lots outside supplementary requests.\n- `CommitmentAdjustment.Input.InvalidValue` (location: `validationErrorItem`): Commitment adjustment input is invalid. Conditions: Missing identifier or quantity, decision other than Approve or Reject, reason or note over 500 characters, or row version not 8 bytes.\n- `CommitmentAdjustment.TextRequired` (location: `errorCode`): A reason (request) or note (rejection) of at most 500 characters is required. Conditions: Empty or longer than 500 characters.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CommitmentAdjustment.BelowDelivered",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Requested quantity is lower than the counted delivered quantity of non-cancelled lots outside supplementary requests."
+              },
+              {
+                "code": "CommitmentAdjustment.Input.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Missing identifier or quantity, decision other than Approve or Reject, reason or note over 500 characters, or row version not 8 bytes."
+              },
+              {
+                "code": "CommitmentAdjustment.TextRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Empty or longer than 500 characters."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CommitmentAdjustment.NotFound` (location: `errorCode`): The commitment adjustment request was not found. Conditions: The identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CommitmentAdjustment.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CommitmentAdjustment.NotPending` (location: `errorCode`): The adjustment request has already been decided. Conditions: Deciding an approved or rejected request.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CommitmentAdjustment.NotPending",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Deciding an approved or rejected request."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
           }
         },
         "security": [
@@ -71917,6 +73490,59 @@
           }
         }
       },
+      "AdjustmentDecisionBody": {
+        "required": [
+          "decision",
+          "note",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "AdjustmentRequestBody": {
+        "required": [
+          "requestedQuantity",
+          "reason",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "requestedQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "AllocationBatchResultResponse": {
         "required": [
           "contractId",
@@ -72029,6 +73655,32 @@
             "items": {
               "$ref": "#/components/schemas/AllocationWarning"
             }
+          }
+        }
+      },
+      "AllocationResponseBody": {
+        "required": [
+          "action",
+          "reason",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -74490,6 +76142,18 @@
           }
         }
       },
+      "CloseRegistrationBody": {
+        "required": [
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "CloseShortOutputContractRequest": {
         "required": [
           "rowVersion",
@@ -74584,6 +76248,112 @@
             ]
           }
         }
+      },
+      "CommitmentAdjustmentResponse": {
+        "required": [
+          "id",
+          "outputCommitmentId",
+          "memberOrchardId",
+          "orchardName",
+          "supplyRequestItemId",
+          "unitCode",
+          "previousQuantity",
+          "requestedQuantity",
+          "reason",
+          "status",
+          "createdAt",
+          "decidedAt",
+          "decisionNote",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outputCommitmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "supplyRequestItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "previousQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "requestedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommitmentAdjustmentStatus"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "CommitmentAdjustmentResultResponse": {
+        "required": [
+          "id",
+          "status",
+          "requestedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommitmentAdjustmentStatus"
+          },
+          "requestedQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CommitmentAdjustmentStatus": {
+        "enum": [
+          "Pending",
+          "Approved",
+          "Rejected"
+        ]
       },
       "CommitmentBatchResultResponse": {
         "required": [
@@ -75160,6 +76930,33 @@
           "deliveryDeadline": {
             "type": "string",
             "format": "date"
+          },
+          "acceptedAllocation": {
+            "type": "number",
+            "format": "double"
+          },
+          "allocationResponseStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OfferResponseStatus"
+              }
+            ]
+          },
+          "allocationResponseDeadline": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "allocationDeclineReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -82054,6 +83851,40 @@
           }
         }
       },
+      "OfferResponseStatus": {
+        "enum": [
+          "Pending",
+          "Accepted",
+          "Declined",
+          null
+        ]
+      },
+      "OfferResultResponse": {
+        "required": [
+          "id",
+          "responseStatus",
+          "offeredQuantity",
+          "acceptedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "responseStatus": {
+            "$ref": "#/components/schemas/OfferResponseStatus"
+          },
+          "offeredQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "acceptedQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "OpenNotificationResultResponse": {
         "required": [
           "id",
@@ -82263,6 +84094,121 @@
               "$ref": "#/components/schemas/CorrectionHistoryEntryResponse"
             },
             "description": "The 20 most recent corrections, newest first. Included on detail reads."
+          }
+        }
+      },
+      "OrchardAllocationResponse": {
+        "required": [
+          "id",
+          "supplyRequestItemId",
+          "outputContractId",
+          "contractCode",
+          "requestCode",
+          "fruitTypeName",
+          "varietyName",
+          "grade",
+          "unitCode",
+          "allocatedQuantity",
+          "acceptedQuantity",
+          "responseStatus",
+          "responseDeadline",
+          "declineReason",
+          "deliveryDeadline",
+          "commitmentId",
+          "committedQuantity",
+          "pendingAdjustmentQuantity",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplyRequestItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outputContractId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractCode": {
+            "type": "string"
+          },
+          "requestCode": {
+            "type": "string"
+          },
+          "fruitTypeName": {
+            "type": "string"
+          },
+          "varietyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grade": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "allocatedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "acceptedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "responseStatus": {
+            "$ref": "#/components/schemas/OfferResponseStatus"
+          },
+          "responseDeadline": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "declineReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryDeadline": {
+            "type": "string",
+            "format": "date"
+          },
+          "commitmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "committedQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pendingAdjustmentQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -90352,6 +92298,22 @@
           },
           "hasDeliveryLots": {
             "type": "boolean"
+          },
+          "responseStatus": {
+            "$ref": "#/components/schemas/OfferResponseStatus"
+          },
+          "responseDeadline": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "declineReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -90360,6 +92322,27 @@
           "Open",
           "Closed"
         ]
+      },
+      "SupplementaryResponseBody": {
+        "required": [
+          "action",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "SupplierDeliveryLineResponse": {
         "required": [
@@ -90516,6 +92499,13 @@
             "items": {
               "$ref": "#/components/schemas/SupplyRequestItemResponse"
             }
+          },
+          "registrationClosedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -90670,6 +92660,13 @@
             "items": {
               "$ref": "#/components/schemas/SupplyRequestItemResponse"
             }
+          },
+          "registrationClosedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -94000,9 +95997,6 @@
       "name": "Fulfillment"
     },
     {
-      "name": "GradeSuggestions"
-    },
-    {
       "name": "HarvestGrades"
     },
     {
@@ -94049,6 +96043,12 @@
     },
     {
       "name": "OrchardSupplyContributions"
+    },
+    {
+      "name": "GradeSuggestions"
+    },
+    {
+      "name": "OfferResponses"
     },
     {
       "name": "OutputContracts"
@@ -97804,6 +99804,69 @@
         "conditions": "The requested zone ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
       },
+      "CommitmentAdjustment.NoAcceptedAllocation": {
+        "code": "CommitmentAdjustment.NoAcceptedAllocation",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The orchard has no accepted allocation for this commitment.",
+        "conditions": "Requesting an adjustment while the accepted allocation quantity is zero.",
+        "distinctions": "Revise or withdraw the commitment directly instead."
+      },
+      "CommitmentAdjustment.InvalidQuantity": {
+        "code": "CommitmentAdjustment.InvalidQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The requested quantity must be lower than the committed quantity, not negative, with at most 4 decimal places.",
+        "conditions": "Requested quantity < 0, >= committed quantity or more than 4 decimal places.",
+        "distinctions": "Only decreases can be requested (F6)."
+      },
+      "CommitmentAdjustment.BelowDelivered": {
+        "code": "CommitmentAdjustment.BelowDelivered",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The requested quantity is below what the orchard has already delivered.",
+        "conditions": "Requested quantity is lower than the counted delivered quantity of non-cancelled lots outside supplementary requests.",
+        "distinctions": "Checked when requesting and again when approving."
+      },
+      "CommitmentAdjustment.PendingExists": {
+        "code": "CommitmentAdjustment.PendingExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The commitment already has a pending adjustment request.",
+        "conditions": "Requesting a second adjustment while one is pending.",
+        "distinctions": "Wait for the cooperative's decision."
+      },
+      "CommitmentAdjustment.NotPending": {
+        "code": "CommitmentAdjustment.NotPending",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The adjustment request has already been decided.",
+        "conditions": "Deciding an approved or rejected request.",
+        "distinctions": "Decisions are final."
+      },
+      "CommitmentAdjustment.TextRequired": {
+        "code": "CommitmentAdjustment.TextRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "A reason (request) or note (rejection) of at most 500 characters is required.",
+        "conditions": "Empty or longer than 500 characters.",
+        "distinctions": "An approval note is optional."
+      },
+      "CommitmentAdjustment.NotFound": {
+        "code": "CommitmentAdjustment.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The commitment adjustment request was not found.",
+        "conditions": "The identifier does not exist.",
+        "distinctions": "Fail-closed 404."
+      },
       "ContractAllocation.SnapshotStale": {
         "code": "ContractAllocation.SnapshotStale",
         "layer": "Domain",
@@ -98190,6 +100253,87 @@
         "description": "The delivery lot was not found.",
         "conditions": "The specified delivery lot identifier does not exist or does not belong to the orchard.",
         "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
+      },
+      "ContractAllocation.RegistrationOpen": {
+        "code": "ContractAllocation.RegistrationOpen",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Registration of the supply request is still open (MSG-109).",
+        "conditions": "Previewing or applying an allocation for a supply request item whose response deadline has not passed while the request has not closed registration.",
+        "distinctions": "Close registration first or wait until the response deadline has passed."
+      },
+      "OrchardSupplyRequest.RegistrationAlreadyClosed": {
+        "code": "OrchardSupplyRequest.RegistrationAlreadyClosed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Registration of the supply request is already closed.",
+        "conditions": "Closing registration twice.",
+        "distinctions": "The request itself stays published."
+      },
+      "ContractAllocation.ResponseNotPending": {
+        "code": "ContractAllocation.ResponseNotPending",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The offer is not awaiting the orchard's answer.",
+        "conditions": "Accepting or declining an allocation or supplementary request that is already accepted or declined.",
+        "distinctions": "A new or increased allocation asks for a new answer."
+      },
+      "ContractAllocation.ResponsePeriodEnded": {
+        "code": "ContractAllocation.ResponsePeriodEnded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The response period has ended (MSG-112).",
+        "conditions": "Answering an allocation or supplementary request after its response deadline (Vietnam date).",
+        "distinctions": "The offer stays pending; the cooperative may allocate it again."
+      },
+      "ContractAllocation.DeclineReasonRequired": {
+        "code": "ContractAllocation.DeclineReasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Declining requires a reason of at most 500 characters.",
+        "conditions": "Decline without a reason or with a reason longer than 500 characters.",
+        "distinctions": "Accepting needs no reason."
+      },
+      "DeliveryLot.AllocationNotAccepted": {
+        "code": "DeliveryLot.AllocationNotAccepted",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The orchard has not accepted an allocation for this item.",
+        "conditions": "Creating a lot outside a supplementary request while the orchard's accepted allocation quantity is zero.",
+        "distinctions": "Accept the allocation first; delivering above the accepted quantity still uses confirmAboveAllocation."
+      },
+      "DeliveryLot.SupplementaryNotAccepted": {
+        "code": "DeliveryLot.SupplementaryNotAccepted",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The orchard has not accepted this supplementary request.",
+        "conditions": "Creating a lot for a supplementary request that is pending or declined.",
+        "distinctions": "Accept the supplementary request first."
+      },
+      "OutputCommitment.RegistrationClosed": {
+        "code": "OutputCommitment.RegistrationClosed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Registration of the supply request is closed.",
+        "conditions": "Submitting a commitment or changing a committed quantity after the cooperative closed registration.",
+        "distinctions": "Reconfirming changed terms is still allowed (F5)."
+      },
+      "OutputCommitment.AllocationAccepted": {
+        "code": "OutputCommitment.AllocationAccepted",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The orchard has accepted an allocation for this item; request an adjustment instead.",
+        "conditions": "Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero.",
+        "distinctions": "Use the commitment adjustment request."
       },
       "OrchardSupplyRequest.ResponseDeadlineExpired": {
         "code": "OrchardSupplyRequest.ResponseDeadlineExpired",
@@ -105021,6 +107165,24 @@
         "description": "Allocation pair is invalid.",
         "conditions": "Duplicate pair, empty target or invalid decimal(18,4) quantity.",
         "distinctions": "Zero allocation is permitted."
+      },
+      "ContractAllocation.Response.InvalidValue": {
+        "code": "ContractAllocation.Response.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Allocation or supplementary request response is invalid.",
+        "conditions": "Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes.",
+        "distinctions": "A decline without reason uses ContractAllocation.DeclineReasonRequired."
+      },
+      "CommitmentAdjustment.Input.InvalidValue": {
+        "code": "CommitmentAdjustment.Input.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Commitment adjustment input is invalid.",
+        "conditions": "Missing identifier or quantity, decision other than Approve or Reject, reason or note over 500 characters, or row version not 8 bytes.",
+        "distinctions": "Business rules on quantity use CommitmentAdjustment.InvalidQuantity and BelowDelivered."
       },
       "Common.ValidationFailed": {
         "code": "Common.ValidationFailed",

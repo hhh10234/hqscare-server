@@ -244,7 +244,8 @@ public sealed class DeliveryLot : BaseAuditableEntity
                 return Result.Failure<DeliveryLot>(DeliveryLotErrors.ContextResolutionFailed);
             }
 
-            hasValidAllocation = contractAllocation.AllocatedQuantity > 0;
+            // AMENDMENT-v0.8 B2: only an accepted allocation lets the orchard deliver.
+            hasValidAllocation = contractAllocation.AcceptedQuantity > 0;
         }
 
         bool hasValidSupplementary = false;
@@ -262,11 +263,21 @@ public sealed class DeliveryLot : BaseAuditableEntity
                 return Result.Failure<DeliveryLot>(DeliveryLotErrors.SupplementaryRequestMismatch);
             }
 
+            if (supplementaryRequest.ResponseStatus != OfferResponseStatus.Accepted)
+            {
+                return Result.Failure<DeliveryLot>(OfferResponseErrors.SupplementaryNotAccepted);
+            }
+
             hasValidSupplementary = true;
         }
 
         if (!hasValidAllocation && !hasValidSupplementary)
         {
+            if (contractAllocation is { AllocatedQuantity: > 0 })
+            {
+                return Result.Failure<DeliveryLot>(OfferResponseErrors.AllocationNotAccepted);
+            }
+
             return Result.Failure<DeliveryLot>(DeliveryLotErrors.OrchardNotEligibleForDelivery);
         }
 

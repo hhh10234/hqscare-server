@@ -50,7 +50,7 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
             return Result.Failure<CreatedDeliveryLotResponse>(DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuota);
         }
         // Supplementary lots have their own quota; eligibility (allocation > 0) is still enforced by the domain first.
-        if (source.Supplementary is null && source.Allocation is { AllocatedQuantity: > 0 })
+        if (source.Supplementary is null && source.Allocation is { AcceptedQuantity: > 0 })
         {
             var allocationCheck = DeliveryAllocationRule.Check(source.Allocation, source.OrchardDelivered, command.DeliveredQuantity!.Value,
                 command.ConfirmAboveAllocation);

@@ -16,6 +16,10 @@ public class CreateSupplementaryRequestsValidatorTests
     [TestCase("empty-info")]
     [TestCase("long-info")]
     [TestCase("zero")]
+    [TestCase("negative")]
+    [TestCase("null-quantity")]
+    [TestCase("no-recipients")]
+    [TestCase("null-recipients")]
     [TestCase("scale")]
     [TestCase("overflow")]
     [TestCase("duplicate")]
@@ -28,6 +32,10 @@ public class CreateSupplementaryRequestsValidatorTests
             "empty-info" => request with { ResponseInformation = " " },
             "long-info" => request with { ResponseInformation = new string('a', 501) },
             "zero" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = 0m }] },
+            "negative" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = -1m }] },
+            "null-quantity" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = null }] },
+            "no-recipients" => request with { Recipients = [] },
+            "null-recipients" => request with { Recipients = null! },
             "scale" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = 1.00001m }] },
             "overflow" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = 100_000_000_000_000m }] },
             "duplicate" => request with { Recipients = [request.Recipients[0], request.Recipients[0]] },

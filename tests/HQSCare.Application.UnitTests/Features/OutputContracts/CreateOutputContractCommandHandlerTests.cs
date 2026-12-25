@@ -101,6 +101,7 @@ public class CreateOutputContractCommandHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(_repository.Added, Has.Count.EqualTo(1));
+            Assert.That(_repository.Added[0].Status, Is.EqualTo(HQSCare.Domain.Enums.OutputContractStatus.Open));
             Assert.That(_repository.Added[0].ContractItems, Has.Count.EqualTo(2));
             Assert.That(result.Value.Items, Has.Count.EqualTo(2));
             Assert.That(_history.Histories, Has.Count.EqualTo(1));

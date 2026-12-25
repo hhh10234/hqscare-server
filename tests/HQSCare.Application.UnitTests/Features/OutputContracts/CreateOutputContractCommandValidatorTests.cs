@@ -28,6 +28,8 @@ public class CreateOutputContractCommandValidatorTests
 
     [TestCase("code", "OutputContract.ContractCode.Required")]
     [TestCase("buyer", "OutputContract.BuyerName.Required")]
+    [TestCase("code-long", "OutputContract.ContractCode.TooLong")]
+    [TestCase("buyer-long", "OutputContract.BuyerName.TooLong")]
     [TestCase("items", "OutputContract.Items.Required")]
     [TestCase("signing", "OutputContract.SigningDate.Required")]
     [TestCase("expiry", "OutputContract.ExpiryDate.Required")]
@@ -45,6 +47,8 @@ public class CreateOutputContractCommandValidatorTests
         {
             "code" => command with { ContractCode = " " },
             "buyer" => command with { BuyerName = " " },
+            "code-long" => command with { ContractCode = new string('C', 51) },
+            "buyer-long" => command with { BuyerName = new string('B', 201) },
             "items" => command with { Items = [] },
             "signing" => command with { SigningDate = null },
             "expiry" => command with { ExpiryDate = null },

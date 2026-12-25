@@ -21,6 +21,17 @@ public class DeliveryLotReceiptTests
         return lot;
     }
 
+    // UC-029 Step 7: a negative part is refused even when the sum matches the weighed quantity.
+    [TestCase(-10, 980)]
+    [TestCase(980, -10)]
+    public void Inspect_NegativePart_IsRefusedAndKeepsTheLot(int accepted, int rejected)
+    {
+        var lot = ReceivedLot();
+        var result = lot.Inspect(accepted, rejected, "Checked", _at, _coop, rejectionReason: "Bruised", disposition: new RejectionDisposition(0m, Math.Max(rejected, 0), 0m, null));
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That((lot.Status, lot.AcceptedQuantity, lot.InspectedAt), Is.EqualTo((DeliveryLotStatus.Received, (decimal?)null, (DateTimeOffset?)null)));
+    }
+
     [Test]
     public void Receive_FromDelivered_SetsReceived()
     {

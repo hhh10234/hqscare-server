@@ -22,7 +22,8 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         DateOnly responseDeadline,
         DateOnly deliveryDeadline,
         decimal? memberPurchasePrice,
-        decimal? downgradedMemberPrice)
+        decimal? downgradedMemberPrice,
+        decimal serviceFeePerUnit)
         : base(id)
     {
         OrchardSupplyRequestId = orchardSupplyRequestId;
@@ -33,6 +34,7 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         DeliveryDeadline = deliveryDeadline;
         MemberPurchasePrice = memberPurchasePrice;
         DowngradedMemberPrice = downgradedMemberPrice;
+        ServiceFeePerUnit = serviceFeePerUnit;
     }
 
     // GBR-124: price the cooperative pays its members per unit (VND); NULL only for rows created before AMENDMENT-v0.5.
@@ -55,6 +57,9 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
     // AMENDMENT-v0.7 §A4 (CR-05): optional price for rejected fruit the cooperative still buys ("giá mua hàng dưới chuẩn").
     public decimal? DowngradedMemberPrice { get; private set; }
 
+    // AMENDMENT-v0.9 §1 (GBR-150): deducted per sold unit in the member settlement; zero means no fee.
+    public decimal ServiceFeePerUnit { get; private set; }
+
     // GBR-131: starts at 1 and rises when published terms change in a way orchards must accept again (AMENDMENT-v0.6 §1).
     public int TermsVersion { get; private set; } = 1;
 
@@ -69,8 +74,9 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
     public IReadOnlyCollection<DeliveryLot> DeliveryLots => _deliveryLots.AsReadOnly();
 
     internal void ApplyDraftUpdate(Guid contractItemId, decimal quantityNeeded, string qualityCriteria,
-        DateOnly responseDeadline, DateOnly deliveryDeadline, decimal? memberPurchasePrice, decimal? downgradedMemberPrice)
+        DateOnly responseDeadline, DateOnly deliveryDeadline, decimal? memberPurchasePrice, decimal? downgradedMemberPrice, decimal serviceFeePerUnit)
     {
+        ServiceFeePerUnit = serviceFeePerUnit;
         MemberPurchasePrice = memberPurchasePrice;
         DowngradedMemberPrice = downgradedMemberPrice;
         ContractItemId = contractItemId;
@@ -89,7 +95,8 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         DateOnly deliveryDeadline,
         Guid? id = null,
         decimal? memberPurchasePrice = null,
-        decimal? downgradedMemberPrice = null)
+        decimal? downgradedMemberPrice = null,
+        decimal serviceFeePerUnit = 0m)
     {
         if (quantityNeeded <= 0)
         {
@@ -116,6 +123,11 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
             return Result.Failure<SupplyRequestItem>(SupplyRequestItemErrors.DowngradedPriceInvalid);
         }
 
+        if (!IsValidServiceFee(serviceFeePerUnit, memberPurchasePrice))
+        {
+            return Result.Failure<SupplyRequestItem>(SupplyRequestItemErrors.ServiceFeeInvalid);
+        }
+
         var item = new SupplyRequestItem(
             id ?? Guid.NewGuid(),
             orchardSupplyRequestId,
@@ -125,7 +137,8 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
             responseDeadline,
             deliveryDeadline,
             memberPurchasePrice,
-            downgradedMemberPrice);
+            downgradedMemberPrice,
+            serviceFeePerUnit);
 
         return Result.Success(item);
     }
@@ -138,10 +151,15 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         downgradedPrice is not { } price ||
         price > 0 && IsValidMemberPurchasePrice(price) && (memberPurchasePrice is not { } member || price < member);
 
-    internal SupplyRequestItemTerms Terms => new(ResponseDeadline, QuantityNeeded, QualityCriteria, MemberPurchasePrice, DowngradedMemberPrice);
+    // The fee never exceeds the member purchase price, so a sold unit is never worth less than zero to the orchard.
+    public static bool IsValidServiceFee(decimal fee, decimal? memberPurchasePrice) =>
+        fee == 0m || fee > 0m && decimal.Round(fee, 2) == fee && memberPurchasePrice is { } price && fee <= price;
+
+    internal SupplyRequestItemTerms Terms => new(ResponseDeadline, QuantityNeeded, QualityCriteria, MemberPurchasePrice, DowngradedMemberPrice,
+        ServiceFeePerUnit);
 
     // The terms an orchard accepts when it commits, revises or reconfirms (GBR-132).
-    public CommitmentTerms CurrentCommitmentTerms => new(TermsVersion, QualityCriteria, MemberPurchasePrice);
+    public CommitmentTerms CurrentCommitmentTerms => new(TermsVersion, QualityCriteria, MemberPurchasePrice, ServiceFeePerUnit);
 
     internal void ApplyPublishedChange(SupplyRequestItemTerms terms, int termsVersion)
     {
@@ -151,5 +169,6 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         QualityCriteria = terms.QualityCriteria;
         MemberPurchasePrice = terms.MemberPurchasePrice;
         DowngradedMemberPrice = terms.DowngradedMemberPrice;
+        ServiceFeePerUnit = terms.ServiceFeePerUnit;
     }
 }

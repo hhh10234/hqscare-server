@@ -151,5 +151,23 @@ public sealed partial class OpenApiErrorMappingRegistry
                 FulfillmentValidationCodes.AttachmentIdRequired);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, AttachmentErrors.NotFoundCode, AttachmentErrors.ContentNotFoundCode);
         });
+
+        ForAction<OutputContractsController>(nameof(OutputContractsController.SetDeliveryScheduleAsync), "OutputContracts_SetDeliverySchedule", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired, OutputContractValidationCodes.ScheduleInvalidValue, OutputContractValidationCodes.RowVersionRequired);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractItemErrors.ScheduleQuantityMismatchCode,
+                ContractItemErrors.ScheduleDeadlineInvalidCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode,
+                ContractItemErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, ContractItemErrors.TrancheLockedCode,
+                OutputContractErrors.ContractAlreadyCompletedCode,
+                OutputContractErrors.ContractNotOpenCode,
+                CommonErrors.ConcurrencyConflict.Code);
+        });
     }
 }

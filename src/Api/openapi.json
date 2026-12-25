@@ -9808,7 +9808,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AlreadyCommitted` (location: `errorCode`): An active commitment already exists for this orchard and supply item. Conditions: The filtered active-pair unique index rejects a duplicate.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AboveExpectedYield` (location: `errorCode`): The commitments exceed the remaining expected yield (MSG-132). Conditions: The orchard has recorded an expected yield for this fruit and variety, and the undelivered commitments including this one are above what is left of it.\n- `OutputCommitment.AlreadyCommitted` (location: `errorCode`): An active commitment already exists for this orchard and supply item. Conditions: The filtered active-pair unique index rejects a duplicate.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9822,6 +9822,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputCommitment.AboveExpectedYield",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard has recorded an expected yield for this fruit and variety, and the undelivered commitments including this one are above what is left of it."
               },
               {
                 "code": "OutputCommitment.AlreadyCommitted",
@@ -10273,7 +10279,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AllocationAccepted` (location: `errorCode`): The orchard has accepted an allocation for this item; request an adjustment instead. Conditions: Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AboveExpectedYield` (location: `errorCode`): The commitments exceed the remaining expected yield (MSG-132). Conditions: The orchard has recorded an expected yield for this fruit and variety, and the undelivered commitments including this one are above what is left of it.\n- `OutputCommitment.AllocationAccepted` (location: `errorCode`): The orchard has accepted an allocation for this item; request an adjustment instead. Conditions: Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10287,6 +10293,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputCommitment.AboveExpectedYield",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard has recorded an expected yield for this fruit and variety, and the undelivered commitments including this one are above what is left of it."
               },
               {
                 "code": "OutputCommitment.AllocationAccepted",
@@ -10715,7 +10727,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AllocationAccepted` (location: `errorCode`): The orchard has accepted an allocation for this item; request an adjustment instead. Conditions: Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero.\n- `OutputCommitment.NoReconfirmationNeeded` (location: `errorCode`): The commitment already follows the current supply terms. Conditions: Reconfirming a commitment whose accepted terms version equals the item's current terms version.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AboveExpectedYield` (location: `errorCode`): The commitments exceed the remaining expected yield (MSG-132). Conditions: The orchard has recorded an expected yield for this fruit and variety, and the undelivered commitments including this one are above what is left of it.\n- `OutputCommitment.AllocationAccepted` (location: `errorCode`): The orchard has accepted an allocation for this item; request an adjustment instead. Conditions: Revising or withdrawing a commitment whose orchard has an accepted allocation quantity above zero.\n- `OutputCommitment.NoReconfirmationNeeded` (location: `errorCode`): The commitment already follows the current supply terms. Conditions: Reconfirming a commitment whose accepted terms version equals the item's current terms version.\n- `OutputCommitment.RegistrationClosed` (location: `errorCode`): Registration of the supply request is closed. Conditions: Submitting a commitment or changing a committed quantity after the cooperative closed registration.\n- `OutputCommitment.TermsChanged` (location: `errorCode`): The supply terms changed after the orchard owner loaded them. Conditions: Submitting, revising or reconfirming with a termsVersion other than the item's current terms version (GBR-132, MSG-97).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10729,6 +10741,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputCommitment.AboveExpectedYield",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard has recorded an expected yield for this fruit and variety, and the undelivered commitments including this one are above what is left of it."
               },
               {
                 "code": "OutputCommitment.AllocationAccepted",
@@ -14077,6 +14095,222 @@
               }
             ],
             "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/crop-seasons/{id}/expected-yield": {
+      "put": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_SetExpectedYield",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetExpectedYieldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.ExpectedYieldInvalid` (location: `errorCode`): The expected yield is invalid. Conditions: Only part of quantity, start and end is given, the quantity is not positive with at most four decimals, the period ends before it starts, starts before the season or is longer than one year.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.\n- `CropSeason.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CropSeason.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when applying a seasonal care plan.\n- `CropSeason.SeasonNotActive` (location: `errorCode`): Operation requires an active crop season. Conditions: Attempting to apply care plans, adjust tasks, or review stages on a closed season.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.ExpectedYieldInvalid",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Only part of quantity, start and end is given, the quantity is not positive with at most four decimals, the period ends before it starts, starts before the season or is longer than one year."
+              },
+              {
+                "code": "CropSeason.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "CropSeason.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when applying a seasonal care plan."
+              },
+              {
+                "code": "CropSeason.SeasonNotActive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to apply care plans, adjust tasks, or review stages on a closed season."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
           }
         },
         "security": [
@@ -50117,6 +50351,262 @@
         ]
       }
     },
+    "/api/output-contracts/{id}/items/{itemId}/delivery-schedule": {
+      "put": {
+        "tags": [
+          "OutputContracts"
+        ],
+        "operationId": "OutputContracts_SetDeliverySchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputContractDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractItem.ScheduleDeadlineInvalid` (location: `errorCode`): The tranche deadlines are invalid. Conditions: Deadlines are not strictly increasing, or the last one is after the delivery deadline of the item.\n- `ContractItem.ScheduleQuantityMismatch` (location: `errorCode`): The tranche quantities do not add up to the required quantity (MSG-134). Conditions: The sum of the tranches differs from the required quantity of the contract item.\n- `OutputContract.DeliverySchedule.InvalidValue` (location: `validationErrorItem`): The delivery schedule input is invalid. Conditions: The tranche list is missing, has more than 50 rows, or a row has no deadline or a quantity that is not positive with at most four decimals.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.\n- `OutputContract.RowVersion.Required` (location: `validationErrorItem`): Contract row version is required. Conditions: Row version is missing or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "ContractItem.ScheduleDeadlineInvalid",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Deadlines are not strictly increasing, or the last one is after the delivery deadline of the item."
+              },
+              {
+                "code": "ContractItem.ScheduleQuantityMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The sum of the tranches differs from the required quantity of the contract item."
+              },
+              {
+                "code": "OutputContract.DeliverySchedule.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The tranche list is missing, has more than 50 rows, or a row has no deadline or a quantity that is not positive with at most four decimals."
+              },
+              {
+                "code": "OutputContract.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route contract identifier is empty."
+              },
+              {
+                "code": "OutputContract.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `ContractItem.NotFound` (location: `errorCode`): The contract item was not found. Conditions: The specified contract item identifier does not exist.\n- `OutputContract.NotFound` (location: `errorCode`): The output contract was not found. Conditions: The specified output contract identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "ContractItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified contract item identifier does not exist."
+              },
+              {
+                "code": "OutputContract.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified output contract identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `ContractItem.TrancheLocked` (location: `errorCode`): A tranche that is already shipped in full cannot be changed (MSG-135). Conditions: The new schedule changes or removes a tranche covered by the net shipped quantity.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "ContractItem.TrancheLocked",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The new schedule changes or removes a tranche covered by the net shipped quantity."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/output-contracts/{id}/amendments": {
       "get": {
         "tags": [
@@ -52281,6 +52771,153 @@
             ],
             "x-applied-profiles": [
               "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/supply-capacity": {
+      "get": {
+        "tags": [
+          "SupplyCapacity"
+        ],
+        "operationId": "SupplyCapacity_Get",
+        "parameters": [
+          {
+            "name": "fruitTypeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "varietyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplyCapacityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `SupplyCapacity.Filter.InvalidValue` (location: `validationErrorItem`): The supply capacity filter is invalid. Conditions: The fruit type or period is missing, an identifier is empty, the period ends before it starts or covers more than 24 months.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "SupplyCapacity.Filter.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The fruit type or period is missing, an identifier is empty, the period ends before it starts or covers more than 24 months."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
             ]
           }
         },
@@ -83634,6 +84271,48 @@
           "Received"
         ]
       },
+      "DeliveryScheduleRequest": {
+        "required": [
+          "rowVersion",
+          "tranches"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "tranches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTrancheBody"
+            }
+          }
+        }
+      },
+      "DeliveryTrancheBody": {
+        "required": [
+          "quantity",
+          "deadline"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "deadline": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "DeliveryTrancheResponse": {
         "required": [
           "sequence",
@@ -91983,6 +92662,10 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "confirmAboveExpectedYield": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -93383,6 +94066,10 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "confirmAboveExpectedYield": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -94760,6 +95447,44 @@
           }
         }
       },
+      "SetExpectedYieldRequest": {
+        "required": [
+          "expectedYieldKg",
+          "harvestFrom",
+          "harvestTo",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "expectedYieldKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "harvestFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "harvestTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SettlementDeductionKind": {
         "enum": [
           "InputAdvance",
@@ -95744,6 +96469,10 @@
             "items": {
               "$ref": "#/components/schemas/SubmitCommitmentItem"
             }
+          },
+          "confirmAboveExpectedYield": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -96062,6 +96791,103 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SupplyCapacityMonthResponse": {
+        "required": [
+          "month",
+          "expectedKg",
+          "committedKg",
+          "deliveredKg",
+          "availableKg",
+          "orchards"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "expectedKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "committedKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "deliveredKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "availableKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "orchards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplyCapacityOrchardResponse"
+            }
+          }
+        }
+      },
+      "SupplyCapacityOrchardResponse": {
+        "required": [
+          "memberOrchardId",
+          "orchardName",
+          "expectedKg",
+          "committedKg",
+          "deliveredKg",
+          "availableKg"
+        ],
+        "type": "object",
+        "properties": {
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "expectedKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "committedKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "deliveredKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "availableKg": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SupplyCapacityResponse": {
+        "required": [
+          "hasExpectedYield",
+          "hasUnconvertible",
+          "months"
+        ],
+        "type": "object",
+        "properties": {
+          "hasExpectedYield": {
+            "type": "boolean"
+          },
+          "hasUnconvertible": {
+            "type": "boolean"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplyCapacityMonthResponse"
+            }
           }
         }
       },
@@ -99730,6 +100556,9 @@
     },
     {
       "name": "SettlementStatements"
+    },
+    {
+      "name": "SupplyCapacity"
     },
     {
       "name": "PhiEvidence"
@@ -106443,6 +107272,15 @@
         "conditions": "Reason exceeds 500 characters.",
         "distinctions": "SQL storage boundary; 500 characters are allowed."
       },
+      "SupplyCapacity.Filter.InvalidValue": {
+        "code": "SupplyCapacity.Filter.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The supply capacity filter is invalid.",
+        "conditions": "The fruit type or period is missing, an identifier is empty, the period ends before it starts or covers more than 24 months.",
+        "distinctions": "An unknown fruit type simply returns zero capacity."
+      },
       "SupplementaryRequest.Field.Required": {
         "code": "SupplementaryRequest.Field.Required",
         "layer": "Application",
@@ -107090,6 +107928,15 @@
         "description": "Penalty terms must not exceed 2000 characters.",
         "conditions": "Penalty terms exceed 2000 characters.",
         "distinctions": "Optional text; no penalty is calculated."
+      },
+      "OutputContract.DeliverySchedule.InvalidValue": {
+        "code": "OutputContract.DeliverySchedule.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The delivery schedule input is invalid.",
+        "conditions": "The tranche list is missing, has more than 50 rows, or a row has no deadline or a quantity that is not positive with at most four decimals.",
+        "distinctions": "Totals and deadline order use the ContractItem schedule errors."
       },
       "OrchardLayoutVersion.OrchardId.Required": {
         "code": "OrchardLayoutVersion.OrchardId.Required",

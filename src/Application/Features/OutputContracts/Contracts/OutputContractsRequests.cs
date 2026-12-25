@@ -28,3 +28,8 @@ public sealed record CancelOutputContractRequest(byte[] RowVersion, string? Reas
 public sealed record UpdateOutputContractRequest(byte[] RowVersion, string? Reason, string BuyerName, DateOnly? SigningDate, DateOnly? ExpiryDate,
     string? Notes, IReadOnlyList<UpdateOutputContractItem> Items, IReadOnlyList<Guid> RemovedItemIds, Guid? AppendixUploadId,
     IReadOnlyDictionary<string, string> UploadRowVersions, string? PenaltyTerms = null);
+
+// UC-101: an empty list removes the schedule, so the item is delivered in one go.
+public sealed record DeliveryScheduleRequest(byte[] RowVersion, IReadOnlyList<DeliveryTrancheBody> Tranches);
+
+public sealed record DeliveryTrancheBody(decimal? Quantity, DateOnly? Deadline);

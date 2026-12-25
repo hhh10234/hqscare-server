@@ -24,23 +24,26 @@
 
 ## [Chưa phát hành]
 
-### FE-02 đợt 4 · Chuyến giao cho bên mua, bảng kê thanh toán
+### FE-02 đợt 4 · Chuyến giao cho bên mua, bảng kê thanh toán, năng lực cung ứng, giao theo đợt
 
-Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.9.md`. Bản 326 operations (thêm 12).
+Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.9.md`. Bản 329 operations (thêm 15).
 
 - 💥 **BREAKING** — `POST /api/output-contracts/{id}/complete` và `/close-short`: bỏ `buyerDeliveries`. Số giao cho bên mua lấy từ các chuyến giao. Hoàn thành khi mọi mặt hàng có lượng xuất ròng (đã xuất − bị trả) ≥ yêu cầu × (1 − dung sai) và không còn lô chờ; chưa đủ → 400 `OutputContract.ContractCompletionConditionsNotMet`. Bỏ các mã `OutputContract.BuyerDeliveryExceedsAcceptedQuantity`, `OutputContract.BuyerDeliveriesMismatch`, `OutputContract.BuyerDeliveries.Required`, `OutputContract.BuyerDeliveries.InvalidValue`.
 - 💥 **BREAKING** — Hoàn thành hợp đồng đóng mọi thông báo nhu cầu, yêu cầu bổ sung còn mở và báo cho vườn, giống đóng thiếu.
+- 💥 **BREAKING** — `POST/PUT /api/orchards/{orchardId}/output-commitments…` (gửi, tăng số lượng, xác nhận lại): vượt sản lượng dự kiến còn lại → 409 `OutputCommitment.AboveExpectedYield`; gửi lại với `confirmAboveExpectedYield: true`. Vườn chưa khai sản lượng thì không hỏi.
 - ➕ **ADDED** — Chuyến giao (Đại diện HTX): `GET …/{id}/shipment-proposal`, `GET …/{id}/shipments`, `POST …/{id}/shipments` body `{ shipmentCode, shipmentDate, note?, lines: [{ deliveryLotId, quantity }], uploadIds, uploadRowVersions, confirmAboveTolerance }`. Lỗi: 400 `BuyerShipment.LinesInvalid`, `.ExceedsUnshipped`, `.DateInvalid`; 409 `.CodeAlreadyExists`, `.AboveTolerance`.
 - ➕ **ADDED** — `POST …/{id}/shipments/{shipmentId}/returns` body `{ returnDate, reasonGroup: "Quality" | "PesticideResidue" | "WrongSpecification" | "Other", note?, lines: [{ shipmentLineId, quantity }] }`. Được ghi đến 30 ngày sau khi hợp đồng kết thúc (400 `BuyerShipment.ReturnPeriodEnded`); vượt phần còn lại của dòng → 400 `BuyerShipment.ReturnExceedsShipped`.
 - ➕ **ADDED** — Bảng kê thanh toán (Đại diện HTX): `GET …/{id}/settlement-statements`, `POST …/prepare` (204), `PUT …/{statementId}` (bỏ dòng vật tư, thêm khoản trừ), `POST …/issue`, `POST …/{statementId}/cancel`, `POST …/{statementId}/payment`. Mã lỗi `SettlementStatement.*`.
 - ➕ **ADDED** — Bảng kê thanh toán (Chủ vườn): `GET /api/orchards/{orchardId}/settlement-statements`, `POST /api/orchards/{orchardId}/settlement-statements/{id}/response` body `{ rowVersion, action: "Confirm" | "Dispute", reason? }`.
+- ➕ **ADDED** — `GET /api/supply-capacity?fruitTypeId&varietyId&from&to` (Đại diện HTX, tối đa 24 tháng, đơn vị kg). `PUT /api/crop-seasons/{id}/expected-yield` (Chủ vườn) body `{ expectedYieldKg, harvestFrom, harvestTo, rowVersion }`, cả ba giá trị hoặc bỏ trống cả ba. `CropSeasonDetailResponse` thêm `expectedYieldKg`, `expectedHarvestFrom`, `expectedHarvestTo`.
+- ➕ **ADDED** — `PUT …/{id}/items/{itemId}/delivery-schedule` body `{ rowVersion, tranches: [{ quantity, deadline }] }`; danh sách rỗng là bỏ lịch. Lỗi: 400 `ContractItem.ScheduleQuantityMismatch`, `.ScheduleDeadlineInvalid`; 409 `ContractItem.TrancheLocked`.
 - ➕ **ADDED** — Hợp đồng: `penaltyTerms`, `items[].tolerancePercent` (0–20), `items[].deliveryTranches[]`. Thông báo nhu cầu: `items[].serviceFeePerUnit`; tăng phí sau khi phát hành làm tăng `termsVersion`; sai → 400 `SupplyRequestItem.ServiceFeeInvalid`. Cam kết: `acceptedServiceFeePerUnit`.
 - ➕ **ADDED** — `PUT /api/supply-requests/{id}` nhận `removedItemIds` để xóa dòng của bản nháp; dòng không gửi vẫn giữ nguyên.
 - ➕ **ADDED** — `OrchardAllocationResponse`: `memberPurchasePrice`, `downgradedMemberPrice`, `serviceFeePerUnit`. Tổng hợp và đóng góp: `totalReceived`, `totalShrinkage`, `totalShipped`, `totalReturned`. Tổng hợp cam kết: `participatingOrchards`.
 - 🔧 **CHANGED** — Xin điều chỉnh cam kết và phân bổ dùng được khi thông báo nhu cầu đã đóng. Từ chối yêu cầu bổ sung thì yêu cầu chuyển `Closed`; HTX sửa yêu cầu thì vườn phải trả lời lại. Điều khoản đổi mà chưa giao lô nào thì vườn được rút cam kết dù đã nhận chỉ tiêu, và chỉ tiêu về 0.
 - 🔧 **CHANGED** — `POST /api/delivery-lots/{id}/inspection-corrections`: hạ lượng đạt dưới lượng đã xuất → 409 `DeliveryLot.AcceptedBelowShipped`.
 - 🔧 **CHANGED** — `POST /api/contract-document-uploads` nhận thêm `purpose` `BuyerShipment` và `SettlementPayment` (cần `targetContractId`; `SettlementPayment` dùng cho hợp đồng đã kết thúc).
-- 🔧 **CHANGED** — Migration `AddBuyerShipmentAndMemberSettlement`: 8 bảng mới, cột mới có giá trị mặc định 0 hoặc NULL; yêu cầu bổ sung đã từ chối chuyển `Closed`. JOB-06 nhắc thêm: xác nhận lại điều khoản, bảng kê chờ xác nhận (mỗi loại tối đa 3 lần).
+- 🔧 **CHANGED** — Migration `AddBuyerShipmentAndMemberSettlement`: 8 bảng mới, cột mới có giá trị mặc định 0 hoặc NULL; yêu cầu bổ sung đã từ chối chuyển `Closed`. JOB-06 nhắc thêm: xác nhận lại điều khoản, bảng kê chờ xác nhận (mỗi loại tối đa 3 lần), đợt giao quá hạn.
 
 ### FE-02 đợt 3 · Đóng đăng ký, xác nhận chỉ tiêu và xin điều chỉnh cam kết
 

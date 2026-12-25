@@ -32,6 +32,15 @@ internal sealed class ReconfirmCommitmentCommandHandler(CommitmentMutationGuard 
         {
             return Result.Failure<CommitmentMutationResponse>(blocked.Error);
         }
+        if (command.Quantity is { } raised && raised > previousQuantity)
+        {
+            var yield = await guard.CheckExpectedYieldAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, raised,
+                commitment.Id, command.ConfirmAboveExpectedYield, ct);
+            if (yield.IsFailure)
+            {
+                return Result.Failure<CommitmentMutationResponse>(yield.Error);
+            }
+        }
         var hasActiveLots = quantityChanges && await guard.HasActiveLotsAsync(commitment, ct);
         var now = clock.GetUtcNow();
         var result = commitment.Reconfirm(command.TermsVersion!.Value, item.CurrentCommitmentTerms, command.Quantity, clock.GetVietnamToday(), now,

@@ -8,7 +8,7 @@ internal sealed class ContractItemConfiguration : IEntityTypeConfiguration<Contr
 {
     public void Configure(EntityTypeBuilder<ContractItem> builder)
     {
-        builder.ToTable("ContractItems");
+        builder.ToTable("ContractItems", t => t.HasCheckConstraint("CK_ContractItems_Tolerance", "[TolerancePercent] >= 0 AND [TolerancePercent] <= 20"));
 
         builder.HasKey(x => x.Id);
 
@@ -28,6 +28,11 @@ internal sealed class ContractItemConfiguration : IEntityTypeConfiguration<Contr
 
         builder.Property(x => x.QuantityDeliveredToBuyer)
             .HasPrecision(18, 4)
+            .IsRequired();
+
+        builder.Property(x => x.TolerancePercent)
+            .HasPrecision(5, 2)
+            .HasDefaultValue(0m)
             .IsRequired();
 
         builder.Property(x => x.AgreedUnitPrice)
@@ -69,6 +74,11 @@ internal sealed class ContractItemConfiguration : IEntityTypeConfiguration<Contr
 
         builder.HasIndex(x => x.UnitId)
             .HasDatabaseName("IX_ContractItems_UnitId");
+
+        builder.HasMany(x => x.DeliveryTranches)
+            .WithOne()
+            .HasForeignKey(x => x.ContractItemId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasMany(x => x.SupplyRequestItems)
             .WithOne(x => x.ContractItem)

@@ -102,7 +102,11 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
                         r.OutputCommitment!.MemberOrchardId == orchardId && r.OutputCommitment.SupplyRequestItemId == a.SupplyRequestItemId &&
                         r.OutputCommitment.DeletedAt == null)
                     .Select(r => (decimal?)r.RequestedQuantity).FirstOrDefault(),
-                a.RowVersion))
+                a.RowVersion)
+            {
+                MemberPurchasePrice = a.SupplyRequestItem.MemberPurchasePrice, DowngradedMemberPrice = a.SupplyRequestItem.DowngradedMemberPrice,
+                ServiceFeePerUnit = a.SupplyRequestItem.ServiceFeePerUnit
+            })
             .ToListAsync(ct);
     }
 

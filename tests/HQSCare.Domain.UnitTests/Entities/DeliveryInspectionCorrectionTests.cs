@@ -10,11 +10,12 @@ public class DeliveryInspectionCorrectionTests
 {
     private static readonly DateTimeOffset _first = new(2026, 12, 6, 1, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset _later = new(2026, 12, 6, 5, 0, 0, TimeSpan.Zero);
-    private static readonly string[] _quantityFields = ["AcceptedQuantity", "RejectedQuantity", "RejectionReason"];
+    private static readonly string[] _quantityFields = ["AcceptedQuantity", "RejectedQuantity", "RejectionReason", "RejectionDisposition"];
 
     private static DeliveryLot InspectedLot()
     {
         var lot = DeliveryLotChangesTests.NewLot(10m);
+        Assert.That(lot.Receive(10m, null, _first, Guid.NewGuid()).IsSuccess, Is.True);
         Assert.That(lot.Inspect(10m, 0m, "Good", _first, Guid.NewGuid(), "A").IsSuccess, Is.True);
         return lot;
     }
@@ -24,7 +25,8 @@ public class DeliveryInspectionCorrectionTests
     {
         var lot = InspectedLot();
         var corrector = Guid.NewGuid();
-        var result = lot.CorrectInspection(7m, 3m, " Good ", _later, corrector, " A ", " Bruised ");
+        var result = lot.CorrectInspection(7m, 3m, " Good ", _later, corrector, " A ", " Bruised ",
+            new RejectionDisposition(0m, 3m, 0m, null));
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
@@ -32,6 +34,7 @@ public class DeliveryInspectionCorrectionTests
             Assert.That(lot.AcceptedQuantity, Is.EqualTo(7m));
             Assert.That(lot.RejectedQuantity, Is.EqualTo(3m));
             Assert.That(lot.RejectionReason, Is.EqualTo("Bruised"));
+            Assert.That(lot.ReturnedQuantity, Is.EqualTo(3m));
             Assert.That(lot.InspectedAt, Is.EqualTo(_later));
             Assert.That(lot.InspectedBy, Is.EqualTo(corrector));
             Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Inspected));

@@ -96,6 +96,7 @@ public class DeliveryLotChangesTests
     public void Update_Inspected_FailsNotEditable()
     {
         var lot = NewLot();
+        lot.Receive(10m, null, _at, Guid.NewGuid());
         lot.Inspect(10m, 0m, "Good", _at, Guid.NewGuid());
         var result = lot.Update(11m, lot.DeliveryDate, "Other", null);
         Assert.That(result.IsFailure, Is.True);
@@ -123,6 +124,7 @@ public class DeliveryLotChangesTests
     public void Cancel_Inspected_FailsNotEditable()
     {
         var lot = NewLot();
+        lot.Receive(10m, null, _at, Guid.NewGuid());
         lot.Inspect(10m, 0m, "Good", _at, Guid.NewGuid());
         Assert.That(lot.Cancel("Reason", _at).Error.Code, Is.EqualTo("DeliveryLot.NotEditable"));
         Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Inspected));
@@ -136,12 +138,14 @@ public class DeliveryLotChangesTests
         var lot = NewLot(delivered);
         if (status == DeliveryLotStatus.Inspected)
         {
-            lot.Inspect(7m, 3m, "Partly bruised", _at, Guid.NewGuid(), rejectionReason: "Bruised");
+            lot.Receive(10m, null, _at, Guid.NewGuid());
+            lot.Inspect(7m, 3m, "Partly bruised", _at, Guid.NewGuid(), rejectionReason: "Bruised",
+                disposition: new RejectionDisposition(0m, 3m, 0m, null));
         }
         else if (status == DeliveryLotStatus.Cancelled)
         {
             lot.Cancel("Mistake", _at);
         }
-        Assert.That(DeliveryLot.CountedQuantity(lot.Status, lot.DeliveredQuantity, lot.AcceptedQuantity), Is.EqualTo(expected));
+        Assert.That(DeliveryLot.CountedQuantity(lot.Status, lot.DeliveredQuantity, lot.ReceivedQuantity, lot.AcceptedQuantity), Is.EqualTo(expected));
     }
 }

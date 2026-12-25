@@ -328,6 +328,7 @@ public class OutputContractEntityTests
             allocation).Value;
 
         // Inspecting with 10^14 = 100_000_000_000_000m exceeds 14 integer digits bound
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var inspectResult = lot.Inspect(
             acceptedQuantity: 100_000_000_000_000m,
             rejectedQuantity: 0m,
@@ -361,12 +362,14 @@ public class OutputContractEntityTests
             contractAllocation: allocation).Value;
 
         // Accepted 80 + Rejected 15 = 95 != 100
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var inspectResult = lot.Inspect(
             acceptedQuantity: 80m,
             rejectedQuantity: 15m,
             qualityResult: "Không đạt toàn bộ",
             grade: "Loại 1",
             rejectionReason: "Dập nát 15kg",
+            disposition: new RejectionDisposition(0m, 15m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
             inspectedBy: Guid.NewGuid());
 
@@ -395,6 +398,7 @@ public class OutputContractEntityTests
             deliveryInformation: "Orchard collection point",
             contractAllocation: allocation).Value;
 
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var inspectResult = lot.Inspect(
             acceptedQuantity: decimal.MaxValue,
             rejectedQuantity: decimal.MaxValue,
@@ -430,12 +434,14 @@ public class OutputContractEntityTests
         var inspectorId = Guid.NewGuid();
         var inspectTime = DateTimeOffset.UtcNow;
 
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var inspectResult = lot.Inspect(
             acceptedQuantity: 90m,
             rejectedQuantity: 10m,
             qualityResult: "Đạt chuẩn xuất khẩu 90%",
             grade: "Loại 1",
             rejectionReason: "Dập vỏ nhẹ 10kg",
+            disposition: new RejectionDisposition(0m, 10m, 0m, null),
             inspectedAt: inspectTime,
             inspectedBy: inspectorId);
 
@@ -473,24 +479,28 @@ public class OutputContractEntityTests
         var firstInspectorId = Guid.NewGuid();
         var firstInspectTime = DateTimeOffset.UtcNow;
 
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var firstInspect = lot.Inspect(
             acceptedQuantity: 90m,
             rejectedQuantity: 10m,
             qualityResult: "Dat chuan 90%",
             grade: "Loai 1",
             rejectionReason: "Dap vo 10kg",
+            disposition: new RejectionDisposition(0m, 10m, 0m, null),
             inspectedAt: firstInspectTime,
             inspectedBy: firstInspectorId);
 
         Assert.That(firstInspect.IsSuccess, Is.True);
 
         // Attempt second inspection on already inspected lot
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var secondInspect = lot.Inspect(
             acceptedQuantity: 80m,
             rejectedQuantity: 20m,
             qualityResult: "Danh gia lai lan 2",
             grade: "Loai 2",
             rejectionReason: "Dap vo 20kg",
+            disposition: new RejectionDisposition(0m, 20m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
             inspectedBy: Guid.NewGuid());
 
@@ -531,6 +541,7 @@ public class OutputContractEntityTests
             contractAllocation: allocation).Value;
 
         // Whitespace qualityResult
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var inspectResult = lot.Inspect(
             acceptedQuantity: 100m,
             rejectedQuantity: 0m,
@@ -542,7 +553,7 @@ public class OutputContractEntityTests
         Assert.That(inspectResult.Error.Code, Is.EqualTo(DeliveryLotErrors.QualityResultRequiredCode));
         Assert.Multiple(() =>
         {
-            Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Delivered));
+            Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Received));
             Assert.That(lot.AcceptedQuantity, Is.Null, "Accepted quantity must remain null.");
             Assert.That(lot.RejectedQuantity, Is.Null, "Rejected quantity must remain null.");
             Assert.That(lot.QualityResult, Is.Null, "Quality result must remain null.");
@@ -929,17 +940,19 @@ public class OutputContractEntityTests
             "Orchard collection point",
             allocation).Value;
 
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var inspectResult = lot.Inspect(
             acceptedQuantity: 90m,
             rejectedQuantity: 10m,
             qualityResult: "Phan loai 90/10",
             rejectionReason: "   ",
+            disposition: new RejectionDisposition(0m, 10m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
             inspectedBy: Guid.NewGuid());
 
         Assert.That(inspectResult.IsFailure, Is.True);
         Assert.That(inspectResult.Error, Is.EqualTo(DeliveryLotErrors.RejectionReasonRequired));
-        Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Delivered));
+        Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Received));
     }
 
     [Test]
@@ -1066,11 +1079,13 @@ public class OutputContractEntityTests
             allocation).Value;
 
         // Case A: acceptedQuantity has 5 decimal places
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var failAcceptedScale = lot.Inspect(
             acceptedQuantity: 90.12345m,
             rejectedQuantity: 9.87655m,
             qualityResult: "Phan loai",
             rejectionReason: "Khong dat",
+            disposition: new RejectionDisposition(0m, 9.87655m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
             inspectedBy: Guid.NewGuid());
 
@@ -1078,16 +1093,18 @@ public class OutputContractEntityTests
         Assert.That(failAcceptedScale.Error, Is.EqualTo(DeliveryLotErrors.MassConservationViolation));
 
         // Case B: rejectedQuantity has 5 decimal places
+        lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var failRejectedScale = lot.Inspect(
             acceptedQuantity: 90m,
             rejectedQuantity: 10.00001m,
             qualityResult: "Phan loai",
             rejectionReason: "Khong dat",
+            disposition: new RejectionDisposition(0m, 10.00001m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
             inspectedBy: Guid.NewGuid());
 
         Assert.That(failRejectedScale.IsFailure, Is.True);
         Assert.That(failRejectedScale.Error, Is.EqualTo(DeliveryLotErrors.MassConservationViolation));
-        Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Delivered));
+        Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Received));
     }
 }

@@ -25,7 +25,7 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         }
         var request = loaded.Value;
         var changed = request.ApplyChanges(command.Items.Select(i => new SupplyRequestItemChange(i.Id!.Value, i.ResponseDeadline,
-            i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice)).ToArray(), clock.GetVietnamToday());
+            i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice, i.DowngradedMemberPrice)).ToArray(), clock.GetVietnamToday());
         if (changed.IsFailure)
         {
             return Result.Failure<SupplyRequestMutationResponse>(changed.Error);
@@ -52,12 +52,14 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
             after.QuantityNeeded != before.QuantityNeeded ? nameof(SupplyRequestItem.QuantityNeeded) : null,
             after.QualityCriteria != before.QualityCriteria ? nameof(SupplyRequestItem.QualityCriteria) : null,
             after.MemberPurchasePrice != before.MemberPurchasePrice ? nameof(SupplyRequestItem.MemberPurchasePrice) : null,
+            after.DowngradedMemberPrice != before.DowngradedMemberPrice ? nameof(SupplyRequestItem.DowngradedMemberPrice) : null,
             revision.ReconfirmationRequired ? nameof(SupplyRequestItem.TermsVersion) : null
         }.OfType<string>());
     }
 
     private static string Snapshot(SupplyRequestItemTerms terms, int termsVersion) => JsonSerializer.Serialize(new
     {
-        terms.ResponseDeadline, terms.QuantityNeeded, terms.QualityCriteria, terms.MemberPurchasePrice, TermsVersion = termsVersion
+        terms.ResponseDeadline, terms.QuantityNeeded, terms.QualityCriteria, terms.MemberPurchasePrice, terms.DowngradedMemberPrice,
+        TermsVersion = termsVersion
     });
 }

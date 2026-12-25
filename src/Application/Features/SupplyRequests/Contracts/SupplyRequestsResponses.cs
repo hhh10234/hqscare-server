@@ -14,7 +14,11 @@ public sealed record SupplyRequestDetailResponse(Guid Id, Guid OutputContractId,
 public sealed record SupplyRequestItemResponse(Guid Id, Guid ContractItemId, decimal QuantityNeeded,
     string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice,
     Guid FruitTypeId, string FruitTypeName, Guid? VarietyId, string? VarietyName,
-    Guid UnitId, string UnitName, string UnitCode, string? Grade, int TermsVersion);
+    Guid UnitId, string UnitName, string UnitCode, string? Grade, int TermsVersion)
+{
+    // AMENDMENT-v0.7 §A4: optional substandard purchase price, shown to owners like the member purchase price.
+    public decimal? DowngradedMemberPrice { get; init; }
+}
 
 public sealed record SupplyRequestMutationResponse
 {

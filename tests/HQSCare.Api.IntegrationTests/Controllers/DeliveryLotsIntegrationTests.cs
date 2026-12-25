@@ -123,7 +123,8 @@ public class DeliveryLotsIntegrationTests
             acceptedQuantity = 8m,
             rejectedQuantity = 2m,
             qualityResult = "Partial acceptance",
-            rejectionReason = "Bruising"
+            rejectionReason = "Bruising",
+            returnedQuantity = 2m
         };
         Assert.That((await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", inspectBody)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var (foreignToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
@@ -135,6 +136,12 @@ public class DeliveryLotsIntegrationTests
         }
         var (htxToken, _, _, _, inspector) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", htxToken);
+        var receipt = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/receipt", new { rowVersion = tokenBeforeInspection, receivedQuantity = 10m });
+        Assert.That(receipt.StatusCode, Is.EqualTo(HttpStatusCode.OK), await receipt.Content.ReadAsStringAsync());
+        using (var receiptJson = JsonDocument.Parse(await receipt.Content.ReadAsStringAsync()))
+        {
+            inspectBody = inspectBody with { rowVersion = receiptJson.RootElement.GetProperty("rowVersion").GetString() };
+        }
         var inspectionResponses = await Task.WhenAll(_client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", inspectBody),
             _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", inspectBody));
         Assert.That(inspectionResponses.Select(r => r.StatusCode), Is.EquivalentTo((HttpStatusCode[])[HttpStatusCode.OK, HttpStatusCode.Conflict]));
@@ -151,7 +158,7 @@ public class DeliveryLotsIntegrationTests
         Assert.That(persisted.InspectedBy, Is.EqualTo(inspector));
         Assert.That(persisted.AcceptedQuantity + persisted.RejectedQuantity, Is.EqualTo(persisted.DeliveredQuantity));
         Assert.That(await verifyDb.Notifications.CountAsync(n => n.ReferenceRecordId == lotId && n.EventType == "DeliveryInspected"), Is.EqualTo(1));
-        Assert.That(await verifyDb.ChangeHistories.CountAsync(h => h.EntityId == lotId), Is.EqualTo(2));
+        Assert.That(await verifyDb.ChangeHistories.CountAsync(h => h.EntityId == lotId), Is.EqualTo(3));
         using var fulfillment = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{contractId}/fulfillment/summary?itemId={itemId}"));
         var totals = fulfillment.RootElement.GetProperty("items")[0];
         Assert.Multiple(() =>
@@ -197,8 +204,9 @@ public class DeliveryLotsIntegrationTests
         {
             var rejectionDb = rejectionScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var pending = await rejectionDb.DeliveryLots.SingleAsync(l => l.Id == pendingId);
+            Assert.That(pending.Receive(92m, "Test weighing", TimeProvider.System.GetUtcNow(), inspector).IsSuccess, Is.True);
             Assert.That(pending.Inspect(0m, 92m, "Rejected", TimeProvider.System.GetUtcNow(), inspector,
-                rejectionReason: "Quality failure").IsSuccess, Is.True);
+                rejectionReason: "Quality failure", disposition: new RejectionDisposition(0m, 92m, 0m, null)).IsSuccess, Is.True);
             await rejectionDb.SaveChangesAsync();
         }
         var released = await _client.PostAsJsonAsync(supplementaryPath, supplementBody);

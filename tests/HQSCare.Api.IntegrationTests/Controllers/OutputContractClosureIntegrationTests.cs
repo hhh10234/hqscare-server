@@ -353,6 +353,7 @@ public sealed class OutputContractClosureIntegrationTests
                 season, zone, contract, supply, item, "Orchard collection point", allocation).Value;
             if (inspected)
             {
+                Assert.That(lot.Receive(quantity, null, now, _actorId).IsSuccess, Is.True);
                 Assert.That(lot.Inspect(quantity, 0m, "Accepted", now, _actorId).IsSuccess, Is.True);
             }
             return lot;

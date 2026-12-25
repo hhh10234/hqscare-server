@@ -11,10 +11,11 @@ public sealed record CreateOutputContractCommand : ICommand<Result<OutputContrac
     public DateOnly? SigningDate { get; init; }
     public DateOnly? ExpiryDate { get; init; }
     public string? Notes { get; init; }
+    public string? PenaltyTerms { get; init; }
     public IReadOnlyList<CreateOutputContractItem> Items { get; init; } = [];
     public IReadOnlyList<Guid> CommercialUploadIds { get; init; } = [];
     public IReadOnlyDictionary<string, string> UploadRowVersions { get; init; } = new Dictionary<string, string>();
 }
 
 public sealed record CreateOutputContractItem(Guid? FruitTypeId, Guid? VarietyId, Guid? UnitId,
-    string QualityCriteria, string? Grade, decimal? RequiredQuantity, decimal? AgreedUnitPrice, DateOnly? DeliveryDeadline);
+    string QualityCriteria, string? Grade, decimal? RequiredQuantity, decimal? AgreedUnitPrice, DateOnly? DeliveryDeadline, decimal TolerancePercent = 0m);

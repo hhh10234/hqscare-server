@@ -50,6 +50,9 @@ public sealed record CropSeasonDetailResponse
     public bool CanEditSetup { get; init; }
     public bool CanCancel { get; init; }
     public bool CanClose { get; init; }
+    public decimal? ExpectedYieldKg { get; init; }
+    public DateOnly? ExpectedHarvestFrom { get; init; }
+    public DateOnly? ExpectedHarvestTo { get; init; }
     public IReadOnlyList<CropSeasonStageResponse> Stages { get; init; } = [];
     public string RowVersion { get; init; } = string.Empty;
 }

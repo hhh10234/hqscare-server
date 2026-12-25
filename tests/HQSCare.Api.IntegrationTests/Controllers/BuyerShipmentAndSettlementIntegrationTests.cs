@@ -10,6 +10,7 @@ using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Infrastructure.BackgroundJobs;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
 
-/// <summary>AMENDMENT-v0.9 §2 and §3: shipments (UC-095) and buyer returns (UC-096) through the public API.</summary>
+/// <summary>AMENDMENT-v0.9 §2 to §5: shipments (UC-095), buyer returns (UC-096) and member settlement (UC-097 to UC-099) through the public API.</summary>
 [TestFixture]
 [NonParallelizable]
 public sealed class BuyerShipmentAndSettlementIntegrationTests
@@ -62,6 +63,141 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
     }
 
     [Test]
+    public async Task FullFlow_ShipReturnCompleteSettleAndPay()
+    {
+        var seed = await SeedAsync();
+
+        // UC-095: the proposal takes the allocated produce only, although orchard B has 5 kg more.
+        using (var proposal = await GetAsync(_coop, seed.Contract + "/shipment-proposal"))
+        {
+            var item = proposal.RootElement.GetProperty("items").EnumerateArray().Single();
+            var lines = item.GetProperty("lines").EnumerateArray().ToDictionary(l => l.GetProperty("deliveryLotId").GetGuid(), l => l.GetProperty("proposedQuantity").GetDecimal());
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.GetProperty("remainingQuantity").GetDecimal(), Is.EqualTo(100m));
+                Assert.That(lines, Is.EqualTo(new Dictionary<Guid, decimal> { [seed.A.LotId] = 60m, [seed.B.LotId] = 40m }));
+            });
+        }
+        await AssertErrorAsync(await ShipAsync(seed, "GH-01", [(seed.A.LotId, 60.0001m)]), HttpStatusCode.BadRequest, "BuyerShipment.ExceedsUnshipped");
+        var document = await UploadAsync("BuyerShipment", seed.ContractId, "delivery note.pdf");
+        await OkAsync(await ShipAsync(seed, "GH-01", [(seed.A.LotId, 60m), (seed.B.LotId, 40m)], uploads: [document]));
+        await AssertErrorAsync(await ShipAsync(seed, "gh-01", [(seed.B.LotId, 1m)]), HttpStatusCode.Conflict, "BuyerShipment.CodeAlreadyExists");
+
+        using var shipments = await GetAsync(_coop, seed.Contract + "/shipments");
+        var shipment = shipments.RootElement.EnumerateArray().Single();
+        var shipmentId = shipment.GetProperty("id").GetGuid();
+        var shipmentLines = shipment.GetProperty("lines").EnumerateArray().ToDictionary(l => l.GetProperty("deliveryLotId").GetGuid(), l => l.GetProperty("id").GetGuid());
+        var attachmentId = shipment.GetProperty("documents").EnumerateArray().Single().GetProperty("attachmentId").GetGuid();
+        Assert.That((await _coop.GetAsync($"{seed.Contract}/attachments/{attachmentId}/content")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        // UC-096: 10 kg of orchard A come back; only owner A is told, without the buyer or the note.
+        await AssertErrorAsync(await ReturnAsync(seed, shipmentId, shipmentLines[seed.A.LotId], 60.0001m), HttpStatusCode.BadRequest, "BuyerShipment.ReturnExceedsShipped");
+        await OkAsync(await ReturnAsync(seed, shipmentId, shipmentLines[seed.A.LotId], 10m));
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var notice = await db.Notifications.AsNoTracking().SingleAsync(n => n.EventType == "BuyerReturnRecorded" && n.ReferenceRecordId == seed.A.LotId);
+            Assert.Multiple(() =>
+            {
+                Assert.That(notice.UserId, Is.EqualTo(_ownerAId));
+                Assert.That(notice.Content, Is.EqualTo($"Part of delivery lot {seed.A.LotCode} (10 KG) was returned. Reason: pesticide residue."));
+            });
+        }
+        using (var progress = await GetAsync(_coop, seed.Contract + "/fulfillment/summary"))
+        {
+            var item = progress.RootElement.GetProperty("items").EnumerateArray().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.GetProperty("totalShipped").GetDecimal(), Is.EqualTo(100m));
+                Assert.That(item.GetProperty("totalReturned").GetDecimal(), Is.EqualTo(10m));
+                Assert.That(item.GetProperty("totalReceived").GetDecimal(), Is.EqualTo(109m));
+                Assert.That(item.GetProperty("totalShrinkage").GetDecimal(), Is.EqualTo(1m));
+            });
+        }
+
+        // GBR-147: 90 kg are within the 10% tolerance. Settlement waits for the end of the contract.
+        await AssertErrorAsync(await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null), HttpStatusCode.Conflict, "SettlementStatement.ContractNotEnded");
+        await CompleteAsync(seed);
+
+        // UC-097: drafts are only visible to the cooperative.
+        Assert.That((await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        var drafts = await StatementsAsync(seed);
+        var a = drafts.Single(s => s.OrchardId == seed.A.Id);
+        var b = drafts.Single(s => s.OrchardId == seed.B.Id);
+        Assert.Multiple(() =>
+        {
+            // A: 50 sold x 20 000 = 1 000 000, minus 50 x 500 fee and 10 x 30 000 input advance.
+            Assert.That((a.Status, a.Sale, a.Payable), Is.EqualTo(("Draft", 1_000_000m, 675_000m)));
+            // B: 40 sold x 20 000 + 4 substandard x 5 000 = 820 000, minus 40 x 500; the 5 kg above the allocation are not paid.
+            Assert.That((b.Status, b.Sale, b.Payable), Is.EqualTo(("Draft", 820_000m, 500_000m)));
+            Assert.That(b.Lines.Select(l => (l.Kind, l.Quantity)), Is.EquivalentTo([("Sale", 40m), ("Substandard", 4m), ("SurplusReturned", 5m)]));
+        });
+        Assert.That(await OwnStatementsAsync(_ownerA, seed.A.Id), Is.Empty);
+
+        await OkAsync(await _coop.PutAsJsonAsync($"{seed.Contract}/settlement-statements/{a.Id}", new
+        {
+            rowVersion = a.RowVersion, excludedInputHandoverLineIds = new[] { seed.A.HandoverLineId }, otherDeductions = new[] { new { description = "Transport", amount = 50_000m } }
+        }));
+        a = (await StatementsAsync(seed)).Single(s => s.OrchardId == seed.A.Id);
+        Assert.That(a.Payable, Is.EqualTo(925_000m));
+        await OkAsync(await IssueAsync(seed, a, b));
+        a = (await StatementsAsync(seed)).Single(s => s.OrchardId == seed.A.Id);
+        b = (await StatementsAsync(seed)).Single(s => s.OrchardId == seed.B.Id);
+        Assert.That(new[] { a.Number, b.Number }.All(n => n!.Contains("-BK0", StringComparison.Ordinal)), Is.True);
+
+        // UC-098: the owner sees the own statement without the excluded line, and nobody else's.
+        var own = (await OwnStatementsAsync(_ownerA, seed.A.Id)).Single();
+        Assert.That(own.GetProperty("deductions").EnumerateArray().Select(d => d.GetProperty("kind").GetString()), Is.EquivalentTo(["ServiceFee", "Other"]));
+        Assert.That(own.GetRawText(), Does.Not.Contain("Private Buyer"));
+        Assert.That((await _ownerB.GetAsync($"/api/orchards/{seed.A.Id}/settlement-statements")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        await AssertErrorAsync(await RespondAsync(_ownerB, seed.B.Id, a, "Confirm"), HttpStatusCode.NotFound, "SettlementStatement.NotFound");
+        await AssertErrorAsync(await RespondAsync(_ownerA, seed.A.Id, a, "Dispute"), HttpStatusCode.BadRequest, "SettlementStatement.ReasonRequired");
+        await OkAsync(await RespondAsync(_ownerA, seed.A.Id, a, "Dispute", "The transport was not agreed"));
+        a = (await StatementsAsync(seed)).Single(s => s.Id == a.Id);
+        await AssertErrorAsync(await PayAsync(seed, a), HttpStatusCode.Conflict, "SettlementStatement.NotConfirmed");
+
+        // UC-097 step 5.1: cancel and issue again with a new number; the old one stays in history.
+        await OkAsync(await _coop.PostAsJsonAsync($"{seed.Contract}/settlement-statements/{a.Id}/cancel", new { rowVersion = a.RowVersion, reason = "Transport removed" }));
+        Assert.That((await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        var again = (await StatementsAsync(seed)).Single(s => s.OrchardId == seed.A.Id && s.Status == "Draft");
+        Assert.That(again.Payable, Is.EqualTo(675_000m));
+        await OkAsync(await IssueAsync(seed, again));
+        again = (await StatementsAsync(seed)).Single(s => s.Id == again.Id);
+        Assert.That(again.Number, Does.EndWith("-BK03"));
+        await OkAsync(await RespondAsync(_ownerA, seed.A.Id, again, "Confirm"));
+        again = (await StatementsAsync(seed)).Single(s => s.Id == again.Id);
+
+        // UC-099: payment with a receipt; revenue is what was sold minus the fee, the input advance stays a cost (D8).
+        var receipt = await UploadAsync("SettlementPayment", seed.ContractId, "receipt.pdf");
+        await OkAsync(await PayAsync(seed, again, receipt));
+        again = (await StatementsAsync(seed)).Single(s => s.Id == again.Id);
+        Assert.That(again.Status, Is.EqualTo("Paid"));
+        Assert.That(again.ReceiptFileName, Is.EqualTo("receipt.pdf"));
+        Assert.That((await _coop.GetAsync($"{seed.Contract}/attachments/{again.Receipt}/content")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await RevenueAsync(seed.A.SeasonId), Is.EqualTo([(975_000m, again.Number)]));
+
+        // D5: a return after issue blocks the payment until the statement is issued again.
+        await OkAsync(await RespondAsync(_ownerB, seed.B.Id, b, "Confirm"));
+        b = (await StatementsAsync(seed)).Single(s => s.Id == b.Id);
+        await OkAsync(await ReturnAsync(seed, shipmentId, shipmentLines[seed.B.LotId], 5m));
+        Assert.That((await StatementsAsync(seed)).Single(s => s.Id == b.Id).HasUnsettledReturns, Is.True);
+        await AssertErrorAsync(await PayAsync(seed, b), HttpStatusCode.Conflict, "SettlementStatement.ReturnNotSettled");
+
+        // D9: a return after payment is settled by an adjustment statement and lowers the revenue.
+        await OkAsync(await ReturnAsync(seed, shipmentId, shipmentLines[seed.A.LotId], 2m));
+        Assert.That((await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        var adjustment = (await StatementsAsync(seed)).Single(s => s.Kind == "Adjustment");
+        Assert.That((adjustment.OrchardId, adjustment.Sale, adjustment.Payable, adjustment.Balance), Is.EqualTo((seed.A.Id, -40_000m, 0m, 39_000m)));
+        await OkAsync(await IssueAsync(seed, adjustment));
+        adjustment = (await StatementsAsync(seed)).Single(s => s.Id == adjustment.Id);
+        await OkAsync(await RespondAsync(_ownerA, seed.A.Id, adjustment, "Confirm"));
+        adjustment = (await StatementsAsync(seed)).Single(s => s.Id == adjustment.Id);
+        await OkAsync(await PayAsync(seed, adjustment));
+        Assert.That((await RevenueAsync(seed.A.SeasonId)).Sum(r => r.Amount), Is.EqualTo(936_000m));
+        await AssertErrorAsync(await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null), HttpStatusCode.BadRequest, "SettlementStatement.NothingToSettle");
+    }
+
+    [Test]
     public async Task Shipment_AboveTolerance_NeedsConfirmation_AndInspectionCannotDropBelowShipped()
     {
         var seed = await SeedAsync(tolerance: 0m);
@@ -90,6 +226,47 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
         Assert.That((await db.ContractItems.AsNoTracking().SingleAsync(i => i.Id == seed.ItemId)).QuantityDeliveredToBuyer, Is.EqualTo(40m));
     }
 
+    // GBR-150: two contracts of the same orchard may both draft the same handover line, but only one statement can deduct it.
+    [Test]
+    public async Task InputAdvance_IsDeductedInOneStatementOnly_AndReturnsToTheNextAfterCancelling()
+    {
+        var first = await SeedAsync();
+        var second = await SeedAsync(sameOrchards: first);
+        foreach (var seed in new[] { first, second })
+        {
+            await OkAsync(await ShipAsync(seed, "GH-01", [(seed.A.LotId, 60m), (seed.B.LotId, 40m)]));
+            await CompleteAsync(seed);
+            Assert.That((await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        }
+        var a1 = (await StatementsAsync(first)).Single(s => s.OrchardId == first.A.Id);
+        var a2 = (await StatementsAsync(second)).Single(s => s.OrchardId == first.A.Id);
+        Assert.That(a2.Payable, Is.EqualTo(a1.Payable));
+
+        await OkAsync(await IssueAsync(first, a1));
+        await AssertErrorAsync(await IssueAsync(second, a2), HttpStatusCode.Conflict, "SettlementStatement.DraftOutdated");
+        Assert.That((await _coop.PostAsync(second.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        a2 = (await StatementsAsync(second)).Single(s => s.OrchardId == first.A.Id);
+        Assert.That(a2.Payable, Is.EqualTo(a1.Payable + 300_000m));
+
+        a1 = (await StatementsAsync(first)).Single(s => s.Id == a1.Id);
+        await OkAsync(await _coop.PostAsJsonAsync($"{first.Contract}/settlement-statements/{a1.Id}/cancel", new { rowVersion = a1.RowVersion, reason = "Wrong price" }));
+        Assert.That((await _coop.PostAsync(second.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await StatementsAsync(second)).Single(s => s.OrchardId == first.A.Id).Payable, Is.EqualTo(a1.Payable));
+    }
+
+    [Test]
+    public async Task Prepare_ContractEndedBeforeShipmentsExisted_IsRefused()
+    {
+        var seed = await SeedAsync();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE ContractItems SET QuantityDeliveredToBuyer = 100 WHERE Id = {seed.ItemId}");
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE OutputContracts SET Status = 2 WHERE Id = {seed.ContractId}");
+        }
+        await AssertErrorAsync(await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null), HttpStatusCode.Conflict, "SettlementStatement.ShipmentsMissing");
+    }
+
     [Test]
     public async Task Return_ThirtyOneDaysAfterTheEnd_IsRefused()
     {
@@ -108,12 +285,36 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
     }
 
     [Test]
+    public async Task Job06_RemindsAnIssuedStatement_FromTheNextDayAndAtMostThreeTimes()
+    {
+        var seed = await SeedAsync();
+        await OkAsync(await ShipAsync(seed, "GH-01", [(seed.A.LotId, 60m), (seed.B.LotId, 40m)]));
+        await CompleteAsync(seed);
+        await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null);
+        var statement = (await StatementsAsync(seed)).Single(s => s.OrchardId == seed.A.Id);
+        await OkAsync(await IssueAsync(seed, statement));
+        foreach (var day in new[] { 0, 1, 1, 2, 3, 4 })
+        {
+            using var scope = _factory.Services.CreateScope();
+            await new SupplyDeadlineReminderCycleExecutor(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>())
+                .RunAsync(seed.Today.AddDays(day), DateTimeOffset.UtcNow, CancellationToken.None);
+        }
+        using var verify = _factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.Notifications.AsNoTracking().CountAsync(n => n.EventType == "SettlementStatementReminder" && n.ReferenceRecordId == statement.Id && n.UserId == _ownerAId),
+            Is.EqualTo(3));
+    }
+
+    [Test]
     public async Task Endpoints_RejectTheWrongRole()
     {
         var seed = await SeedAsync();
         await Assert.MultipleAsync(async () =>
         {
             Assert.That((await _ownerA.GetAsync(seed.Contract + "/shipments")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await _ownerA.GetAsync(seed.Contract + "/settlement-statements")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await _ownerA.PostAsync(seed.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await _coop.GetAsync($"/api/orchards/{seed.A.Id}/settlement-statements")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             Assert.That((await _coop.GetAsync($"/api/output-contracts/{Guid.NewGuid()}/shipments")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         });
     }
@@ -215,6 +416,50 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
             rowVersion = detail.RootElement.GetProperty("rowVersion").GetString(), handoverDate = Iso(seed.Today), finalUploadIds = new[] { upload.Id },
             primaryFinalUploadId = upload.Id, uploadRowVersions = new Dictionary<string, string> { [upload.Id.ToString("D")] = upload.RowVersion }
         }));
+    }
+
+    private Task<HttpResponseMessage> IssueAsync(Seed seed, params Statement[] statements) =>
+        _coop.PostAsJsonAsync(seed.Contract + "/settlement-statements/issue", new { statements = statements.Select(s => new { id = s.Id, rowVersion = s.RowVersion }) });
+
+    private static Task<HttpResponseMessage> RespondAsync(HttpClient owner, Guid orchardId, Statement statement, string action, string? reason = null) =>
+        owner.PostAsJsonAsync($"/api/orchards/{orchardId}/settlement-statements/{statement.Id}/response", new { rowVersion = statement.RowVersion, action, reason });
+
+    private Task<HttpResponseMessage> PayAsync(Seed seed, Statement statement, Upload? receipt = null) =>
+        _coop.PostAsJsonAsync($"{seed.Contract}/settlement-statements/{statement.Id}/payment", new
+        {
+            rowVersion = statement.RowVersion, paymentDate = Iso(seed.Today), method = "BankTransfer", reference = "FT-2026-1", receiptUploadId = receipt?.Id,
+            receiptUploadRowVersion = receipt?.RowVersion
+        });
+
+    private sealed record StatementLine(string Kind, decimal Quantity);
+
+    private sealed record Statement(Guid Id, Guid OrchardId, string Kind, string Status, string? Number, decimal Sale, decimal Payable, decimal Balance,
+        bool HasUnsettledReturns, Guid? Receipt, string? ReceiptFileName, StatementLine[] Lines, string RowVersion);
+
+    private async Task<Statement[]> StatementsAsync(Seed seed)
+    {
+        using var json = await GetAsync(_coop, seed.Contract + "/settlement-statements");
+        return json.RootElement.EnumerateArray().Select(s => new Statement(s.GetProperty("id").GetGuid(), s.GetProperty("memberOrchardId").GetGuid(),
+            s.GetProperty("kind").GetString()!, s.GetProperty("status").GetString()!, s.GetProperty("statementNumber").GetString(), s.GetProperty("saleAmount").GetDecimal(),
+            s.GetProperty("payableAmount").GetDecimal(), s.GetProperty("outstandingBalance").GetDecimal(), s.GetProperty("hasUnsettledReturns").GetBoolean(),
+            s.GetProperty("paymentAttachmentId").ValueKind == JsonValueKind.Null ? null : s.GetProperty("paymentAttachmentId").GetGuid(),
+            s.GetProperty("paymentAttachmentFileName").GetString(),
+            s.GetProperty("lines").EnumerateArray().Select(l => new StatementLine(l.GetProperty("kind").GetString()!, l.GetProperty("quantity").GetDecimal())).ToArray(),
+            s.GetProperty("rowVersion").GetString()!)).ToArray();
+    }
+
+    private static async Task<JsonElement[]> OwnStatementsAsync(HttpClient owner, Guid orchardId)
+    {
+        using var json = await GetAsync(owner, $"/api/orchards/{orchardId}/settlement-statements");
+        return json.RootElement.GetProperty("items").EnumerateArray().Select(e => e.Clone()).ToArray();
+    }
+
+    private async Task<(decimal Amount, string? Reference)[]> RevenueAsync(Guid seasonId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return (await db.RevenueTransactions.AsNoTracking().Where(r => r.CropSeasonId == seasonId && r.Source == RevenueSource.CooperativeContract).ToListAsync())
+            .Select(r => (r.Amount, r.Reference)).ToArray();
     }
 
     private sealed record Upload(Guid Id, string RowVersion);

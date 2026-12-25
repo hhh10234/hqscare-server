@@ -3,6 +3,7 @@ using HQSCare.Application.Features.OutputContracts.Commands.CancelOutputContract
 using HQSCare.Application.Features.OutputContracts.Commands.CloseShortOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
+using HQSCare.Application.Features.OutputContracts.Commands.SetDeliverySchedule;
 using HQSCare.Application.Features.OutputContracts.Commands.UpdateOutputContract;
 using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.Features.OutputContracts.Queries.GetContractAmendments;
@@ -103,6 +104,17 @@ public sealed class OutputContractsController : ApiControllerBase
             ExpiryDate = body.ExpiryDate, Notes = body.Notes, PenaltyTerms = body.PenaltyTerms, Items = body.Items, RemovedItemIds = body.RemovedItemIds,
             AppendixUploadId = body.AppendixUploadId, UploadRowVersions = body.UploadRowVersions
         }, ct));
+
+    // UC-101 (AMENDMENT-v0.9 §7): replaces the delivery tranches of one item; an empty list removes the schedule.
+    [HttpPut("/api/output-contracts/{id:guid}/items/{itemId:guid}/delivery-schedule")]
+    [ProducesResponseType<OutputContractDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetDeliveryScheduleAsync(Guid id, Guid itemId, DeliveryScheduleRequest body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new SetDeliveryScheduleCommand(id, itemId, body.RowVersion, body.Tranches), ct));
 
     [HttpGet("/api/output-contracts/{id:guid}/amendments")]
     [ProducesResponseType<PaginatedList<ContractAmendmentResponse>>(StatusCodes.Status200OK)]

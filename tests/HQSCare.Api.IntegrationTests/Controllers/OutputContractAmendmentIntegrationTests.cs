@@ -41,7 +41,8 @@ public sealed class OutputContractAmendmentIntegrationTests
         await _factory.DisposeAsync();
     }
 
-    private sealed record Seed(string OwnerToken, Guid OwnerId, Guid ContractId, Guid ItemId, Guid FruitTypeId, Guid VarietyId, Guid UnitId, DateOnly Today);
+    private sealed record Seed(string OwnerToken, Guid OwnerId, Guid ContractId, Guid ItemId, Guid FruitTypeId, Guid VarietyId, Guid UnitId, DateOnly Today,
+        string ContractCode, string RequestCode);
 
     private async Task<Seed> SeedAsync()
     {
@@ -62,7 +63,8 @@ public sealed class OutputContractAmendmentIntegrationTests
         Assert.That(lot.Inspect(8m, 0m, "Good", DateTimeOffset.UtcNow, ownerId).IsSuccess, Is.True);
         await db.AddRangeAsync(contract, request, allocation, lot);
         await db.SaveChangesAsync();
-        return new Seed(ownerToken, ownerId, contract.Id, item.Id, variety.FruitTypeId, variety.Id, unit.Id, day);
+        return new Seed(ownerToken, ownerId, contract.Id, item.Id, variety.FruitTypeId, variety.Id, unit.Id, day, contract.ContractCode,
+            request.RequestCode);
     }
 
     private void As(string token) => _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -251,6 +253,12 @@ public sealed class OutputContractAmendmentIntegrationTests
         var recipients = await db.Database.SqlQuery<Guid>(
             $"SELECT RecipientId AS [Value] FROM Fe02NotificationRecipients WHERE EventId={jobs[0]}").ToListAsync();
         Assert.That(recipients, Is.EqualTo(new[] { s.OwnerId }));
+        // AMENDMENT-v0.6 §6 (F6): template text naming the supply request; no reason and no contract code.
+        var detail = await db.Database.SqlQuery<string>(
+            $"SELECT Detail AS [Value] FROM Fe02NotificationJobs WHERE EventId={jobs[0]}").SingleAsync();
+        Assert.That(detail, Is.EqualTo("The cooperative has amended an output contract: 1 item(s) you supply changed in supply request(s) " +
+            $"{s.RequestCode}. Check the supply request for the current terms."));
+        Assert.That(detail, Does.Not.Contain(s.ContractCode).And.Not.Contain("Buyer request").And.Not.Contain("Item dropped"));
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == s.ContractId && h.Action == "Update"), Is.EqualTo(2));
 
         As(s.OwnerToken);

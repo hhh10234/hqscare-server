@@ -4,12 +4,12 @@ using NUnit.Framework;
 
 namespace HQSCare.Domain.UnitTests.Entities;
 
-// FE-02 AMENDMENT-v0.5 §2: post-publish changes (GBR-123), early close and member purchase price (GBR-124).
+// FE-02 AMENDMENT-v0.5 §2: post-publish changes (GBR-123), early close and member purchase price (GBR-124);
+// AMENDMENT-v0.6 §1: terms version (GBR-131).
 [TestFixture]
 public class SupplyRequestChangesTests
 {
     private static readonly DateOnly _today = new(2026, 12, 5);
-    private static readonly HashSet<Guid> _none = [];
 
     private static (OrchardSupplyRequest Request, SupplyRequestItem Item) Published(decimal? price = 12_000m)
     {
@@ -60,7 +60,7 @@ public class SupplyRequestChangesTests
     public void ApplyChanges_ResponseDeadline_FollowsGbr123(int day, string? code)
     {
         var (request, item) = Published();
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, new DateOnly(2026, 12, day), null, null, null)], _today, _none);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, new DateOnly(2026, 12, day), null, null, null)], _today);
         if (code is null)
         {
             Assert.That(result.IsSuccess, Is.True);
@@ -78,7 +78,7 @@ public class SupplyRequestChangesTests
         var request = OrchardSupplyRequest.Create(Guid.NewGuid(), "SR-01").Value;
         var item = request.AddItem(Guid.NewGuid(), 10m, "Grade A", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 20), 1m).Value;
         request.Publish(new DateOnly(2026, 11, 30));
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, new DateOnly(2026, 12, 4), null, null, null)], _today, _none);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, new DateOnly(2026, 12, 4), null, null, null)], _today);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("SupplyRequestItem.ResponseDeadlineInPast"));
     }
@@ -89,7 +89,7 @@ public class SupplyRequestChangesTests
         var request = OrchardSupplyRequest.Create(Guid.NewGuid(), "SR-01").Value;
         var item = request.AddItem(Guid.NewGuid(), 10m, "Grade A", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 20), 1m).Value;
         request.Publish(new DateOnly(2026, 11, 30));
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, _today, null, null, null)], _today, _none);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, _today, null, null, null)], _today);
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(item.ResponseDeadline, Is.EqualTo(_today));
     }
@@ -98,7 +98,7 @@ public class SupplyRequestChangesTests
     public void ApplyChanges_IncreaseWithActiveCommitments_Succeeds()
     {
         var (request, item) = Published();
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, 15m, null, null)], _today, new HashSet<Guid> { item.Id });
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, 15m, null, null)], _today);
         Assert.That(result.IsSuccess, Is.True);
         var revision = result.Value.Single();
         Assert.Multiple(() =>
@@ -110,29 +110,79 @@ public class SupplyRequestChangesTests
         });
     }
 
-    [TestCase("decrease")]
-    [TestCase("quality")]
-    [TestCase("price")]
-    public void ApplyChanges_RestrictedChangeWithActiveCommitments_FailsAndChangesNothing(string variant)
+    // AMENDMENT-v0.6 §1 (D1, D2): every change is allowed with commitments; only new criteria or a lower price raise the terms version.
+    [TestCase("decrease", 1)]
+    [TestCase("quality", 2)]
+    [TestCase("price-lower", 2)]
+    [TestCase("price-higher", 1)]
+    [TestCase("deadline", 1)]
+    public void ApplyChanges_TermsVersion_FollowsGbr131(string variant, int expectedVersion)
     {
         var (request, item) = Published();
-        var deadlineBefore = item.ResponseDeadline;
         var change = variant switch
         {
-            "decrease" => new SupplyRequestItemChange(item.Id, new DateOnly(2026, 12, 15), 9m, null, null),
-            "quality" => new SupplyRequestItemChange(item.Id, new DateOnly(2026, 12, 15), null, "Grade B", null),
-            _ => new SupplyRequestItemChange(item.Id, new DateOnly(2026, 12, 15), null, null, 13_000m)
+            "decrease" => new SupplyRequestItemChange(item.Id, null, 9m, null, null),
+            "quality" => new SupplyRequestItemChange(item.Id, null, null, "Grade B", null),
+            "price-lower" => new SupplyRequestItemChange(item.Id, null, null, null, 11_999.99m),
+            "price-higher" => new SupplyRequestItemChange(item.Id, null, null, null, 13_000m),
+            _ => new SupplyRequestItemChange(item.Id, new DateOnly(2026, 12, 15), null, null, null)
         };
-        var result = request.ApplyChanges([change], _today, new HashSet<Guid> { item.Id });
-        Assert.That(result.IsFailure, Is.True);
+        var result = request.ApplyChanges([change], _today);
+        Assert.That(result.IsSuccess, Is.True);
+        var revision = result.Value.Single();
         Assert.Multiple(() =>
         {
-            Assert.That(result.Error.Code, Is.EqualTo("SupplyRequestItem.HasActiveCommitments"));
-            Assert.That(item.ResponseDeadline, Is.EqualTo(deadlineBefore));
-            Assert.That(item.QuantityNeeded, Is.EqualTo(10m));
-            Assert.That(item.QualityCriteria, Is.EqualTo("Grade A"));
-            Assert.That(item.MemberPurchasePrice, Is.EqualTo(12_000m));
+            Assert.That(item.TermsVersion, Is.EqualTo(expectedVersion));
+            Assert.That(revision.TermsVersionBefore, Is.EqualTo(1));
+            Assert.That(revision.TermsVersionAfter, Is.EqualTo(expectedVersion));
+            Assert.That(revision.ReconfirmationRequired, Is.EqualTo(expectedVersion == 2));
         });
+    }
+
+    [Test]
+    public void ApplyChanges_CriteriaAndLowerPriceTogether_BumpsOnce()
+    {
+        var (request, item) = Published();
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, "Grade B", 10_000m)], _today);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(item.TermsVersion, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ApplyChanges_PriceSetFirstTime_KeepsVersion()
+    {
+        var (request, item) = Published(price: null);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, null, 5_000m)], _today);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(item.TermsVersion, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ApplyChanges_CriteriaOnlyWhitespaceDiffers_NoChanges()
+    {
+        var (request, item) = Published();
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, "  Grade A  ", null)], _today);
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("OrchardSupplyRequest.NoChanges"));
+        Assert.That(item.TermsVersion, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ApplyChanges_TwoSuccessiveCriteriaChanges_ReachVersionThree()
+    {
+        var (request, item) = Published();
+        Assert.That(request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, "Grade B", null)], _today).IsSuccess, Is.True);
+        Assert.That(request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, "Grade C", null)], _today).IsSuccess, Is.True);
+        Assert.That(item.TermsVersion, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void UpdateDraft_CriteriaChange_KeepsVersionOne()
+    {
+        var request = OrchardSupplyRequest.Create(Guid.NewGuid(), "SR-01").Value;
+        var item = request.AddItem(Guid.NewGuid(), 10m, "Grade A", _today, _today, 1m).Value;
+        Assert.That(request.UpdateDraft(null, [new SupplyRequestDraftItem(item.Id, item.ContractItemId, 10m, "Grade B", _today, _today, 0.5m)]).IsSuccess, Is.True);
+        Assert.That(item.TermsVersion, Is.EqualTo(1));
     }
 
     [Test]
@@ -143,7 +193,7 @@ public class SupplyRequestChangesTests
         [
             new SupplyRequestItemChange(first.Id, null, 20m, null, null),
             new SupplyRequestItemChange(Guid.NewGuid(), null, 20m, null, null)
-        ], _today, _none);
+        ], _today);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("SupplyRequestItem.NotFound"));
         Assert.That(first.QuantityNeeded, Is.EqualTo(10m));
@@ -153,7 +203,7 @@ public class SupplyRequestChangesTests
     public void ApplyChanges_NoActiveCommitments_AllFieldsChange()
     {
         var (request, item) = Published();
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, 5m, "  Grade B  ", 0m)], _today, _none);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, 5m, "  Grade B  ", 0m)], _today);
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
@@ -167,7 +217,7 @@ public class SupplyRequestChangesTests
     public void ApplyChanges_SameValues_FailsNoChanges()
     {
         var (request, item) = Published();
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, item.ResponseDeadline, 10m, "Grade A", 12_000m)], _today, _none);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, item.ResponseDeadline, 10m, "Grade A", 12_000m)], _today);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("OrchardSupplyRequest.NoChanges"));
     }
@@ -176,7 +226,7 @@ public class SupplyRequestChangesTests
     public void ApplyChanges_InvalidPrice_Fails()
     {
         var (request, item) = Published();
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, null, -1m)], _today, _none);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, null, -1m)], _today);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("SupplyRequestItem.MemberPurchasePriceInvalid"));
     }
@@ -192,7 +242,7 @@ public class SupplyRequestChangesTests
             request.Publish(_today);
             request.ClosePublished("Buyer reduced volume", DateTimeOffset.UnixEpoch);
         }
-        var changed = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, 20m, null, null)], _today, _none);
+        var changed = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, 20m, null, null)], _today);
         var closed = request.ClosePublished("Again", DateTimeOffset.UnixEpoch);
         Assert.Multiple(() =>
         {

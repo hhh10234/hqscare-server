@@ -11,7 +11,10 @@ namespace HQSCare.Application.Features.Commitments.Common;
 internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context, IOutputCommitmentRepository commitments,
     IOutputContractRepository contracts, ICurrentUser actor)
 {
-    public async Task<Result<OutputCommitment>> LoadAsync(Guid orchardId, Guid id, byte[] token, CancellationToken ct)
+    // allowAwaitingOnClosed: reconfirm and withdraw still reach a commitment awaiting reconfirmation on a Closed request
+    // (AMENDMENT-v0.6 §2, F4); the domain method then applies the quantity and delivery-lot rules.
+    public async Task<Result<OutputCommitment>> LoadAsync(Guid orchardId, Guid id, byte[] token, CancellationToken ct,
+        bool allowAwaitingOnClosed = false)
     {
         var itemId = await context.ResolveSupplyItemAsync(orchardId, id, actor.Id, ct);
         if (itemId is null)
@@ -41,7 +44,8 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         {
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.NotFound(id));
         }
-        if (commitment.SupplyRequestItem?.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed)
+        if (commitment.SupplyRequestItem?.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed &&
+            !(allowAwaitingOnClosed && commitment.NeedsReconfirmation(commitment.SupplyRequestItem.TermsVersion)))
         {
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.SupplyRequestClosed);
         }
@@ -51,6 +55,9 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         }
         return Result.Success(commitment);
     }
+
+    public Task<bool> HasActiveLotsAsync(OutputCommitment commitment, CancellationToken ct) =>
+        context.HasActiveLotsAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct);
 
     // MSG-84: the cooperative is told only when the orchard already holds an allocation (> 0); the allocation itself is not changed.
     public async Task NotifyIfAllocatedAsync(OutputCommitment commitment, DateTimeOffset occurredAt,

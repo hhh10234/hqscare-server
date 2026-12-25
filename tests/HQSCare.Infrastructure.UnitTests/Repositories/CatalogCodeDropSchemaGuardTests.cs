@@ -45,6 +45,13 @@ public sealed class CatalogCodeDropSchemaGuardTests
         ContractAmendmentsMigration,
         AddCareTaskPendingSchedulingMigration,
         MergeVietGapGovernanceAfterDevelopMigration,
+        "20261220090000_SeedCommonInventoryUnits",
+        "20261220102143_AddPersonalNotificationSoftDelete",
+        "20261220102713_AddCropSeasonCancellationStatus",
+        "20261220103331_AddOperationalExpenseVoidAndInspectionVersion",
+        "20261220105250_AddFindingCancellationReceiptCorrectionAndSupplementaryVersion",
+        "20261220192129_AddInputProductUnitsAndPublicationSnapshot",
+        "20261221100000_AddSupplyRequestTermsVersion",
     ];
 
     private static readonly string[] ExpectedV1Tables =

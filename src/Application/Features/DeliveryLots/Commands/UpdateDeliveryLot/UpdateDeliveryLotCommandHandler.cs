@@ -8,6 +8,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
+using HQSCare.Domain.ValueObjects;
 using MediatR;
 using HQSCare.Application.Features.DeliveryLots.Common;
 
@@ -40,6 +41,11 @@ internal sealed class UpdateDeliveryLotCommandHandler(IDeliveryMutationContext c
         }
         var quantity = command.DeliveredQuantity!.Value;
         var increases = quantity > lot.DeliveredQuantity;
+        // F5: while the commitment awaits reconfirmation only a raise is blocked; lowering, re-dating and cancelling stay open.
+        if (increases && source.AwaitingReconfirmation)
+        {
+            return Result.Failure<DeliveryLotMutationResponse>(DeliveryLotErrors.TermsReconfirmationRequired);
+        }
         if (source.Supplementary is not null)
         {
             if (source.SupplementaryDeliveredByOthers + quantity > source.Supplementary.AdditionalQuantity
@@ -56,6 +62,16 @@ internal sealed class UpdateDeliveryLotCommandHandler(IDeliveryMutationContext c
                 return Result.Failure<DeliveryLotMutationResponse>(allocationCheck.Error);
             }
         }
+        // GBR-133: a raised lot must still fit its harvest; lots of items not measured by mass (pre-v0.6) are not checked.
+        if (increases && source.HarvestTotalKg is { } harvestTotal && HarvestMassUnit.GetConversionFactor(source.ItemUnitCode) is not null)
+        {
+            var withinHarvest = DeliveryLot.CheckHarvestRemaining(harvestTotal, source.ItemUnitCode, quantity, source.HarvestUsedKgByOthers);
+            if (withinHarvest.IsFailure)
+            {
+                return Result.Failure<DeliveryLotMutationResponse>(withinHarvest.Error);
+            }
+        }
+
         var deliveryDate = command.DeliveryDate!.Value;
         if (increases || deliveryDate != lot.DeliveryDate)
         {

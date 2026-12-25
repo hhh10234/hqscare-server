@@ -3,6 +3,9 @@ using HQSCare.Domain.Errors;
 
 namespace HQSCare.Domain.Entities;
 
+// The supply terms an orchard agrees to (GBR-131): the item's terms version and the values shown as "previous terms" later.
+public sealed record CommitmentTerms(int Version, string QualityCriteria, decimal? MemberPurchasePrice);
+
 public sealed class OutputCommitment : BaseAuditableEntity
 {
     private OutputCommitment()
@@ -43,6 +46,13 @@ public sealed class OutputCommitment : BaseAuditableEntity
 
     public string? Notes { get; private set; }
 
+    // AMENDMENT-v0.6 §2: version and snapshot of the terms accepted; NULL snapshot only for rows withdrawn before v0.6.
+    public int AcceptedTermsVersion { get; private set; } = 1;
+
+    public string? AcceptedQualityCriteria { get; private set; }
+
+    public decimal? AcceptedMemberPurchasePrice { get; private set; }
+
     public MemberOrchard? MemberOrchard { get; private set; }
 
     public SupplyRequestItem? SupplyRequestItem { get; private set; }
@@ -55,7 +65,8 @@ public sealed class OutputCommitment : BaseAuditableEntity
         DateTimeOffset committedAt,
         DateOnly responseDeadline,
         string? notes = null,
-        Guid? id = null)
+        Guid? id = null,
+        CommitmentTerms? terms = null)
     {
         if (committedQuantity <= 0)
         {
@@ -80,17 +91,32 @@ public sealed class OutputCommitment : BaseAuditableEntity
             commitmentDate,
             committedAt,
             string.IsNullOrWhiteSpace(notes) ? null : notes.Trim());
+        if (terms is not null)
+        {
+            commitment.Accept(terms);
+        }
 
         return Result.Success(commitment);
     }
 
-    public Result Withdraw(DateOnly currentDate, DateTimeOffset currentUtc, DateOnly responseDeadline)
+    // GBR-132: an active commitment whose accepted version is older than the item's current version awaits reconfirmation.
+    public bool NeedsReconfirmation(int currentTermsVersion) => !DeletedAt.HasValue && AcceptedTermsVersion < currentTermsVersion;
+
+    // GBR-132 / UC-090 3.1: a commitment awaiting reconfirmation may be withdrawn after the deadline or on a Closed request
+    // while the orchard has no non-cancelled lot for the item; otherwise the usual rules apply.
+    public Result Withdraw(DateOnly currentDate, DateTimeOffset currentUtc, DateOnly responseDeadline, int? currentTermsVersion = null,
+        bool requestClosed = false, bool hasActiveLots = false)
     {
         if (DeletedAt.HasValue)
         {
             return Result.Failure(OutputCommitmentErrors.AlreadyWithdrawn);
         }
-        if (currentDate > responseDeadline)
+        var freed = currentTermsVersion is { } version && NeedsReconfirmation(version) && !hasActiveLots;
+        if (!freed && requestClosed)
+        {
+            return Result.Failure(OutputCommitmentErrors.SupplyRequestClosed);
+        }
+        if (!freed && currentDate > responseDeadline)
         {
             return Result.Failure(OutputCommitmentErrors.ResponseDeadlineExpired);
         }
@@ -98,32 +124,95 @@ public sealed class OutputCommitment : BaseAuditableEntity
         return Result.Success();
     }
 
+    // UC-090: accept the current terms, optionally changing the quantity. Before the deadline on a Published request any positive
+    // quantity is allowed; afterwards, or on a Closed request, only a decrease without non-cancelled lots (AMENDMENT-v0.6 F3).
+    public Result Reconfirm(int presentedTermsVersion, CommitmentTerms current, decimal? quantity, DateOnly currentDate,
+        DateTimeOffset currentUtc, DateOnly responseDeadline, bool requestClosed, bool hasActiveLots)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        if (DeletedAt.HasValue)
+        {
+            return Result.Failure(OutputCommitmentErrors.AlreadyWithdrawn);
+        }
+        if (presentedTermsVersion != current.Version)
+        {
+            return Result.Failure(OutputCommitmentErrors.TermsChanged);
+        }
+        if (!NeedsReconfirmation(current.Version))
+        {
+            return Result.Failure(OutputCommitmentErrors.NoReconfirmationNeeded);
+        }
+        if (quantity is { } newQuantity && newQuantity != CommittedQuantity)
+        {
+            var valid = ValidateQuantity(newQuantity);
+            if (valid.IsFailure)
+            {
+                return valid;
+            }
+            var open = !requestClosed && currentDate <= responseDeadline;
+            if (!open && (newQuantity > CommittedQuantity || hasActiveLots))
+            {
+                return Result.Failure(requestClosed ? OutputCommitmentErrors.SupplyRequestClosed : OutputCommitmentErrors.ResponseDeadlineExpired);
+            }
+            CommittedQuantity = newQuantity;
+            CommitmentDate = currentDate;
+            CommittedAt = currentUtc;
+        }
+        Accept(current);
+        return Result.Success();
+    }
+
+    private void Accept(CommitmentTerms terms)
+    {
+        AcceptedTermsVersion = terms.Version;
+        AcceptedQualityCriteria = terms.QualityCriteria;
+        AcceptedMemberPurchasePrice = terms.MemberPurchasePrice;
+    }
+
+    private static Result ValidateQuantity(decimal quantity)
+    {
+        if (quantity <= 0)
+        {
+            return Result.Failure(OutputCommitmentErrors.QuantityMustBePositive);
+        }
+        return quantity > 99_999_999_999_999.9999m || decimal.Round(quantity, 4) != quantity
+            ? Result.Failure(OutputCommitmentErrors.QuantityPrecisionInvalid)
+            : Result.Success();
+    }
+
     public Result Revise(
         decimal newQuantity,
         DateOnly currentDate,
         DateTimeOffset currentUtc,
         DateOnly responseDeadline,
-        string? notes = null)
+        string? notes = null,
+        CommitmentTerms? currentTerms = null,
+        int? presentedTermsVersion = null)
     {
         if (DeletedAt.HasValue)
         {
             return Result.Failure(OutputCommitmentErrors.AlreadyWithdrawn);
+        }
+        if (currentTerms is not null && presentedTermsVersion is { } presented && presented != currentTerms.Version)
+        {
+            return Result.Failure(OutputCommitmentErrors.TermsChanged);
         }
         if (currentDate > responseDeadline)
         {
             return Result.Failure(OutputCommitmentErrors.ResponseDeadlineExpired);
         }
 
-        if (newQuantity <= 0)
+        var valid = ValidateQuantity(newQuantity);
+        if (valid.IsFailure)
         {
-            return Result.Failure(OutputCommitmentErrors.QuantityMustBePositive);
+            return valid;
         }
 
-        if (newQuantity > 99_999_999_999_999.9999m || decimal.Round(newQuantity, 4) != newQuantity)
+        // A revision agrees to the terms in force (AMENDMENT-v0.6 §2).
+        if (currentTerms is not null)
         {
-            return Result.Failure(OutputCommitmentErrors.QuantityPrecisionInvalid);
+            Accept(currentTerms);
         }
-
         CommittedQuantity = newQuantity;
         CommitmentDate = currentDate;
         CommittedAt = currentUtc;

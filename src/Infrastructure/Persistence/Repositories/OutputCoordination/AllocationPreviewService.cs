@@ -110,7 +110,10 @@ internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataPro
                     ContractAllocationErrors.BelowDeliveredQuantity(below.Pair.MemberOrchardId, below.Pair.SupplyRequestItemId, below.Delivered));
             }
         }
-        var calculated = AllocationPatchCalculator.Calculate(current, pairs, commitments, items, targets);
+        var awaiting = await db.OutputCommitments.AsNoTracking().Where(c => c.DeletedAt == null &&
+                c.SupplyRequestItem!.ContractItem!.OutputContractId == contractId && c.AcceptedTermsVersion < c.SupplyRequestItem.TermsVersion)
+            .Select(c => new AllocationPair(c.SupplyRequestItemId, c.MemberOrchardId, c.CommittedQuantity)).ToListAsync(ct);
+        var calculated = AllocationPatchCalculator.Calculate(current, pairs, commitments, items, targets, awaiting);
         var state = JsonSerializer.Serialize(new
         {
             ContractId = contract.Id, contract.Status, contract.RowVersion, Items = items, Current = current,

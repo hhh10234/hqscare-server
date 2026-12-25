@@ -708,7 +708,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [409] =
                 [
                     ("Common.ConcurrencyConflict", "errorCode"),
-                    ("HarvestRecord.MeasurementUnitInactive", "errorCode")
+                    ("HarvestRecord.MeasurementUnitInactive", "errorCode"),
+                    ("HarvestRecord.BelowDeliveredQuantity", "errorCode")
                 ],
                 [415] =
                 [

@@ -36,6 +36,7 @@ public sealed class OutputContractsController : ApiControllerBase
                 SigningDate = request.SigningDate,
                 ExpiryDate = request.ExpiryDate,
                 Notes = request.Notes,
+                PenaltyTerms = request.PenaltyTerms,
                 Items = request.Items,
                 CommercialUploadIds = request.CommercialUploadIds,
                 UploadRowVersions = request.UploadRowVersions
@@ -61,7 +62,7 @@ public sealed class OutputContractsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CompleteAsync(Guid id, CompleteOutputContractRequest body, CancellationToken ct) =>
-        HandleResult(await Sender.Send(new CompleteOutputContractCommand(id, body.RowVersion, body.HandoverDate, body.BuyerDeliveries,
+        HandleResult(await Sender.Send(new CompleteOutputContractCommand(id, body.RowVersion, body.HandoverDate,
             body.FinalUploadIds, body.PrimaryFinalUploadId, body.UploadRowVersions), ct));
 
     // UC-031 Alt 1.1 (AMENDMENT-v0.5 §1): ends a contract that cannot be fully fulfilled.
@@ -74,7 +75,7 @@ public sealed class OutputContractsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CloseShortAsync(Guid id, CloseShortOutputContractRequest body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new CloseShortOutputContractCommand(id, body.RowVersion, body.Reason, body.HandoverDate,
-            body.BuyerDeliveries, body.FinalUploadIds, body.PrimaryFinalUploadId, body.UploadRowVersions), ct));
+            body.FinalUploadIds, body.PrimaryFinalUploadId, body.UploadRowVersions), ct));
 
     // UC-031 Alt 1.2 (AMENDMENT-v0.5 §1): cancels a contract that has no delivery lot.
     [HttpPost("/api/output-contracts/{id:guid}/cancel")]
@@ -99,7 +100,7 @@ public sealed class OutputContractsController : ApiControllerBase
         HandleResult(await Sender.Send(new UpdateOutputContractCommand
         {
             Id = id, RowVersion = body.RowVersion, Reason = body.Reason, BuyerName = body.BuyerName, SigningDate = body.SigningDate,
-            ExpiryDate = body.ExpiryDate, Notes = body.Notes, Items = body.Items, RemovedItemIds = body.RemovedItemIds,
+            ExpiryDate = body.ExpiryDate, Notes = body.Notes, PenaltyTerms = body.PenaltyTerms, Items = body.Items, RemovedItemIds = body.RemovedItemIds,
             AppendixUploadId = body.AppendixUploadId, UploadRowVersions = body.UploadRowVersions
         }, ct));
 

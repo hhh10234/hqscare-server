@@ -14,6 +14,7 @@ internal sealed class SupplyRequestItemConfiguration : IEntityTypeConfiguration<
             // AMENDMENT-v0.7 §A4: the substandard price is positive and below the member purchase price.
             table.HasCheckConstraint("CK_SupplyRequestItems_DowngradedMemberPrice",
                 "[DowngradedMemberPrice] IS NULL OR ([DowngradedMemberPrice] > 0 AND ([MemberPurchasePrice] IS NULL OR [DowngradedMemberPrice] < [MemberPurchasePrice]))");
+            table.HasCheckConstraint("CK_SupplyRequestItems_ServiceFee", "[ServiceFeePerUnit] >= 0");
             table.HasCheckConstraint("CK_SupplyRequestItems_TermsVersion", "[TermsVersion] >= 1");
         });
 
@@ -44,6 +45,10 @@ internal sealed class SupplyRequestItemConfiguration : IEntityTypeConfiguration<
 
         builder.Property(x => x.DowngradedMemberPrice)
             .HasPrecision(18, 2);
+
+        builder.Property(x => x.ServiceFeePerUnit)
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
 
         // AMENDMENT-v0.6 §1: existing rows start at version 1.
         builder.Property(x => x.TermsVersion)

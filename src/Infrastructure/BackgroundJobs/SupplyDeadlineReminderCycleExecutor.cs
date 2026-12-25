@@ -40,6 +40,19 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
                 $"supply:supplementary-response:{x.Request.Id:N}:{day}"), x.Request.MarkReminded));
         }
 
+        // B7 (AMENDMENT-v0.9 §8): commitments awaiting reconfirmation of changed terms.
+        var reconfirmations = await db.OutputCommitments
+            .Where(c => c.DeletedAt == null && c.ReconfirmationReminderCount < MaxResponseReminders && c.MemberOrchard!.OwnerId != null &&
+                c.AcceptedTermsVersion < c.SupplyRequestItem!.TermsVersion && c.SupplyRequestItem.ContractItem!.OutputContract!.Status == OutputContractStatus.Open)
+            .Select(c => new { Commitment = c, OwnerId = c.MemberOrchard!.OwnerId!.Value, c.SupplyRequestItem!.OrchardSupplyRequestId,
+                c.SupplyRequestItem.OrchardSupplyRequest!.RequestCode }).ToListAsync(ct);
+        foreach (var x in reconfirmations)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "CommitmentReconfirmationReminder",
+                $"The terms of supply request {x.RequestCode} have changed; your commitment awaits reconfirmation.", now, "OrchardSupplyRequest", x.OrchardSupplyRequestId,
+                $"supply:reconfirmation:{x.Commitment.Id:N}:{day}"), x.Commitment.MarkReconfirmationReminded));
+        }
+
         // 2. Orchards that have not committed, one day before the response deadline of an item still open for registration.
         var tomorrow = today.AddDays(1);
         var uncommitted = await (

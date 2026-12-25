@@ -34,6 +34,8 @@ public class CommitmentHandlerTests
         public CommitmentAllocationInfo? Allocation { get; set; }
         public bool HasLots { get; set; }
         public Task<bool> HasActiveLotsAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(HasLots);
+        public ContractAllocation? TrackedAllocation { get; set; }
+        public Task<ContractAllocation?> GetTrackedAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(TrackedAllocation);
         public List<string> Staged { get; } = [];
         public Task<CommitmentAllocationInfo?> GetAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(Allocation);
         public Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
@@ -98,7 +100,7 @@ public class CommitmentHandlerTests
             Assert.That(store.Commitment.NeedsReconfirmation(item.TermsVersion), Is.False);
             Assert.That(store.Commitment.AcceptedQualityCriteria, Is.EqualTo("Grade B"));
             Assert.That(entry.Action, Is.EqualTo("Update"));
-            Assert.That(entry.ChangedFields, Is.EqualTo("AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice"));
+            Assert.That(entry.ChangedFields, Is.EqualTo("AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice,AcceptedServiceFeePerUnit"));
             Assert.That(entry.OldValues, Does.Contain("\"AcceptedTermsVersion\":1").And.Contain("Grade A"));
             Assert.That(entry.NewValues, Does.Contain("\"AcceptedTermsVersion\":2").And.Contain("Grade B"));
             Assert.That(store.Staged, Is.Empty);
@@ -153,7 +155,7 @@ public class CommitmentHandlerTests
         var (store, _, _) = SeedAccepted(bumpTerms: awaiting);
         store.HasLots = hasLots;
         var actor = new FakeCurrentUser(Guid.NewGuid());
-        var result = await new WithdrawCommitmentCommandHandler(new CommitmentMutationGuard(store, store, store, actor), new FakeChangeHistoryRepository(),
+        var result = await new WithdrawCommitmentCommandHandler(new CommitmentMutationGuard(store, store, store, actor), store, new FakeChangeHistoryRepository(),
             actor, new FakeClientIpProvider("198.51.100.42"), new LateClock()).Handle(new WithdrawCommitmentCommand(store.Commitment!.MemberOrchardId,
             store.Commitment.Id, null, store.Commitment.RowVersion), CancellationToken.None);
         Assert.Multiple(() =>
@@ -242,7 +244,7 @@ public class CommitmentHandlerTests
         var ip = new FakeClientIpProvider("198.51.100.42");
         var guard = new CommitmentMutationGuard(store, store, store, actor);
         var result = withdraw
-            ? await new WithdrawCommitmentCommandHandler(guard, history, actor, ip, new FixedClock()).Handle(
+            ? await new WithdrawCommitmentCommandHandler(guard, store, history, actor, ip, new FixedClock()).Handle(
                 new WithdrawCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, "Reason", store.Commitment.RowVersion), CancellationToken.None)
             : await new ReviseCommitmentCommandHandler(guard, history, actor, ip, new FixedClock()).Handle(
                 new ReviseCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, 30m, "Updated", "Reason", store.Commitment.RowVersion), CancellationToken.None);
@@ -287,7 +289,7 @@ public class CommitmentHandlerTests
         var ip = new FakeClientIpProvider("198.51.100.42");
         var guard = new CommitmentMutationGuard(store, store, store, actor);
         var result = withdraw
-            ? await new WithdrawCommitmentCommandHandler(guard, history, actor, ip, TimeProvider.System).Handle(
+            ? await new WithdrawCommitmentCommandHandler(guard, store, history, actor, ip, TimeProvider.System).Handle(
                 new WithdrawCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, null, new byte[8]), CancellationToken.None)
             : await new ReviseCommitmentCommandHandler(guard, history, actor, ip, TimeProvider.System).Handle(
                 new ReviseCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, 99m, null, null, new byte[8]), CancellationToken.None);
@@ -326,7 +328,7 @@ public class CommitmentHandlerTests
             "revise" => (await new ReviseCommitmentCommandHandler(guard, history, actor, ip, new FixedClock()).Handle(
                 new ReviseCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, 30m, null, null, store.Commitment.RowVersion),
                 CancellationToken.None)).Error,
-            _ => (await new WithdrawCommitmentCommandHandler(guard, history, actor, ip, new FixedClock()).Handle(
+            _ => (await new WithdrawCommitmentCommandHandler(guard, store, history, actor, ip, new FixedClock()).Handle(
                 new WithdrawCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, null, store.Commitment.RowVersion),
                 CancellationToken.None)).Error
         };
@@ -359,7 +361,7 @@ public class CommitmentHandlerTests
         var ip = new FakeClientIpProvider("198.51.100.42");
         var guard = new CommitmentMutationGuard(store, store, store, actor);
         var result = withdraw
-            ? await new WithdrawCommitmentCommandHandler(guard, new FakeChangeHistoryRepository(), actor, ip, new FixedClock()).Handle(
+            ? await new WithdrawCommitmentCommandHandler(guard, store, new FakeChangeHistoryRepository(), actor, ip, new FixedClock()).Handle(
                 new WithdrawCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, "Crop loss", store.Commitment.RowVersion), CancellationToken.None)
             : await new ReviseCommitmentCommandHandler(guard, new FakeChangeHistoryRepository(), actor, ip, new FixedClock()).Handle(
                 new ReviseCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, 4m, null, "Crop loss", store.Commitment.RowVersion), CancellationToken.None);
@@ -371,5 +373,30 @@ public class CommitmentHandlerTests
                 ? "Orchard Orchard A has withdrawn its commitment of 10 while holding an allocation of 25. Reason: Crop loss"
                 : "Orchard Orchard A has revised its commitment from 10 to 4 while holding an allocation of 25. Reason: Crop loss"));
         }
+    }
+
+    // C1 (GBR-132, AMENDMENT-v0.9 §8): changed terms without a delivery let the orchard leave even after accepting its allocation,
+    // and the allocation goes to zero with it. With a delivery, or on unchanged terms, it still has to ask for an adjustment.
+    [TestCase(true, false, null)]
+    [TestCase(true, true, "OutputCommitment.AllocationAccepted")]
+    [TestCase(false, false, "OutputCommitment.AllocationAccepted")]
+    public async Task Withdraw_WithAcceptedAllocation_OnlyWhenTermsChangedWithoutLots(bool termsChanged, bool hasLots, string? code)
+    {
+        var (store, _, item) = SeedAccepted(bumpTerms: termsChanged);
+        store.HasLots = hasLots;
+        store.Allocation = new CommitmentAllocationInfo("Orchard A", 8m, 8m);
+        store.TrackedAllocation = ContractAllocation.Create(store.Commitment!.MemberOrchardId, item.Id, 8m, new DateOnly(2026, 11, 17)).Value;
+        var history = new FakeChangeHistoryRepository();
+        var actor = new FakeCurrentUser(Guid.NewGuid());
+        var result = await new WithdrawCommitmentCommandHandler(new CommitmentMutationGuard(store, store, store, actor), store, history, actor,
+            new FakeClientIpProvider("198.51.100.42"), new FixedClock()).Handle(new WithdrawCommitmentCommand(store.Commitment.MemberOrchardId,
+            store.Commitment.Id, null, store.Commitment.RowVersion), CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess ? null : result.Error.Code, Is.EqualTo(code));
+            Assert.That(store.TrackedAllocation.AcceptedQuantity, Is.EqualTo(code is null ? 0m : 8m));
+            Assert.That(store.TrackedAllocation.AllocatedQuantity, Is.EqualTo(code is null ? 0m : 8m));
+            Assert.That(history.Histories.Count(h => h.EntityType == "ContractAllocation"), Is.EqualTo(code is null ? 1 : 0));
+        });
     }
 }

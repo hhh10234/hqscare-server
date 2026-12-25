@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using FluentValidation;
+using HQSCare.Domain.Entities;
 
 namespace HQSCare.Application.Features.OutputContracts.Validation;
 
@@ -14,7 +15,8 @@ internal static class OutputContractItemRules
         Expression<Func<TItem, string?>> grade,
         Expression<Func<TItem, decimal?>> requiredQuantity,
         Expression<Func<TItem, decimal?>> agreedUnitPrice,
-        Expression<Func<TItem, DateOnly?>> deliveryDeadline)
+        Expression<Func<TItem, DateOnly?>> deliveryDeadline,
+        Expression<Func<TItem, decimal>> tolerancePercent)
     {
         validator.RuleFor(fruitTypeId).Must(id => id.HasValue && id.Value != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
         validator.RuleFor(unitId).Must(id => id.HasValue && id.Value != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
@@ -29,5 +31,7 @@ internal static class OutputContractItemRules
         validator.RuleFor(agreedUnitPrice).Must(p => p is null || p >= 0 && p <= 9_999_999_999_999_999.99m && decimal.Round(p.Value, 2) == p)
             .WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
         validator.RuleFor(deliveryDeadline).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
+        validator.RuleFor(tolerancePercent).Must(p => p is >= 0m and <= ContractItem.MaxTolerancePercent && decimal.Round(p, 2) == p)
+            .WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
     }
 }

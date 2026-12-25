@@ -54,6 +54,7 @@ public sealed class CatalogCodeDropSchemaGuardTests
         "20261221100000_AddSupplyRequestTermsVersion",
         "20261221100100_AddDeliveryLotReceiptAndDisposition",
         "20261221100200_AddAllocationResponseAndAdjustment",
+        "20261222081743_AddBuyerShipmentAndMemberSettlement",
     ];
 
     private static readonly string[] ExpectedV1Tables =

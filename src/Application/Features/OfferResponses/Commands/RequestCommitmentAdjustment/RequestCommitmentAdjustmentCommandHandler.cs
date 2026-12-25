@@ -16,7 +16,7 @@ internal sealed class RequestCommitmentAdjustmentCommandHandler(CommitmentMutati
 {
     public async Task<Result<CommitmentAdjustmentResultResponse>> Handle(RequestCommitmentAdjustmentCommand command, CancellationToken ct)
     {
-        var loaded = await guard.LoadAsync(command.OrchardId, command.CommitmentId, command.RowVersion, ct);
+        var loaded = await guard.LoadAsync(command.OrchardId, command.CommitmentId, command.RowVersion, ct, allowClosedRequest: true);
         if (loaded.IsFailure)
         {
             return Result.Failure<CommitmentAdjustmentResultResponse>(loaded.Error);

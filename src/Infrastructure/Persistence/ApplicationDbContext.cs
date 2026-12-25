@@ -173,6 +173,22 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<CommitmentAdjustmentRequest> CommitmentAdjustmentRequests => Set<CommitmentAdjustmentRequest>();
 
+    public DbSet<BuyerShipment> BuyerShipments => Set<BuyerShipment>();
+
+    public DbSet<BuyerShipmentLine> BuyerShipmentLines => Set<BuyerShipmentLine>();
+
+    public DbSet<BuyerReturn> BuyerReturns => Set<BuyerReturn>();
+
+    public DbSet<BuyerReturnLine> BuyerReturnLines => Set<BuyerReturnLine>();
+
+    public DbSet<ContractDeliveryTranche> ContractDeliveryTranches => Set<ContractDeliveryTranche>();
+
+    public DbSet<SettlementStatement> SettlementStatements => Set<SettlementStatement>();
+
+    public DbSet<SettlementLine> SettlementLines => Set<SettlementLine>();
+
+    public DbSet<SettlementDeduction> SettlementDeductions => Set<SettlementDeduction>();
+
     public DbSet<DeliveryLot> DeliveryLots => Set<DeliveryLot>();
     public DbSet<ContractAmendment> ContractAmendments => Set<ContractAmendment>();
 

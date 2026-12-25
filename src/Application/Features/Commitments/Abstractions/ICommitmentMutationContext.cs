@@ -17,6 +17,9 @@ public interface ICommitmentMutationContext
     // GBR-127 / MSG-84: allocation of the orchard on the supply request item, or null when none is recorded.
     Task<CommitmentAllocationInfo?> GetAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct);
 
+    // C1: tracked allocation of the orchard on the supply request item.
+    Task<ContractAllocation?> GetTrackedAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct);
+
     // Stages a CommitmentChanged outbox job for cooperative representatives in the contract transaction.
     Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct);
 }

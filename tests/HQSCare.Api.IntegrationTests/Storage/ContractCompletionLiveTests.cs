@@ -53,7 +53,7 @@ public sealed class ContractCompletionLiveTests
         var bytes = System.Text.Encoding.UTF8.GetBytes($"%PDF-1.7\nFE02 live completion {Guid.NewGuid():N}");
         try
         {
-            Guid contractId, itemId;
+            Guid contractId;
             byte[] version;
             DateOnly today;
             using (var scope = factory.Services.CreateScope())
@@ -76,8 +76,8 @@ public sealed class ContractCompletionLiveTests
                 Assert.That(lot.Inspect(10m, 0m, "Accepted", now, actorId).IsSuccess, Is.True);
                 db.Add(lot);
                 await db.SaveChangesAsync();
+                await HQSCare.Api.IntegrationTests.Controllers.BuyerShipmentTestData.ShipAsync(db, item.Id, 10m);
                 contractId = contract.Id;
-                itemId = item.Id;
                 version = contract.RowVersion;
             }
 
@@ -97,7 +97,6 @@ public sealed class ContractCompletionLiveTests
             {
                 rowVersion = Convert.ToBase64String(version),
                 handoverDate = today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                buyerDeliveries = new[] { new { contractItemId = itemId, quantity = 10m } },
                 finalUploadIds = new[] { uploadId },
                 primaryFinalUploadId = uploadId,
                 uploadRowVersions = new Dictionary<string, string> { [uploadId.ToString("D")] = uploadVersion }

@@ -543,11 +543,17 @@ public sealed class DeliveryLot : BaseAuditableEntity
         string? rejectionReason = null,
         RejectionDisposition? disposition = null,
         bool itemHasDowngradedPrice = false,
-        string? contractGrade = null)
+        string? contractGrade = null,
+        decimal shippedQuantity = 0m)
     {
         if (Status != DeliveryLotStatus.Inspected)
         {
             return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NotInspected);
+        }
+        // AMENDMENT-v0.9 §2: what already left for the buyer cannot be taken back by a correction.
+        if (acceptedQuantity < shippedQuantity)
+        {
+            return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.AcceptedBelowShipped);
         }
 
         var legacyKept = disposition is null && DowngradedQuantity is null && ReturnedQuantity is null && DestroyedQuantity is null &&

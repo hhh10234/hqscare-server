@@ -45,4 +45,22 @@ public static class ContractItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error QualityCriteriaRequired =
         Error.Validation(QualityCriteriaRequiredCode, "Quality criteria is mandatory for contract items.");
+
+    public const string ScheduleQuantityMismatchCode = "ContractItem.ScheduleQuantityMismatch";
+    [ErrorMetadata(ScheduleQuantityMismatchCode, Description = "The tranche quantities do not add up to the required quantity (MSG-134).",
+        Conditions = "The sum of the tranches differs from the required quantity of the contract item.",
+        Distinctions = "An empty schedule is allowed and means one delivery.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ScheduleQuantityMismatch = Error.Validation(ScheduleQuantityMismatchCode, "The tranche quantities must add up to the required quantity.");
+
+    public const string ScheduleDeadlineInvalidCode = "ContractItem.ScheduleDeadlineInvalid";
+    [ErrorMetadata(ScheduleDeadlineInvalidCode, Description = "The tranche deadlines are invalid.",
+        Conditions = "Deadlines are not strictly increasing, or the last one is after the delivery deadline of the item.",
+        Distinctions = "Quantities are reported by ContractItem.ScheduleQuantityMismatch.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ScheduleDeadlineInvalid = Error.Validation(ScheduleDeadlineInvalidCode, "Tranche deadlines must increase and not pass the delivery deadline of the item.");
+
+    public const string TrancheLockedCode = "ContractItem.TrancheLocked";
+    [ErrorMetadata(TrancheLockedCode, Description = "A tranche that is already shipped in full cannot be changed (MSG-135).",
+        Conditions = "The new schedule changes or removes a tranche covered by the net shipped quantity.",
+        Distinctions = "Later tranches stay editable.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error TrancheLocked = Error.Conflict(TrancheLockedCode, "A tranche that is already shipped in full cannot be changed.");
 }

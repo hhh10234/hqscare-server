@@ -5,11 +5,9 @@ using HQSCare.Domain.Common;
 namespace HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 
 public sealed record CompleteOutputContractCommand(Guid Id, byte[] RowVersion, DateOnly? HandoverDate,
-    IReadOnlyList<BuyerDeliveryInput> BuyerDeliveries, IReadOnlyList<Guid> FinalUploadIds, Guid? PrimaryFinalUploadId,
+    IReadOnlyList<Guid> FinalUploadIds, Guid? PrimaryFinalUploadId,
     IReadOnlyDictionary<string, string> UploadRowVersions)
     : ICommand<Result<OutputContractDetailResponse>>, IContractMutationCommand
 {
     public Guid OutputContractId => Id;
 }
-
-public sealed record BuyerDeliveryInput(Guid ContractItemId, decimal? Quantity);

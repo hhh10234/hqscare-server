@@ -12,4 +12,6 @@ public sealed record CreateSupplyRequestBody(string RequestCode, string? Notes, 
 
 public sealed record PublishSupplyRequestBody(byte[] RowVersion);
 
-public sealed record UpdateSupplyRequestBody(byte[] RowVersion, string? Notes, IReadOnlyList<UpdateSupplyRequestItem> Items);
+// RemovedItemIds: draft rows to delete; a row that is neither listed nor removed stays as it is.
+public sealed record UpdateSupplyRequestBody(byte[] RowVersion, string? Notes, IReadOnlyList<UpdateSupplyRequestItem> Items,
+    IReadOnlyList<Guid>? RemovedItemIds = null);

@@ -64,6 +64,7 @@ public sealed class OutputContractCompleteIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var contract = await db.OutputContracts.AsNoTracking().Include(c => c.ContractItems).SingleAsync(c => c.Id == seed.ContractId);
         var attachments = await db.Set<Attachment>().AsNoTracking().Where(a => a.EntityId == seed.ContractId).ToListAsync();
+        var requests = await db.OrchardSupplyRequests.AsNoTracking().Where(r => r.OutputContractId == seed.ContractId).Select(r => r.Status).ToListAsync();
         var uploads = await db.Database.SqlQuery<string>(
             $"SELECT Status AS Value FROM StagedUploads WHERE Id IN ({first.Id}, {second.Id})").ToListAsync();
         var histories = await db.ChangeHistories.AsNoTracking()
@@ -82,12 +83,13 @@ public sealed class OutputContractCompleteIntegrationTests
             Assert.That(contract.PrimaryFinalAttachmentId, Is.EqualTo(primaryId));
             Assert.That(contract.FinalHandoverDocumentRef, Is.EqualTo(primaryId.ToString("D")));
             Assert.That(contract.ContractItems.Single(i => i.Id == seed.FirstItemId).QuantityDeliveredToBuyer, Is.EqualTo(100m));
-            Assert.That(contract.ContractItems.Single(i => i.Id == seed.SecondItemId).QuantityDeliveredToBuyer, Is.EqualTo(45m));
+            Assert.That(contract.ContractItems.Single(i => i.Id == seed.SecondItemId).QuantityDeliveredToBuyer, Is.EqualTo(50m));
             Assert.That(attachments.Where(a => a.DocumentKind == DocumentKind.FinalDeliveryReceipt).Select(a => a.Id), Is.EquivalentTo(finalIds));
             Assert.That(attachments.Single(a => a.Id == primaryId).FileName, Is.EqualTo("biên bản 2.pdf"));
             Assert.That(uploads, Is.All.EqualTo("Claimed"));
             Assert.That(histories.Count(h => h.EntityType == "OutputContract" && h.Action == "Update"), Is.EqualTo(1));
-            Assert.That(histories.Count(h => h.EntityType == "ContractItem"), Is.EqualTo(2));
+            // B1 (AMENDMENT-v0.9 §8): completing closes what was still open for the orchards.
+            Assert.That(requests, Is.All.EqualTo(SupplyRequestStatus.Closed));
             Assert.That(histories.All(h => h.ChangedBy == _actorId), Is.True);
         });
     }
@@ -146,13 +148,12 @@ public sealed class OutputContractCompleteIntegrationTests
 
     [TestCase("short", "OutputContract.ContractCompletionConditionsNotMet")]
     [TestCase("pending", "OutputContract.ContractCompletionConditionsNotMet")]
-    [TestCase("over", "OutputContract.BuyerDeliveryExceedsAcceptedQuantity")]
     public async Task Complete_BusinessConditionFails_Returns400AndLeavesEverythingOpen(string variant, string code)
     {
-        var seed = await SeedAsync(secondAccepted: variant == "short" ? 49m : 50m, pendingLot: variant == "pending");
+        var seed = await SeedAsync(secondShipped: variant == "short" ? 49m : 50m, pendingLot: variant == "pending");
         var upload = await UploadFinalAsync(_client, seed.ContractId, "final.pdf");
 
-        using var response = await CompleteAsync(seed, [upload], upload.Id, secondQuantity: variant == "over" ? 51m : 45m);
+        using var response = await CompleteAsync(seed, [upload], upload.Id);
 
         await AssertProblemAsync(response, HttpStatusCode.BadRequest, code);
         await AssertStillOpenAsync(seed, upload.Id);
@@ -332,7 +333,7 @@ public sealed class OutputContractCompleteIntegrationTests
 
     internal sealed record Upload(Guid Id, string RowVersion);
 
-    private async Task<Seed> SeedAsync(decimal secondAccepted = 50m, bool pendingLot = false)
+    private async Task<Seed> SeedAsync(decimal secondShipped = 50m, bool pendingLot = false)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -354,10 +355,13 @@ public sealed class OutputContractCompleteIntegrationTests
         var lots = new List<DeliveryLot>
         {
             InspectedLot(orchard.Id, firstSupply, season, zone, contract, first, firstAllocation, today, now, 100m),
-            InspectedLot(orchard.Id, secondSupply, season, zone, contract, second, secondAllocation, today, now, secondAccepted)
+            InspectedLot(orchard.Id, secondSupply, season, zone, contract, second, secondAllocation, today, now, 50m)
         };
         await db.AddRangeAsync(lots);
         await db.SaveChangesAsync();
+        await BuyerShipmentTestData.ShipAsync(db, first.Id, 100m);
+        await BuyerShipmentTestData.ShipAsync(db, second.Id, secondShipped);
+        await db.Entry(contract).ReloadAsync();
         var seed = new Seed(contract.Id, first.Id, second.Id, contract.RowVersion, today, signing, orchard.Id, firstSupply.Id, season.Id, zone.Id, firstAllocation.Id);
         if (pendingLot)
         {
@@ -432,11 +436,10 @@ public sealed class OutputContractCompleteIntegrationTests
         return new Upload(receipt.RootElement.GetProperty("id").GetGuid(), receipt.RootElement.GetProperty("rowVersion").GetString()!);
     }
 
-    private static object Body(Seed seed, IReadOnlyList<Upload> uploads, Guid? primary, DateOnly handoverDate, decimal secondQuantity = 45m) => new
+    private static object Body(Seed seed, IReadOnlyList<Upload> uploads, Guid? primary, DateOnly handoverDate) => new
     {
         rowVersion = Convert.ToBase64String(seed.RowVersion),
         handoverDate = handoverDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-        buyerDeliveries = new[] { new { contractItemId = seed.FirstItemId, quantity = 100m }, new { contractItemId = seed.SecondItemId, quantity = secondQuantity } },
         finalUploadIds = uploads.Select(u => u.Id).ToArray(),
         primaryFinalUploadId = primary,
         uploadRowVersions = uploads.ToDictionary(u => u.Id.ToString("D"), u => u.RowVersion)
@@ -445,8 +448,8 @@ public sealed class OutputContractCompleteIntegrationTests
     private Task<HttpResponseMessage> PostCompleteAsync(Guid contractId, object body)
         => _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/complete", body);
 
-    private Task<HttpResponseMessage> CompleteAsync(Seed seed, IReadOnlyList<Upload> uploads, Guid primary, decimal secondQuantity = 45m)
-        => PostCompleteAsync(seed.ContractId, Body(seed, uploads, primary, seed.Today, secondQuantity));
+    private Task<HttpResponseMessage> CompleteAsync(Seed seed, IReadOnlyList<Upload> uploads, Guid primary)
+        => PostCompleteAsync(seed.ContractId, Body(seed, uploads, primary, seed.Today));
 
     private async Task AssertStillOpenAsync(Seed seed, Guid uploadId)
     {
@@ -461,7 +464,6 @@ public sealed class OutputContractCompleteIntegrationTests
             Assert.That(contract.Status, Is.EqualTo(OutputContractStatus.Open));
             Assert.That(contract.CompletedAt, Is.Null);
             Assert.That(contract.PrimaryFinalAttachmentId, Is.Null);
-            Assert.That(contract.ContractItems.All(i => i.QuantityDeliveredToBuyer == 0m), Is.True);
             Assert.That(finals, Is.Zero);
             Assert.That(status, Is.EqualTo("Staged"));
             Assert.That(history, Is.Zero);

@@ -36,11 +36,17 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             INSERT INTO OutputContracts (Id,ContractCode,BuyerName,SigningDate,ExpiryDate,Status,Notes,CreatedAt)
             VALUES ({contract.Id},{contract.ContractCode},{contract.BuyerName},{contract.SigningDate},{contract.ExpiryDate},{(int)contract.Status},{contract.Notes},{createdAt});
             """);
-        db.Attach(contract);
+        // Raw SQL as well: ContractItems gained TolerancePercent after the schemas these upgrade tests start from.
         foreach (var item in contract.ContractItems)
         {
-            db.Entry(item).State = EntityState.Added;
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO ContractItems (Id,OutputContractId,FruitTypeId,QualityCriteria,RequiredQuantity,
+                    QuantityDeliveredToBuyer,AgreedUnitPrice,UnitId,DeliveryDeadline,CreatedAt)
+                VALUES ({item.Id},{contract.Id},{item.FruitTypeId},{item.QualityCriteria},{item.RequiredQuantity},
+                    {item.QuantityDeliveredToBuyer},{item.AgreedUnitPrice},{item.UnitId},{item.DeliveryDeadline},{createdAt});
+                """);
         }
+        db.Attach(contract);
     }
 
     // =========================================================================

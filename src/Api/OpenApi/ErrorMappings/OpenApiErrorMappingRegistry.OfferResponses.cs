@@ -65,6 +65,14 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
         });
 
+        ForAction<OfferResponsesController>(nameof(OfferResponsesController.GetContractAllocationsAsync), "OfferResponses_GetContractAllocations", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+        });
+
         ForAction<OfferResponsesController>(nameof(OfferResponsesController.GetAdjustmentsAsync), "OfferResponses_GetAdjustments", mapping =>
         {
             mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour");

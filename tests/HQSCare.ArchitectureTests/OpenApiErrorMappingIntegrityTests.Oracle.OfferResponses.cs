@@ -140,6 +140,18 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [404] = [("OutputContract.NotFound", "errorCode")]
             }
         },
+        ["OfferResponses_GetContractAllocations"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.GetContractAllocationsAsync),
+            OperationId = "OfferResponses_GetContractAllocations", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode")]
+            }
+        },
         ["OfferResponses_DecideAdjustment"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.DecideAdjustmentAsync),

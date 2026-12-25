@@ -14,6 +14,13 @@ internal static class OfferResponseMessage
 
     public static string SupplementaryDeclined(string orchard) => $"Orchard {orchard} has declined the supplementary request.";
 
+    // MSG-136, MSG-137: the cooperative corrected or closed a supplementary request; its reason stays with the cooperative.
+    public static string SupplementaryChanged(decimal quantity, string unit, DateOnly deadline) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"The supplementary request to your orchard has changed: {quantity:0.####} {unit} to deliver by {deadline:dd/MM/yyyy}. Please respond within 2 days.");
+
+    public const string SupplementaryClosed = "The cooperative has closed its supplementary request to your orchard; no more fruit is needed for it.";
+
     public static string AdjustmentRequested(string orchard, decimal from, decimal to) =>
         string.Create(CultureInfo.InvariantCulture, $"Orchard {orchard} asks to lower its commitment from {from:0.####} to {to:0.####}.");
 

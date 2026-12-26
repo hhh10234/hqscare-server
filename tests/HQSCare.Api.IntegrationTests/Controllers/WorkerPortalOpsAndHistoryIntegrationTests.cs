@@ -2730,7 +2730,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
         var geom = new NetTopologySuite.Geometries.GeometryFactory(new NetTopologySuite.Geometries.PrecisionModel(), 4326);
         var pos2 = PlantPosition.Create(row.Id, 2, geom.CreatePoint(new NetTopologySuite.Geometries.Coordinate(106.16, 10.16)));
-        var plant2 = Plant.Create(pos2.Id, seeded.VarietyId, seeded.PlantingDate, today).Value;
+        var plant2 = Plant.Create(pos2.Id, seeded.VarietyId, today.AddDays(-30), today).Value;
 
         var lifecycle = VarietyLifecycle.Create(seeded.OrchardId, seeded.VarietyId, today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Productive").Value;

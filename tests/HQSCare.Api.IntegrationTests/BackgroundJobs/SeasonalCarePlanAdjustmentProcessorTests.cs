@@ -3,8 +3,6 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.Contracts;
@@ -32,11 +30,6 @@ namespace HQSCare.Api.IntegrationTests.BackgroundJobs;
 [TestFixture]
 public sealed class SeasonalCarePlanAdjustmentProcessorTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(TestJsonOptions.CaseInsensitive)
-    {
-        Converters = { new JsonStringEnumConverter() }
-    };
-
     private readonly ConcurrentDictionary<Guid, byte> _seededVerifiedTaskIds = new();
 
     [OneTimeTearDown]

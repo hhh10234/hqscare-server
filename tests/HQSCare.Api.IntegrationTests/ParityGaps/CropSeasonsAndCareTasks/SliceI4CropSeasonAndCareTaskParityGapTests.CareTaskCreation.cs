@@ -27,6 +27,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var env = await SeedEnvironmentAsync(ownerId, toolStock: 3, materialStock: 7m, seedSeason: true, applyCarePlan: true);
         var tomorrow = TimeProvider.System.GetVietnamToday().AddDays(1);
+        await _factory.Services.OpenDueWindowAsync(env.RecurringExpectedCareId!.Value, tomorrow, tomorrow);
 
         var req = new CreateRoutineCareTaskRequest
         {
@@ -743,6 +744,8 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             await db.SaveChangesAsync();
         }
 
+        await _factory.Services.OpenDueWindowAsync(env.RecurringExpectedCareId!.Value, today.AddDays(1), today.AddDays(1));
+
         var createResp = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequest
         {
             TargetScope = CareTaskTargetScope.Zone,
@@ -803,6 +806,9 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             await db.SaveChangesAsync();
         }
 
+        await _factory.Services.OpenDueWindowAsync(envZero.RecurringExpectedCareId!.Value, today.AddDays(1), today.AddDays(1));
+        await _factory.Services.OpenDueWindowAsync(envNeg.RecurringExpectedCareId!.Value, today.AddDays(1), today.AddDays(1));
+
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var respZero = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequest
         {
@@ -852,6 +858,8 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             AddAdjustment(db, plan, env.CropSeasonStageId, env.RecurringActionId, "7", "21", "Tie B", today, newCycleIntervalDays: 21);
             await db.SaveChangesAsync();
         }
+
+        await _factory.Services.OpenDueWindowAsync(env.RecurringExpectedCareId!.Value, today.AddDays(1), today.AddDays(1));
 
         var resp = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequest
         {

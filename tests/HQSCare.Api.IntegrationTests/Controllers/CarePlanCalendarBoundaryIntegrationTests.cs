@@ -489,10 +489,10 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
     {
         var stage = season.Stages.Single();
         var expected = stage.ExpectedCares.Single(care => care.CareActionId == fixture.RecurringActionId);
-        var task = CareTask.Create(fixture.OrchardId, CareTaskType.RoutineCare, CareTaskTargetScope.Zone,
+        var task = expected.WithDueWindowOn(executionDate, () => CareTask.Create(fixture.OrchardId, CareTaskType.RoutineCare, CareTaskTargetScope.Zone,
             executionDate, cropSeasonId: season.Id, cropSeason: season, cropSeasonStageId: stage.Id, cropSeasonStage: stage,
             expectedCareId: expected.Id, expectedCare: expected, targetZoneId: season.ZoneId, targetZone: season.Zone,
-            cycleIntervalDays: cycle).Value;
+            cycleIntervalDays: cycle)).Value;
         Assert.That(task.Start(now.AddHours(-2)).IsSuccess, Is.True);
         Assert.That(task.ReportCompletion(now.AddHours(-1), [Guid.NewGuid()], "Irrigation completed").IsSuccess, Is.True);
         return task;

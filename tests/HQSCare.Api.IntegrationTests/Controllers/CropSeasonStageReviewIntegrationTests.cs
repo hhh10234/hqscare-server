@@ -1315,6 +1315,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
             WorkInstructions = "Tưới nước theo lịch"
         };
 
+        await _factory.Services.OpenDueWindowAsync(env.Stage1ExpectedCareId, createTaskReq.ExecutionDate, createTaskReq.ExecutionDate);
         var reviewReq = CreateTransitionRequest(env, env.RowVersion);
 
         Task<HttpResponseMessage> winnerTask = reviewHoldsLockFirst
@@ -1641,7 +1642,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
             ? stage.ExpectedCares.Single(ec => ec.Id == env.Stage1ExpectedCareId)
             : null;
 
-        var task = CareTask.CreateRoutine(
+        var task = expectedCare.WithDueWindowOn(VietnamToday().AddDays(1), () => CareTask.CreateRoutine(
             env.OrchardId,
             env.SeasonId,
             stageId,
@@ -1654,7 +1655,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
             expectedCare: expectedCare,
             targetZoneId: env.ZoneId,
             targetZone: season.Zone,
-            workInstructions: "Chăm sóc theo dõi").Value;
+            workInstructions: "Chăm sóc theo dõi")).Value;
 
         if (targetStatus is CareTaskStatus.InProgress or CareTaskStatus.Completed or CareTaskStatus.Verified)
         {

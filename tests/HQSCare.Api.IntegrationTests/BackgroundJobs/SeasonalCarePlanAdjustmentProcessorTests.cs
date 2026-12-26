@@ -1083,11 +1083,11 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
         var stage = season.Stages.Single(s => s.Id == stageId);
         var expectedCare = stage.ExpectedCares.Single(e => e.Id == expectedCareId);
 
-        var task = CareTask.Create(
+        var task = expectedCare.WithDueWindowOn(verifiedLocalDate, () => CareTask.Create(
             orchardId, CareTaskType.RoutineCare, CareTaskTargetScope.Zone,
             verifiedLocalDate, CareTaskExecutionMethod.Personal,
             seasonId, season, stageId, stage, expectedCareId, expectedCare,
-            targetZoneId: zoneId, targetZone: season.Zone).Value;
+            targetZoneId: zoneId, targetZone: season.Zone)).Value;
 
         Assert.That(task.Start(verifiedAtUtc.AddHours(-2)).IsSuccess, Is.True);
         Assert.That(task.ReportCompletion(verifiedAtUtc.AddHours(-1), [Guid.NewGuid()], "Done").IsSuccess, Is.True);

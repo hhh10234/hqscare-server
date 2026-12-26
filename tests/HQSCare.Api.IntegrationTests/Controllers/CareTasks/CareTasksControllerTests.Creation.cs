@@ -756,6 +756,7 @@ public sealed partial class CareTasksControllerTests
         typeof(CareAction).GetProperty(nameof(CareAction.CycleIntervalDays))!.SetValue(expectedCare.CareAction, 7);
         AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction!.Id, "7 days", "21 days", "Future adjustment", today.AddDays(5), newCycleIntervalDays: 21);
         await db.SaveChangesAsync();
+        await _factory.Services.OpenDueWindowAsync(expectedCare.Id, executionDate, executionDate);
 
         var req = new CreateRoutineCareTaskRequest
         {
@@ -824,6 +825,7 @@ public sealed partial class CareTasksControllerTests
             var oneTimeExpectedCare = season.Stages
                 .SelectMany(st => st.ExpectedCares)
                 .First(ec => ec.CareAction!.Recurrence == CareActionRecurrence.OneTime);
+            await _factory.Services.OpenDueWindowAsync(oneTimeExpectedCare.Id, tomorrow, tomorrow);
 
             var reqOneTime = new CreateRoutineCareTaskRequest
             {

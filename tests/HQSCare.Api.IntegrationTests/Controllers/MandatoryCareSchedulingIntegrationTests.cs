@@ -127,13 +127,22 @@ public sealed class MandatoryCareSchedulingIntegrationTests
 
         Assert.That(sql.Commands, Has.Count.EqualTo(1), "The detail must read the token and links in one SQL statement.");
         var command = sql.Commands.Single();
-        string[] tables = ["CropSeasons", "CropSeasonStages", "ExpectedCares", "Zones", "CareTasks"];
+
+        // The edit and cancel permissions each check the season and its stages for linked records.
+        var tables = new Dictionary<string, int>
+        {
+            ["CropSeasons"] = 3,
+            ["CropSeasonStages"] = 3,
+            ["ExpectedCares"] = 1,
+            ["Zones"] = 1,
+            ["CareTasks"] = 1
+        };
         Assert.Multiple(() =>
         {
-            foreach (var table in tables)
+            foreach (var (table, count) in tables)
             {
                 var references = Regex.Count(command, $@"\b(?:FROM|JOIN)\s+(?:\[[^\]]+\]\.)?\[{table}\]", RegexOptions.IgnoreCase);
-                Assert.That(references, Is.EqualTo(1), $"The detail statement must reference {table} once.");
+                Assert.That(references, Is.EqualTo(count), $"The detail statement must reference {table} {count} time(s).");
             }
         });
 
@@ -531,7 +540,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
             var before = await GetAsync(owner, $"{TaskPath}/{taskId}");
             Assert.That(await CountVerifiedKpiAsync(cooperative, fixture), Is.Zero);
             using var schedule = await owner.PutAsJsonAsync($"{TaskPath}/{taskId}/schedule",
-                ScheduleRequest(fixture, fixture.Today.AddDays(10), before.GetProperty("rowVersion").GetString()!));
+                ScheduleRequest(fixture, fixture.Today, before.GetProperty("rowVersion").GetString()!));
             await ReadResponseAsync(schedule, HttpStatusCode.OK);
         }
 
@@ -578,7 +587,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
                 Assert.That(future.GetProperty("pendingCareTaskId").GetGuid(), Is.EqualTo(next.Id));
                 Assert.That(future.GetProperty("scheduledDate").GetString(), Is.EqualTo(IsoDate(fixture.Today.AddDays(7))));
                 Assert.That(verifiedWork.GetProperty("status").GetString(), Is.EqualTo("Verified"));
-                Assert.That(verifiedWork.GetProperty("scheduledDate").GetString(), Is.EqualTo(IsoDate(fixture.Today.AddDays(10))));
+                Assert.That(verifiedWork.GetProperty("scheduledDate").GetString(), Is.EqualTo(IsoDate(fixture.Today)));
             });
         }
 
@@ -599,6 +608,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         var originalDate = fixture.Today.AddDays(5);
         var replacementDate = fixture.Today.AddDays(10);
         var nextDate = fixture.Today.AddDays(7);
+        await _factory.Services.OpenDueWindowAsync(expectedId, fixture.Today, replacementDate);
 
         var generated = await GetAsync(owner, $"{TaskPath}/{generatedId}");
         using var arranged = await owner.PutAsJsonAsync($"{TaskPath}/{generatedId}/schedule",
@@ -1000,7 +1010,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         var active = lifecycleStage.AddSeasonalStage(1, "Rainy season").Value;
         var next = lifecycleStage.AddSeasonalStage(2, "Dry season").Value;
         var oneTime = active.AddCareAction("Sanitation", CareActionRecurrence.OneTime, null, "Start",
-            enforcementLevel: CareEnforcementLevel.Mandatory, allowedToleranceDays: 0, preHarvestCutoffDays: usesPhi ? 7 : null).Value;
+            enforcementLevel: CareEnforcementLevel.Mandatory, allowedToleranceDays: 1, preHarvestCutoffDays: usesPhi ? 7 : null).Value;
         var recurring = active.AddCareAction("Irrigation", CareActionRecurrence.Recurring, 7, null,
             enforcementLevel: CareEnforcementLevel.Mandatory, allowedToleranceDays: 0).Value;
         var recommended = active.AddCareAction("Mulching", CareActionRecurrence.OneTime, null, "Start",

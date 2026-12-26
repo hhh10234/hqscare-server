@@ -936,7 +936,7 @@ public class CareTaskDetailProjectionIntegrationTests
         var photoB = await SeedAttachmentAsync(task.Id, ownerId, fileName: "complete-b.jpg", fileSize: 4096, uploadedAt: uploadTimeB);
 
         var completedAt = DateTimeOffset.UtcNow.AddMinutes(-5);
-        var workerId = Guid.NewGuid();
+        Guid? workerId = null; // The owner uploaded these photos and reported the completion.
         var curRecord = TaskCompletionRecord.Restore(
             completedAt, workerId, "Complete note", [photoA.Id, photoB.Id]);
         var payload = new TaskCompletionPayload(curRecord, history: null);
@@ -991,7 +991,7 @@ public class CareTaskDetailProjectionIntegrationTests
         var photo2 = await SeedAttachmentAsync(task.Id, ownerId, fileName: "rework-2.jpg", fileSize: 2048, uploadedAt: upload2);
 
         var completedAt = DateTimeOffset.UtcNow.AddHours(-4);
-        var workerId = Guid.NewGuid();
+        Guid? workerId = null; // The owner uploaded these photos and reported the completion.
         var reworkDate = DateTimeOffset.UtcNow.AddHours(-2);
         var histRecord = TaskCompletionRecord.Restore(
             completedAt,

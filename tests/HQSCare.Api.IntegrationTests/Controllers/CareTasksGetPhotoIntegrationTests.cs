@@ -96,7 +96,7 @@ public sealed class CareTasksGetPhotoIntegrationTests
                         var inner = new LocalFileStorage(options);
                         return new ObservableFileStorage(inner);
                     });
-                    services.AddScoped<IFileStorage>(sp => sp.GetRequiredService<ObservableFileStorage>());
+                    services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<ObservableFileStorage>());
                 });
             });
 

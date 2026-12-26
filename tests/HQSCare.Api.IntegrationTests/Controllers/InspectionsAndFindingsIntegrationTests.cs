@@ -47,6 +47,9 @@ public sealed class InspectionsAndFindingsIntegrationTests
         "plannedCareActionId",
         "result",
         "notes",
+        "rowVersion",
+        "hasFindings",
+        "recentCorrections",
         "createdAt"
     ];
 
@@ -572,7 +575,7 @@ public sealed class InspectionsAndFindingsIntegrationTests
     }
 
     [Test]
-    public async Task IT_INS_007_GetInspectionById_HydratesAll14FieldsAndExecutesZeroSqlWrites()
+    public async Task IT_INS_007_GetInspectionById_HydratesAllFieldsAndExecutesZeroSqlWrites()
     {
         var env = await SeedTenancyAsync();
         var inspection = await SeedInspectionAsync(

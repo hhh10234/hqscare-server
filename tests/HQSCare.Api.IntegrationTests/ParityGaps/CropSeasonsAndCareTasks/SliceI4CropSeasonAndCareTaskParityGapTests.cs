@@ -479,7 +479,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
                 .ToListAsync()
             : null;
 
-        var createResult = CareTask.CreateRoutine(
+        var createResult = expectedCare.WithDueWindowOn(executionDate, () => CareTask.CreateRoutine(
             env.OrchardId,
             season.Id,
             stage.Id,
@@ -500,7 +500,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             specificPlants: specificPlants,
             workInstructions: "Standard seeded instructions",
             notes: notes,
-            cycleIntervalDays: cycleIntervalDays);
+            cycleIntervalDays: cycleIntervalDays));
 
         Assert.That(createResult.IsSuccess, Is.True, () => $"SeedRoutineTask failed: {createResult.Error.Code}");
         var task = createResult.Value;

@@ -598,7 +598,7 @@ public sealed class ReminderJobsIntegrationTests
                 seededOrchardIds.Add(orchardId);
                 seededSeasonIds.Add(seasonId);
 
-                var earlyVerifiedOneTimeTask = CareTask.CreateRoutine(
+                var earlyVerifiedOneTimeTask = context.ExpectedCares[0].WithDueWindowOn(verifyDay, () => CareTask.CreateRoutine(
                     orchardId,
                     seasonId,
                     activeStageId,
@@ -609,7 +609,7 @@ public sealed class ReminderJobsIntegrationTests
                     cropSeason: context.Season,
                     cropSeasonStage: context.ActiveStage,
                     targetZoneId: zoneId,
-                    targetZone: context.Zone).Value;
+                    targetZone: context.Zone)).Value;
                 var verifiedTimestamp = ToVietnamUtc(verifyDay, 3, 0, 0);
                 earlyVerifiedOneTimeTask.Start(verifiedTimestamp.AddHours(-1));
                 earlyVerifiedOneTimeTask.ReportCompletion(verifiedTimestamp.AddMinutes(-10), [Guid.NewGuid()], "Early one-time done");
@@ -635,7 +635,7 @@ public sealed class ReminderJobsIntegrationTests
                 var zone = await db.Zones.SingleAsync(z => z.Id == zoneId);
                 var recurringExpectedCare = await db.ExpectedCares.SingleAsync(e => e.Id == recurringExpectedCareId);
 
-                var recurringTaskToVerify = CareTask.CreateRoutine(
+                var recurringTaskToVerify = recurringExpectedCare.WithDueWindowOn(verifyDay, () => CareTask.CreateRoutine(
                     orchardId,
                     seasonId,
                     activeStageId,
@@ -647,7 +647,7 @@ public sealed class ReminderJobsIntegrationTests
                     cropSeasonStage: activeStage,
                     targetZoneId: zoneId,
                     targetZone: zone,
-                    cycleIntervalDays: 7).Value;
+                    cycleIntervalDays: 7)).Value;
                 recurringTaskToVerify.Start(ToVietnamUtc(verifyDay, 6, 0, 0));
                 recurringTaskToVerify.ReportCompletion(ToVietnamUtc(verifyDay, 7, 0, 0), [Guid.NewGuid()], "Cycle 1 executed");
                 await db.CareTasks.AddAsync(recurringTaskToVerify);
@@ -751,7 +751,7 @@ public sealed class ReminderJobsIntegrationTests
                 seededSeasonIds.Add(seasonId);
 
                 // Seed prior verified task so UC-049 interval adjustment recalculates NextDate = lastVerifiedDate + 11 = 2026-11-29
-                var priorTask = CareTask.CreateRoutine(
+                var priorTask = context.ExpectedCares[0].WithDueWindowOn(lastVerifiedDate, () => CareTask.CreateRoutine(
                     context.Orchard.Id,
                     seasonId,
                     context.ActiveStage.Id,
@@ -763,7 +763,7 @@ public sealed class ReminderJobsIntegrationTests
                     cropSeasonStage: context.ActiveStage,
                     targetZoneId: context.Zone.Id,
                     targetZone: context.Zone,
-                    cycleIntervalDays: 7).Value;
+                    cycleIntervalDays: 7)).Value;
                 var verifiedUtc = ToVietnamUtc(lastVerifiedDate, 10, 0, 0);
                 priorTask.Start(verifiedUtc.AddHours(-2));
                 priorTask.ReportCompletion(verifiedUtc.AddMinutes(-15), [Guid.NewGuid()], "Cycle 0 completed");
@@ -1961,7 +1961,7 @@ public sealed class ReminderJobsIntegrationTests
                 seededOrchardIds.Add(context.Orchard.Id);
                 seededSeasonIds.Add(seasonId);
 
-                var verifiedTask = CareTask.CreateRoutine(
+                var verifiedTask = context.ExpectedCares[0].WithDueWindowOn(verifiedDate, () => CareTask.CreateRoutine(
                     context.Orchard.Id,
                     seasonId,
                     context.ActiveStage.Id,
@@ -1972,7 +1972,7 @@ public sealed class ReminderJobsIntegrationTests
                     cropSeason: context.Season,
                     cropSeasonStage: context.ActiveStage,
                     targetZoneId: context.Zone.Id,
-                    targetZone: context.Zone).Value;
+                    targetZone: context.Zone)).Value;
                 verifiedTask.Start(verifiedUtc.AddHours(-2));
                 verifiedTask.ReportCompletion(verifiedUtc.AddMinutes(-15), [Guid.NewGuid()], "Graft verified early");
                 verifiedTask.Verify(owner.UserId, owner.UserId, verifiedUtc, actualVerifiedDate: verifiedDate);

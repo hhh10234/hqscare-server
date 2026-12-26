@@ -3,8 +3,6 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.Contracts;
@@ -32,11 +30,6 @@ namespace HQSCare.Api.IntegrationTests.BackgroundJobs;
 [TestFixture]
 public sealed class SeasonalCarePlanAdjustmentProcessorTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(TestJsonOptions.CaseInsensitive)
-    {
-        Converters = { new JsonStringEnumConverter() }
-    };
-
     private readonly ConcurrentDictionary<Guid, byte> _seededVerifiedTaskIds = new();
 
     [OneTimeTearDown]
@@ -486,22 +479,35 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
                 RowVersion = seeded.RowVersionBase64
             });
         Assert.That(immediateResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var immediateDto = await immediateResp.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(JsonOptions);
 
         clock.Advance(TimeSpan.FromSeconds(1));
 
-        var deferredResp = await client.PostAsJsonAsync(
-            $"/api/crop-seasons/{seeded.SeasonId}/care-plan/adjustments",
-            new AdjustCarePlanRequest
-            {
-                CareActionId = seeded.RecurringActionId,
-                AdjustedRule = "Every 4 days",
-                Reason = "Future adjustment for JOB-04",
-                EffectiveDate = todayVn.AddDays(1),
-                NewCycleIntervalDays = 4,
-                RowVersion = immediateDto!.NewRowVersion
-            });
-        Assert.That(deferredResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        // The API applies every adjustment on the day it is submitted, so a deferred one is saved directly.
+        using (var deferredScope = factory.Services.CreateScope())
+        {
+            var deferredDb = deferredScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var season = await deferredDb.CropSeasons
+                .Include(item => item.CarePlan!).ThenInclude(plan => plan.Adjustments)
+                .Include(item => item.Stages).ThenInclude(stage => stage.ExpectedCares)
+                .Include(item => item.BaselineLifecycle!).ThenInclude(item => item.Stages).ThenInclude(item => item.SeasonalStages)
+                    .ThenInclude(item => item.CareActions)
+                .SingleAsync(item => item.Id == seeded.SeasonId);
+            var deferred = season.AdjustCarePlan(
+                seeded.RecurringActionId,
+                "Every 5 days",
+                "Every 4 days",
+                "Future adjustment for JOB-04",
+                todayVn.AddDays(1),
+                todayVn,
+                clock.GetUtcNow(),
+                newCycleIntervalDays: 4,
+                targetStageId: seeded.ActiveStageId,
+                baselineLifecycle: season.BaselineLifecycle);
+            Assert.That(deferred.IsSuccess, Is.True, () => deferred.Error.Code);
+            Assert.That(deferred.Value.Status, Is.EqualTo(CarePlanAdjustmentStatus.Pending));
+            deferredDb.CarePlanAdjustments.Add(deferred.Value);
+            await deferredDb.SaveChangesAsync();
+        }
 
         clock.Advance(TimeSpan.FromDays(1));
         using (var scope = factory.Services.CreateScope())
@@ -517,20 +523,16 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
             .OrderBy(h => h.ChangedAt)
             .ToListAsync();
 
-        Assert.That(histories, Has.Count.EqualTo(3));
+        Assert.That(histories, Has.Count.EqualTo(2));
         Assert.Multiple(() =>
         {
             Assert.That(histories[0].ActorType, Is.EqualTo(ActorType.User));
             Assert.That(histories[0].ChangedBy, Is.EqualTo(ownerId));
             Assert.That(histories[0].ChangedFields, Is.EqualTo("CarePlanAdjustments,ExpectedCares"));
 
-            Assert.That(histories[1].ActorType, Is.EqualTo(ActorType.User));
-            Assert.That(histories[1].ChangedBy, Is.EqualTo(ownerId));
-            Assert.That(histories[1].ChangedFields, Is.EqualTo("CarePlanAdjustments"));
-
-            Assert.That(histories[2].ActorType, Is.EqualTo(ActorType.BackgroundJob));
-            Assert.That(histories[2].ChangedBy, Is.Null);
-            Assert.That(histories[2].ChangedFields, Is.EqualTo("ExpectedCares,CarePlanAdjustments"));
+            Assert.That(histories[1].ActorType, Is.EqualTo(ActorType.BackgroundJob));
+            Assert.That(histories[1].ChangedBy, Is.Null);
+            Assert.That(histories[1].ChangedFields, Is.EqualTo("ExpectedCares,CarePlanAdjustments"));
         });
     }
 
@@ -1083,11 +1085,11 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
         var stage = season.Stages.Single(s => s.Id == stageId);
         var expectedCare = stage.ExpectedCares.Single(e => e.Id == expectedCareId);
 
-        var task = CareTask.Create(
+        var task = expectedCare.WithDueWindowOn(verifiedLocalDate, () => CareTask.Create(
             orchardId, CareTaskType.RoutineCare, CareTaskTargetScope.Zone,
             verifiedLocalDate, CareTaskExecutionMethod.Personal,
             seasonId, season, stageId, stage, expectedCareId, expectedCare,
-            targetZoneId: zoneId, targetZone: season.Zone).Value;
+            targetZoneId: zoneId, targetZone: season.Zone)).Value;
 
         Assert.That(task.Start(verifiedAtUtc.AddHours(-2)).IsSuccess, Is.True);
         Assert.That(task.ReportCompletion(verifiedAtUtc.AddHours(-1), [Guid.NewGuid()], "Done").IsSuccess, Is.True);

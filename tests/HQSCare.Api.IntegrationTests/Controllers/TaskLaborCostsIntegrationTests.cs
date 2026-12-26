@@ -54,7 +54,7 @@ public class TaskLaborCostsIntegrationTests
         var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
             _factory, _client, _disposables, Roles.OrchardOwner);
         var orchardId = await TaskLaborCostTestData.SeedOrchardAsync(_factory, ownerId);
-        string[] workerNames = ["Nguyễn Văn A", "Trần Thị B"];
+        string[] workerNames = ["Nguyễn Văn A"]; // A care task is assigned to one worker.
         var taskId = await TaskLaborCostTestData.SeedCorrectiveTaskAsync(
             _factory, orchardId, ownerId, CareTaskStatus.Completed, workerNames);
 
@@ -76,15 +76,13 @@ public class TaskLaborCostsIntegrationTests
             Assert.That(dto.TotalLaborCost, Is.Null);
             Assert.That(dto.LaborCostNote, Is.Null);
             Assert.That(dto.RowVersion, Has.Length.EqualTo(8));
-            Assert.That(dto.Workers, Has.Count.EqualTo(2));
+            Assert.That(dto.Workers, Has.Count.EqualTo(1));
         });
 
         Assert.Multiple(() =>
         {
             Assert.That(dto!.Workers[0].Name, Is.EqualTo("Nguyễn Văn A"));
             Assert.That(dto.Workers[0].JoinedAt, Is.EqualTo(TaskLaborCostTestData.BaseTime.AddMinutes(10)));
-            Assert.That(dto.Workers[1].Name, Is.EqualTo("Trần Thị B"));
-            Assert.That(dto.Workers[1].JoinedAt, Is.EqualTo(TaskLaborCostTestData.BaseTime.AddMinutes(20)));
         });
 
         using var scope = _factory.Services.CreateScope();
@@ -94,7 +92,7 @@ public class TaskLaborCostsIntegrationTests
             .Select(w => w.PhoneNumber)
             .ToListAsync();
 
-        Assert.That(phoneNumbers, Has.Count.EqualTo(2));
+        Assert.That(phoneNumbers, Has.Count.EqualTo(1));
         foreach (var phone in phoneNumbers)
         {
             Assert.That(rawJson, Does.Not.Contain(phone));

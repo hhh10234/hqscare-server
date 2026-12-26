@@ -429,7 +429,7 @@ public sealed class CareTasksGetPhotoIntegrationTests
             {
                 builder.ConfigureTestServices(services =>
                 {
-                    services.AddScoped<IFileStorage>(_ => new ThrowingFileStorage(new IOException("Hardware storage drive controller failure")));
+                    services.AddSingleton<IFileStorage>(_ => new ThrowingFileStorage(new IOException("Hardware storage drive controller failure")));
                 });
             }).CreateClient();
 

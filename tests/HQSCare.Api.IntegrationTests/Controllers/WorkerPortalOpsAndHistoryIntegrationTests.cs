@@ -2660,7 +2660,8 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId, rowLegacyCode: targetRowLegacyCode);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId, rowLegacyCode: targetRowLegacyCode,
+            asOfDate: _timeProvider.GetVietnamToday());
         var zone = await db.Set<Zone>().SingleAsync(z => z.Id == seeded.ZoneId);
         var targetRow = targetRowLegacyCode is null
             ? null
@@ -2719,7 +2720,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId, asOfDate: _timeProvider.GetVietnamToday());
         var zone = await db.Set<Zone>().FirstAsync(z => z.MemberOrchardId == seeded.OrchardId);
         var row = await db.Set<PlantingRow>().FirstAsync(r => r.ZoneId == zone.Id);
         var plant1 = await db.Set<Plant>()
@@ -2730,7 +2731,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
         var geom = new NetTopologySuite.Geometries.GeometryFactory(new NetTopologySuite.Geometries.PrecisionModel(), 4326);
         var pos2 = PlantPosition.Create(row.Id, 2, geom.CreatePoint(new NetTopologySuite.Geometries.Coordinate(106.16, 10.16)));
-        var plant2 = Plant.Create(pos2.Id, seeded.VarietyId, today.AddDays(-30), today).Value;
+        var plant2 = Plant.Create(pos2.Id, seeded.VarietyId, seeded.PlantingDate, today).Value;
 
         var lifecycle = VarietyLifecycle.Create(seeded.OrchardId, seeded.VarietyId, today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Productive").Value;

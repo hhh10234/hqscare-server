@@ -33,12 +33,13 @@ internal static class PlantSpatialSeeder
         Guid ownerId,
         bool orchardInactive = false,
         bool plantAlreadyEnded = false,
-        string? rowLegacyCode = null)
+        string? rowLegacyCode = null,
+        DateOnly? asOfDate = null)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var today = VietnamToday();
+        var today = asOfDate ?? VietnamToday(); // Pass the test clock's date when it differs from the real one.
         var plantingDate = today.AddDays(-30);
 
         var orchard = MemberOrchard.Create($"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);

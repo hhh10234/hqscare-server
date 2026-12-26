@@ -758,6 +758,17 @@ public class Phase1PersistenceIntegrationTests
         ("FK_InventoryMovements_Units_PackageUnitId", "InventoryMovements", "PackageUnitId", "Units", "Id", "NO_ACTION")
     ];
 
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedProductUnitForeignKeys =
+    [
+        ("FK_CampaignItems_Units_StockUnitIdSnapshot", "CampaignItems", "StockUnitIdSnapshot", "Units", "Id", "NO_ACTION"),
+        ("FK_InputProductUnits_InputProducts_InputProductId", "InputProductUnits", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
+        ("FK_InputProductUnits_Units_UnitId", "InputProductUnits", "UnitId", "Units", "Id", "NO_ACTION")
+    ];
+
+    private static bool IsProductUnitForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedProductUnitForeignKeys.Contains(definition);
+
     private static bool IsPhiEvidenceReleaseForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
         => _expectedPhiEvidenceReleaseForeignKeys.Contains(definition);
@@ -1031,7 +1042,8 @@ public class Phase1PersistenceIntegrationTests
                 && !IsOrchardLayoutVersionForeignKey(def)
                 && !IsCooperativeProtocolForeignKey(def)
                 && !IsPhiEvidenceReleaseForeignKey(def)
-                && !IsFe05PurchasePackageForeignKey(def);
+                && !IsFe05PurchasePackageForeignKey(def)
+                && !IsProductUnitForeignKey(def);
         }).ToList();
         var securityOperationModelForeignKeys = allModelForeignKeys.Where(fk => IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk))).ToList();
         var workerPortalModelForeignKeys = allModelForeignKeys.Where(fk => IsWorkerPortalModelForeignKey(GetForeignKeyDefinition(fk))).ToList();
@@ -1042,7 +1054,8 @@ public class Phase1PersistenceIntegrationTests
             && !IsOrchardLayoutVersionForeignKey(fk)
             && !IsCooperativeProtocolForeignKey(fk)
             && !IsPhiEvidenceReleaseForeignKey(fk)
-            && !IsFe05PurchasePackageForeignKey(fk)).ToList();
+            && !IsFe05PurchasePackageForeignKey(fk)
+            && !IsProductUnitForeignKey(fk)).ToList();
 
         Assert.Multiple(() =>
         {
@@ -1109,6 +1122,14 @@ public class Phase1PersistenceIntegrationTests
                 Assert.That(foreignKey.DeclaringEntityType.GetIndexes().Any(index =>
                     index.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties)), Is.True,
                     $"FE-05 purchase package foreign key '{foreignKey.GetConstraintName()}' must have a leading index.");
+            }
+
+            Assert.That(foreignKeys.Where(IsProductUnitForeignKey), Is.EquivalentTo(_expectedProductUnitForeignKeys));
+            var productUnitModelForeignKeys = allModelForeignKeys.Where(fk => IsProductUnitForeignKey(GetForeignKeyDefinition(fk))).ToList();
+            Assert.That(productUnitModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedProductUnitForeignKeys));
+            foreach (var foreignKey in productUnitModelForeignKeys)
+            {
+                Assert.That(foreignKey.DeleteBehavior, Is.EqualTo(DeleteBehavior.Restrict));
             }
 
             // Verify exact foreign key definitions (name, child endpoint, principal endpoint, delete action)

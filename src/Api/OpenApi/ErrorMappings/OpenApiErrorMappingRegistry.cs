@@ -60,6 +60,7 @@ public sealed partial class OpenApiErrorMappingRegistry
         RegisterAllocations();
         RegisterDeliveryLots();
         RegisterGradeSuggestions();
+        RegisterOfferResponses();
         RegisterFulfillment();
         RegisterOrchardSupplyContributions();
         RegisterDashboards();

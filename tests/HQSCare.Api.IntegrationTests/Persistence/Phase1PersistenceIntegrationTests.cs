@@ -711,7 +711,9 @@ public class Phase1PersistenceIntegrationTests
         // FE-02 AMENDMENT-v0.5 §6 (UC-088): append-only contract amendment log.
         ("FK_ContractAmendments_OutputContracts_OutputContractId", "ContractAmendments", "OutputContractId", "OutputContracts", "Id", "NO_ACTION"),
         ("FK_ContractAmendments_Users_ActorId", "ContractAmendments", "ActorId", "Users", "Id", "NO_ACTION"),
-        ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", "NO_ACTION")
+        ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", "NO_ACTION"),
+        // FE-02 AMENDMENT-v0.8 B4: commitment adjustment requests.
+        ("FK_CommitmentAdjustmentRequests_OutputCommitments_OutputCommitmentId", "CommitmentAdjustmentRequests", "OutputCommitmentId", "OutputCommitments", "Id", "NO_ACTION")
     ];
 
     private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedOrchardLayoutVersionForeignKeys =

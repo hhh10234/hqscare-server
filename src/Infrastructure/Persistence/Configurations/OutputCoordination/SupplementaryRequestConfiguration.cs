@@ -1,4 +1,5 @@
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -37,6 +38,24 @@ internal sealed class SupplementaryRequestConfiguration : IEntityTypeConfigurati
             .IsRequired();
 
         builder.Property(x => x.ClosedAt);
+
+        // AMENDMENT-v0.8 B2/B3: the orchard's answer; legacy rows are Accepted.
+        builder.Property(x => x.ResponseStatus)
+            .HasConversion<int>()
+            .HasDefaultValue(OfferResponseStatus.Accepted)
+            .HasSentinel((OfferResponseStatus)0)
+            .IsRequired();
+
+        builder.Property(x => x.ResponseDeadline)
+            .HasColumnType("date");
+
+        builder.Property(x => x.DeclineReason)
+            .HasMaxLength(500);
+
+        builder.Property(x => x.ReminderCount)
+            .HasDefaultValue(0);
+
+        builder.ToTable(t => t.HasCheckConstraint("CK_SupplementaryRequests_ResponseStatus", "[ResponseStatus] IN (1,2,3)"));
 
         builder.Property(x => x.Notes)
             .HasMaxLength(500);

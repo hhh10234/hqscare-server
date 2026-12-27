@@ -53,6 +53,8 @@ internal sealed class CreateSupplementaryRequestsCommandHandler(ISupplementaryRe
                 today, command.DeliveryDeadline.Value, loaded.AcceptedQuantity, loaded.Item.RequiredQuantity,
                 command.ResponseInformation, command.Notes);
             if (result.IsFailure) { return Result.Failure<SupplementaryBatchResultResponse>(result.Error); }
+            // AMENDMENT-v0.8 B3: the orchard accepts or declines within 2 days.
+            result.Value.AwaitResponse(today);
             added.Add(result.Value);
         }
         await requests.AddRangeAsync(added, ct);
@@ -61,7 +63,7 @@ internal sealed class CreateSupplementaryRequestsCommandHandler(ISupplementaryRe
             JsonSerializer.Serialize(new { r.ContractItemId, r.MemberOrchardId, r.AdditionalQuantity, r.DeliveryDeadline, r.ResponseInformation, r.Notes }),
             null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp)), ct);
         await notifications.AddRangeAsync(added.Select(r => Notification.Create(loaded.Owners[r.MemberOrchardId], "SupplementaryRequested",
-            "Additional supply has been requested from your orchard.", now, "SupplementaryRequest", r.Id)).ToArray(), ct);
+            "Additional supply has been requested from your orchard. Please respond within 2 days.", now, "SupplementaryRequest", r.Id)).ToArray(), ct);
         return Result.Success(new SupplementaryBatchResultResponse(added.Select(r => new SupplementaryBatchItemResponse(r.Id, r.MemberOrchardId, r.AdditionalQuantity)).ToArray()));
     }
 }

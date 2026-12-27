@@ -53,6 +53,12 @@ public sealed class CatalogCodeDropSchemaGuardTests
         "20261220192129_AddInputProductUnitsAndPublicationSnapshot",
         "20261221100000_AddSupplyRequestTermsVersion",
         "20261221100100_AddDeliveryLotReceiptAndDisposition",
+        "20261221100200_AddAllocationResponseAndAdjustment",
+        "20261223062836_ExpandOrchardProtocolScopes",
+        "20261223124944_ExpandDeliveryHolds",
+        "20261223153240_CreateSeasonOperations",
+        "20261227152659_MergeVietGapDeliveryReceiptModel",
+        "20261227163049_MergeVietGapAllocationResponseModel",
     ];
 
     private static readonly string[] ExpectedV1Tables =

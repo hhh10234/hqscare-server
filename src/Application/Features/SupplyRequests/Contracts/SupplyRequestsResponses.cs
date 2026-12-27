@@ -7,7 +7,11 @@ public sealed record SupplyRequestItemCatalogResponse(Guid FruitTypeId, string F
 
 public sealed record SupplyRequestDetailResponse(Guid Id, Guid OutputContractId, string RequestCode,
     SupplyRequestStatus Status, DateOnly? PublishedDate, string? Notes, byte[] RowVersion,
-    IReadOnlyList<SupplyRequestItemResponse> Items);
+    IReadOnlyList<SupplyRequestItemResponse> Items)
+{
+    // AMENDMENT-v0.8 B1: set once the cooperative closed registration.
+    public DateTimeOffset? RegistrationClosedAt { get; init; }
+}
 
 // Catalog fields name what the owner commits to (current catalog names, AMENDMENT-v0.4 §1); the buyer price stays out (A40);
 // MemberPurchasePrice is what the cooperative pays its members (GBR-124) and is shown to owners too.
@@ -31,6 +35,9 @@ public sealed record SupplyRequestMutationResponse
     public string? Notes { get; }
     public byte[] RowVersion => _rowVersion();
     public IReadOnlyList<SupplyRequestItemResponse> Items { get; }
+
+    // AMENDMENT-v0.8 B1: set once the cooperative closed registration.
+    public DateTimeOffset? RegistrationClosedAt { get; init; }
 
     public SupplyRequestMutationResponse(Guid id, Guid outputContractId, string requestCode, SupplyRequestStatus status,
         DateOnly? publishedDate, string? notes, IReadOnlyList<SupplyRequestItemResponse> items, Func<byte[]> rowVersion)

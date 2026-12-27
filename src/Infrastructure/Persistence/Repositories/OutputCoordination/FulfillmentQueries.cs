@@ -104,7 +104,17 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                 context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id &&
                         (x.Status == DeliveryLotStatus.Delivered || x.Status == DeliveryLotStatus.Received))
                     .Sum(x => (decimal?)(x.Status == DeliveryLotStatus.Received ? x.ReceivedQuantity ?? x.DeliveredQuantity : x.DeliveredQuantity)) ?? 0m,
-                item.DeliveryDeadline))
+                item.DeliveryDeadline)
+            {
+                AcceptedAllocation = context.ContractAllocations.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id)
+                    .Sum(x => (decimal?)x.AcceptedQuantity) ?? 0m,
+                AllocationResponseStatus = context.ContractAllocations.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id)
+                    .OrderByDescending(x => x.AllocationDate).Select(x => (OfferResponseStatus?)x.ResponseStatus).FirstOrDefault(),
+                AllocationResponseDeadline = context.ContractAllocations.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id)
+                    .OrderByDescending(x => x.AllocationDate).Select(x => x.ResponseDeadline).FirstOrDefault(),
+                AllocationDeclineReason = context.ContractAllocations.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id)
+                    .OrderByDescending(x => x.AllocationDate).Select(x => x.DeclineReason).FirstOrDefault()
+            })
             .Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new PaginatedList<ContractFulfillmentContributionResponse>(page, count, pageNumber, pageSize);
     }

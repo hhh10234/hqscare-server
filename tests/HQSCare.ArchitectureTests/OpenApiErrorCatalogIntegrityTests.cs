@@ -90,12 +90,13 @@ public class OpenApiErrorCatalogIntegrityTests
             // pagination error code unification (-6 redundant pagination validation codes),
             // InputCoordination flat query pagination normalization (-4 redundant pagination validation codes),
             // four calendar boundary Domain codes from RF-26–31 and four catalog validation codes.
-            // and output coordination: reconfirmation (+2 Domain), harvest-bound delivery (+4), receipt and disposition (+10).
+            // and output coordination: reconfirmation (+2 Domain), harvest-bound delivery (+4), receipt and disposition (+10),
+            // registration close, offer responses and adjustments (+16 Domain, +2 Application).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1367), "Merged error catalog must contain 1367 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1356), "Non-G6, non-staging error catalog must contain 1356 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(565), "Non-G6, non-staging Domain layer must declare 565 error codes.");
-            Assert.That(appCount, Is.EqualTo(779), "Application layer must declare 779 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1385), "Merged error catalog must contain 1385 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1374), "Non-G6, non-staging error catalog must contain 1374 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(581), "Non-G6, non-staging Domain layer must declare 581 error codes.");
+            Assert.That(appCount, Is.EqualTo(781), "Application layer must declare 781 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             Assert.That(fullCatalog.Values.Where(entry => entry.Code.StartsWith("SeasonOperation.", StringComparison.Ordinal))
@@ -312,7 +313,22 @@ public class OpenApiErrorCatalogIntegrityTests
             (DeliveryLotErrors.RejectionDispositionRequired, ErrorType.Validation, 400),
             (DeliveryLotErrors.DestructionReasonRequired, ErrorType.Validation, 400),
             (DeliveryLotErrors.DowngradedPriceMissing, ErrorType.Validation, 400),
-            (SupplyRequestItemErrors.DowngradedPriceInvalid, ErrorType.Validation, 400)
+            (SupplyRequestItemErrors.DowngradedPriceInvalid, ErrorType.Validation, 400),
+            (OfferResponseErrors.RegistrationOpen, ErrorType.Validation, 400),
+            (OfferResponseErrors.RegistrationAlreadyClosed, ErrorType.Conflict, 409),
+            (OfferResponseErrors.NotPending, ErrorType.Conflict, 409),
+            (OfferResponseErrors.ResponsePeriodEnded, ErrorType.Validation, 400),
+            (OfferResponseErrors.DeclineReasonRequired, ErrorType.Validation, 400),
+            (OfferResponseErrors.AllocationNotAccepted, ErrorType.Conflict, 409),
+            (OfferResponseErrors.SupplementaryNotAccepted, ErrorType.Conflict, 409),
+            (OfferResponseErrors.CommitmentRegistrationClosed, ErrorType.Conflict, 409),
+            (OfferResponseErrors.CommitmentAllocationAccepted, ErrorType.Conflict, 409),
+            (CommitmentAdjustmentErrors.NoAcceptedAllocation, ErrorType.Conflict, 409),
+            (CommitmentAdjustmentErrors.InvalidQuantity, ErrorType.Validation, 400),
+            (CommitmentAdjustmentErrors.BelowDelivered, ErrorType.Validation, 400),
+            (CommitmentAdjustmentErrors.PendingExists, ErrorType.Conflict, 409),
+            (CommitmentAdjustmentErrors.NotPending, ErrorType.Conflict, 409),
+            (CommitmentAdjustmentErrors.TextRequired, ErrorType.Validation, 400)
         ];
         foreach (var item in expected)
         {

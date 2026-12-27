@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Fulfillment.Contracts;
@@ -18,6 +19,12 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [TestFixture]
 public class FulfillmentContributionsIntegrationTests
 {
+    // AMENDMENT-v0.8 B2: contribution rows carry an enum serialized as a string.
+    private static readonly JsonSerializerOptions _json = new(TestJsonOptions.CaseInsensitive)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     private static readonly string[] _envelopeFields = ["items", "metadata"];
     private static readonly string[] _ownerFields =
     [
@@ -58,7 +65,7 @@ public class FulfillmentContributionsIntegrationTests
         var seed = await SeedAsync(actor);
         var firstResponse = await _client.GetAsync($"/api/output-contracts/{seed.ContractId}/fulfillment?pageSize=1");
         Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var first = await firstResponse.Content.ReadFromJsonAsync<PaginatedList<ContractFulfillmentContributionResponse>>(TestJsonOptions.CaseInsensitive);
+        var first = await firstResponse.Content.ReadFromJsonAsync<PaginatedList<ContractFulfillmentContributionResponse>>(_json);
         var second = await GetPageAsync(seed.ContractId, "pageSize=1&pageNumber=2");
         var repeated = await GetPageAsync(seed.ContractId, "pageSize=1");
         Assert.That(first, Is.Not.Null);
@@ -134,7 +141,7 @@ public class FulfillmentContributionsIntegrationTests
             var response = await _client.GetAsync(path);
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
             Assert.That(response.Content.Headers.ContentType!.MediaType, Is.EqualTo("application/problem+json"));
-            var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(TestJsonOptions.CaseInsensitive);
+            var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(_json);
             Assert.Multiple(() =>
             {
                 Assert.That(problem!.Extensions["errorCode"]!.ToString(), Is.EqualTo("OutputContract.NotFound"));
@@ -174,7 +181,7 @@ public class FulfillmentContributionsIntegrationTests
         var seed = await SeedAsync(await LoginAsync(Roles.OrchardOwner));
         var response = await _client.GetAsync($"/api/orchards/{seed.OrchardA}/supply-contributions");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>(TestJsonOptions.CaseInsensitive);
+        var page = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>(_json);
         Assert.That(page, Is.Not.Null);
         var item = page!.Items.Single();
         Assert.Multiple(() =>
@@ -205,7 +212,7 @@ public class FulfillmentContributionsIntegrationTests
             var response = await _client.GetAsync($"/api/orchards/{id}/supply-contributions");
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
             Assert.That(response.Content.Headers.ContentType!.MediaType, Is.EqualTo("application/problem+json"));
-            var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(TestJsonOptions.CaseInsensitive);
+            var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(_json);
             Assert.Multiple(() =>
             {
                 Assert.That(problem!.Extensions["errorCode"]!.ToString(), Is.EqualTo("MemberOrchard.NotFound"));
@@ -222,7 +229,7 @@ public class FulfillmentContributionsIntegrationTests
         var seed = await SeedAsync(await LoginAsync(Roles.OrchardOwner));
         var empty = await _client.GetAsync($"/api/orchards/{seed.OrchardA}/supply-contributions?itemId={Guid.NewGuid()}");
         Assert.That(empty.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page = await empty.Content.ReadFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>(TestJsonOptions.CaseInsensitive);
+        var page = await empty.Content.ReadFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>(_json);
         Assert.Multiple(() =>
         {
             Assert.That(page!.Items, Is.Empty);
@@ -242,8 +249,8 @@ public class FulfillmentContributionsIntegrationTests
         var secondResponse = await _client.GetAsync($"/api/orchards/{seed.OrchardA}/supply-contributions?itemId={seed.ItemId}&pageSize=1&pageNumber=2");
         Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(secondResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var first = await firstResponse.Content.ReadFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>(TestJsonOptions.CaseInsensitive);
-        var second = await secondResponse.Content.ReadFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>(TestJsonOptions.CaseInsensitive);
+        var first = await firstResponse.Content.ReadFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>(_json);
+        var second = await secondResponse.Content.ReadFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>(_json);
         Assert.Multiple(() =>
         {
             Assert.That(first!.Items.Single().ContractItemId, Is.EqualTo(seed.ItemId));
@@ -256,7 +263,7 @@ public class FulfillmentContributionsIntegrationTests
     {
         var response = await _client.GetAsync($"/api/output-contracts/{contractId}/fulfillment?{query}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        return (await response.Content.ReadFromJsonAsync<PaginatedList<ContractFulfillmentContributionResponse>>(TestJsonOptions.CaseInsensitive))!;
+        return (await response.Content.ReadFromJsonAsync<PaginatedList<ContractFulfillmentContributionResponse>>(_json))!;
     }
 
     private async Task<Seed> SeedAsync(Guid actor)

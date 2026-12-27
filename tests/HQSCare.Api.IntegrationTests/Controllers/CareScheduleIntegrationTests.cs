@@ -392,7 +392,7 @@ public sealed class CareScheduleIntegrationTests
 
             CareTask AddTask(string label, ExpectedCare ec, DateOnly date, CareTaskStatus status)
             {
-                var t = CareTask.CreateRoutine(
+                var t = ec.WithDueWindowOn(date, () => CareTask.CreateRoutine(
                     seeded.OrchardId,
                     season.Id,
                     stage.Id,
@@ -403,7 +403,7 @@ public sealed class CareScheduleIntegrationTests
                     expectedCareId: ec.Id,
                     expectedCare: ec,
                     targetZoneId: zone.Id,
-                    targetZone: zone).Value;
+                    targetZone: zone)).Value;
                 db.CareTasks.Add(t);
                 if (status != CareTaskStatus.Scheduled)
                 {
@@ -538,7 +538,7 @@ public sealed class CareScheduleIntegrationTests
             var exp10 = stage.ExpectedCares.Single(e => e.CareActionId == action.Id);
             SetExpectedDate(exp10, new DateOnly(2026, 11, 28));
 
-            var openTask = CareTask.CreateRoutine(
+            var openTask = exp10.WithDueWindowOn(new DateOnly(2026, 11, 10), () => CareTask.CreateRoutine(
                 seeded.OrchardId,
                 season.Id,
                 stage.Id,
@@ -549,7 +549,7 @@ public sealed class CareScheduleIntegrationTests
                 expectedCareId: exp10.Id,
                 expectedCare: exp10,
                 targetZoneId: zone.Id,
-                targetZone: zone).Value;
+                targetZone: zone)).Value;
 
             db.VarietyLifecycles.Add(lifecycle);
             db.CropSeasons.Add(season);
@@ -1838,7 +1838,7 @@ public sealed class CareScheduleIntegrationTests
         var stageB1 = seasonB.Stages.Single(s => s.Status == CropSeasonStageStatus.Active);
         var expB1 = stageB1.ExpectedCares.First(e => e.CareActionId == actA1.Id);
 
-        var tskB1 = CareTask.CreateRoutine(
+        var tskB1 = expB1.WithDueWindowOn(new DateOnly(2026, 11, 1), () => CareTask.CreateRoutine(
             seeded.OrchardId,
             seasonB.Id,
             stageB1.Id,
@@ -1849,8 +1849,8 @@ public sealed class CareScheduleIntegrationTests
             expectedCareId: expB1.Id,
             expectedCare: expB1,
             targetZoneId: zoneZ1.Id,
-            targetZone: zoneZ1).Value;
-        var tskB2 = CareTask.CreateRoutine(
+            targetZone: zoneZ1)).Value;
+        var tskB2 = expB1.WithDueWindowOn(new DateOnly(2026, 11, 2), () => CareTask.CreateRoutine(
             seeded.OrchardId,
             seasonB.Id,
             stageB1.Id,
@@ -1861,7 +1861,7 @@ public sealed class CareScheduleIntegrationTests
             expectedCareId: expB1.Id,
             expectedCare: expB1,
             targetZoneId: zoneZ1.Id,
-            targetZone: zoneZ1).Value;
+            targetZone: zoneZ1)).Value;
 
         db.CropSeasons.Add(seasonB);
         await db.CareTasks.AddRangeAsync(tskB1, tskB2);
@@ -1894,7 +1894,7 @@ public sealed class CareScheduleIntegrationTests
 
         var expA2_1 = AddStageExpectedCare(stageA2, actA2_1.Id, new DateOnly(2026, 11, 24));
 
-        var tskA1_1 = CareTask.CreateRoutine(
+        var tskA1_1 = expA1_2.WithDueWindowOn(new DateOnly(2026, 11, 10), () => CareTask.CreateRoutine(
             seeded.OrchardId,
             seasonA.Id,
             stageA1.Id,
@@ -1905,9 +1905,9 @@ public sealed class CareScheduleIntegrationTests
             expectedCareId: expA1_2.Id,
             expectedCare: expA1_2,
             targetZoneId: zoneZ1.Id,
-            targetZone: zoneZ1).Value;
+            targetZone: zoneZ1)).Value;
 
-        var tskA1_2 = CareTask.CreateRoutine(
+        var tskA1_2 = expA1_3.WithDueWindowOn(new DateOnly(2026, 11, 22), () => CareTask.CreateRoutine(
             seeded.OrchardId,
             seasonA.Id,
             stageA1.Id,
@@ -1918,7 +1918,7 @@ public sealed class CareScheduleIntegrationTests
             expectedCareId: expA1_3.Id,
             expectedCare: expA1_3,
             targetZoneId: zoneZ1.Id,
-            targetZone: zoneZ1).Value;
+            targetZone: zoneZ1)).Value;
 
         var seasonC = CropSeason.Create(
             zoneZ2.Id,

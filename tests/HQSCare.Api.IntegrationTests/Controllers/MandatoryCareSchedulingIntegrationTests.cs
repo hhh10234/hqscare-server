@@ -128,21 +128,14 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         Assert.That(sql.Commands, Has.Count.EqualTo(1), "The detail must read the token and links in one SQL statement.");
         var command = sql.Commands.Single();
 
-        // The detail derives permissions and pending links from the same season and stage rows.
-        var tables = new Dictionary<string, int>
-        {
-            ["CropSeasons"] = 1,
-            ["CropSeasonStages"] = 1,
-            ["ExpectedCares"] = 1,
-            ["Zones"] = 1,
-            ["CareTasks"] = 4
-        };
+        // The detail reuses the same season, stage and task rows for permissions and pending links.
+        string[] tables = ["CropSeasons", "CropSeasonStages", "ExpectedCares", "Zones", "CareTasks"];
         Assert.Multiple(() =>
         {
-            foreach (var (table, count) in tables)
+            foreach (var table in tables)
             {
                 var references = Regex.Count(command, $@"\b(?:FROM|JOIN)\s+(?:\[[^\]]+\]\.)?\[{table}\]", RegexOptions.IgnoreCase);
-                Assert.That(references, Is.EqualTo(count), $"The detail statement must reference {table} {count} time(s).");
+                Assert.That(references, Is.EqualTo(1), $"The detail statement must reference {table} exactly once.");
             }
         });
 

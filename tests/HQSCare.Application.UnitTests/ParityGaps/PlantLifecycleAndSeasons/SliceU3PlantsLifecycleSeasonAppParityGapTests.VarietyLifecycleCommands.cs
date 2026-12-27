@@ -414,7 +414,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var missingResult = await handler.Handle(
             BuildTwoStageUpdateCommand(missingId, rowVersion: _staleRowVersion), CancellationToken.None);
         var historicalResult = await handler.Handle(
-            BuildTwoStageUpdateCommand(supersededLifecycle.Id, rowVersion: _staleRowVersion), CancellationToken.None);
+            BuildTwoStageUpdateCommand(supersededLifecycle.Id, rowVersion: _validRowVersion), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -521,7 +521,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
 
     // UT-VLC-008
     [Test]
-    public async Task UpdateVarietyLifecycleHandler_EffectiveDateBoundaries_RejectsEarlierAndAcceptsEqual()
+    public async Task UpdateVarietyLifecycleHandler_EffectiveDateBoundaries_RejectsEarlierAndEqual()
     {
         var repId = Guid.NewGuid();
         var orchardA = MemberOrchard.Create("Orchard A", "Addr", ownerId: Guid.NewGuid());
@@ -582,14 +582,11 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(lifecycleRepoA.Lifecycles, Has.Count.EqualTo(1));
             Assert.That(historyRepoA.Entries, Is.Empty);
 
-            Assert.That(equalResult.IsSuccess, Is.True);
-            Assert.That(equalResult.Value.Id, Is.Not.EqualTo(v1Equal.Id));
-            Assert.That(equalResult.Value.Version, Is.EqualTo(2));
-            Assert.That(equalResult.Value.IsCurrent, Is.True);
-            Assert.That(equalResult.Value.EffectiveDate, Is.EqualTo(currentDate));
-            Assert.That(v1Equal.IsCurrent, Is.False);
-            Assert.That(lifecycleRepoB.Lifecycles, Has.Count.EqualTo(2));
-            Assert.That(historyRepoB.Entries, Has.Count.EqualTo(1));
+            Assert.That(equalResult.IsFailure, Is.True);
+            Assert.That(equalResult.Error, Is.EqualTo(VarietyLifecycleErrors.ScopeConflict));
+            Assert.That(v1Equal.IsCurrent, Is.True);
+            Assert.That(lifecycleRepoB.Lifecycles, Has.Count.EqualTo(1));
+            Assert.That(historyRepoB.Entries, Is.Empty);
         });
     }
 }

@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
@@ -198,7 +199,13 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
     private async Task<(Guid Id, string RowVersion)> CreateCompletedTaskAsync(
         CropSeason season, CropSeasonStage stage, ExpectedCare expectedCare, Guid zoneId, DateOnly executionDate)
     {
-        using var response = await _client.PostAsJsonAsync(CareTasksPath, new CreateRoutineCareTaskRequest
+        // Schedule on the occurrence date. The reporting client still observes both elapsed periods.
+        var clock = new FakeTimeProvider(VietnamTime.GetStartOfVietnamDay(executionDate).AddHours(8));
+        using var scheduler = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var client = scheduler.CreateClient();
+        client.DefaultRequestHeaders.Authorization = _client.DefaultRequestHeaders.Authorization;
+        using var response = await client.PostAsJsonAsync(CareTasksPath, new CreateRoutineCareTaskRequest
         {
             CropSeasonId = season.Id,
             CropSeasonStageId = stage.Id,
@@ -209,7 +216,7 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
             ExecutionMethod = CareTaskExecutionMethod.Personal
         }, JsonOptions);
         var diagnostics = response.StatusCode == HttpStatusCode.InternalServerError
-            ? await _factory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(response)
+            ? await scheduler.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(response)
             : null;
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), diagnostics);
         var created = (await response.Content.ReadFromJsonAsync<CreateCareTaskResponse>(JsonOptions))!;
@@ -217,7 +224,7 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var task = await db.CareTasks.SingleAsync(t => t.Id == created.Id);
-        var now = TimeProvider.System.GetUtcNow();
+        var now = clock.GetUtcNow();
         Assert.That(task.Start(now.AddMinutes(-10)).IsSuccess, Is.True);
         Assert.That(task.ReportCompletion(now.AddMinutes(-5), [Guid.NewGuid()], "Field work completed").IsSuccess, Is.True);
         await db.SaveChangesAsync();

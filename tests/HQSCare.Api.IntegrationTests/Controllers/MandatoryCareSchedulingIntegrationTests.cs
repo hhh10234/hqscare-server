@@ -362,7 +362,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         var task = await GetAsync(owner, $"{TaskPath}/{taskId}");
         var token = task.GetProperty("rowVersion").GetString()!;
         var expectedDate = fixture.Today.AddDays(5);
-        var executionDate = fixture.Today.AddDays(6);
+        var executionDate = expectedDate;
         var input = ScheduleRequest(fixture, executionDate, token);
 
         Assert.Multiple(() =>
@@ -449,7 +449,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
     {
         using var owner = _factory.CreateClient();
         using var secondOwnerSession = _factory.CreateClient();
-        var fixture = await SeedSeasonAsync(owner);
+        var fixture = await SeedSeasonAsync(owner, mandatoryOneTimeToleranceDays: 1);
         secondOwnerSession.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
         var applied = await ApplyPlanAsync(owner, fixture);
         var expected = ExpectedFor(applied, fixture.MandatoryOneTimeId);
@@ -531,7 +531,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
             var before = await GetAsync(owner, $"{TaskPath}/{taskId}");
             Assert.That(await CountVerifiedKpiAsync(cooperative, fixture), Is.Zero);
             using var schedule = await owner.PutAsJsonAsync($"{TaskPath}/{taskId}/schedule",
-                ScheduleRequest(fixture, fixture.Today.AddDays(10), before.GetProperty("rowVersion").GetString()!));
+                ScheduleRequest(fixture, fixture.Today, before.GetProperty("rowVersion").GetString()!));
             await ReadResponseAsync(schedule, HttpStatusCode.OK);
         }
 
@@ -578,7 +578,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
                 Assert.That(future.GetProperty("pendingCareTaskId").GetGuid(), Is.EqualTo(next.Id));
                 Assert.That(future.GetProperty("scheduledDate").GetString(), Is.EqualTo(IsoDate(fixture.Today.AddDays(7))));
                 Assert.That(verifiedWork.GetProperty("status").GetString(), Is.EqualTo("Verified"));
-                Assert.That(verifiedWork.GetProperty("scheduledDate").GetString(), Is.EqualTo(IsoDate(fixture.Today.AddDays(10))));
+                Assert.That(verifiedWork.GetProperty("scheduledDate").GetString(), Is.EqualTo(IsoDate(fixture.Today)));
             });
         }
 
@@ -590,7 +590,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
     public async Task VerifyingManualReplacement_ShowsNextPendingAndVerifiedHistoryInBothCalendars(bool orchardCalendar)
     {
         using var owner = _factory.CreateClient();
-        var fixture = await SeedSeasonAsync(owner);
+        var fixture = await SeedSeasonAsync(owner, mandatoryRecurringToleranceDays: 10);
         var applied = await ApplyPlanAsync(owner, fixture);
         var expected = ExpectedFor(applied, fixture.MandatoryRecurringId);
         var expectedId = expected.GetProperty("expectedCareId").GetGuid();
@@ -987,22 +987,48 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         }
     }
 
-    private async Task<SeasonFixture> SeedSeasonAsync(HttpClient owner, bool applyLegacy = false, bool usesPhi = false)
+    private async Task<SeasonFixture> SeedSeasonAsync(
+        HttpClient owner,
+        bool applyLegacy = false,
+        bool usesPhi = false,
+        int mandatoryOneTimeToleranceDays = 0,
+        int mandatoryRecurringToleranceDays = 0)
     {
         var (token, _, _, _, ownerId) = await owner.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var planted = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, ownerId);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var today = TimeProvider.System.GetVietnamToday();
-        var lifecycle = VarietyLifecycle.Create(planted.OrchardId, planted.VarietyId, today.AddDays(-30), 1).Value;
+        var approvedAt = TimeProvider.System.GetUtcNow();
+        var today = approvedAt.ToVietnamDate();
+        Result<VarietyLifecycle> publication;
+        if (applyLegacy)
+        {
+            publication = VarietyLifecycle.Create(planted.OrchardId, planted.VarietyId, today.AddDays(-30), 1);
+        }
+        else
+        {
+            using var cooperative = _factory.CreateClient();
+            var (_, _, _, _, approverId) = await cooperative.CreateAndLoginUserAsync(
+                _factory, Roles.CooperativeRepresentative);
+            publication = VarietyLifecycle.CreatePublished(planted.VarietyId, "VG-SCHEDULING", "Mandatory care protocol",
+                today.AddDays(-30), today, approverId, "Cooperative Representative", "Agronomist", "VG-CERT-001", approvedAt);
+        }
+
+        Assert.That(publication.IsSuccess, Is.True, () => publication.Error.Code);
+        var lifecycle = publication.Value;
+        if (!applyLegacy)
+        {
+            db.ProtocolAdoptions.Add(ProtocolAdoption.Create(lifecycle.Id, planted.OrchardId, approvedAt));
+        }
         var lifecycleStage = lifecycle.AddLifecycleStage(1, "Productive").Value;
         var active = lifecycleStage.AddSeasonalStage(1, "Rainy season").Value;
         var next = lifecycleStage.AddSeasonalStage(2, "Dry season").Value;
         var oneTime = active.AddCareAction("Sanitation", CareActionRecurrence.OneTime, null, "Start",
-            enforcementLevel: CareEnforcementLevel.Mandatory, allowedToleranceDays: 0, preHarvestCutoffDays: usesPhi ? 7 : null).Value;
+            enforcementLevel: CareEnforcementLevel.Mandatory, allowedToleranceDays: usesPhi ? 1 : mandatoryOneTimeToleranceDays,
+            preHarvestCutoffDays: usesPhi ? 7 : null).Value;
         var recurring = active.AddCareAction("Irrigation", CareActionRecurrence.Recurring, 7, null,
-            enforcementLevel: CareEnforcementLevel.Mandatory, allowedToleranceDays: 0).Value;
+            enforcementLevel: CareEnforcementLevel.Mandatory, allowedToleranceDays: mandatoryRecurringToleranceDays).Value;
         var recommended = active.AddCareAction("Mulching", CareActionRecurrence.OneTime, null, "Start",
             enforcementLevel: CareEnforcementLevel.Recommended).Value;
         var advisory = active.AddCareAction("Scouting", CareActionRecurrence.Recurring, 7, null,

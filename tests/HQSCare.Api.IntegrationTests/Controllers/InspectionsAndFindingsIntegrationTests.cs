@@ -47,7 +47,10 @@ public sealed class InspectionsAndFindingsIntegrationTests
         "plannedCareActionId",
         "result",
         "notes",
-        "createdAt"
+        "createdAt",
+        "hasFindings",
+        "recentCorrections",
+        "rowVersion"
     ];
 
     private static readonly string[] ExpectedPaginationMetadataFields =
@@ -572,7 +575,7 @@ public sealed class InspectionsAndFindingsIntegrationTests
     }
 
     [Test]
-    public async Task IT_INS_007_GetInspectionById_HydratesAll14FieldsAndExecutesZeroSqlWrites()
+    public async Task IT_INS_007_GetInspectionById_HydratesAll17FieldsAndExecutesZeroSqlWrites()
     {
         var env = await SeedTenancyAsync();
         var inspection = await SeedInspectionAsync(

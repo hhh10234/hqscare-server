@@ -366,12 +366,20 @@ public sealed class PhiScheduleEvidenceIntegrationTests
         var stage = season.Stages.Single();
         var expected = stage.ExpectedCares.Single(item => item.CareActionId == fixture.ActionId);
         var zone = season.Zone!;
+        var currentDate = expected.ExpectedDate;
+        var tolerance = expected.DueWindowEnd.DayNumber - expected.DueWindowStart.DayNumber;
+        // A cancelled task can precede the obligation's current window.
+        if (cancelled && original < expected.DueWindowStart)
+        {
+            expected.UpdateDate(original, tolerance);
+        }
         var task = Require(CareTask.CreateRoutine(zone.MemberOrchardId, season.Id, stage.Id, CareTaskTargetScope.Zone,
             original, cropSeason: season, cropSeasonStage: stage, expectedCareId: expected.Id, expectedCare: expected,
             targetZoneId: zone.Id, targetZone: zone));
         if (cancelled)
         {
             RequireSuccess(task.Cancel("Cancelled to arrange a replacement", TimeProvider.System.GetUtcNow()));
+            expected.UpdateDate(currentDate, tolerance);
         }
 
         db.CareTasks.Add(task);
@@ -464,7 +472,9 @@ public sealed class PhiScheduleEvidenceIntegrationTests
             seasonId = seed.Season.Id;
             var stage = seed.Season.Stages.Single();
             stageId = stage.Id;
-            var pending = Require(CareTask.CreatePendingScheduling(seed.Orchard.Id, seasonId, stage, stage.ExpectedCares.Single()));
+            var expected = stage.ExpectedCares.Single();
+            expected.UpdateDate(today.AddDays(1), seed.CareAction.AllowedToleranceDays);
+            var pending = Require(CareTask.CreatePendingScheduling(seed.Orchard.Id, seasonId, stage, expected));
             db.CareTasks.Add(pending);
             await db.SaveChangesAsync();
             pendingId = pending.Id;
@@ -607,7 +617,8 @@ public sealed class PhiScheduleEvidenceIntegrationTests
             start, original.AddDays(30), baselineLifecycle: lifecycle, zone: zone));
         var otherSeason = Require(CropSeason.Create(otherZone.Id, variety.Id, stage.Id, lifecycle.Id, seasonal.Id, $"Other schedule {suffix}",
             start, original.AddDays(30), baselineLifecycle: lifecycle, zone: otherZone));
-        var dates = new Dictionary<Guid, DateOnly> { [action.Id] = original, [otherAction.Id] = original };
+        // Seed the past application in its own valid window before moving to the schedule under test.
+        var dates = new Dictionary<Guid, DateOnly> { [action.Id] = applied, [otherAction.Id] = applied };
         Require(season.ApplyCarePlan(lifecycle, start, dates));
         await db.AddRangeAsync([lifecycle, season, otherSeason], ct);
 
@@ -628,6 +639,8 @@ public sealed class PhiScheduleEvidenceIntegrationTests
         AddHistoricalApplication(season.Id, zone.Id, variety.Id, otherProduct.Id, expected, PlannedDose);
         AddHistoricalApplication(season.Id, zone.Id, variety.Id, product.Id, expected, PlannedDose + 1m);
 
+        expected.UpdateDate(original, action.AllowedToleranceDays);
+        otherExpected.UpdateDate(original, otherAction.AllowedToleranceDays);
         await db.SaveChangesAsync(ct);
         return new SeededSchedule(season.Id, action.Id, product.Id, resourceId, unit.Code, registrationCode);
 

@@ -20,4 +20,9 @@ public sealed record CreateVarietyLifecycleCommand(
     bool PublishImmediately = true,
     string? ApproverTechnicalTitle = null,
     string? ApproverCredentialRef = null,
-    string? ChangeSummary = null) : ICommand<Result<CreateVarietyLifecycleResponse>>, IProtocolProductMutationCommand;
+    string? ChangeSummary = null,
+    DateOnly? EffectiveTo = null,
+    DateOnly? ReviewOn = null,
+    List<Guid>? ExcludedOrchardIds = null,
+    string? ImpactToken = null,
+    bool? ExpectedOrchardScopesEnabled = null) : ICommand<Result<CreateVarietyLifecycleResponse>>, IProtocolProductMutationCommand;

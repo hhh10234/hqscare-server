@@ -49,8 +49,16 @@ public sealed partial class CareTask
         string cancellationReason,
         DateTimeOffset cancelledAt,
         IEnumerable<InventoryItem>? inventoryItems = null)
+        => CancelCore(cancellationReason, cancelledAt, inventoryItems, false);
+
+    public Result CancelForProtocolChange(string reason, DateTimeOffset cancelledAt, IEnumerable<InventoryItem> inventoryItems)
+        => CancelCore(reason, cancelledAt, inventoryItems, true);
+
+    private Result CancelCore(string cancellationReason, DateTimeOffset cancelledAt,
+        IEnumerable<InventoryItem>? inventoryItems, bool transition)
     {
-        if (Status is not (CareTaskStatus.Scheduled or CareTaskStatus.InProgress))
+        if (transition ? Status is not (CareTaskStatus.Scheduled or CareTaskStatus.PendingScheduling)
+            : Status is not (CareTaskStatus.Scheduled or CareTaskStatus.InProgress))
         {
             return Result.Failure(CareTaskErrors.InvalidStatusTransition);
         }

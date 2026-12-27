@@ -2,6 +2,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,55 +16,69 @@ internal sealed partial class CropSeasonQueries(
     public async Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default)
     {
         var reschedules = context.CarePlanAdjustments.AsNoTracking().CurrentApprovedReschedules();
-        var pendingTasks = context.CareTasks.PlanGeneratedPendingTasks();
-        var editableSeasons = context.WithoutLinkedRecords();
-        return await context.CropSeasons
+        var row = await context.CropSeasons
             .AsNoTracking()
             .AsSingleQuery()
             .Where(x => x.Id == id && x.Zone!.MemberOrchard!.OwnerId == ownerId)
-            .Select(x => new CropSeasonDetailResponse
+            .Select(x => new
             {
-                Id = x.Id,
-                MemberOrchardId = x.Zone!.MemberOrchardId,
-                ZoneId = x.ZoneId,
-                ZoneName = x.Zone != null ? x.Zone.ZoneName : string.Empty,
-                VarietyId = x.VarietyId,
-                VarietyName = x.Variety != null ? x.Variety.Name : string.Empty,
-                SeasonName = x.SeasonName,
-                Status = x.Status.ToString(),
-                StartDate = x.StartDate,
-                EndDate = x.EndDate,
-                CurrentLifecycleStageId = x.CurrentLifecycleStageId,
-                CurrentLifecycleStageName = x.CurrentLifecycleStage != null ? x.CurrentLifecycleStage.StageName : string.Empty,
-                BaselineLifecycleId = x.BaselineLifecycleId,
-                BaselineLifecycleVersion = x.BaselineLifecycle != null ? x.BaselineLifecycle.Version : 1,
-                InitialSeasonalStageId = x.InitialSeasonalStageId,
-                HasCarePlan = x.CarePlan != null,
-                CanEditSetup = editableSeasons.Any(season => season.Id == x.Id),
-                CanCancel = editableSeasons.Any(season => season.Id == x.Id),
-                CanClose = x.Status == CropSeasonStatus.Active && !context.CareTasks.Any(task =>
-                    task.CropSeasonId == x.Id
-                    && task.Status != CareTaskStatus.Verified
-                    && task.Status != CareTaskStatus.PendingScheduling
-                    && !(task.Status == CareTaskStatus.Cancelled && task.CancellationReason != null
-                        && task.CancellationReason.Trim() != string.Empty)),
-                Stages = x.Stages.OrderBy(s => s.StageOrder).Select(s => new CropSeasonStageResponse
+                Active = x.Status == CropSeasonStatus.Active,
+                Detail = new CropSeasonDetailResponse
                 {
-                    StageId = s.Id,
-                    StageName = s.StageName,
-                    StageOrder = s.StageOrder,
-                    Status = s.Status.ToString(),
-                    StartDate = s.StartDate,
-                    ExpectedReviewDate = s.ExpectedReviewDate,
-                    ExpectedCares = s.ExpectedCares.Select(ec => new ExpectedCareResponse
+                    Id = x.Id,
+                    MemberOrchardId = x.Zone!.MemberOrchardId,
+                    ZoneId = x.ZoneId,
+                    ZoneName = x.Zone != null ? x.Zone.ZoneName : string.Empty,
+                    VarietyId = x.VarietyId,
+                    VarietyName = x.Variety != null ? x.Variety.Name : string.Empty,
+                    SeasonName = x.SeasonName,
+                    Status = x.Status.ToString(),
+                    StartDate = x.StartDate,
+                    EndDate = x.EndDate,
+                    CurrentLifecycleStageId = x.CurrentLifecycleStageId,
+                    CurrentLifecycleStageName = x.CurrentLifecycleStage != null ? x.CurrentLifecycleStage.StageName : string.Empty,
+                    BaselineLifecycleId = x.BaselineLifecycleId,
+                    BaselineLifecycleVersion = x.BaselineLifecycle != null ? x.BaselineLifecycle.Version : 1,
+                    InitialSeasonalStageId = x.InitialSeasonalStageId,
+                    HasCarePlan = x.CarePlan != null,
+                    RowVersion = Convert.ToBase64String(x.RowVersion)
+                },
+                HasOtherLinks = context.OperationalExpenses.IgnoreQueryFilters().Any(e => e.RelatedCropSeasonId == x.Id)
+                    || context.HarvestRecords.Any(r => r.CropSeasonId == x.Id)
+                    || context.RevenueTransactions.Any(r => r.CropSeasonId == x.Id)
+                    || context.DeliveryLots.Any(l => l.CropSeasonId == x.Id)
+                    || context.OrchardLayoutVersions.Any(v => v.CropSeasonId == x.Id)
+                    || context.ProtocolAdoptions.Any(a => a.FirstAppliedCropSeasonId == x.Id)
+                    || context.Set<SeasonProductionSummary>().Any(r => r.CropSeasonId == x.Id)
+                    || context.Set<PhiEvidenceDocument>().Any(d => d.CropSeasonId == x.Id),
+                Tasks = context.CareTasks.Where(t => t.CropSeasonId == x.Id)
+                    .Select(t => new
                     {
-                        ExpectedCareId = ec.Id,
-                        CareActionId = ec.CareActionId,
-                        CareType = ec.CareAction != null ? ec.CareAction.CareType : string.Empty,
-                        Recurrence = ec.CareAction != null ? ec.CareAction.Recurrence.ToString() : string.Empty,
-                        ExpectedDate = ec.ExpectedDate,
-                        // Reuse the season, stage and occurrence already in this projection.
-                        PendingCareTaskId = x.Status == CropSeasonStatus.Active
+                        t.Id,
+                        t.CropSeasonStageId,
+                        t.ExpectedCareId,
+                        t.ExpectedCareOccurrenceNumber,
+                        Pending = t.IsPlanGenerated && t.Status == CareTaskStatus.PendingScheduling
+                            && t.MemberOrchardId == x.Zone!.MemberOrchardId,
+                        BlocksClose = t.Status != CareTaskStatus.Verified && t.Status != CareTaskStatus.PendingScheduling
+                            && !(t.Status == CareTaskStatus.Cancelled && t.CancellationReason != null
+                                && t.CancellationReason.Trim() != string.Empty)
+                    }).ToList(),
+                Stages = x.Stages.OrderBy(s => s.StageOrder).Select(s => new
+                {
+                    Stage = new CropSeasonStageResponse
+                    {
+                        StageId = s.Id,
+                        StageName = s.StageName,
+                        StageOrder = s.StageOrder,
+                        Status = s.Status.ToString(),
+                        StartDate = s.StartDate,
+                        ExpectedReviewDate = s.ExpectedReviewDate,
+                    },
+                    Cares = s.ExpectedCares.Select(ec => new
+                    {
+                        ec.OccurrenceNumber,
+                        Eligible = x.Status == CropSeasonStatus.Active
                             && s.Status == CropSeasonStageStatus.Active
                             && ec.EnforcementLevel == CareEnforcementLevel.Mandatory
                             && ec.ComplianceStatus != ExpectedCareComplianceStatus.Verified
@@ -72,26 +87,50 @@ internal sealed partial class CropSeasonQueries(
                                 || reschedules.Any(a => a.SeasonalCarePlan!.CropSeasonId == x.Id
                                     && a.TargetCropSeasonStageId == ec.CropSeasonStageId
                                     && a.CareActionId == ec.CareActionId
-                                    && a.AppliedExpectedDate == ec.ExpectedDate))
-                                ? pendingTasks
-                                    .Where(t => t.ExpectedCareId == ec.Id
-                                        && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber
-                                        && t.CropSeasonId == x.Id
-                                        && t.CropSeasonStageId == s.Id
-                                        && t.MemberOrchardId == x.Zone!.MemberOrchardId)
-                                    .Select(t => (Guid?)t.Id)
-                                    .FirstOrDefault()
-                                : null,
-                        EnforcementLevel = ec.EnforcementLevel,
-                        AssignedOwnerUserId = ec.AssignedOwnerUserId,
-                        DueWindowStart = ec.DueWindowStart,
-                        DueWindowEnd = ec.DueWindowEnd,
-                        ComplianceStatus = ec.ComplianceStatus
+                                    && a.AppliedExpectedDate == ec.ExpectedDate)),
+                        Care = new ExpectedCareResponse
+                        {
+                            ExpectedCareId = ec.Id,
+                            CareActionId = ec.CareActionId,
+                            CareType = ec.CareAction != null ? ec.CareAction.CareType : string.Empty,
+                            Recurrence = ec.CareAction != null ? ec.CareAction.Recurrence.ToString() : string.Empty,
+                            ExpectedDate = ec.ExpectedDate,
+                            EnforcementLevel = ec.EnforcementLevel,
+                            AssignedOwnerUserId = ec.AssignedOwnerUserId,
+                            DueWindowStart = ec.DueWindowStart,
+                            DueWindowEnd = ec.DueWindowEnd,
+                            ComplianceStatus = ec.ComplianceStatus
+                        }
                     }).ToList()
-                }).ToList(),
-                RowVersion = Convert.ToBase64String(x.RowVersion)
+                }).ToList()
             })
             .FirstOrDefaultAsync(ct);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        // Derive both setup permissions and the current occurrence links from the same snapshot.
+        var editable = row.Active && !row.Detail.HasCarePlan && row.Stages.Count == 0
+            && row.Tasks.Count == 0 && !row.HasOtherLinks;
+        var pending = row.Tasks.Where(t => t.Pending)
+            .ToLookup(t => (t.CropSeasonStageId, t.ExpectedCareId, t.ExpectedCareOccurrenceNumber), t => (Guid?)t.Id);
+        return row.Detail with
+        {
+            CanEditSetup = editable,
+            CanCancel = editable,
+            CanClose = row.Active && !row.Tasks.Any(t => t.BlocksClose),
+            Stages = row.Stages.Select(s => s.Stage with
+            {
+                ExpectedCares = s.Cares.Select(c => c.Care with
+                {
+                    PendingCareTaskId = c.Eligible
+                        ? pending[(s.Stage.StageId, c.Care.ExpectedCareId, c.OccurrenceNumber)].FirstOrDefault()
+                        : null
+                }).ToList()
+            }).ToList()
+        };
     }
 
     public async Task<PaginatedList<CropSeasonSummaryResponse>> GetPagedAsync(

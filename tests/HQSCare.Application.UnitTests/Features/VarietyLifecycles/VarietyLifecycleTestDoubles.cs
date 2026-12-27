@@ -1,3 +1,5 @@
+using HQSCare.Domain.Errors;
+using HQSCare.Domain.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.Varieties.Contracts;
@@ -9,7 +11,7 @@ using HQSCare.Domain.Repositories;
 
 namespace HQSCare.Application.UnitTests.Features.VarietyLifecycles;
 
-public sealed class FakeVarietyLifecycleRepository : IVarietyLifecycleRepository
+public sealed class FakeVarietyLifecycleRepository(FakeProtocolAdoptionRepository? adoptions = null) : IVarietyLifecycleRepository
 {
     public List<VarietyLifecycle> Lifecycles { get; } = [];
     public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
@@ -29,6 +31,12 @@ public sealed class FakeVarietyLifecycleRepository : IVarietyLifecycleRepository
     {
         return Task.FromResult(Lifecycles.FirstOrDefault(l => l.Id == id));
     }
+
+    public Task<bool> IsVisibleToOrchardAsync(Guid id, Guid orchardId, CancellationToken ct) =>
+        Task.FromResult(Lifecycles.Any(protocol => protocol.Id == id
+            && protocol.Status == ProtocolLifecycleStatus.Published
+            && adoptions?.Adoptions.Any(adoption => adoption.MemberOrchardId == orchardId
+                && ProtocolEligibility.IsDelivered(protocol, adoption)) == true));
 
     public Task<VarietyLifecycle?> GetCurrentByVarietyAsync(Guid varietyId, CancellationToken ct = default)
     {
@@ -57,6 +65,16 @@ public sealed class FakeVarietyLifecycleRepository : IVarietyLifecycleRepository
             .ToList();
         return Task.FromResult(result);
     }
+
+    public Task<bool> HasOtherPublishedVersionOnOrAfterAsync(Guid varietyId, Guid id, DateOnly effectiveDate, CancellationToken ct) =>
+        Task.FromResult(Lifecycles.Any(protocol => protocol.VarietyId == varietyId && protocol.Id != id
+            && protocol.Status == ProtocolLifecycleStatus.Published && protocol.EffectiveDate >= effectiveDate));
+
+    public Task<Result> CheckCurrentForOrchardAsync(VarietyLifecycle protocol, Guid orchardId, DateOnly today, CancellationToken ct) =>
+        Task.FromResult(Lifecycles.Any(other => other.Id != protocol.Id && other.VarietyId == protocol.VarietyId
+            && other.Status == ProtocolLifecycleStatus.Published && other.EffectiveDate <= today
+            && other.EffectiveDate > protocol.EffectiveDate)
+            ? Result.Failure(CropSeasonErrors.ProtocolNotEffective) : Result.Success());
 
     public void SetOriginalRowVersion(VarietyLifecycle lifecycle, byte[] rowVersion)
     {
@@ -293,21 +311,22 @@ public sealed class FakeVarietyLifecycleQueries : IVarietyLifecycleQueries
         return Task.FromResult(DetailByIdResult);
     }
 
-    public Task<VarietyLifecycleDetailResponse?> GetCurrentByVarietyAsync(
+    public Task<Result<VarietyLifecycleDetailResponse>> GetCurrentByVarietyAsync(
         Guid actorUserId, bool isCooperativeRepresentative, Guid varietyId, Guid? orchardId = null, CancellationToken ct = default)
     {
-        return Task.FromResult(CurrentByVarietyResult);
+        return Task.FromResult(CurrentByVarietyResult is { } current
+            ? Result.Success(current) : Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.NotFound(varietyId)));
     }
 
-    public Task<PaginatedList<VarietyLifecycleSummaryResponse>> GetPagedSummaryAsync(
+    public Task<Result<PaginatedList<VarietyLifecycleSummaryResponse>>> GetPagedSummaryAsync(
         Guid actorUserId, bool isCooperativeRepresentative, Guid? varietyId, ProtocolLifecycleStatus? status,
-        int pageNumber, int pageSize, CancellationToken ct = default)
+        int pageNumber, int pageSize, Guid? orchardId = null, CancellationToken ct = default)
     {
-        return Task.FromResult(PagedSummaryResult ?? new PaginatedList<VarietyLifecycleSummaryResponse>([], 0, pageNumber, pageSize));
+        return Task.FromResult(Result.Success(PagedSummaryResult ?? new PaginatedList<VarietyLifecycleSummaryResponse>([], 0, pageNumber, pageSize)));
     }
 
     public Task<IReadOnlyList<VarietyLifecycleVersionResponse>?> GetVersionsByLifecycleIdAsync(
-        Guid actorUserId, bool isCooperativeRepresentative, Guid id, CancellationToken ct = default)
+        Guid actorUserId, bool isCooperativeRepresentative, Guid id, Guid? orchardId = null, CancellationToken ct = default)
     {
         return Task.FromResult(VersionsResult);
     }

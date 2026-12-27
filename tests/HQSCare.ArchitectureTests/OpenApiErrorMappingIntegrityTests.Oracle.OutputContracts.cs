@@ -40,6 +40,78 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
+        ["SeasonOperations_Read"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SeasonOperationsController),
+            ActionMethodName = nameof(SeasonOperationsController.ReadAsync),
+            OperationId = "SeasonOperations_Read",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("SeasonOperation.Input.Invalid", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("SeasonOperation.Missing", "errorCode")],
+            }
+        },
+
+        ["SeasonOperations_Record"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SeasonOperationsController),
+            ActionMethodName = nameof(SeasonOperationsController.RecordAsync),
+            OperationId = "SeasonOperations_Record",
+            HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("SeasonOperation.Input.Invalid", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("SeasonOperation.Missing", "errorCode")],
+                [409] = [("SeasonOperation.Conflict", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+
+        ["DeliveryHolds_Get"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DeliveryHoldsController),
+            ActionMethodName = nameof(DeliveryHoldsController.GetAsync),
+            OperationId = "DeliveryHolds_Get",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("DeliveryHold.Field.Required", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("DeliveryHold.NotFound", "errorCode")],
+            }
+        },
+
+        ["DeliveryHolds_Decide"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DeliveryHoldsController),
+            ActionMethodName = nameof(DeliveryHoldsController.DecideAsync),
+            OperationId = "DeliveryHolds_Decide",
+            HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("DeliveryHold.Field.Required", "validationErrorItem"), ("DeliveryHold.Decision.Invalid", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("DeliveryHold.NotFound", "errorCode")],
+                [409] = [("DeliveryHold.Conflict", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+
         ["DeliveryLots_Create"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(DeliveryLotsController),
@@ -58,7 +130,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode")],
+                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"), ("DeliveryHold.Active", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -111,7 +183,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode")],
+                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"), ("DeliveryHold.Active", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -129,7 +201,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("DeliveryLot.NotEditable", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode")],
+                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"), ("DeliveryHold.Active", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -148,7 +220,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("DeliveryLot.NotInspected", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"),
-                    ("DeliveryLot.PhiEvidenceInsufficient", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+                    ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"), ("DeliveryHold.Active", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
 

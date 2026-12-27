@@ -1,6 +1,7 @@
 # API Specification Draft — UC-049: Điều Chỉnh Kế Hoạch Chăm Sóc Mùa Vụ & BMAD JOB-04
 
-> **Version:** 1.0.0  
+> **Version:** 1.1.0
+> Người dùng duyệt D-09 ngày 23/12/2026 theo Shadow Plan #99. Bảo toàn Pending cũ, kiểm duyệt ngoại lệ và audit của người gửi cùng JOB-04.
 > **Status:** APPROVED — người dùng duyệt trực tiếp ngày 2026-11-17; bản local chuẩn, chưa phải publication/backend deployment  
 > **Scope:** Application & Api Layer (REST API) + Infrastructure Background Processor (BMAD JOB-04, GBR-47)  
 > **Baseline:** `85f8e45d506ff0ec155bc5fad26570dbc0ffc71a` (remote `develop`)  
@@ -78,9 +79,9 @@
 - **Các trường chung:**
   - `careActionId`: Bắt buộc, không được rỗng (`CropSeasonValidationCodes.CareActionIdRequired`).
   - `reason`: Bắt buộc, chuỗi không rỗng, tối đa 500 ký tự (`CropSeasonValidationCodes.AdjustmentReasonRequired`, `AdjustmentReasonTooLong`).
-  - `effectiveDate`: Bắt buộc, phải nằm trong khoảng thời gian của mùa vụ `[StartDate, EndDate]` (`CropSeasonValidationCodes.InvalidEffectiveDate`).
+  - `effectiveDate` có thể bỏ qua hoặc null để dùng hôm nay giờ Việt Nam. Kiểm ngày trong vụ kể cả hai biên, bỏ biên cuối nếu chưa có. Ngoài vụ trả 400. Ngày tương lai hợp lệ tạo Pending chờ JOB-04.
   - `rowVersion`: Bắt buộc, phải là chuỗi Base64 hợp lệ đại diện 8 byte concurrency token (`CropSeasonValidationCodes.RowVersionRequired`, `RowVersionInvalidFormat`).
-  - **Kiểm tra trùng ngày (Duplicate Pre-check):** Trên cùng target `(CropSeasonId, TargetCropSeasonStageId, CareActionId)`, không được phép có hai điều chỉnh cùng một `EffectiveDate`. Nếu trùng, từ chối ngay với mã lỗi `CropSeason.AdjustmentAlreadyExistsForDate` (HTTP 400).
+  - Pending chưa bị từ chối cùng ngày trên cùng target chặn ghi trùng với `CropSeason.AdjustmentAlreadyExistsForDate` (400). Sau Applied có thể điều chỉnh cùng ngày với rowVersion mới, giữ từng biên nhận.
 - **Response Headers:** `Content-Type: application/json`
 - **Response Body JSON (200 OK — `AdjustCarePlanResponseDto`):**
   ```json
@@ -103,7 +104,7 @@
   }
   ```
 - **Xử lý Lỗi (Error Contract per ADR-003, RFC 9457):**
-  - `400 Bad Request`: Vi phạm validation dữ liệu đầu vào hoặc trùng `EffectiveDate`; mùa vụ không Active dùng mã `CropSeason.SeasonNotActive` (Error.Validation trong source hiện hành).
+  - `400 Bad Request`: Vi phạm validation dữ liệu đầu vào hoặc trùng Pending cùng ngày; mùa vụ không Active dùng mã `CropSeason.SeasonNotActive` (Error.Validation trong source hiện hành).
   - `404 Not Found`: Không tìm thấy mùa vụ, hoặc mùa vụ không thuộc sở hữu của caller (`CropSeasonErrors.NotFound`); mùa vụ chưa gán quy trình (`CropSeason.NoCarePlan`, đề xuất cho read/API mới); action không có trong kế hoạch/giai đoạn active dùng `CropSeason.CareActionNotFound` (Error.NotFound trong source hiện hành).
   - `409 Conflict`:
     - `Common.ConcurrencyConflict`: Mismatch concurrency token `RowVersion` trên entity `CropSeason`.
@@ -213,14 +214,14 @@
 
 ### 3.3. Xả hàng đợi nguyên tử tại API (Atomic Drain on Apply-Now)
 - Khi chủ vườn gọi `POST /adjustments` với `effectiveDate <= todayVn`:
-- Handler tìm các điều chỉnh cũ hơn đang ở trạng thái `Pending` (`EffectiveDate <= request.EffectiveDate`):
+- Handler tìm các điều chỉnh cũ hơn đang ở trạng thái `Pending` (`EffectiveDate < effectiveDate`):
   - Nếu số lượng pending cũ hơn `> 50`: Trả về `409 Conflict` (`CropSeason.AdjustmentBacklogPending`), không thực hiện xả để tránh nghẽn giao dịch.
   - Nếu số lượng `<= 50`: Handler nạp và áp dụng tuần tự từng pending adjustment cũ hơn theo `EffectiveDate ASC, Id ASC`, cập nhật mốc `ExpectedCare` và lưu biên nhận `Status = Applied` trong **cùng một transaction UoW** trước khi áp dụng adjustment hiện tại.
   - Nếu bất kỳ bước nào thất bại: Toàn bộ transaction bị hủy bỏ (rollback), không có dữ liệu nào bị áp dụng dở dang.
 
 ### 3.4. Chính sách chèn điều chỉnh hồi tố (Late / Backdated Insert Policy)
 - **Bảo vệ tính bất biến của lịch sử (Immutable History):**
-  - Không cho phép chèn một quy tắc điều chỉnh có ngày hiệu lực nhỏ hơn hoặc bằng ngày hiệu lực của một điều chỉnh đã được áp dụng (`Status == Applied`) trên cùng `Target`.
+  - Không cho phép chèn một quy tắc điều chỉnh có ngày hiệu lực nhỏ hơn ngày hiệu lực của một điều chỉnh đã được áp dụng (`Status == Applied`) trên cùng `Target`.
   - Nếu vi phạm: API trả về **409 Conflict** (`CropSeason.BackdatedAdjustmentConflict`).
 
 ---
@@ -351,7 +352,7 @@ Cập nhật `CarePlanAdjustmentConfiguration.cs`:
 | **AC-2: Đổi chu kỳ Recurring (Q2, Q2a, Q2b)** | Unit & Integration Test | Nộp điều chỉnh recurring: neo theo task nghiệm thu gần nhất trong active stage (Q2); chưa có task giữ mốc đầu (Q2a); mốc trước effectiveDate giữ overdue không clamp (Q2b). |
 | **AC-3: Đổi mốc ngày OneTime (Q4)** | Unit & Integration Test | Nộp điều chỉnh OneTime với `newOneTimeDate`: cập nhật đúng `ExpectedCare.ExpectedDate`, không cộng cycle lặp, ràng buộc ngày trong stage/season. |
 | **AC-4: Chuỗi tuần tự & Atomic Drain** | Integration Test | Nộp điều chỉnh có ngày hiệu lực hiện tại khi có các pending cũ hơn: API tự động xả và áp dụng các pending cũ trước theo đúng thứ tự thời gian trong 1 transaction. |
-| **AC-5: Chặn chèn hồi tố (Backdated Rejection)** | Unit & Integration Test | Nộp điều chỉnh có `EffectiveDate <=` điều chỉnh đã `Applied` trên cùng target -> nhận `409 Conflict`. |
+| **AC-5: Chặn chèn hồi tố (Backdated Rejection)** | Unit & Integration Test | Nộp điều chỉnh có `EffectiveDate <` điều chỉnh đã `Applied` trên cùng target -> nhận `409 Conflict`. |
 | **AC-6: Xử lý đồng thời (Parent Concurrency 409)** | Integration Test (2 DbContext Scopes) | Hai request đồng thời gửi cùng `RowVersion` -> 1 request commit thành công và bump token; request thứ hai nhận `409 ConcurrencyConflict` và rollback sạch sẽ. |
 | **AC-7: Bù đắp Background Processor (JOB-04 Catch-up)** | Integration Test (Hosted Service) | Khởi động worker với `todayVn` giả lập qua `FakeTimeProvider`: tự động quét và áp dụng đầy đủ các điều chỉnh pending đến hạn, lưu biên nhận SQL bền vững. |
 | **AC-8: Tính bất biến lặp (Durable Idempotence)** | Integration Test (Hosted Service) | Chạy worker 2 lần liên tiếp trên cùng dữ liệu: lần 2 bỏ qua các điều chỉnh đã có `Status == Applied`, không sinh double audit hay duplicate updates. |

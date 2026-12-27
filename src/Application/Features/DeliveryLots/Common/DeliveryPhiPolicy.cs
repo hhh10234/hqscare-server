@@ -8,7 +8,10 @@ namespace HQSCare.Application.Features.DeliveryLots.Common;
 internal static class DeliveryPhiPolicy
 {
     public static Error HoldError(PhiAssessmentResponse assessment) =>
-        assessment.Status == PhiAssessmentStatus.Violation
-            ? DeliveryLotErrors.PhiViolation
-            : DeliveryLotErrors.PhiEvidenceInsufficient;
+        assessment.Status switch
+        {
+            PhiAssessmentStatus.Violation => DeliveryLotErrors.PhiViolation,
+            PhiAssessmentStatus.Compliant when assessment.HasActiveSafetyHold => DeliveryHoldErrors.Active,
+            _ => DeliveryLotErrors.PhiEvidenceInsufficient
+        };
 }

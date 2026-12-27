@@ -92,6 +92,21 @@ public sealed class ExpectedCare : BaseEntity
     public bool IsWithinDueWindow(DateOnly date) =>
         DueWindowStart != default && date >= DueWindowStart && date <= DueWindowEnd;
 
+    internal bool TryChangeProtocol(CareAction action)
+    {
+        if (ComplianceStatus == ExpectedCareComplianceStatus.ExceptionPending ||
+            !HQSCare.Domain.Services.CarePlanDates.CanSetDueWindow(ExpectedDate, action.AllowedToleranceDays))
+        {
+            return false;
+        }
+
+        CareActionId = action.Id;
+        CareAction = action;
+        EnforcementLevel = action.EnforcementLevel;
+        UpdateDate(ExpectedDate, action.AllowedToleranceDays);
+        return true;
+    }
+
     public void UpdateDate(DateOnly newDate, int allowedToleranceDays = CareAction.DefaultAllowedToleranceDays)
     {
         var newDueDate = newDate.AddDays(Math.Max(0, allowedToleranceDays));

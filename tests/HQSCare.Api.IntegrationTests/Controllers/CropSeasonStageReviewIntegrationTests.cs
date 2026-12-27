@@ -1254,6 +1254,15 @@ public sealed class CropSeasonStageReviewIntegrationTests
     private async Task AssertStageLockWinnerScheduleAsync(Guid ownerId, string token, bool reviewHoldsLockFirst)
     {
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
+        var executionDate = VietnamToday().AddDays(1);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var seedDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var expected = await seedDb.ExpectedCares.SingleAsync(care => care.Id == env.Stage1ExpectedCareId);
+            expected.UpdateDate(executionDate);
+            await seedDb.SaveChangesAsync();
+        }
+
         var updLockSpy = new UpdLockSqlCommandInterceptor();
         var winnerLockAcquired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var contenderEnteredLock = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1307,7 +1316,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
         {
             TargetScope = CareTaskTargetScope.Zone,
             TargetZoneId = env.ZoneId,
-            ExecutionDate = VietnamToday().AddDays(1),
+            ExecutionDate = executionDate,
             ExecutionMethod = CareTaskExecutionMethod.Personal,
             CropSeasonId = env.SeasonId,
             CropSeasonStageId = env.Stage1Id,
@@ -1641,12 +1650,12 @@ public sealed class CropSeasonStageReviewIntegrationTests
             ? stage.ExpectedCares.Single(ec => ec.Id == env.Stage1ExpectedCareId)
             : null;
 
-        var task = CareTask.CreateRoutine(
+        var taskResult = CareTask.CreateRoutine(
             env.OrchardId,
             env.SeasonId,
             stageId,
             CareTaskTargetScope.Zone,
-            VietnamToday().AddDays(1),
+            expectedCare?.DueWindowStart ?? VietnamToday().AddDays(1),
             CareTaskExecutionMethod.Personal,
             cropSeason: season,
             cropSeasonStage: stage,
@@ -1654,7 +1663,9 @@ public sealed class CropSeasonStageReviewIntegrationTests
             expectedCare: expectedCare,
             targetZoneId: env.ZoneId,
             targetZone: season.Zone,
-            workInstructions: "Chăm sóc theo dõi").Value;
+            workInstructions: "Follow-up care");
+        Assert.That(taskResult.IsSuccess, Is.True, taskResult.Error.Code);
+        var task = taskResult.Value;
 
         if (targetStatus is CareTaskStatus.InProgress or CareTaskStatus.Completed or CareTaskStatus.Verified)
         {

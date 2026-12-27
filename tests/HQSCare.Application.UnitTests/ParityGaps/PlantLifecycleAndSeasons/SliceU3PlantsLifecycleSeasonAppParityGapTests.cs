@@ -1,3 +1,4 @@
+using HQSCare.Domain.Errors;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
@@ -201,7 +202,10 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         int version = 1,
         bool includeInitialActions = true)
     {
-        var baseline = VarietyLifecycle.Create(orchardId, varietyId, new DateOnly(2026, 1, 1), version).Value;
+        var date = new DateOnly(2026, 1, 1);
+        var baseline = VarietyLifecycle.CreatePublished(varietyId, "VG-CROP-SEASON", "Crop season protocol",
+            date, date, orchardId, "Cooperative Representative", "Agronomist",
+            "VG-CERT-001", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), version: version).Value;
         var lifecycleStage = baseline.AddLifecycleStage(10, "Productive tree").Value;
         var seasonalStage1 = lifecycleStage.AddSeasonalStage(10, "Flowering").Value;
         CareAction recAction = null!;
@@ -272,27 +276,28 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             return Task.FromResult(DetailByIdResult);
         }
 
-        public Task<VarietyLifecycleDetailResponse?> GetCurrentByVarietyAsync(
+        public Task<Result<VarietyLifecycleDetailResponse>> GetCurrentByVarietyAsync(
             Guid actorUserId, bool isCooperativeRepresentative, Guid varietyId, Guid? orchardId = null, CancellationToken ct = default)
         {
             LastByVarietyOwnerId = actorUserId;
             LastByVarietyId = varietyId;
-            return Task.FromResult(CurrentByVarietyResult);
+            return Task.FromResult(CurrentByVarietyResult is { } current
+                ? Result.Success(current) : Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.NotFound(varietyId)));
         }
 
-        public Task<PaginatedList<VarietyLifecycleSummaryResponse>> GetPagedSummaryAsync(
+        public Task<Result<PaginatedList<VarietyLifecycleSummaryResponse>>> GetPagedSummaryAsync(
             Guid actorUserId, bool isCooperativeRepresentative, Guid? varietyId, ProtocolLifecycleStatus? status,
-            int pageNumber, int pageSize, CancellationToken ct = default)
+            int pageNumber, int pageSize, Guid? orchardId = null, CancellationToken ct = default)
         {
             LastPagedOwnerId = actorUserId;
             LastPagedVarietyId = varietyId;
             LastPagedPageNumber = pageNumber;
             LastPagedPageSize = pageSize;
-            return Task.FromResult(PagedSummaryResult ?? new PaginatedList<VarietyLifecycleSummaryResponse>([], 0, pageNumber, pageSize));
+            return Task.FromResult(Result.Success(PagedSummaryResult ?? new PaginatedList<VarietyLifecycleSummaryResponse>([], 0, pageNumber, pageSize)));
         }
 
         public Task<IReadOnlyList<VarietyLifecycleVersionResponse>?> GetVersionsByLifecycleIdAsync(
-            Guid actorUserId, bool isCooperativeRepresentative, Guid id, CancellationToken ct = default)
+            Guid actorUserId, bool isCooperativeRepresentative, Guid id, Guid? orchardId = null, CancellationToken ct = default)
         {
             LastVersionsOwnerId = actorUserId;
             LastVersionsId = id;

@@ -460,17 +460,9 @@ public sealed class VarietyLifecycleIntegrationTests
         var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var (_, varietyId, productId) = await SeedOrchardAndVarietyAsync(ownerId);
 
-        var gate = new LifecycleConcurrencyGate();
         using var gatedFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
-            {
-                var descriptor = services.Single(s => s.ServiceType == typeof(IVarietyLifecycleRepository));
-                services.Replace(ServiceDescriptor.Scoped<IVarietyLifecycleRepository>(provider =>
-                {
-                    var inner = (IVarietyLifecycleRepository)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!);
-                    return new GatedVarietyLifecycleRepository(inner, createGate: gate);
-                }));
-            }));
+                services.AddSingleton<IStartupFilter>(new ConcurrentWriteStartupFilter("/api/variety-lifecycles"))));
 
         using var client1 = gatedFactory.CreateClient();
         using var client2 = gatedFactory.CreateClient();
@@ -519,17 +511,9 @@ public sealed class VarietyLifecycleIntegrationTests
         var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", createCmd);
         var v1 = (await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions))!;
 
-        var gate = new LifecycleConcurrencyGate();
         using var gatedFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
-            {
-                var descriptor = services.Single(s => s.ServiceType == typeof(IVarietyLifecycleRepository));
-                services.Replace(ServiceDescriptor.Scoped<IVarietyLifecycleRepository>(provider =>
-                {
-                    var inner = (IVarietyLifecycleRepository)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!);
-                    return new GatedVarietyLifecycleRepository(inner, updateGate: gate);
-                }));
-            }));
+                services.AddSingleton<IStartupFilter>(new ConcurrentWriteStartupFilter("/api/variety-lifecycles"))));
 
         using var client1 = gatedFactory.CreateClient();
         using var client2 = gatedFactory.CreateClient();
@@ -603,17 +587,9 @@ public sealed class VarietyLifecycleIntegrationTests
     public async Task PublishDraft_WithOverlappingWrites_PublishesAndAuditsOnlyTheWinner(ProtocolScopeType scopeType)
     {
         var (draft, orchardId, token, actorId) = await CreateDraftForPublicationAsync(scopeType);
-        var gate = new LifecycleConcurrencyGate();
         using var gatedFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
-            {
-                var descriptor = services.Single(s => s.ServiceType == typeof(IVarietyLifecycleRepository));
-                services.Replace(ServiceDescriptor.Scoped<IVarietyLifecycleRepository>(provider =>
-                {
-                    var inner = (IVarietyLifecycleRepository)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!);
-                    return new GatedVarietyLifecycleRepository(inner, updateGate: gate);
-                }));
-            }));
+                services.AddSingleton<IStartupFilter>(new ConcurrentWriteStartupFilter("/api/variety-lifecycles"))));
         using var client1 = gatedFactory.CreateClient();
         using var client2 = gatedFactory.CreateClient();
         client1.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -1284,69 +1260,6 @@ public sealed class VarietyLifecycleIntegrationTests
             Entries = eventData.Entries.Select(entry => $"{entry.Metadata.ClrType.Name} ({entry.State})").ToArray();
             return ValueTask.FromResult(result);
         }
-    }
-
-    private sealed class LifecycleConcurrencyGate
-    {
-        private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _arrivals;
-
-        public async Task WaitAsync(CancellationToken ct)
-        {
-            if (Interlocked.Increment(ref _arrivals) == 2)
-            {
-                _ready.SetResult();
-            }
-
-            await _ready.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
-        }
-    }
-
-    private sealed class GatedVarietyLifecycleRepository(
-        IVarietyLifecycleRepository inner,
-        LifecycleConcurrencyGate? createGate = null,
-        LifecycleConcurrencyGate? updateGate = null) : IVarietyLifecycleRepository
-    {
-        public Task<VarietyLifecycle?> GetByIdAsync(Guid id, CancellationToken ct = default)
-            => inner.GetByIdAsync(id, ct);
-
-        public async Task<VarietyLifecycle?> GetWithStagesByIdAsync(Guid id, CancellationToken ct = default)
-        {
-            var match = await inner.GetWithStagesByIdAsync(id, ct);
-            if (updateGate != null)
-            {
-                await updateGate.WaitAsync(ct);
-            }
-            return match;
-        }
-
-        public Task<VarietyLifecycle?> GetCurrentByVarietyAsync(Guid varietyId, CancellationToken ct = default)
-            => inner.GetCurrentByVarietyAsync(varietyId, ct);
-
-        public async Task<bool> ExistsByVarietyAsync(Guid varietyId, CancellationToken ct = default)
-        {
-            var exists = await inner.ExistsByVarietyAsync(varietyId, ct);
-            if (createGate != null)
-            {
-                await createGate.WaitAsync(ct);
-            }
-            return exists;
-        }
-
-        public Task<bool> ExistsVersionAsync(Guid varietyId, int version, CancellationToken ct = default)
-            => inner.ExistsVersionAsync(varietyId, version, ct);
-
-        public Task<IReadOnlyList<VarietyLifecycle>> GetDueScheduledVersionsAsync(DateOnly todayInVietnam, CancellationToken ct = default)
-            => inner.GetDueScheduledVersionsAsync(todayInVietnam, ct);
-
-        public Task AddAsync(VarietyLifecycle lifecycle, CancellationToken ct = default)
-            => inner.AddAsync(lifecycle, ct);
-
-        public void TrackDraftStageReplacement(VarietyLifecycle lifecycle)
-            => inner.TrackDraftStageReplacement(lifecycle);
-
-        public void SetOriginalRowVersion(VarietyLifecycle lifecycle, byte[] rowVersion)
-            => inner.SetOriginalRowVersion(lifecycle, rowVersion);
     }
 
     private sealed class TestExceptionCapturingLoggerProvider : ILoggerProvider, ILogEventSink

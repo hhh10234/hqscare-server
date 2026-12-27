@@ -24,28 +24,61 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ScopedProtocolPublication? scopedPublication = null)
     : IRequestHandler<UpdateVarietyLifecycleCommand, Result<VarietyLifecycleDetailResponse>>
 {
     public async Task<Result<VarietyLifecycleDetailResponse>> Handle(
         UpdateVarietyLifecycleCommand request,
         CancellationToken cancellationToken)
     {
+        if (request.ExpectedOrchardScopesEnabled is bool expected && expected != (scopedPublication?.Enabled == true))
+        {
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
+        if (scopedPublication?.Enabled == true)
+        {
+            var saved = await scopedPublication.SaveAsync(ProtocolPublicationProposal.From(request), cancellationToken);
+            return saved.IsFailure
+                ? Result.Failure<VarietyLifecycleDetailResponse>(saved.Error)
+                : Result.Success(ProtocolPublicationHelper.MapToDetailDto(saved.Value.Lifecycle,
+                    saved.Value.VarietyName, saved.Value.FruitTypeName, saved.Value.OrchardNames) with
+                    {
+                        OrchardScopesEnabled = true,
+                        CanRevise = true,
+                        IsCurrent = saved.Value.IsCurrent,
+                        Availability = saved.Value.Availability,
+                        ScopeRows = saved.Value.ScopeRows,
+                    });
+        }
+
+        if (request.EffectiveTo.HasValue || request.ReviewOn.HasValue || request.ExcludedOrchardIds?.Count > 0 || request.ImpactToken is not null)
+        {
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
         var targetLifecycle = await varietyLifecycleRepository.GetWithStagesByIdAsync(request.Id, cancellationToken);
         if (targetLifecycle is null)
         {
             return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.NotFound(request.Id));
         }
 
-        if (targetLifecycle.Status != ProtocolLifecycleStatus.Draft && !targetLifecycle.IsCurrent)
-        {
-            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.CannotUpdateHistoricalVersion);
-        }
-
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion)
             || !targetLifecycle.RowVersion.AsSpan().SequenceEqual(originalRowVersion))
         {
             return Result.Failure<VarietyLifecycleDetailResponse>(CommonErrors.ConcurrencyConflict);
+        }
+
+        if (scopedPublication is not null && (request.PublishImmediately || targetLifecycle.Status == ProtocolLifecycleStatus.Published)
+            && await scopedPublication.HasFinalScopesAsync(targetLifecycle.VarietyId, cancellationToken))
+        {
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
+        if (targetLifecycle.Status is not (ProtocolLifecycleStatus.Draft or ProtocolLifecycleStatus.Published))
+        {
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.CannotUpdateHistoricalVersion);
         }
 
         varietyLifecycleRepository.SetOriginalRowVersion(targetLifecycle, originalRowVersion);
@@ -71,7 +104,7 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
         }
 
         var nowUtc = timeProvider.GetUtcNow();
-        var todayVn = timeProvider.GetVietnamToday();
+        var todayVn = nowUtc.ToVietnamDate();
         var oldValues = ProtocolPublicationHelper.SerializeMetadataSnapshot(targetLifecycle);
         var resolvedProtocolName = string.IsNullOrWhiteSpace(request.ProtocolName)
             ? targetLifecycle.ProtocolName
@@ -89,6 +122,24 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
         if (phiValidation.IsFailure)
         {
             return Result.Failure<VarietyLifecycleDetailResponse>(phiValidation.Error);
+        }
+
+        if (publishesVersion)
+        {
+            var isRevision = targetLifecycle.Status == ProtocolLifecycleStatus.Published;
+            if (isRevision && request.EffectiveDate < targetLifecycle.EffectiveDate)
+            {
+                return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.EffectiveDatePrecedesCurrent);
+            }
+
+            if ((isRevision && (targetLifecycle.EffectiveDate > todayVn
+                    || request.EffectiveDate == targetLifecycle.EffectiveDate
+                    || !ProtocolPublicationHelper.HasSameDeliveredScope(targetLifecycle, request.ScopeType, targetOrchardsResult.Value)))
+                || await varietyLifecycleRepository.HasOtherPublishedVersionOnOrAfterAsync(targetLifecycle.VarietyId,
+                    targetLifecycle.Id, isRevision ? targetLifecycle.EffectiveDate : DateOnly.MinValue, cancellationToken))
+            {
+                return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ScopeConflict);
+            }
         }
 
         VarietyLifecycle resultLifecycle;
@@ -143,6 +194,24 @@ internal sealed class UpdateVarietyLifecycleCommandHandler(
             if (string.IsNullOrWhiteSpace(changeSummary))
             {
                 return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ChangeSummaryRequired);
+            }
+
+            if (!targetLifecycle.IsCurrent)
+            {
+                var previous = await varietyLifecycleRepository.GetCurrentByVarietyAsync(targetLifecycle.VarietyId, cancellationToken);
+                if (previous is not null)
+                {
+                    if (previous.EffectiveDate >= targetLifecycle.EffectiveDate
+                        || !ProtocolPublicationHelper.HasSameDeliveredScope(previous, request.ScopeType, targetOrchardsResult.Value))
+                    {
+                        return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ScopeConflict);
+                    }
+
+                    if (request.EffectiveDate <= todayVn)
+                    {
+                        previous.Supersede();
+                    }
+                }
             }
 
             var approver = await userRepository.GetByIdAsync(currentUser.Id, cancellationToken);

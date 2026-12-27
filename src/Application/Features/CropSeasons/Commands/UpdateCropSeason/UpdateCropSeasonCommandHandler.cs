@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
@@ -20,6 +21,7 @@ internal sealed class UpdateCropSeasonCommandHandler(
     IProtocolAdoptionRepository adoptions,
     IChangeHistoryRepository history,
     IStageLockTransactionManager locks,
+    IPublicationTransactionManager publicationLocks,
     ICurrentUser user,
     IClientIpProvider ip,
     TimeProvider clock) : IRequestHandler<UpdateCropSeasonCommand, Result>
@@ -101,16 +103,35 @@ internal sealed class UpdateCropSeasonCommandHandler(
             return Result.Failure(ZoneErrors.NotFound(input.ZoneId));
         }
 
+        await publicationLocks.LockProtocolVarietyAsync(input.VarietyId, null, ct);
+        if (!await lifecycles.IsVisibleToOrchardAsync(input.BaselineLifecycleId, orchardId, ct))
+        {
+            return Result.Failure(VarietyLifecycleErrors.NotFound(input.BaselineLifecycleId));
+        }
+
         var lifecycle = await lifecycles.GetWithStagesByIdAsync(input.BaselineLifecycleId, ct);
         if (lifecycle is null)
         {
             return Result.Failure(VarietyLifecycleErrors.NotFound(input.BaselineLifecycleId));
         }
 
-        if (lifecycle.ScopeType == ProtocolScopeType.DesignatedOrchards
-            && await adoptions.GetByLifecycleAndOrchardAsync(lifecycle.Id, orchardId, ct) is null)
+        var today = clock.GetVietnamToday();
+        var eligibility = ProtocolEligibility.CheckEffectiveDate(lifecycle, today);
+        if (eligibility.IsFailure)
+        {
+            return eligibility;
+        }
+
+        var adoption = await adoptions.GetByLifecycleAndOrchardAsync(lifecycle.Id, orchardId, ct);
+        if (season.Zone.MemberOrchard!.Status != OrchardStatus.Active || !ProtocolEligibility.IsDelivered(lifecycle, adoption))
         {
             return Result.Failure(CropSeasonErrors.ProtocolScopeExcluded);
+        }
+
+        var current = await lifecycles.CheckCurrentForOrchardAsync(lifecycle, orchardId, today, ct);
+        if (current.IsFailure)
+        {
+            return current;
         }
 
         if ((season.ZoneId != input.ZoneId || season.VarietyId != input.VarietyId)

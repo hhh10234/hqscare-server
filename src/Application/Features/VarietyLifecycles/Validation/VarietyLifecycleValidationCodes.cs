@@ -5,6 +5,18 @@ namespace HQSCare.Application.Features.VarietyLifecycles.Validation;
 
 public static class VarietyLifecycleValidationCodes
 {
+    [ValidationCodeMetadata(Description = "A preview must be for one create or update proposal.",
+        Conditions = "The payload contains both proposals, no proposal, or does not match its target identifier.",
+        Distinctions = "Applies to read-only publication impact previews.", DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PreviewProposalRequired = "VarietyLifecycle.Preview.ProposalRequired";
+
+    [ValidationCodeMetadata(Description = "Excluded orchard identifiers must be unique and nonempty.",
+        Conditions = "The excluded list has duplicate or empty identifiers or exceeds 500 entries.",
+        Distinctions = "Applies to exclusions, separate from designated orchards.", DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ExcludedOrchardsInvalid = "VarietyLifecycle.ExcludedOrchardIds.Invalid";
+
     [ValidationCodeMetadata(
         Description = "Variety lifecycle identifier is required.",
         Conditions = "Variety lifecycle identifier is missing, null, or empty GUID.",

@@ -626,10 +626,18 @@ public class Phase4CropSeasonPersistenceIntegrationTests
                 "Thuê máy xới đất",
                 relatedZoneId: zone.Id,
                 relatedZone: zone).Value;
-            await context.OperationalExpenses.AddAsync(expense);
             expenseId = expense.Id;
 
             await context.SaveChangesAsync();
+
+            // Batch 3 predates the soft-delete columns mapped by the current OperationalExpense entity.
+            var category = expense.Category.ToString();
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO dbo.OperationalExpenses
+                    (Id, MemberOrchardId, ExpenseDate, Amount, Category, Note, RelatedZoneId)
+                VALUES ({expense.Id}, {expense.MemberOrchardId}, {expense.ExpenseDate}, {expense.Amount},
+                    {category}, {expense.Note}, {expense.RelatedZoneId});
+                """, ct);
 
             // The current entity maps columns added after Batch 3 (FE-05 package size), so EF cannot insert it into
             // this older schema. Raw SQL with only Batch 3 columns models a legacy row: a free-text package and a

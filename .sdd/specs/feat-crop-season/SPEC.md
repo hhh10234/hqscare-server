@@ -1,5 +1,32 @@
 # SPEC — Quy Trình Mẫu & Kế Hoạch Mùa Vụ Thực Tế (Variety Lifecycle & Seasonal Care Planning - feat-crop-season)
 
+## VietGAP #99 · Bổ sung 1B · VG-01
+
+**Status:** APPROVED · Người dùng chốt D1–D3 trong Session 3, chốt phụ lục 1B và giao cập nhật ba SPEC backend. Phạm vi này ưu tiên trên phần 1A khi xét grant cho từng vườn. Nghiệm thu implementation và phát hành production cần bằng chứng riêng.
+
+- Mỗi chủ tối đa một vườn, mỗi HTX một database. Phiên bản áp mới phải có grant hợp lệ cho vườn, giống và ngày Việt Nam, gồm hai đầu khoảng. V2 chỉ cấp cho A giữ quyền V1 của B khi B còn hạn và chưa bị loại. Vườn mới chờ rà soát, vườn ngừng không áp mới. Khi không có grant hợp lệ thì không chọn bản thay thế tự động.
+- Mở/sửa thiết lập vụ và áp kế hoạch kiểm quyền theo Zone, MemberOrchard, giống và cây hoạt động. Giữ các khóa phiên bản và giao dịch của 1A. Vụ đã áp giữ pin, cây giai đoạn và liên kết kế hoạch, công việc, chi phí, vật tư, nhật ký và truy xuất. Vụ chưa áp có chi phí giữ nguyên setup khi pin mất quyền áp mới. Giao quy trình, xác nhận, áp vào vụ và chứng nhận là các sự kiện riêng.
+- Chuyển dữ liệu theo hướng bổ sung. Giữ ID và FK cũ, chỉ backfill theo chứng cứ kiểm được; pin, adoption lịch sử, mốc migration và cây hiện tại không tự tạo grant. Vụ có chi phí nhưng chưa áp là ca riêng khi kiểm migration. Giữ UC049 và ranh giới đợt 2 trở đi.
+
+## VietGAP #99 · Bổ sung ngày 21/12/2026 · VG-01
+
+**Phạm vi được người dùng duyệt** — Thiết kế UC045–048 và hợp đồng 1A theo hồ sơ Navigator 20261221-r1, mục A–E. Người dùng chốt “chốt, thực hiện đi” trong phiên 21/12/2026, ghi nhận lúc 20:37 +07:00. Mô hình áp dụng là một HTX trên một database, mỗi chủ tối đa một vườn theo GBR-12. Không mở quyền xuyên HTX.
+
+### UC045–048 · Quyền và bất biến
+
+Thay các điều khoản mâu thuẫn tại §1–5, §7–8 về actor, quyền trên quy trình, quan hệ trực tiếp quy trình–vườn và current. Giữ quy tắc sinh lịch, rà soát giai đoạn, liên kết chi phí cùng vườn và các giới hạn quyền khác.
+
+- Đại diện HTX quản trị, sửa nháp và phát hành quy trình theo giống trong HTX. Không vì thế được sửa kế hoạch hộ. Chủ vườn tiếp nhận, xác nhận, mở vụ và áp trong phạm vi của mình. Worker không quản trị. Chi tiết tại [UC045–046](../feat-variety-lifecycle-api/SPEC.md) và [UC047–048](../feat-crop-season-api/SPEC.md).
+- Mỗi bộ vườn, giống và ngày VN có tối đa một bản được chọn mới. Không có quyền thì không chọn. ID và số phiên bản phục vụ truy vết. Không dùng cờ current toàn giống, trạng thái Published riêng lẻ hoặc bản mới nhất để suy quyền. Kiểm khu thuộc vườn và cây hoạt động đúng giống khi mở, đổi thiết lập và áp.
+- 1A lấy cùng một instant qua TimeProvider cho quyết định, quy đổi ngày VN. Bao gồm 00:00 ngày bắt đầu. Cho xem trước bản tương lai trong phạm vi, không cho dùng sớm bằng StartDate hoặc ID. Không tạo trạng thái mùa vụ mới. 1A không đổi schema. Nếu phạm vi không tương đương, chặn thay thế thiếu căn cứ.
+- Đích 1B là V2 thay V1 cho A từ D, B giữ V1 nếu còn quyền và hạn. Loại B cần quyết định rõ, không tìm ngược phiên bản khi bị thu hồi. Ngày hết hạn là ngày cuối được dùng, ngày rà soát chỉ nhắc. Hai bản cùng ngày không được chồng phạm vi chưa phân giải. Phân biệt giao, xác nhận chủ động, ghi nhận khi áp và từng vụ thực sự có kế hoạch. Không suy sự kiện từ adoption do migration 05/12 tạo từ baseline.
+- Vụ đã áp giữ nguyên BaselineLifecycleId, cây giai đoạn, phiên bản, nghĩa vụ, phiếu và dữ liệu đã ghi. Thay đổi thường không tự sinh lại. Vụ chưa áp bị thay giữ chi phí và các liên kết. Đợt 2 mới cho chuyển tiếp có quyền rõ, không vượt hạn cứng hoặc đình chỉ.
+- Khi có nguy cơ an toàn phải giữ ngay thao tác hoặc lô liên quan trên mọi phiên bản, vẫn ghi nhận sự thật. Không giảm PHI. Trước khi có tự động hóa đợt 3, vận hành phải dừng phần bị ảnh hưởng. Hiệu lực giấy độc lập với quy trình. Khi giấy hết hạn hoặc thu hẹp, không tự hủy vụ hay xác nhận VietGAP khi chưa đủ căn cứ. Nghiệp vụ giấy thuộc đợt 4.
+
+**Hiệu lực tài liệu** — Bổ sung này ưu tiên trong phạm vi nêu trên. Giữ nguyên các điều khoản khác và lịch sử duyệt bên dưới. Các dấu kiểm cũ không nghiệm thu thay đổi mới. 1B chỉ chốt hướng thiết kế, chưa cho phép migration hoặc triển khai. Các đợt sau chỉ nêu ranh giới nghiệp vụ.
+
+---
+
 > Version: 1.0.0 | Owner: Backend Team | Ngày: 2026-10-23  
 > Status: APPROVED — Đặc tả kỹ thuật cấp phân hệ (SPEC) cho Đợt 4 (Variety Lifecycle & Crop Season) đã được Navigator và Người dùng chính thức phê duyệt ngày 2026-10-23 (căn cứ `BE-domain-batch4-scheduling-sync-acceptance-2026-10-23.md` và `BE-domain-batch4-scheduling-decisions-2026-10-23.md`). Đồng bộ toàn diện các quyết định F1 (lưu giữ lựa chọn stage ban đầu qua `InitialSeasonalStageId`), F3 (bỏ ép `StageOrder` liên tục), F4 (đồ thị 38 FKs và 16 CHECK constraints), hợp đồng nghiệm thu GBR-52/61, cùng toàn bộ thuật toán sinh lịch đã chọn (mốc đầu tại StartDate, neo đổi chu kỳ tại lần nghiệm thu gần nhất, horizon một mốc kế tiếp, ngày OneTime nhập thủ công khi kích hoạt stage) trong các điều khoản SHALL, luồng/edge case, mô tả dữ liệu và AC. Ràng buộc cùng vườn cho `OperationalExpenses.RelatedCropSeasonId` được xác lập tại ranh giới nghiệp vụ per GBR-04 và UC-075 alt 4.3; KPI hiệu năng chưa chốt chờ đo đạc tải thực tế. Hồ sơ đã hoàn tất phê duyệt, sẵn sàng cho pha triển khai ngoại tuyến.
 

@@ -290,7 +290,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(adjustment.DeviationClassification, Is.EqualTo(CarePlanDeviationClassification.MajorExceptionRequired));
+            Assert.That(adjustment.Classification, Is.EqualTo(CarePlanDeviationClassification.MajorExceptionRequired));
             Assert.That(before.ApprovalStatus, Is.EqualTo(CarePlanAdjustmentApprovalStatus.PendingExceptionReview));
             Assert.That(before.Status, Is.EqualTo(CarePlanAdjustmentStatus.Pending));
             Assert.That(before.ReviewedAt, Is.Null);
@@ -376,12 +376,16 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         var (token, _, _, _, ownerId) = await owner.CreateAndLoginUserAsync(testFactory);
         owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var planted = await PlantSpatialSeeder.SeedPlantAsync(testFactory.Services, ownerId);
+        using var cooperative = testFactory.CreateClient();
+        var (_, _, _, _, approverId) = await cooperative.CreateAndLoginUserAsync(testFactory, Roles.CooperativeRepresentative);
 
         using var scope = testFactory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var zone = await db.Zones.SingleAsync(z => z.Id == planted.ZoneId);
-        var today = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetVietnamToday();
-        var lifecycle = VarietyLifecycle.Create(planted.OrchardId, planted.VarietyId, today.AddDays(-30)).Value;
+        var approvedAt = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+        var today = approvedAt.ToVietnamDate();
+        var lifecycle = VarietyLifecycle.CreatePublished(planted.VarietyId, "VG-CALENDAR", "Calendar boundary protocol",
+            today.AddDays(-30), today, approverId, "Cooperative Representative", "Agronomist", "VG-CERT-001", approvedAt).Value;
         var lifecycleStage = lifecycle.AddLifecycleStage(1, "Productive").Value;
         var stage = lifecycleStage.AddSeasonalStage(1, "Rainy season").Value;
         var recurring = stage.AddCareAction("Irrigation", CareActionRecurrence.Recurring, StandardCycle, null,
@@ -396,6 +400,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
                 enforcementLevel: CareEnforcementLevel.Advisory, allowedToleranceDays: Tolerance).Value.Id;
         }
         db.VarietyLifecycles.Add(lifecycle);
+        db.ProtocolAdoptions.Add(ProtocolAdoption.Create(lifecycle.Id, planted.OrchardId, approvedAt));
         var season = CropSeason.Create(zone.Id, planted.VarietyId, lifecycleStage.Id, lifecycle.Id, stage.Id,
             "Calendar boundary fixture", startDate, baselineLifecycle: lifecycle, zone: zone).Value;
         db.CropSeasons.Add(season);
@@ -443,33 +448,48 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         return task.Id;
     }
 
-    private async Task<(AdjustCarePlanResponse Adjustment, Guid TaskId)> SaveCycleThenVerifyTaskAsync(
+    private async Task<((Guid AdjustmentId, CarePlanDeviationClassification Classification) Adjustment, Guid TaskId)> SaveCycleThenVerifyTaskAsync(
         BoundaryFactory factory, HttpClient owner, SeasonFixture fixture, DateOnly effectiveDate)
     {
         var clock = factory.Services.GetRequiredService<TimeProvider>();
         var today = clock.GetVietnamToday();
         var overflowingCycle = DateOnly.MaxValue.DayNumber - today.DayNumber + 1;
         var taskId = await SeedCompletedRecurringTaskAsync(fixture, today.AddDays(-10), today.AddDays(-1), StandardCycle, factory);
-        string seasonVersion;
+        (Guid AdjustmentId, CarePlanDeviationClassification Classification) adjustment;
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var version = await db.CropSeasons.AsNoTracking().Where(s => s.Id == fixture.SeasonId)
-                .Select(s => s.RowVersion).SingleAsync();
-            seasonVersion = Convert.ToBase64String(version);
-        }
-
-        var adjustment = await PostOkAsync<AdjustCarePlanResponse>(owner, $"{fixture.CarePlanPath}/adjustments",
-            new AdjustCarePlanRequest
+            if (effectiveDate > today)
             {
-                CareActionId = fixture.RecurringActionId,
-                EffectiveDate = effectiveDate,
-                NewCycleIntervalDays = overflowingCycle,
-                AdjustedRule = "Extend irrigation cycle",
-                Reason = "Respect field availability",
-                RowVersion = seasonVersion
-            });
-        Assert.That(adjustment.NewCycleIntervalDays, Is.EqualTo(overflowingCycle));
+                // The current endpoint applies today's date. The worker also consumes older deferred records.
+                var season = await LoadSeasonAsync(db, fixture.SeasonId);
+                var saved = season.AdjustCarePlan(fixture.RecurringActionId, "Standard cycle", "Extend irrigation cycle",
+                    "Respect field availability", effectiveDate, today, clock.GetUtcNow(),
+                    newCycleIntervalDays: overflowingCycle, targetStageId: season.Stages.Single().Id,
+                    baselineLifecycle: season.BaselineLifecycle);
+                Assert.That(saved.IsSuccess, Is.True, () => saved.Error.Code);
+                db.CarePlanAdjustments.Add(saved.Value);
+                await db.SaveChangesAsync();
+                adjustment = (saved.Value.Id, saved.Value.DeviationClassification);
+            }
+            else
+            {
+                var version = await db.CropSeasons.AsNoTracking().Where(s => s.Id == fixture.SeasonId)
+                    .Select(s => s.RowVersion).SingleAsync();
+                var saved = await PostOkAsync<AdjustCarePlanResponse>(owner, $"{fixture.CarePlanPath}/adjustments",
+                    new AdjustCarePlanRequest
+                    {
+                        CareActionId = fixture.RecurringActionId,
+                        EffectiveDate = effectiveDate,
+                        NewCycleIntervalDays = overflowingCycle,
+                        AdjustedRule = "Extend irrigation cycle",
+                        Reason = "Respect field availability",
+                        RowVersion = Convert.ToBase64String(version)
+                    });
+                Assert.That(saved.NewCycleIntervalDays, Is.EqualTo(overflowingCycle));
+                adjustment = (saved.AdjustmentId, saved.DeviationClassification);
+            }
+        }
         var beforeTask = await ReadVerificationStateAsync(taskId, factory);
         await PostOkAsync<CareTaskActionResponse>(owner, $"/api/care-tasks/{taskId}/verify",
             new VerifyCareTaskRequest(null, today, null, beforeTask.TaskVersion));
@@ -489,10 +509,15 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
     {
         var stage = season.Stages.Single();
         var expected = stage.ExpectedCares.Single(care => care.CareActionId == fixture.RecurringActionId);
-        var task = CareTask.Create(fixture.OrchardId, CareTaskType.RoutineCare, CareTaskTargetScope.Zone,
+        // Seed the saved recurring occurrence that the completed task belongs to.
+        var tolerance = expected.DueWindowEnd.DayNumber - expected.DueWindowStart.DayNumber;
+        expected.UpdateDate(executionDate, tolerance);
+        var creation = CareTask.Create(fixture.OrchardId, CareTaskType.RoutineCare, CareTaskTargetScope.Zone,
             executionDate, cropSeasonId: season.Id, cropSeason: season, cropSeasonStageId: stage.Id, cropSeasonStage: stage,
             expectedCareId: expected.Id, expectedCare: expected, targetZoneId: season.ZoneId, targetZone: season.Zone,
-            cycleIntervalDays: cycle).Value;
+            cycleIntervalDays: cycle);
+        Assert.That(creation.IsSuccess, Is.True, () => creation.Error.Code + ": " + creation.Error.Description);
+        var task = creation.Value;
         Assert.That(task.Start(now.AddHours(-2)).IsSuccess, Is.True);
         Assert.That(task.ReportCompletion(now.AddHours(-1), [Guid.NewGuid()], "Irrigation completed").IsSuccess, Is.True);
         return task;
@@ -516,7 +541,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         var hasCare = await db.ExpectedCares.AsNoTracking().AnyAsync(care => stages.Any(s => s.Id == care.CropSeasonStageId));
         var hasPlan = await db.SeasonalCarePlans.AsNoTracking().AnyAsync(plan => plan.CropSeasonId == fixture.SeasonId);
         var hasTask = await db.CareTasks.AsNoTracking().AnyAsync(task => task.CropSeasonId == fixture.SeasonId);
-        var hasAdoption = await db.ProtocolAdoptions.AsNoTracking().AnyAsync(adoption =>
+        var adoption = await db.ProtocolAdoptions.AsNoTracking().SingleAsync(adoption =>
             adoption.VarietyLifecycleId == fixture.LifecycleId && adoption.MemberOrchardId == fixture.OrchardId);
         var auditCount = await CountChangesAsync(db, nameof(CropSeason), fixture.SeasonId);
         Assert.Multiple(() =>
@@ -526,7 +551,9 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
             Assert.That(hasCare, Is.False);
             Assert.That(hasPlan, Is.False);
             Assert.That(hasTask, Is.False);
-            Assert.That(hasAdoption, Is.False);
+            Assert.That(adoption.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.PendingAcknowledgment));
+            Assert.That(adoption.FirstAppliedCropSeasonId, Is.Null);
+            Assert.That(adoption.AcknowledgedAt, Is.Null);
             Assert.That(auditCount, Is.Zero);
         });
     }

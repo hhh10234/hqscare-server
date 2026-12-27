@@ -38,6 +38,8 @@ public sealed class ProtocolAdoption : BaseEntity
 
     public Guid? FirstAppliedCropSeasonId { get; private set; }
 
+    public ProtocolAcknowledgmentSource? AcknowledgmentSource { get; private set; }
+
     public byte[] RowVersion { get; private set; } = [];
 
     public VarietyLifecycle? VarietyLifecycle { get; private set; }
@@ -91,6 +93,7 @@ public sealed class ProtocolAdoption : BaseEntity
         AdoptionStatus = ProtocolAdoptionStatus.Adopted;
         AcknowledgedByUserId = userId;
         AcknowledgedAt = acknowledgedAt.ToUniversalTime();
+        AcknowledgmentSource = ProtocolAcknowledgmentSource.Explicit;
         return Result.Success();
     }
 
@@ -99,6 +102,11 @@ public sealed class ProtocolAdoption : BaseEntity
         if (cropSeasonId == Guid.Empty)
         {
             return Result.Failure(CropSeasonErrors.NotFound(cropSeasonId));
+        }
+
+        if (AdoptionStatus == ProtocolAdoptionStatus.PendingAcknowledgment)
+        {
+            AcknowledgmentSource = ProtocolAcknowledgmentSource.ViaApply;
         }
 
         AdoptionStatus = ProtocolAdoptionStatus.Adopted;

@@ -1,3 +1,4 @@
+using HQSCare.Application.Features.Operations.Validation;
 using HQSCare.Api.Controllers;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Common;
@@ -10,6 +11,52 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterDeliveryLots()
     {
+        ForAction<SeasonOperationsController>(nameof(SeasonOperationsController.ReadAsync), "SeasonOperations_Read", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, OperationValidationCodes.Invalid);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OperationErrors.Missing.Code);
+        });
+
+        ForAction<SeasonOperationsController>(nameof(SeasonOperationsController.RecordAsync), "SeasonOperations_Record", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, OperationValidationCodes.Invalid);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OperationErrors.Missing.Code);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OperationErrors.Conflict.Code, CommonErrors.ConcurrencyConflict.Code);
+        });
+
+        ForAction<DeliveryHoldsController>(nameof(DeliveryHoldsController.GetAsync), "DeliveryHolds_Get", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryHoldValidationCodes.FieldRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryHoldErrors.NotFound.Code);
+        });
+
+        ForAction<DeliveryHoldsController>(nameof(DeliveryHoldsController.DecideAsync), "DeliveryHolds_Decide", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                DeliveryHoldValidationCodes.FieldRequired, DeliveryHoldValidationCodes.DecisionInvalid);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryHoldErrors.NotFound.Code);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode,
+                DeliveryHoldErrors.Conflict.Code, CommonErrors.ConcurrencyConflict.Code);
+        });
+
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.InspectAsync), "DeliveryLots_Inspect", mapping =>
         {
             mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
@@ -20,7 +67,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
-                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
+                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryHoldErrors.Active.Code);
         });
 
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetPagedAsync), "DeliveryLots_GetPaged", mapping =>
@@ -43,7 +90,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
-                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
+                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryHoldErrors.Active.Code);
         });
 
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.UpdateAsync), "DeliveryLots_Update", mapping =>
@@ -57,7 +104,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotEditableCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
-                DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryLotErrors.PhiViolationCode);
+                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryHoldErrors.Active.Code);
         });
 
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.CancelAsync), "DeliveryLots_Cancel", mapping =>
@@ -82,7 +129,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotInspectedCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
-                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode);
+                DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryHoldErrors.Active.Code);
         });
 
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetByIdAsync), "DeliveryLots_GetById", mapping =>

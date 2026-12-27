@@ -53,7 +53,12 @@ public sealed record CreateVarietyLifecycleRequest(
     bool PublishImmediately = true,
     string? ApproverTechnicalTitle = null,
     string? ApproverCredentialRef = null,
-    string? ChangeSummary = null);
+    string? ChangeSummary = null,
+    DateOnly? EffectiveTo = null,
+    DateOnly? ReviewOn = null,
+    List<Guid>? ExcludedOrchardIds = null,
+    string? ImpactToken = null,
+    bool? ExpectedOrchardScopesEnabled = null);
 
 public sealed record UpdateVarietyLifecycleRequest(
     DateOnly? EffectiveDate,
@@ -69,7 +74,12 @@ public sealed record UpdateVarietyLifecycleRequest(
     bool PublishImmediately = true,
     string? ApproverTechnicalTitle = null,
     string? ApproverCredentialRef = null,
-    string? ChangeSummary = null);
+    string? ChangeSummary = null,
+    DateOnly? EffectiveTo = null,
+    DateOnly? ReviewOn = null,
+    List<Guid>? ExcludedOrchardIds = null,
+    string? ImpactToken = null,
+    bool? ExpectedOrchardScopesEnabled = null);
 
 public sealed record ReviewProtocolExceptionRequest(
     string? Decision,

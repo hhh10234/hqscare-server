@@ -423,6 +423,17 @@ public static class CropSeasonErrors
     public static readonly Error ProtocolNotPublished =
         Error.Conflict(ProtocolNotPublishedCode, "The selected cooperative VietGAP protocol must be published before use in a crop season.");
 
+    public const string ProtocolNotEffectiveCode = "CropSeason.ProtocolNotEffective";
+
+    [ErrorMetadata(ProtocolNotEffectiveCode,
+        Description = "The selected cooperative VietGAP protocol is not effective.",
+        Conditions = "Selecting or applying a protocol that is not effective for the orchard on the current Vietnam date.",
+        Distinctions = "Publication and effectiveness are validated separately.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ProtocolNotEffective =
+        Error.Conflict(ProtocolNotEffectiveCode, "The selected cooperative VietGAP protocol is not effective for this orchard.");
+
     public const string ProtocolScopeExcludedCode = "CropSeason.ProtocolScopeExcluded";
 
     [ErrorMetadata(ProtocolScopeExcludedCode,

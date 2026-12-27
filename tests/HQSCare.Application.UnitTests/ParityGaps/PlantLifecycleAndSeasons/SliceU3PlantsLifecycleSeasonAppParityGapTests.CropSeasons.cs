@@ -45,7 +45,8 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             zoneRepo.Zones.Add(zone1);
             var varietyQueries = new FakeVarietyQueries();
             varietyQueries.Varieties[varietyId] = ActiveVariety(varietyId);
-            var lifecycleRepo = new FakeVarietyLifecycleRepository();
+            var adoptionRepo = SeedDelivery(orchardA.Id, baseline);
+            var lifecycleRepo = new FakeVarietyLifecycleRepository(adoptionRepo);
             lifecycleRepo.Lifecycles.Add(baseline);
             var historyRepo = new FakeChangeHistoryRepository();
 
@@ -59,7 +60,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
                 historyRepo,
                 new FakeCurrentUser(ownerA),
                 new FakeTimeProvider(utcNow),
-                new FakeClientIpProvider("192.0.2.55"));
+                new FakeClientIpProvider("192.0.2.55"), adoptionRepo);
 
             var cmd = BuildValidCreateCropSeasonCommand(
                 orchardA.Id, zone1.Id, varietyId, lStage.Id, baseline.Id, sStage1.Id,
@@ -152,10 +153,10 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
                 varietyQueries.Varieties[varId] = ActiveVariety(varId);
             }
 
-            var lifecycleRepo = new FakeVarietyLifecycleRepository();
-            lifecycleRepo.Lifecycles.AddRange([baselineA, draft, designatedProtocol]);
             var adoptionRepo = new FakeProtocolAdoptionRepository();
             adoptionRepo.Adoptions.Add(ProtocolAdoption.Create(designatedProtocol.Id, orchardB.Id, _vlcUtcNow));
+            var lifecycleRepo = new FakeVarietyLifecycleRepository(adoptionRepo);
+            lifecycleRepo.Lifecycles.AddRange([baselineA, draft, designatedProtocol]);
             var historyRepo = new FakeChangeHistoryRepository();
 
             var handler = new CreateCropSeasonCommandHandler(
@@ -203,9 +204,9 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(r7.IsFailure, Is.True);
             Assert.That(r7.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
             Assert.That(r8.IsFailure, Is.True);
-            Assert.That(r8.Error, Is.EqualTo(CropSeasonErrors.ProtocolScopeExcluded));
+            Assert.That(r8.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
             Assert.That(r9.IsFailure, Is.True);
-            Assert.That(r9.Error, Is.EqualTo(CropSeasonErrors.ProtocolNotPublished));
+            Assert.That(r9.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
         });
     }
 
@@ -238,13 +239,15 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             var varietyQueries = new FakeVarietyQueries();
             varietyQueries.Varieties[mangoVarietyId] = ActiveVariety(mangoVarietyId, "Mango");
             varietyQueries.Varieties[pomeloVarietyId] = ActiveVariety(pomeloVarietyId, "Pomelo");
-            var lifecycleRepo = new FakeVarietyLifecycleRepository();
+            var adoptionRepo = SeedDelivery(orchardA.Id, mangoBaseline, pomeloBaseline);
+            var lifecycleRepo = new FakeVarietyLifecycleRepository(adoptionRepo);
             lifecycleRepo.Lifecycles.AddRange([mangoBaseline, pomeloBaseline]);
             var historyRepo = new FakeChangeHistoryRepository();
 
             var handler = new CreateCropSeasonCommandHandler(
                 cropSeasonRepo, cropSeasonQueries, orchardRepo, zoneRepo, varietyQueries, lifecycleRepo, historyRepo,
-                new FakeCurrentUser(ownerA), new FakeTimeProvider(_vlcUtcNow), new FakeClientIpProvider("127.0.0.1"));
+                new FakeCurrentUser(ownerA), new FakeTimeProvider(_vlcUtcNow), new FakeClientIpProvider("127.0.0.1"),
+                adoptionRepo);
 
             var cmd = BuildValidCreateCropSeasonCommand(
                 orchardA.Id,
@@ -326,6 +329,33 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         validator.TestValidate(validCmd with { EndDate = null }).ShouldNotHaveAnyValidationErrors();
     }
 
+    private static FakeProtocolAdoptionRepository SeedDelivery(Guid orchardId, params VarietyLifecycle[] protocols)
+    {
+        var repository = new FakeProtocolAdoptionRepository();
+        foreach (var protocol in protocols)
+        {
+            repository.Adoptions.Add(ProtocolAdoption.Create(protocol.Id, orchardId, protocol.ApprovedAt!.Value));
+        }
+        return repository;
+    }
+
+    private static ApplySeasonalCarePlanCommandHandler CreateApplyHandler(
+        FakeCropSeasonRepository repository, FakeChangeHistoryRepository history, Guid ownerId, string ipAddress)
+    {
+        var season = repository.CropSeasons.SingleOrDefault();
+        var lifecycles = new FakeVarietyLifecycleRepository();
+        var adoptions = new FakeProtocolAdoptionRepository();
+        if (season?.BaselineLifecycle is { ApprovedAt: not null } protocol)
+        {
+            lifecycles.Lifecycles.Add(protocol);
+            adoptions = SeedDelivery(season.Zone!.MemberOrchardId, protocol);
+        }
+
+        return new ApplySeasonalCarePlanCommandHandler(repository, history, new FakeCurrentUser(ownerId),
+            new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider(ipAddress),
+            adoptions, lifecycles, new RecordingCropSeasonQueries { HasActivePlantsResult = true });
+    }
+
     // UT-CSN-006
     [Test]
     public async Task ApplySeasonalCarePlanHandler_ValidAndZeroActionCases_AppliesPinnedBaselineAndAudits()
@@ -343,9 +373,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var repo1 = new FakeCropSeasonRepository();
         repo1.CropSeasons.Add(season1);
         var history1 = new FakeChangeHistoryRepository();
-        var handler1 = new ApplySeasonalCarePlanCommandHandler(
-            repo1, history1, new FakeCurrentUser(ownerA),
-            new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider("192.0.2.66"));
+        var handler1 = CreateApplyHandler(repo1, history1, ownerA, "192.0.2.66");
 
         var oneTimeDate = new DateOnly(2026, 11, 20);
         var result1 = await handler1.Handle(
@@ -363,9 +391,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var repo2 = new FakeCropSeasonRepository();
         repo2.CropSeasons.Add(seasonZero);
         var history2 = new FakeChangeHistoryRepository();
-        var handler2 = new ApplySeasonalCarePlanCommandHandler(
-            repo2, history2, new FakeCurrentUser(ownerA),
-            new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider("192.0.2.66"));
+        var handler2 = CreateApplyHandler(repo2, history2, ownerA, "192.0.2.66");
 
         var result2 = await handler2.Handle(
             new ApplySeasonalCarePlanCommand(seasonZero.Id, _validRowVersion, null, null),
@@ -445,9 +471,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             }
 
             var history = new FakeChangeHistoryRepository();
-            var handler = new ApplySeasonalCarePlanCommandHandler(
-                repo, history, new FakeCurrentUser(ownerA),
-                new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider("127.0.0.1"));
+            var handler = CreateApplyHandler(repo, history, ownerA, "127.0.0.1");
 
             var res = await handler.Handle(
                 new ApplySeasonalCarePlanCommand(targetId, rowVersion, new Dictionary<Guid, DateOnly> { [oneTimeA.Id] = new DateOnly(2026, 11, 20) }),
@@ -532,9 +556,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             var repo = new FakeCropSeasonRepository();
             repo.CropSeasons.Add(season);
             var history = new FakeChangeHistoryRepository();
-            var handler = new ApplySeasonalCarePlanCommandHandler(
-                repo, history, new FakeCurrentUser(ownerA),
-                new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider("127.0.0.1"));
+            var handler = CreateApplyHandler(repo, history, ownerA, "127.0.0.1");
 
             var result = await handler.Handle(
                 new ApplySeasonalCarePlanCommand(season.Id, _validRowVersion, oneTimeDates, expectedReviewDates),
@@ -696,9 +718,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         // Build recurring-only baseline
         (VarietyLifecycle Baseline, LifecycleStage LStage, SeasonalStage SStage1) CreateRecurringOnlyBaseline()
         {
-            var b = VarietyLifecycle.Create(orchardA.Id, varietyId, new DateOnly(2026, 1, 1)).Value;
-            var ls = b.AddLifecycleStage(10, "Productive").Value;
-            var ss1 = ls.AddSeasonalStage(10, "Flowering").Value;
+            var (b, ls, ss1, _, _, _) = BuildCropSeasonBaseline(orchardA.Id, varietyId, includeInitialActions: false);
             ss1.AddCareAction("Watering", CareActionRecurrence.Recurring, 7, null);
             return (b, ls, ss1);
         }
@@ -708,9 +728,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var seasonNullOt = CreateSeededCropSeason(zone1, b1, ls1, ss1, startDate, endDate);
         var repo1 = new FakeCropSeasonRepository();
         repo1.CropSeasons.Add(seasonNullOt);
-        var resNullOt = await new ApplySeasonalCarePlanCommandHandler(
-            repo1, new FakeChangeHistoryRepository(), new FakeCurrentUser(ownerA),
-            new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider("127.0.0.1"))
+        var resNullOt = await CreateApplyHandler(repo1, new FakeChangeHistoryRepository(), ownerA, "127.0.0.1")
             .Handle(new ApplySeasonalCarePlanCommand(seasonNullOt.Id, _validRowVersion, null, null), CancellationToken.None);
 
         // (2) oneTimeDates = {} on Recurring-only stage
@@ -718,9 +736,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var seasonEmptyOt = CreateSeededCropSeason(zone1, b2, ls2, ss2, startDate, endDate);
         var repo2 = new FakeCropSeasonRepository();
         repo2.CropSeasons.Add(seasonEmptyOt);
-        var resEmptyOt = await new ApplySeasonalCarePlanCommandHandler(
-            repo2, new FakeChangeHistoryRepository(), new FakeCurrentUser(ownerA),
-            new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider("127.0.0.1"))
+        var resEmptyOt = await CreateApplyHandler(repo2, new FakeChangeHistoryRepository(), ownerA, "127.0.0.1")
             .Handle(new ApplySeasonalCarePlanCommand(seasonEmptyOt.Id, _validRowVersion, new Dictionary<Guid, DateOnly>(), null), CancellationToken.None);
 
         // (3) Partial expectedReviewDates + EndDate = null default StartDate.AddDays(30)
@@ -729,9 +745,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var repo3 = new FakeCropSeasonRepository();
         repo3.CropSeasons.Add(seasonOpenEnd);
         var explicitStage1Review = startDate.AddDays(45);
-        var resPartial = await new ApplySeasonalCarePlanCommandHandler(
-            repo3, new FakeChangeHistoryRepository(), new FakeCurrentUser(ownerA),
-            new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider("127.0.0.1"))
+        var resPartial = await CreateApplyHandler(repo3, new FakeChangeHistoryRepository(), ownerA, "127.0.0.1")
             .Handle(
                 new ApplySeasonalCarePlanCommand(
                     seasonOpenEnd.Id,
@@ -745,9 +759,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var seasonBounded = CreateSeededCropSeason(zone1, b4, ls4, s4Stage1, startDate, endDate);
         var repo4 = new FakeCropSeasonRepository();
         repo4.CropSeasons.Add(seasonBounded);
-        var resBounded = await new ApplySeasonalCarePlanCommandHandler(
-            repo4, new FakeChangeHistoryRepository(), new FakeCurrentUser(ownerA),
-            new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider("127.0.0.1"))
+        var resBounded = await CreateApplyHandler(repo4, new FakeChangeHistoryRepository(), ownerA, "127.0.0.1")
             .Handle(
                 new ApplySeasonalCarePlanCommand(
                     seasonBounded.Id,

@@ -105,6 +105,7 @@ internal static class TaskLaborCostTestData
         Assert.That(taskRes.IsSuccess, Is.True, $"Create corrective task must succeed: {taskRes.Error?.Description}");
         var careTask = taskRes.Value;
 
+        var historicalAssignments = new List<LegacyWorkerAssignment>();
         if (workerNames is { Count: > 0 })
         {
             var actRes = careTask.ActivateInvitation($"hash_{Guid.NewGuid():N}", "protected");
@@ -120,7 +121,14 @@ internal static class TaskLaborCostTestData
                 var worker = workerRes.Value;
                 await db.Workers.AddAsync(worker);
 
-                var joinRes = careTask.JoinWorker(worker, BaseTime.AddMinutes(10 * (i + 1)));
+                var joinedAt = BaseTime.AddMinutes(10 * (i + 1));
+                if (i > 0)
+                {
+                    historicalAssignments.Add(new LegacyWorkerAssignment(careTask.Id, worker.Id, joinedAt));
+                    continue;
+                }
+
+                var joinRes = careTask.JoinWorker(worker, joinedAt);
                 Assert.That(joinRes.IsSuccess, Is.True, $"JoinWorker must succeed: {joinRes.Error?.Description}");
             }
         }
@@ -129,6 +137,10 @@ internal static class TaskLaborCostTestData
 
         await db.CareTasks.AddAsync(careTask);
         await db.SaveChangesAsync();
+        foreach (var assignment in historicalAssignments)
+        {
+            await assignment.InsertAsync(db, TestContext.CurrentContext.CancellationToken);
+        }
 
         return careTask.Id;
     }
@@ -238,7 +250,7 @@ internal static class TaskLaborCostTestData
             return;
         }
 
-        var compRes = careTask.ReportCompletion(BaseTime.AddHours(5), [Guid.NewGuid()], "Done");
+        var compRes = careTask.ReportCompletion(BaseTime.AddHours(5), [Guid.NewGuid()], "Done", careTask.AssignedWorkers.SingleOrDefault()?.WorkerId);
         Assert.That(compRes.IsSuccess, Is.True, $"ReportCompletion must succeed: {compRes.Error?.Description}");
 
         if (status == CareTaskStatus.Completed)

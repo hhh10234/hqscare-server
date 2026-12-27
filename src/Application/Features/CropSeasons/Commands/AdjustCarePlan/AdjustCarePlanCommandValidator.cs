@@ -46,7 +46,7 @@ public sealed class AdjustCarePlanCommandValidator : AbstractValidator<AdjustCar
         RuleFor(x => x.EffectiveDate)
             .Must(date => !date.HasValue || date.Value != default)
             .WithErrorCode(AdjustCarePlanValidationCodes.EffectiveDateRequired)
-            .WithMessage("A supplied legacy effective date must be valid.");
+            .WithMessage("A supplied effective date must be valid.");
 
         RuleFor(x => x.NewCycleIntervalDays)
             .GreaterThan(0)

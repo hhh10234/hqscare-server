@@ -89,7 +89,14 @@ public sealed record VarietyLifecycleDetailResponse
     public string ProtocolName { get; init; } = string.Empty;
     public int Version { get; init; }
     public DateOnly EffectiveDate { get; init; }
+    public DateOnly? EffectiveTo { get; init; }
+    public DateOnly? ReviewOn { get; init; }
+    public Guid? BaseLifecycleId { get; init; }
+    public bool OrchardScopesEnabled { get; init; }
+    public bool CanRevise { get; init; }
+    public string? Availability { get; init; }
     public bool IsCurrent { get; init; }
+    public bool CanSelectForNewSeason { get; init; }
     public ProtocolLifecycleStatus Status { get; init; }
     public string StandardCode { get; init; } = string.Empty;
     public string StandardVersion { get; init; } = string.Empty;
@@ -102,12 +109,14 @@ public sealed record VarietyLifecycleDetailResponse
     public string? ChangeSummary { get; init; }
     public Guid? CurrentOrchardAdoptionId { get; init; }
     public ProtocolAdoptionStatus? CurrentOrchardAdoptionStatus { get; init; }
+    public ProtocolAcknowledgmentSource? CurrentOrchardAcknowledgmentSource { get; init; }
     public string RowVersion
     {
         get => _rowVersionProvider is null ? _rowVersion : _rowVersionProvider();
         init => _rowVersion = value;
     }
     public IReadOnlyList<ProtocolAdoptionSummaryResponse> Adoptions { get; init; } = [];
+    public IReadOnlyList<ProtocolOrchardScopeResponse> ScopeRows { get; init; } = [];
     public IReadOnlyList<LifecycleStageResponse> Stages { get; init; } = [];
 
     public VarietyLifecycleDetailResponse()
@@ -122,6 +131,7 @@ public sealed record VarietyLifecycleDetailResponse
 
 public sealed record VarietyLifecycleSummaryResponse
 {
+    public bool CanSelectForNewSeason { get; init; }
     public Guid Id { get; init; }
     public Guid VarietyId { get; init; }
     public string VarietyName { get; init; } = string.Empty;
@@ -130,6 +140,9 @@ public sealed record VarietyLifecycleSummaryResponse
     public string ProtocolName { get; init; } = string.Empty;
     public int CurrentVersion { get; init; }
     public DateOnly EffectiveDate { get; init; }
+    public DateOnly? EffectiveTo { get; init; }
+    public DateOnly? ReviewOn { get; init; }
+    public string? Availability { get; init; }
     public ProtocolLifecycleStatus Status { get; init; }
     public string StandardCode { get; init; } = string.Empty;
     public ProtocolScopeType ScopeType { get; init; }
@@ -145,6 +158,9 @@ public sealed record VarietyLifecycleVersionResponse
     public string ProtocolCode { get; init; } = string.Empty;
     public int Version { get; init; }
     public DateOnly EffectiveDate { get; init; }
+    public DateOnly? EffectiveTo { get; init; }
+    public Guid? BaseLifecycleId { get; init; }
+    public string? Availability { get; init; }
     public bool IsCurrent { get; init; }
     public ProtocolLifecycleStatus Status { get; init; }
     public string? ChangeSummary { get; init; }

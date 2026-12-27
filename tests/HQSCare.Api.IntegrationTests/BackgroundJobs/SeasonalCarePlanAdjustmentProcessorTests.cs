@@ -502,10 +502,15 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
                 RowVersion = immediateDto!.NewRowVersion
             });
         Assert.That(deferredResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var pending = await deferredResp.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(JsonOptions);
+        Assert.That(pending!.Status, Is.EqualTo("Pending"));
+        Assert.That(pending.EffectiveDate, Is.EqualTo(todayVn.AddDays(1)));
+        Assert.That(pending.AppliedAt, Is.Null);
 
         clock.Advance(TimeSpan.FromDays(1));
-        using (var scope = factory.Services.CreateScope())
+        for (var attempt = 0; attempt < 2; attempt++)
         {
+            using var scope = factory.Services.CreateScope();
             await scope.ServiceProvider.GetRequiredService<ISeasonalCarePlanAdjustmentCycleExecutor>()
                 .ExecuteCycleAsync(Guid.Empty, CancellationToken.None);
         }
@@ -1083,16 +1088,22 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
         var stage = season.Stages.Single(s => s.Id == stageId);
         var expectedCare = stage.ExpectedCares.Single(e => e.Id == expectedCareId);
 
-        var task = CareTask.Create(
+        var currentDate = expectedCare.ExpectedDate;
+        var tolerance = expectedCare.DueWindowEnd.DayNumber - expectedCare.DueWindowStart.DayNumber;
+        expectedCare.UpdateDate(verifiedLocalDate, tolerance);
+        var taskResult = CareTask.Create(
             orchardId, CareTaskType.RoutineCare, CareTaskTargetScope.Zone,
             verifiedLocalDate, CareTaskExecutionMethod.Personal,
             seasonId, season, stageId, stage, expectedCareId, expectedCare,
-            targetZoneId: zoneId, targetZone: season.Zone).Value;
+            targetZoneId: zoneId, targetZone: season.Zone);
+        Assert.That(taskResult.IsSuccess, Is.True, taskResult.Error.Code);
+        var task = taskResult.Value;
 
         Assert.That(task.Start(verifiedAtUtc.AddHours(-2)).IsSuccess, Is.True);
         Assert.That(task.ReportCompletion(verifiedAtUtc.AddHours(-1), [Guid.NewGuid()], "Done").IsSuccess, Is.True);
         Assert.That(task.Verify(ownerId, ownerId, verifiedAtUtc, actualVerifiedDate: verifiedLocalDate).IsSuccess, Is.True);
 
+        expectedCare.UpdateDate(currentDate, tolerance);
         db.CareTasks.Add(task);
         await db.SaveChangesAsync();
         _seededVerifiedTaskIds.TryAdd(task.Id, 0);

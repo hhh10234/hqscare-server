@@ -17,6 +17,7 @@ using HQSCare.Application.Features.CropSeasons.Common;
 using HQSCare.Application.Features.InputCoordination.Common;
 using HQSCare.Application.Features.InputProducts.Common;
 using HQSCare.Application.Features.InventoryItems.Common;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 
 namespace HQSCare.Application;
 
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<RoutineCareTaskScheduling>();
         services.AddScoped<PendingCareTaskMaterializer>();
         services.AddScoped<LocalInventoryItemCreation>();
+        services.AddScoped<ScopedProtocolPublication>();
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
 
         services.AddSingleton<IValidateOptions<RequestLoggingOptions>, RequestLoggingOptionsValidator>();

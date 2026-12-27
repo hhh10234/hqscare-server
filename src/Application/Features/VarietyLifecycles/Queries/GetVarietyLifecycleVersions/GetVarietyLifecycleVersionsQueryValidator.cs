@@ -8,5 +8,7 @@ public sealed class GetVarietyLifecycleVersionsQueryValidator : AbstractValidato
     public GetVarietyLifecycleVersionsQueryValidator()
     {
         RuleFor(x => x.Id).NotEmpty().WithErrorCode(VarietyLifecycleValidationCodes.IdRequired);
+        RuleFor(x => x.OrchardId).NotEqual(Guid.Empty)
+            .WithErrorCode(VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid);
     }
 }

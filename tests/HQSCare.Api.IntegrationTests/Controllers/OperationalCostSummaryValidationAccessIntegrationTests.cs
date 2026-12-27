@@ -20,7 +20,7 @@ public class OperationalCostSummaryValidationAccessIntegrationTests
     private static readonly string[] ExpectedScopeValues = ["Task", "Zone", "CropSeason"];
     // Since UC-082 references CropSeasonStatus from a non-nullable property, the shared enum no longer carries null;
     // cropSeasonStatus stays nullable through its oneOf [null, $ref] wrapper.
-    private static readonly string[] ExpectedCropSeasonStatusValues = ["Active", "Closed"];
+    private static readonly string[] ExpectedCropSeasonStatusValues = ["Active", "Closed", "Cancelled"];
     private static readonly string[] ExpectedQueryParameters = ["scope", "fromDate", "toDate", "targetId", "pageNumber", "pageSize"];
 
     private static readonly string[] ExpectedSummaryProperties =

@@ -12,7 +12,8 @@ namespace HQSCare.Application.Features.VarietyLifecycles.Commands.DeleteVarietyL
 
 internal sealed class DeleteVarietyLifecycleDraftCommandHandler(
     IVarietyLifecycleRepository lifecycles, IChangeHistoryRepository history,
-    ICurrentUser user, TimeProvider clock, IClientIpProvider ip)
+    ICurrentUser user, TimeProvider clock, IClientIpProvider ip,
+    IProtocolOrchardScopeRepository? scopes = null)
     : IRequestHandler<DeleteVarietyLifecycleDraftCommand, Result>
 {
     public async Task<Result> Handle(DeleteVarietyLifecycleDraftCommand command, CancellationToken ct)
@@ -40,6 +41,11 @@ internal sealed class DeleteVarietyLifecycleDraftCommandHandler(
             before, null, reason: null, changedBy: user.Id, actorType: ActorType.User,
             changedAt: clock.GetUtcNow(), clientIp: ip.ClientIp), ct);
         lifecycles.SetOriginalRowVersion(lifecycle, version);
+        if (scopes is not null)
+        {
+            scopes.RemoveDraftScopes(lifecycle.Id, await scopes.LoadAsync(lifecycle.VarietyId, ct));
+        }
+
         lifecycles.RemoveDraft(lifecycle);
         return Result.Success();
     }

@@ -1,17 +1,19 @@
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using NUnit.Framework;
 #if NAME_KEY_DROP || NAME_KEY_ENFORCE
 using System.Diagnostics;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.SqlClient;
 #if NAME_KEY_DROP
 using HQSCare.Infrastructure.Persistence.NameKeys;
 using Microsoft.EntityFrameworkCore.Metadata;
 #endif
+#else
+using Microsoft.EntityFrameworkCore.Storage;
 #endif
 
 namespace HQSCare.Api.IntegrationTests.Common;
@@ -34,6 +36,9 @@ internal static class HistoricalMigrationDatabase
 
     private static bool IsContinuityDatabase(ApplicationDbContext db) =>
         new SqlConnectionStringBuilder(db.Database.GetConnectionString()).InitialCatalog == ContinuityDatabaseName;
+#else
+    private static readonly string DatabasePrefix = $"HQSCareHistory_{Guid.NewGuid():N}_";
+    private const string DatabaseSuffix = "_IntegrationTests";
 #endif
 
     internal static DbContextOptions<ApplicationDbContext> CreateOptions(bool authContinuity = false)
@@ -59,7 +64,13 @@ internal static class HistoricalMigrationDatabase
 #endif
         return builder.UseSqlServer(connection.ConnectionString, sql => sql.UseNetTopologySuite()).Options;
 #else
-        return builder.UseSqlServer(integrationConnection, sql => sql.UseNetTopologySuite()).Options;
+        var connection = new SqlConnectionStringBuilder(integrationConnection)
+        {
+            InitialCatalog = $"{DatabasePrefix}{Guid.NewGuid():N}{DatabaseSuffix}",
+            Pooling = false,
+            ConnectRetryCount = 0,
+        };
+        return builder.UseSqlServer(connection.ConnectionString, sql => sql.UseNetTopologySuite()).Options;
 #endif
     }
 
@@ -69,12 +80,23 @@ internal static class HistoricalMigrationDatabase
         var lease = await AcquireResetTargetAsync(db, ct);
         try
         {
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
             await lease.ResetAndMigrateAsync(targetMigration);
+#else
+            await lease.MigrateNewDatabaseAsync(targetMigration, ct);
+#endif
             return lease;
         }
         catch
         {
-            await lease.DisposeAsync();
+            try
+            {
+                await lease.DisposeAsync();
+            }
+            catch (Exception cleanupError)
+            {
+                await TestContext.Error.WriteLineAsync($"Historical migration cleanup also failed ({cleanupError.GetType().Name}).");
+            }
             throw;
         }
     }
@@ -133,10 +155,33 @@ internal static class HistoricalMigrationDatabase
             throw;
         }
 #else
-        await VerifyTargetAsync(db, ct);
-        return new ResetLease(db);
+        VerifyDisposableTarget(db);
+        if (await db.GetService<IRelationalDatabaseCreator>().ExistsAsync(ct))
+        {
+            throw new InvalidOperationException("The disposable historical database already exists.");
+        }
+        return new ResetLease(db, db.Database.GetDbConnection().Database);
 #endif
     }
+
+#if !NAME_KEY_DROP && !NAME_KEY_ENFORCE
+    private static string VerifyDisposableTarget(ApplicationDbContext db)
+    {
+        var connection = new SqlConnectionStringBuilder(db.Database.GetConnectionString());
+        var database = connection.InitialCatalog;
+        if (database.Length != DatabasePrefix.Length + 32 + DatabaseSuffix.Length ||
+            !database.StartsWith(DatabasePrefix, StringComparison.Ordinal) ||
+            !database.EndsWith(DatabaseSuffix, StringComparison.Ordinal) ||
+            !Guid.TryParseExact(database.AsSpan(DatabasePrefix.Length, 32), "N", out _) ||
+            connection.Pooling || connection.ConnectRetryCount != 0)
+        {
+            throw new InvalidOperationException("The historical connection is not an isolated database for this test run.");
+        }
+        connection.InitialCatalog = CustomWebApplicationFactory.IntegrationDatabaseName;
+        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connection.ConnectionString);
+        return database;
+    }
+#endif
 
     private static async Task VerifyTargetAsync(ApplicationDbContext db, CancellationToken ct)
     {
@@ -161,9 +206,13 @@ internal static class HistoricalMigrationDatabase
             throw new InvalidOperationException("Historical SQL server, database, schema or slot did not match.");
         }
 #else
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        ct.ThrowIfCancellationRequested();
-        await Task.CompletedTask;
+        var database = VerifyDisposableTarget(db);
+        var matches = await db.Database.SqlQuery<int>(
+            $"SELECT CASE WHEN DB_NAME() = {database} THEN 1 ELSE 0 END AS [Value]").SingleAsync(ct);
+        if (matches != 1)
+        {
+            throw new InvalidOperationException("The historical SQL database did not match the disposable target.");
+        }
 #endif
     }
 
@@ -172,11 +221,16 @@ internal static class HistoricalMigrationDatabase
         ApplicationDbContext db
 #if NAME_KEY_DROP || NAME_KEY_ENFORCE
         , SqlConnection session
+#else
+        , string database
 #endif
         ) : IAsyncDisposable
     {
         internal async Task VerifyAsync(CancellationToken ct)
         {
+#if !NAME_KEY_DROP && !NAME_KEY_ENFORCE
+            VerifyLeaseTarget();
+#endif
             await VerifyTargetAsync(db, ct);
 #if NAME_KEY_DROP || NAME_KEY_ENFORCE
             await using var command = session.CreateCommand();
@@ -199,6 +253,7 @@ internal static class HistoricalMigrationDatabase
         internal async Task ResetAndMigrateAsync(string? targetMigration = null)
         {
             var ct = TestContext.CurrentContext.CancellationToken;
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
             await VerifyAsync(ct);
             await db.Database.ExecuteSqlRawAsync("""
                 DECLARE @sql NVARCHAR(MAX) = N'';
@@ -215,6 +270,10 @@ internal static class HistoricalMigrationDatabase
                 EXEC sp_executesql @sql;
                 """, ct);
             await MigrateAsync(ct, targetMigration);
+#else
+            await DropIfCreatedAsync(ct);
+            await MigrateNewDatabaseAsync(targetMigration, ct);
+#endif
         }
 
         internal async Task MigrateAsync(CancellationToken ct, string? targetMigration = null)
@@ -250,7 +309,40 @@ internal static class HistoricalMigrationDatabase
             return await HistoricalMigrationDatabase.BindAuthHostAsync(db, factory, VerifyAsync, ct);
         }
 #else
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public async ValueTask DisposeAsync() => await DropIfCreatedAsync(CancellationToken.None);
+
+        internal async Task MigrateNewDatabaseAsync(string? targetMigration, CancellationToken ct)
+        {
+            VerifyLeaseTarget();
+            await db.GetService<IMigrator>().MigrateAsync(targetMigration, ct);
+            await VerifyAsync(ct);
+        }
+
+        internal async Task<WebApplicationFactory<Program>> BindAuthHostAsync(CustomWebApplicationFactory factory, CancellationToken ct)
+        {
+            await VerifyAsync(ct);
+            var connection = db.Database.GetConnectionString();
+            return factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:DefaultConnection", connection));
+        }
+
+        private void VerifyLeaseTarget()
+        {
+            if (VerifyDisposableTarget(db) != database)
+            {
+                throw new InvalidOperationException("The historical database changed during the test.");
+            }
+        }
+
+        private async Task DropIfCreatedAsync(CancellationToken ct)
+        {
+            VerifyLeaseTarget();
+            if (await db.GetService<IRelationalDatabaseCreator>().ExistsAsync(ct))
+            {
+                await VerifyAsync(ct);
+                await db.Database.CloseConnectionAsync();
+                await db.Database.EnsureDeletedAsync(ct);
+            }
+        }
 #endif
     }
 

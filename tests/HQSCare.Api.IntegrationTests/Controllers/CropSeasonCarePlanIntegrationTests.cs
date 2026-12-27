@@ -81,7 +81,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, today.AddDays(-7), today.AddDays(30), recurringCycleDays: 7);
         await SeedCareTaskAsync(
             seeded.OrchardId, seeded.ZoneId, seeded.SeasonId, seeded.ActiveStageId,
-            seeded.RecurringExpectedCareId, CareTaskStatus.Scheduled, today, TimeProvider.System.GetUtcNow(), ownerId);
+            seeded.RecurringExpectedCareId, CareTaskStatus.Scheduled, seeded.InitialRecurringExpectedDate,
+            TimeProvider.System.GetUtcNow(), ownerId);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var before = await db.CropSeasons.AsNoTracking().SingleAsync(season => season.Id == seeded.SeasonId);
@@ -627,7 +628,55 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
     [TestCase(-2)]
     [TestCase(3)]
-    public async Task TC_UC049_013_IT_LegacyClientCannotChooseDate_LatestCycleWins(int offset)
+    public async Task TC_UC049_013_IT_ExplicitDateControlsApplicationAndDuplicateHandling(int offset)
+    {
+        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var today = TimeProvider.System.GetVietnamToday();
+        var seeded = await SeedSeasonWithCarePlanAsync(ownerId, today.AddDays(-5), today.AddDays(30), 7);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var path = $"/api/crop-seasons/{seeded.SeasonId}/care-plan";
+        var request = new AdjustCarePlanRequest
+        {
+            CareActionId = seeded.RecurringActionId,
+            AdjustedRule = "Every 6 days",
+            Reason = "Irrigation change",
+            EffectiveDate = today.AddDays(offset),
+            NewCycleIntervalDays = 6,
+            RowVersion = seeded.RowVersionBase64
+        };
+        using var response = await _client.PostAsJsonAsync($"{path}/adjustments", request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var dto = (await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions))!;
+        Assert.That(dto.EffectiveDate, Is.EqualTo(today.AddDays(offset)));
+        Assert.That(dto.Status, Is.EqualTo(offset > 0 ? "Pending" : "Applied"));
+        Assert.That(dto.AppliedAt.HasValue, Is.EqualTo(offset <= 0));
+        Assert.That(dto.NewRowVersion, Is.Not.EqualTo(seeded.RowVersionBase64));
+        using var next = await _client.PostAsJsonAsync($"{path}/adjustments", request with
+        {
+            AdjustedRule = "Every 4 days", NewCycleIntervalDays = 4, RowVersion = dto.NewRowVersion
+        });
+        if (offset > 0)
+        {
+            Assert.That(next.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var problem = await next.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo("CropSeason.AdjustmentAlreadyExistsForDate"));
+        }
+        else
+        {
+            Assert.That(next.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var applied = (await next.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions))!;
+            Assert.That(applied.EffectiveDate, Is.EqualTo(today.AddDays(offset)));
+            Assert.That(applied.Status, Is.EqualTo("Applied"));
+            Assert.That(applied.AdjustmentId, Is.Not.EqualTo(dto.AdjustmentId));
+        }
+        var plan = await _client.GetFromJsonAsync<SeasonalCarePlanDetailResponse>(path, _carePlanJsonOptions);
+        Assert.That(plan!.ExpectedCares.Single(e => e.CareActionId == seeded.RecurringActionId).CycleIntervalDays,
+            Is.EqualTo(offset > 0 ? 7 : 4));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TC_UC049_013_IT_LegacyClientWithoutDate_LatestCycleWins(bool omitDate)
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var today = TimeProvider.System.GetVietnamToday();
@@ -637,15 +686,21 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var version = seeded.RowVersionBase64;
         foreach (var cycle in new[] { 6, 4 })
         {
-            using var response = await _client.PostAsJsonAsync($"{path}/adjustments", new AdjustCarePlanRequest
+            var body = JsonSerializer.SerializeToNode(new AdjustCarePlanRequest
             {
                 CareActionId = seeded.RecurringActionId,
                 AdjustedRule = $"Every {cycle} days",
                 Reason = "Irrigation change",
-                EffectiveDate = today.AddDays(offset),
+                EffectiveDate = null,
                 NewCycleIntervalDays = cycle,
                 RowVersion = version
-            });
+            }, JsonSerializerOptions.Web)!.AsObject();
+            if (omitDate)
+            {
+                Assert.That(body.Remove("effectiveDate"), Is.True);
+            }
+            Assert.That(body.ContainsKey("effectiveDate"), Is.EqualTo(!omitDate));
+            using var response = await _client.PostAsJsonAsync($"{path}/adjustments", body);
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var dto = await response.Content.ReadFromJsonAsync<AdjustCarePlanResponse>(_carePlanJsonOptions);
             Assert.That(dto!.Status, Is.EqualTo("Applied"));
@@ -851,8 +906,9 @@ public sealed class CropSeasonCarePlanIntegrationTests
         Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo("CropSeason.AdjustmentBacklogPending"));
     }
 
-    [Test]
-    public async Task TC_UC049_017_IT_TwoConcurrentHttpRequestsWithSameRowVersion_OneOkOne409AndNoOrphanAudit()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TC_UC049_017_IT_TwoConcurrentHttpRequestsWithSameRowVersion_OneOkOne409AndNoOrphanAudit(bool future)
     {
         var race = new AdjustmentSeasonLockObserver();
         await using var localFactory = _factory.WithWebHostBuilder(builder =>
@@ -880,7 +936,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             CareActionId = seeded.RecurringActionId,
             AdjustedRule = "Every 5 days",
             Reason = "Concurrent request 1",
-            EffectiveDate = todayVn.AddDays(1),
+            EffectiveDate = future ? todayVn.AddDays(1) : null,
             NewCycleIntervalDays = 5,
             RowVersion = seeded.RowVersionBase64
         };
@@ -966,10 +1022,24 @@ public sealed class CropSeasonCarePlanIntegrationTests
             Assert.That(adjustment.CareActionId, Is.EqualTo(firstRequest.CareActionId));
             Assert.That(adjustment.AdjustedRule, Is.EqualTo(firstRequest.AdjustedRule));
             Assert.That(adjustment.Reason, Is.EqualTo(firstRequest.Reason));
-            Assert.That(adjustment.EffectiveDate, Is.EqualTo(todayVn));
             Assert.That(adjustment.NewCycleIntervalDays, Is.EqualTo(firstRequest.NewCycleIntervalDays));
-            Assert.That(adjustment.Status, Is.EqualTo(CarePlanAdjustmentStatus.Applied));
-            Assert.That(scheduledDate, Is.EqualTo(winner.AppliedExpectedDate));
+            Assert.That(winner.EffectiveDate, Is.EqualTo(adjustment.EffectiveDate));
+            if (future)
+            {
+                Assert.That(adjustment.EffectiveDate, Is.EqualTo(todayVn.AddDays(1)));
+                Assert.That(adjustment.Status, Is.EqualTo(CarePlanAdjustmentStatus.Pending));
+                Assert.That(winner.Status, Is.EqualTo("Pending"));
+                Assert.That(winner.AppliedExpectedDate, Is.Null);
+                Assert.That(winner.AppliedAt, Is.Null);
+                Assert.That(scheduledDate, Is.EqualTo(seeded.InitialRecurringExpectedDate));
+            }
+            else
+            {
+                Assert.That(adjustment.EffectiveDate, Is.EqualTo(todayVn));
+                Assert.That(adjustment.Status, Is.EqualTo(CarePlanAdjustmentStatus.Applied));
+                Assert.That(winner.Status, Is.EqualTo("Applied"));
+                Assert.That(scheduledDate, Is.EqualTo(winner.AppliedExpectedDate));
+            }
             Assert.That(auditValues.RootElement.GetProperty("adjustmentId").GetGuid(), Is.EqualTo(adjustment.Id));
             Assert.That(audit.ChangedBy, Is.EqualTo(ownerId));
             Assert.That(audit.Reason, Is.EqualTo(firstRequest.Reason));
@@ -1245,6 +1315,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var todayVn = TimeProvider.System.GetVietnamToday();
         var stage1Start = todayVn.AddDays(-20);
         var transitionDate = todayVn.AddDays(-5);
+        var oldStageVerifiedDate = todayVn.AddDays(-8);
 
         var seeded = await SeedSeasonWithCarePlanAsync(
             ownerId,
@@ -1261,12 +1332,11 @@ public sealed class CropSeasonCarePlanIntegrationTests
                     [Id], [CropSeasonStageId], [CareActionId], [ExpectedDate],
                     [DueWindowStart], [DueWindowEnd], [ComplianceStatus])
                 VALUES (
-                    {stage1ForeignExpectedCareId}, {seeded.ActiveStageId}, {seeded.SecondStageActionId}, {stage1Start},
-                    {stage1Start}, {stage1Start}, {ExpectedCareComplianceStatus.Verified.ToString()});
+                    {stage1ForeignExpectedCareId}, {seeded.ActiveStageId}, {seeded.SecondStageActionId}, {oldStageVerifiedDate},
+                    {oldStageVerifiedDate}, {oldStageVerifiedDate}, {ExpectedCareComplianceStatus.Verified.ToString()});
                 """, TestContext.CurrentContext.CancellationToken);
         }
 
-        var oldStageVerifiedDate = todayVn.AddDays(-8);
         var oldStageVerifiedAtUtc = new DateTimeOffset(oldStageVerifiedDate.ToDateTime(new TimeOnly(11, 0)), TimeSpan.FromHours(7)).ToUniversalTime();
         await SeedCareTaskAsync(
             seeded.OrchardId,
@@ -1298,7 +1368,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 allTasksFinishedOrCancelled: true,
                 baselineLifecycle: season.BaselineLifecycle,
                 nextStageOneTimeDates: null);
-            Assert.That(reviewResult.IsSuccess, Is.True);
+            Assert.That(reviewResult.IsSuccess, Is.True, reviewResult.Error.Code);
             db.Entry(reviewResult.Value).State = EntityState.Added;
             foreach (var care in season.Stages.Single(s => s.Status == CropSeasonStageStatus.Active).ExpectedCares)
             {
@@ -1727,6 +1797,13 @@ public sealed class CropSeasonCarePlanIntegrationTests
             .SingleAsync(s => s.Id == seasonId);
         var stage = season.Stages.Single(s => s.Id == stageId);
         var expectedCare = stage.ExpectedCares.Single(e => e.Id == expectedCareId);
+        var currentDate = expectedCare.ExpectedDate;
+        var tolerance = expectedCare.DueWindowEnd.DayNumber - expectedCare.DueWindowStart.DayNumber;
+        // These tasks can belong to an older cycle than the schedule being adjusted.
+        if (!expectedCare.IsWithinDueWindow(executionDate))
+        {
+            expectedCare.UpdateDate(executionDate, tolerance);
+        }
 
         var createResult = CareTask.Create(
             orchardId,
@@ -1742,7 +1819,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             expectedCare,
             targetZoneId: zoneId,
             targetZone: season.Zone);
-        Assert.That(createResult.IsSuccess, Is.True);
+        Assert.That(createResult.IsSuccess, Is.True, () => createResult.Error.Code + ": " + createResult.Error.Description);
         var task = createResult.Value;
 
         if (targetStatus is CareTaskStatus.Completed or CareTaskStatus.Verified)
@@ -1756,6 +1833,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             Assert.That(task.Verify(ownerId, ownerId, timestampUtc, actualVerifiedDate: executionDate).IsSuccess, Is.True);
         }
 
+        expectedCare.UpdateDate(currentDate, tolerance);
         db.CareTasks.Add(task);
         await db.SaveChangesAsync();
         _seededCareTaskIds.Add(task.Id);

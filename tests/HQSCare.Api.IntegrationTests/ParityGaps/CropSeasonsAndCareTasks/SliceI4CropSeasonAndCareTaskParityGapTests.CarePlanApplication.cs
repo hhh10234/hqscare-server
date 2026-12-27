@@ -8,6 +8,7 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Domain.Constants;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -32,16 +33,17 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var lcV1 = await db.VarietyLifecycles.SingleAsync(l => l.Id == env.LifecycleId);
             var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
-            var today = timeProvider.GetVietnamToday();
+            var now = timeProvider.GetUtcNow();
+            var today = now.ToVietnamDate();
             var lcV2 = lcV1.CreateNextPublishedVersion(
                 lcV1.ProtocolName,
                 today.AddDays(1),
                 today,
-                ownerId,
+                lcV1.ApprovedByUserId!.Value,
                 "Cooperative Representative",
                 "Agronomist",
                 "CERT-V2",
-                timeProvider.GetUtcNow(),
+                now,
                 "V2 update").Value;
             Assert.Multiple(() =>
             {
@@ -54,6 +56,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             var lsV2 = lcV2.AddLifecycleStage(1, "V2 Stage").Value;
             lsV2.AddSeasonalStage(1, "V2 Completely Different Stage");
             db.VarietyLifecycles.Add(lcV2);
+            db.ProtocolAdoptions.Add(ProtocolAdoption.Create(lcV2.Id, env.OrchardId, now));
             await db.SaveChangesAsync();
         }
 

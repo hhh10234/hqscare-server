@@ -269,15 +269,18 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             var season = await db.CropSeasons.Include(s => s.Zone).Include(s => s.Stages).SingleAsync(s => s.Id == env.CropSeasonId);
             var stage = season.Stages.Single(s => s.Id == env.CropSeasonStageId);
             var expectedCare = await db.ExpectedCares.SingleAsync(ec => ec.Id == env.RecurringExpectedCareId);
+            expectedCare.UpdateDate(tomorrow);
             var tool = await db.InventoryItems.SingleAsync(i => i.Id == env.ToolItemId);
             var material = await db.InventoryItems.SingleAsync(i => i.Id == env.MaterialItemId);
 
-            var task = CareTask.CreateRoutine(
+            var taskResult = CareTask.CreateRoutine(
                 env.OrchardId, season.Id, stage.Id, CareTaskTargetScope.Zone, tomorrow,
                 CareTaskExecutionMethod.Worker, season, stage,
                 expectedCareId: expectedCare.Id, expectedCare: expectedCare,
                 targetZoneId: zone.Id, targetZone: zone,
-                workInstructions: "Spray evenly", notes: "Note text", cycleIntervalDays: 14).Value;
+                workInstructions: "Spray evenly", notes: "Note text", cycleIntervalDays: 14);
+            Assert.That(taskResult.IsSuccess, Is.True, () => $"Care task fixture rejected: {taskResult.Error.Code}");
+            var task = taskResult.Value;
 
             Assert.That(task.AddPlannedResource(tool, 5m, now).IsSuccess, Is.True);
             Assert.That(task.AddPlannedResource(material, 5m, now).IsSuccess, Is.True);

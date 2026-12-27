@@ -125,8 +125,7 @@ public sealed class UpdateVarietyLifecycleCommandHandlerTests
     [Test]
     public async Task Handle_TargetIsHistoricalVersion_ReturnsCannotUpdateHistoricalVersion()
     {
-        typeof(VarietyLifecycle).GetProperty(nameof(VarietyLifecycle.IsCurrent))!
-            .SetValue(_currentLifecycle, false);
+        _currentLifecycle.Supersede();
 
         var command = BuildCommand();
         var result = await CreateHandler().Handle(command, CancellationToken.None);

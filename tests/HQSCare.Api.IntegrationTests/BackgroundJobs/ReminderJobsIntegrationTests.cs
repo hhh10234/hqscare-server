@@ -598,7 +598,8 @@ public sealed class ReminderJobsIntegrationTests
                 seededOrchardIds.Add(orchardId);
                 seededSeasonIds.Add(seasonId);
 
-                var earlyVerifiedOneTimeTask = CareTask.CreateRoutine(
+                context.ExpectedCares[0].UpdateDate(verifyDay);
+                var earlyTaskResult = CareTask.CreateRoutine(
                     orchardId,
                     seasonId,
                     activeStageId,
@@ -609,11 +610,14 @@ public sealed class ReminderJobsIntegrationTests
                     cropSeason: context.Season,
                     cropSeasonStage: context.ActiveStage,
                     targetZoneId: zoneId,
-                    targetZone: context.Zone).Value;
+                    targetZone: context.Zone);
+                Assert.That(earlyTaskResult.IsSuccess, Is.True, earlyTaskResult.Error.Code);
+                var earlyVerifiedOneTimeTask = earlyTaskResult.Value;
                 var verifiedTimestamp = ToVietnamUtc(verifyDay, 3, 0, 0);
                 earlyVerifiedOneTimeTask.Start(verifiedTimestamp.AddHours(-1));
                 earlyVerifiedOneTimeTask.ReportCompletion(verifiedTimestamp.AddMinutes(-10), [Guid.NewGuid()], "Early one-time done");
                 earlyVerifiedOneTimeTask.Verify(owner.UserId, owner.UserId, verifiedTimestamp, actualVerifiedDate: verifyDay);
+                context.ExpectedCares[0].UpdateDate(initialDate);
 
                 await db.CareTasks.AddAsync(earlyVerifiedOneTimeTask);
                 await db.SaveChangesAsync();
@@ -635,7 +639,8 @@ public sealed class ReminderJobsIntegrationTests
                 var zone = await db.Zones.SingleAsync(z => z.Id == zoneId);
                 var recurringExpectedCare = await db.ExpectedCares.SingleAsync(e => e.Id == recurringExpectedCareId);
 
-                var recurringTaskToVerify = CareTask.CreateRoutine(
+                recurringExpectedCare.UpdateDate(verifyDay);
+                var recurringTaskResult = CareTask.CreateRoutine(
                     orchardId,
                     seasonId,
                     activeStageId,
@@ -647,9 +652,12 @@ public sealed class ReminderJobsIntegrationTests
                     cropSeasonStage: activeStage,
                     targetZoneId: zoneId,
                     targetZone: zone,
-                    cycleIntervalDays: 7).Value;
+                    cycleIntervalDays: 7);
+                Assert.That(recurringTaskResult.IsSuccess, Is.True, recurringTaskResult.Error.Code);
+                var recurringTaskToVerify = recurringTaskResult.Value;
                 recurringTaskToVerify.Start(ToVietnamUtc(verifyDay, 6, 0, 0));
                 recurringTaskToVerify.ReportCompletion(ToVietnamUtc(verifyDay, 7, 0, 0), [Guid.NewGuid()], "Cycle 1 executed");
+                recurringExpectedCare.UpdateDate(initialDate);
                 await db.CareTasks.AddAsync(recurringTaskToVerify);
                 await db.SaveChangesAsync();
                 recurringTaskId = recurringTaskToVerify.Id;
@@ -751,7 +759,8 @@ public sealed class ReminderJobsIntegrationTests
                 seededSeasonIds.Add(seasonId);
 
                 // Seed prior verified task so UC-049 interval adjustment recalculates NextDate = lastVerifiedDate + 11 = 2026-11-29
-                var priorTask = CareTask.CreateRoutine(
+                context.ExpectedCares[0].UpdateDate(lastVerifiedDate);
+                var priorTaskResult = CareTask.CreateRoutine(
                     context.Orchard.Id,
                     seasonId,
                     context.ActiveStage.Id,
@@ -763,11 +772,14 @@ public sealed class ReminderJobsIntegrationTests
                     cropSeasonStage: context.ActiveStage,
                     targetZoneId: context.Zone.Id,
                     targetZone: context.Zone,
-                    cycleIntervalDays: 7).Value;
+                    cycleIntervalDays: 7);
+                Assert.That(priorTaskResult.IsSuccess, Is.True, priorTaskResult.Error.Code);
+                var priorTask = priorTaskResult.Value;
                 var verifiedUtc = ToVietnamUtc(lastVerifiedDate, 10, 0, 0);
                 priorTask.Start(verifiedUtc.AddHours(-2));
                 priorTask.ReportCompletion(verifiedUtc.AddMinutes(-15), [Guid.NewGuid()], "Cycle 0 completed");
                 priorTask.Verify(owner.UserId, owner.UserId, verifiedUtc, actualVerifiedDate: lastVerifiedDate);
+                context.ExpectedCares[0].UpdateDate(initialDate);
 
                 db.CareTasks.Add(priorTask);
                 await db.SaveChangesAsync();
@@ -1961,7 +1973,8 @@ public sealed class ReminderJobsIntegrationTests
                 seededOrchardIds.Add(context.Orchard.Id);
                 seededSeasonIds.Add(seasonId);
 
-                var verifiedTask = CareTask.CreateRoutine(
+                context.ExpectedCares[0].UpdateDate(verifiedDate);
+                var verifiedTaskResult = CareTask.CreateRoutine(
                     context.Orchard.Id,
                     seasonId,
                     context.ActiveStage.Id,
@@ -1972,10 +1985,13 @@ public sealed class ReminderJobsIntegrationTests
                     cropSeason: context.Season,
                     cropSeasonStage: context.ActiveStage,
                     targetZoneId: context.Zone.Id,
-                    targetZone: context.Zone).Value;
+                    targetZone: context.Zone);
+                Assert.That(verifiedTaskResult.IsSuccess, Is.True, verifiedTaskResult.Error.Code);
+                var verifiedTask = verifiedTaskResult.Value;
                 verifiedTask.Start(verifiedUtc.AddHours(-2));
                 verifiedTask.ReportCompletion(verifiedUtc.AddMinutes(-15), [Guid.NewGuid()], "Graft verified early");
                 verifiedTask.Verify(owner.UserId, owner.UserId, verifiedUtc, actualVerifiedDate: verifiedDate);
+                context.ExpectedCares[0].UpdateDate(initialDate);
 
                 db.CareTasks.Add(verifiedTask);
                 await db.SaveChangesAsync();
@@ -2300,7 +2316,7 @@ public sealed class ReminderJobsIntegrationTests
         {
             var actionId = addedCareActions[i].Id;
             var expectedCare = activeStage.ExpectedCares.Single(e => e.CareActionId == actionId);
-            db.Entry(expectedCare).Property(e => e.ExpectedDate).CurrentValue = expectedCareDatesOverride[i];
+            expectedCare.UpdateDate(expectedCareDatesOverride[i], addedCareActions[i].AllowedToleranceDays);
             orderedExpectedCares.Add(expectedCare);
         }
 
@@ -2321,7 +2337,7 @@ public sealed class ReminderJobsIntegrationTests
             {
                 if (secondStage.ExpectedCares.Count > 0)
                 {
-                    db.Entry(secondStage.ExpectedCares.First()).Property(e => e.ExpectedDate).CurrentValue = secondStageCareDate.Value;
+                    secondStage.ExpectedCares.First().UpdateDate(secondStageCareDate.Value, secondCareAction.AllowedToleranceDays);
                 }
                 else
                 {

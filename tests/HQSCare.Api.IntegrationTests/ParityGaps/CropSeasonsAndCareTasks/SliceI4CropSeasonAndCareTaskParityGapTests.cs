@@ -223,6 +223,15 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             includeEmptyLifecycleStage,
             seedSecondPlantInZone);
 
+    private async Task SetRecurringOccurrenceWindowAsync(SliceI4Env env, DateOnly dueDate, int toleranceDays = 0)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var expectedCare = await db.ExpectedCares.SingleAsync(care => care.Id == env.RecurringExpectedCareId);
+        expectedCare.UpdateDate(dueDate, toleranceDays);
+        await db.SaveChangesAsync();
+    }
+
     private static async Task<SliceI4Env> SeedEnvironmentAsync(
         CustomWebApplicationFactory factory,
         Guid ownerId,
@@ -279,7 +288,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             matItem.RecordStockReceipt(materialStock, 50000m, now);
         }
 
-        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety1.Id, new DateOnly(2026, 1, 1)).Value;
+        var lifecycle = await BuildDeliveredProtocolAsync(db, factory, variety1.Id, orchard.Id, now);
         var lcStage = lifecycle.AddLifecycleStage(1, "Fruiting", "Standard care").Value;
         var ss1 = lcStage.AddSeasonalStage(1, "Flowering").Value;
         var ss2 = lcStage.AddSeasonalStage(2, "Ripening").Value;
@@ -401,6 +410,20 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             rowVersion,
             emptyLifecycleStageId,
             ownerId);
+    }
+
+    private static async Task<VarietyLifecycle> BuildDeliveredProtocolAsync(
+        ApplicationDbContext db, CustomWebApplicationFactory factory, Guid varietyId, Guid orchardId, DateTimeOffset now)
+    {
+        var approver = await db.Users.Where(user => user.Username == factory.SeedAdminUsername
+                && user.Role == Roles.CooperativeRepresentative)
+            .Select(user => user.Id).SingleAsync();
+        var protocol = VarietyLifecycle.CreatePublished(varietyId, "VG-PARITY", "Crop season parity protocol",
+            new DateOnly(2026, 1, 1), now.ToVietnamDate(), approver, "Cooperative Representative",
+            "Agronomist", "CERT-PARITY", now);
+        Assert.That(protocol.IsSuccess, Is.True, () => protocol.Error.Code);
+        db.ProtocolAdoptions.Add(ProtocolAdoption.Create(protocol.Value.Id, orchardId, now));
+        return protocol.Value;
     }
 
     private Task<Guid> SeedRoutineTaskAsync(

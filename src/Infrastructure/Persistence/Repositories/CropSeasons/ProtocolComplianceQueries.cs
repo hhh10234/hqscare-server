@@ -1,11 +1,13 @@
 using HQSCare.Application.Features.ProtocolCompliance;
 using HQSCare.Application.Features.ProtocolCompliance.Contracts;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbContext) : IProtocolComplianceQueries
+internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbContext, OrchardProtocolRollout? protocolRollout = null)
+    : IProtocolComplianceQueries
 {
     private readonly ApplicationDbContext _dbContext = dbContext;
 
@@ -36,11 +38,11 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
     {
         var lookaheadEndDate = asOfDate.AddDays(lookaheadDays);
 
-        var publishedProtocolsCount = await _dbContext.VarietyLifecycles
-            .AsNoTracking()
-            .Where(v => v.Status == ProtocolLifecycleStatus.Published
-                     && v.IsCurrent
-                     && (!varietyId.HasValue || v.VarietyId == varietyId.Value))
+        var scoped = protocolRollout?.Enabled == true;
+        var transitioned = EffectiveProtocolQuery.FinalVarieties(_dbContext);
+        var published = EffectiveProtocolQuery.Published(_dbContext, scoped, asOfDate, memberOrchardId);
+        var publishedProtocolsCount = await published.AsNoTracking()
+            .Where(v => !varietyId.HasValue || v.VarietyId == varietyId.Value)
             .CountAsync(cancellationToken);
 
         var adoptions = await _dbContext.ProtocolAdoptions
@@ -66,7 +68,9 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
                 a.AdoptionStatus,
                 a.AssignedAt,
                 a.AcknowledgedAt,
-                a.FirstAppliedCropSeasonId))
+                (!scoped && !transitioned.Contains(a.VarietyLifecycle.VarietyId)) || _dbContext.SeasonalCarePlans.Any(plan =>
+                    plan.CropSeasonId == a.FirstAppliedCropSeasonId && plan.ProtocolAdoptionId == a.Id)
+                    ? a.FirstAppliedCropSeasonId : null))
             .ToListAsync(cancellationToken);
 
         var filteredSeasons = await _dbContext.CropSeasons

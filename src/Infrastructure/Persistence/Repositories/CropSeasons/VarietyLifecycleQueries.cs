@@ -1,16 +1,24 @@
 using System.Data;
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.VarietyLifecycles;
 using HQSCare.Application.Features.VarietyLifecycles.Contracts;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Errors;
 using HQSCare.Domain.Enums;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiAdjustmentDecisionReader phiDecisions) : IVarietyLifecycleQueries
+internal sealed class VarietyLifecycleQueries(
+    ApplicationDbContext context, PhiAdjustmentDecisionReader phiDecisions, TimeProvider clock, OrchardProtocolRollout? rollout = null)
+    : IVarietyLifecycleQueries
 {
+    private bool UseOrchardScopes => rollout?.Enabled == true;
+
     public async Task<VarietyLifecycleDetailResponse?> GetDetailByIdAsync(
         Guid actorUserId,
         bool isCooperativeRepresentative,
@@ -18,44 +26,69 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
         Guid? orchardId = null,
         CancellationToken ct = default)
     {
-        var query = context.VarietyLifecycles
-            .AsNoTracking()
-            .Where(x => x.Id == id);
-
-        if (!isCooperativeRepresentative)
+        var orchard = await ResolveOrchardAsync(actorUserId, isCooperativeRepresentative, orchardId, ct);
+        if (orchard is null && (!isCooperativeRepresentative || orchardId.HasValue))
         {
-            query = ApplyOwnerVisibilityFilter(query, actorUserId);
+            return null;
         }
 
-        return await LoadDetailAsync(query, actorUserId, isCooperativeRepresentative, orchardId, ct);
+        var query = context.VarietyLifecycles.AsNoTracking().Where(x => x.Id == id);
+        if (!isCooperativeRepresentative)
+        {
+            query = OwnerVisible(query, orchard!.Id);
+        }
+
+        var today = clock.GetVietnamToday();
+        var current = Current(today, orchard?.Id);
+        if (orchard?.IsActive == false)
+        {
+            current = current.Where(_ => false);
+        }
+
+        return await LoadDetailAsync(query, current, today, actorUserId, isCooperativeRepresentative, orchard?.Id, orchard?.IsActive == true, ct);
     }
 
-    public async Task<VarietyLifecycleDetailResponse?> GetCurrentByVarietyAsync(
+    public async Task<Result<VarietyLifecycleDetailResponse>> GetCurrentByVarietyAsync(
         Guid actorUserId,
         bool isCooperativeRepresentative,
         Guid varietyId,
         Guid? orchardId = null,
         CancellationToken ct = default)
     {
-        var query = context.VarietyLifecycles
-            .AsNoTracking()
-            .Where(x => x.VarietyId == varietyId && x.IsCurrent);
-
-        if (!isCooperativeRepresentative)
+        var orchard = await ResolveOrchardAsync(actorUserId, isCooperativeRepresentative, orchardId, ct);
+        if ((orchard is null && (!isCooperativeRepresentative || orchardId.HasValue)) || orchard?.IsActive == false)
         {
-            query = ApplyOwnerVisibilityFilter(query, actorUserId);
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.NotFound(varietyId));
         }
 
-        return await LoadDetailAsync(query, actorUserId, isCooperativeRepresentative, orchardId, ct);
+        var today = clock.GetVietnamToday();
+        if (await Conflicts(today, orchard?.Id).AnyAsync(x => x.VarietyId == varietyId, ct))
+        {
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
+        var current = Current(today, orchard?.Id);
+        if (orchard is null
+            && await current.Where(protocol => protocol.VarietyId == varietyId).OrderBy(protocol => protocol.Id).Skip(1).AnyAsync(ct))
+        {
+            return Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
+        var detail = await LoadDetailAsync(current.Where(x => x.VarietyId == varietyId), current, today,
+            actorUserId, isCooperativeRepresentative, orchard?.Id, orchard?.IsActive == true, ct);
+        return detail is null
+            ? Result.Failure<VarietyLifecycleDetailResponse>(VarietyLifecycleErrors.NotFound(varietyId))
+            : Result.Success(detail);
     }
 
-    public async Task<PaginatedList<VarietyLifecycleSummaryResponse>> GetPagedSummaryAsync(
+    public async Task<Result<PaginatedList<VarietyLifecycleSummaryResponse>>> GetPagedSummaryAsync(
         Guid actorUserId,
         bool isCooperativeRepresentative,
         Guid? varietyId,
         ProtocolLifecycleStatus? status,
         int pageNumber,
         int pageSize,
+        Guid? orchardId = null,
         CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
@@ -67,21 +100,47 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
             throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds the supported range.");
         }
 
-        var query = context.VarietyLifecycles.AsNoTracking();
+        var orchard = await ResolveOrchardAsync(actorUserId, isCooperativeRepresentative, orchardId, ct);
+        if (orchard is null && orchardId.HasValue)
+        {
+            return Result.Failure<PaginatedList<VarietyLifecycleSummaryResponse>>(VarietyLifecycleErrors.NotFound(orchardId.Value));
+        }
 
+        if (!isCooperativeRepresentative && orchard is null)
+        {
+            return Result.Success(new PaginatedList<VarietyLifecycleSummaryResponse>([], 0, pageNumber, pageSize));
+        }
+
+        var today = clock.GetVietnamToday();
+        var current = Current(today, orchard?.Id);
+        if ((!isCooperativeRepresentative || !status.HasValue && (!UseOrchardScopes || orchard is not null))
+            && await Conflicts(today, orchard?.Id).AnyAsync(x => !varietyId.HasValue || x.VarietyId == varietyId.Value, ct))
+        {
+            return Result.Failure<PaginatedList<VarietyLifecycleSummaryResponse>>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
+        var query = context.VarietyLifecycles.AsNoTracking();
         if (!isCooperativeRepresentative)
         {
-            query = ApplyOwnerVisibilityFilter(query, actorUserId)
-                .Where(x => x.IsCurrent);
+            var visible = EffectiveProtocolQuery.VisibleByGrant(context, query, orchard!.Id);
+            if (status.HasValue)
+            {
+                visible = visible.Where(protocol => protocol.Status == status.Value);
+            }
+            query = EffectiveProtocolQuery.ReadByVariety(context, UseOrchardScopes, visible,
+                orchard.IsActive ? current : current.Where(_ => false));
         }
         else if (status.HasValue)
         {
-            var statusValue = status.Value;
-            query = query.Where(x => x.Status == statusValue);
+            query = query.Where(x => x.Status == status.Value);
         }
         else
         {
-            query = query.Where(x => x.IsCurrent || x.Status == ProtocolLifecycleStatus.Draft);
+            var final = EffectiveProtocolQuery.FinalVarieties(context);
+            query = query.Where(x => x.Status == ProtocolLifecycleStatus.Draft ||
+                (UseOrchardScopes || final.Contains(x.VarietyId)
+                    ? x.Status == ProtocolLifecycleStatus.Published
+                    : current.Any(c => c.Id == x.Id)));
         }
 
         if (varietyId.HasValue)
@@ -90,6 +149,10 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
         }
 
         var count = await query.CountAsync(ct);
+        var resolvedOrchardId = orchard?.Id;
+        var scoped = UseOrchardScopes;
+        var transitioned = EffectiveProtocolQuery.FinalVarieties(context);
+        var canSelect = orchard?.IsActive == true;
 
         var items = await query
             .OrderBy(x => x.Variety != null ? x.Variety.Name : string.Empty)
@@ -107,57 +170,66 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
                 ProtocolName = x.ProtocolName,
                 CurrentVersion = x.Version,
                 EffectiveDate = x.EffectiveDate,
+                EffectiveTo = x.EffectiveTo,
+                ReviewOn = x.ReviewOn,
+                Availability = !scoped && !transitioned.Contains(x.VarietyId) ? null
+                    : x.Status == ProtocolLifecycleStatus.Draft ? "Draft"
+                    : current.Any(c => c.Id == x.Id) ? "Current version"
+                    : x.Status == ProtocolLifecycleStatus.Published && x.EffectiveDate > today ? "Scheduled version"
+                    : x.EffectiveTo < today ? "Expired version" : "Historical version",
                 Status = x.Status,
                 StandardCode = x.StandardCode,
                 ScopeType = x.ScopeType,
+                CanSelectForNewSeason = canSelect && current.Any(c => c.Id == x.Id),
                 AdoptedOrchardCount = isCooperativeRepresentative
                     ? x.Adoptions.Count(a => a.AdoptionStatus == ProtocolAdoptionStatus.Adopted)
-                    : x.Adoptions.Count(a => a.MemberOrchard != null && a.MemberOrchard.OwnerId == actorUserId && a.AdoptionStatus == ProtocolAdoptionStatus.Adopted),
+                    : x.Adoptions.Count(a => a.MemberOrchardId == resolvedOrchardId && a.AdoptionStatus == ProtocolAdoptionStatus.Adopted),
                 TotalAssignedOrchardCount = isCooperativeRepresentative
                     ? x.Adoptions.Count
-                    : x.Adoptions.Count(a => a.MemberOrchard != null && a.MemberOrchard.OwnerId == actorUserId),
+                    : x.Adoptions.Count(a => a.MemberOrchardId == resolvedOrchardId),
                 StageCount = x.Stages.Count,
                 RowVersion = Convert.ToBase64String(x.RowVersion)
             })
             .ToListAsync(ct);
 
-        return new PaginatedList<VarietyLifecycleSummaryResponse>(items, count, pageNumber, pageSize);
+        return Result.Success(new PaginatedList<VarietyLifecycleSummaryResponse>(items, count, pageNumber, pageSize));
     }
 
     public async Task<IReadOnlyList<VarietyLifecycleVersionResponse>?> GetVersionsByLifecycleIdAsync(
         Guid actorUserId,
         bool isCooperativeRepresentative,
         Guid id,
+        Guid? orchardId = null,
         CancellationToken ct = default)
     {
-        var baseQuery = context.VarietyLifecycles
-            .AsNoTracking()
-            .Where(x => x.Id == id);
-
-        if (!isCooperativeRepresentative)
-        {
-            baseQuery = ApplyOwnerVisibilityFilter(baseQuery, actorUserId);
-        }
-
-        var target = await baseQuery
-            .Select(x => new { x.VarietyId })
-            .FirstOrDefaultAsync(ct);
-
-        if (target is null)
+        var orchard = await ResolveOrchardAsync(actorUserId, isCooperativeRepresentative, orchardId, ct);
+        if (orchard is null && (!isCooperativeRepresentative || orchardId.HasValue))
         {
             return null;
         }
 
-        var versionsQuery = context.VarietyLifecycles
-            .AsNoTracking()
-            .Where(x => x.VarietyId == target.VarietyId);
-
+        var visible = context.VarietyLifecycles.AsNoTracking();
         if (!isCooperativeRepresentative)
         {
-            versionsQuery = ApplyOwnerVisibilityFilter(versionsQuery, actorUserId);
+            visible = OwnerVisible(visible, orchard!.Id);
         }
 
-        return await versionsQuery
+        var varietyId = await visible.Where(x => x.Id == id).Select(x => (Guid?)x.VarietyId).FirstOrDefaultAsync(ct);
+        if (varietyId is null)
+        {
+            return null;
+        }
+
+        var today = clock.GetVietnamToday();
+        var current = Current(today, orchard?.Id);
+        if (orchard?.IsActive == false)
+        {
+            current = current.Where(_ => false);
+        }
+
+        var scoped = UseOrchardScopes;
+        var transitioned = EffectiveProtocolQuery.FinalVarieties(context);
+        return await visible.Where(x => x.VarietyId == varietyId)
             .OrderByDescending(x => x.Version)
             .Select(x => new VarietyLifecycleVersionResponse
             {
@@ -165,7 +237,14 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
                 ProtocolCode = x.ProtocolCode,
                 Version = x.Version,
                 EffectiveDate = x.EffectiveDate,
-                IsCurrent = x.IsCurrent,
+                EffectiveTo = x.EffectiveTo,
+                BaseLifecycleId = x.BaseLifecycleId,
+                Availability = !scoped && !transitioned.Contains(x.VarietyId) ? null
+                    : x.Status == ProtocolLifecycleStatus.Draft ? "Draft"
+                    : current.Any(c => c.Id == x.Id) ? "Current version"
+                    : x.Status == ProtocolLifecycleStatus.Published && x.EffectiveDate > today ? "Scheduled version"
+                    : x.EffectiveTo < today ? "Expired version" : "Historical version",
+                IsCurrent = current.Any(c => c.Id == x.Id),
                 Status = x.Status,
                 ChangeSummary = x.ChangeSummary,
                 ApproverFullName = x.ApproverFullName,
@@ -269,24 +348,68 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
         return new PaginatedList<ProtocolExceptionItemResponse>(assessed, totalCount, pageNumber, pageSize);
     }
 
-    private static IQueryable<VarietyLifecycle> ApplyOwnerVisibilityFilter(
-        IQueryable<VarietyLifecycle> query,
-        Guid actorUserId)
+    private Task<OrchardContext?> ResolveOrchardAsync(Guid actorUserId, bool isCooperativeRepresentative, Guid? orchardId, CancellationToken ct)
     {
-        return query.Where(x =>
-            (x.Status == ProtocolLifecycleStatus.Published || x.Status == ProtocolLifecycleStatus.Superseded)
-            && (x.ScopeType == ProtocolScopeType.AllVarietyOrchards
-                || x.Adoptions.Any(a => a.MemberOrchard != null && a.MemberOrchard.OwnerId == actorUserId)));
+        if (isCooperativeRepresentative && orchardId is null)
+        {
+            return Task.FromResult<OrchardContext?>(null);
+        }
+
+        return context.MemberOrchards.AsNoTracking()
+            .Where(orchard => (isCooperativeRepresentative || orchard.OwnerId == actorUserId)
+                && (!orchardId.HasValue || orchard.Id == orchardId.Value))
+            .Select(orchard => new OrchardContext(orchard.Id, orchard.Status == OrchardStatus.Active))
+            .SingleOrDefaultAsync(ct);
     }
+
+    private IQueryable<VarietyLifecycle> OwnerVisible(IQueryable<VarietyLifecycle> query, Guid orchardId)
+    {
+        var visible = EffectiveProtocolQuery.Visible(context, UseOrchardScopes, orchardId);
+        return query.Where(x => visible.Any(p => p.Id == x.Id));
+    }
+
+    private IQueryable<VarietyLifecycle> Current(DateOnly today, Guid? orchardId)
+    {
+        if (UseOrchardScopes)
+        {
+            return EffectiveProtocolQuery.ScopedCurrent(context, today, orchardId);
+        }
+
+        var protocols = context.VarietyLifecycles.AsNoTracking();
+        var conflicts = EffectiveProtocolQuery.Conflicts(protocols, today);
+        var current = EffectiveProtocolQuery.Current(protocols, today)
+            .Where(protocol => !conflicts.Any(conflict => conflict.VarietyId == protocol.VarietyId));
+        var legacy = orchardId.HasValue ? EffectiveProtocolQuery.DeliveredTo(current, orchardId.Value) : current;
+        return EffectiveProtocolQuery.ReadByVariety(context, false,
+            EffectiveProtocolQuery.ScopedCurrent(context, today, orchardId), legacy);
+    }
+
+    private IQueryable<VarietyLifecycle> Conflicts(DateOnly today, Guid? orchardId)
+    {
+        if (UseOrchardScopes)
+        {
+            return EffectiveProtocolQuery.ScopedConflicts(context, today, orchardId);
+        }
+
+        var conflicts = EffectiveProtocolQuery.Conflicts(context.VarietyLifecycles.AsNoTracking(), today);
+        var legacy = orchardId.HasValue ? EffectiveProtocolQuery.DeliveredTo(conflicts, orchardId.Value) : conflicts;
+        return EffectiveProtocolQuery.ReadByVariety(context, false,
+            EffectiveProtocolQuery.ScopedConflicts(context, today, orchardId), legacy);
+    }
+
+    private sealed record OrchardContext(Guid Id, bool IsActive);
 
     private async Task<VarietyLifecycleDetailResponse?> LoadDetailAsync(
         IQueryable<VarietyLifecycle> query,
+        IQueryable<VarietyLifecycle> current,
+        DateOnly today,
         Guid actorUserId,
         bool isCooperativeRepresentative,
         Guid? orchardId,
+        bool canSelect,
         CancellationToken ct)
     {
-        var detail = ProjectDetail(query, actorUserId, isCooperativeRepresentative, orchardId);
+        var detail = ProjectDetail(query, current, today, actorUserId, isCooperativeRepresentative, orchardId, canSelect);
         var snapshotState = await context.Database
             .SqlQueryRaw<int>(
                 "SELECT CAST([snapshot_isolation_state] AS int) AS [Value] FROM [sys].[databases] WHERE [database_id] = DB_ID()")
@@ -312,12 +435,17 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
         return await detail.AsSingleQuery().FirstOrDefaultAsync(ct);
     }
 
-    private static IQueryable<VarietyLifecycleDetailResponse> ProjectDetail(
+    private IQueryable<VarietyLifecycleDetailResponse> ProjectDetail(
         IQueryable<VarietyLifecycle> query,
+        IQueryable<VarietyLifecycle> current,
+        DateOnly today,
         Guid actorUserId,
         bool isCooperativeRepresentative,
-        Guid? orchardId)
+        Guid? orchardId,
+        bool canSelect)
     {
+        var scoped = UseOrchardScopes;
+        var transitioned = EffectiveProtocolQuery.FinalVarieties(context);
         return query.Select(x => new VarietyLifecycleDetailResponse
         {
             Id = x.Id,
@@ -328,7 +456,19 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
             ProtocolName = x.ProtocolName,
             Version = x.Version,
             EffectiveDate = x.EffectiveDate,
-            IsCurrent = x.IsCurrent,
+            EffectiveTo = x.EffectiveTo,
+            ReviewOn = x.ReviewOn,
+            BaseLifecycleId = x.BaseLifecycleId,
+            OrchardScopesEnabled = scoped,
+            CanRevise = isCooperativeRepresentative && (x.Status == ProtocolLifecycleStatus.Draft
+                || x.Status == ProtocolLifecycleStatus.Published && (scoped || !transitioned.Contains(x.VarietyId) && current.Any(c => c.Id == x.Id))),
+            Availability = !scoped && !transitioned.Contains(x.VarietyId) ? null
+                : x.Status == ProtocolLifecycleStatus.Draft ? "Draft"
+                : current.Any(c => c.Id == x.Id) ? "Current version"
+                : x.Status == ProtocolLifecycleStatus.Published && x.EffectiveDate > today ? "Scheduled version"
+                : x.EffectiveTo < today ? "Expired version" : "Historical version",
+            IsCurrent = current.Any(c => c.Id == x.Id),
+            CanSelectForNewSeason = canSelect && current.Any(c => c.Id == x.Id),
             Status = x.Status,
             StandardCode = x.StandardCode,
             StandardVersion = x.StandardVersion,
@@ -351,6 +491,12 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
                          && (!orchardId.HasValue || a.MemberOrchardId == orchardId.Value))
                 .Select(a => (ProtocolAdoptionStatus?)a.AdoptionStatus)
                 .FirstOrDefault(),
+            CurrentOrchardAcknowledgmentSource = x.Adoptions
+                .Where(a => a.MemberOrchard != null && a.MemberOrchard.OwnerId == actorUserId
+                    && (!orchardId.HasValue || a.MemberOrchardId == orchardId.Value))
+                .Select(a => a.AcknowledgmentSource ?? (a.AdoptionStatus == ProtocolAdoptionStatus.Adopted
+                    ? ProtocolAcknowledgmentSource.UnknownLegacy : (ProtocolAcknowledgmentSource?)null))
+                .FirstOrDefault(),
             Adoptions = isCooperativeRepresentative
                 ? x.Adoptions.Select(a => new ProtocolAdoptionSummaryResponse
                 {
@@ -358,11 +504,23 @@ internal sealed class VarietyLifecycleQueries(ApplicationDbContext context, PhiA
                     MemberOrchardId = a.MemberOrchardId,
                     OrchardName = a.MemberOrchard != null ? a.MemberOrchard.OrchardName : string.Empty,
                     AdoptionStatus = a.AdoptionStatus,
+                    AcknowledgmentSource = a.AcknowledgmentSource ?? (a.AdoptionStatus == ProtocolAdoptionStatus.Adopted
+                        ? ProtocolAcknowledgmentSource.UnknownLegacy : (ProtocolAcknowledgmentSource?)null),
                     AssignedAt = a.AssignedAt,
                     AcknowledgedAt = a.AcknowledgedAt,
-                    FirstAppliedCropSeasonId = a.FirstAppliedCropSeasonId
+                    FirstAppliedCropSeasonId = (!scoped && !transitioned.Contains(x.VarietyId)) || context.SeasonalCarePlans.Any(plan =>
+                        plan.CropSeasonId == a.FirstAppliedCropSeasonId && plan.ProtocolAdoptionId == a.Id)
+                        ? a.FirstAppliedCropSeasonId : null
                 }).ToList()
                 : new List<ProtocolAdoptionSummaryResponse>(),
+            ScopeRows = (scoped || transitioned.Contains(x.VarietyId)) && isCooperativeRepresentative
+                ? (from scope in context.ProtocolOrchardScopes
+                   join orchard in context.MemberOrchards on scope.MemberOrchardId equals orchard.Id
+                   where scope.VarietyLifecycleId == x.Id
+                   orderby orchard.OrchardName, scope.ValidFrom
+                   select new ProtocolOrchardScopeResponse(orchard.Id, orchard.OrchardName, scope.ValidFrom,
+                       scope.ValidTo, scope.State, scope.Reason)).ToList()
+                : new List<ProtocolOrchardScopeResponse>(),
             RowVersion = Convert.ToBase64String(x.RowVersion),
             Stages = x.Stages.OrderBy(s => s.StageOrder).Select(s => new LifecycleStageResponse
             {

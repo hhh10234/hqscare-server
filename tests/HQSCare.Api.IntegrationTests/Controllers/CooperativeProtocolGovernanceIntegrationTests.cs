@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -13,16 +14,20 @@ using HQSCare.Application.Features.CareTasks.Contracts;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
 using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.DeliveryLots.Contracts;
+using HQSCare.Application.Features.Operations.Contracts;
+using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Application.Features.ProtocolCompliance.Contracts;
-using HQSCare.Application.Features.VarietyLifecycles.Commands.CreateVarietyLifecycle;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 using HQSCare.Application.Features.VarietyLifecycles.Contracts;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Infrastructure.BackgroundJobs;
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.SqlClient;
@@ -84,18 +89,72 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
     private sealed class ObservedFactory : CustomWebApplicationFactory
     {
         internal MandatoryNotificationWriteFault NotificationWriteFault { get; } = new();
+        internal ProtocolVarietyLockProbe ProtocolLock { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
             builder.ConfigureServices(services => services.AddSingleton<IInterceptor>(NotificationWriteFault));
+            builder.ConfigureServices(services => services.AddSingleton<IInterceptor>(ProtocolLock));
             builder.ConfigureServices(services => RequestFailureDiagnostics.Register(services, static context =>
                 HttpMethods.IsPost(context.Request.Method)
                 && ((context.Request.Path.StartsWithSegments("/api/crop-seasons")
-                        && context.Request.Path.Value?.EndsWith("/care-plan", StringComparison.Ordinal) == true)
+                        && (context.Request.Path.Value?.EndsWith("/care-plan", StringComparison.Ordinal) == true
+                            || context.Request.Path.Value?.EndsWith("/operations", StringComparison.Ordinal) == true))
                     || (context.Request.Path.StartsWithSegments("/api/variety-lifecycles/exceptions")
                         && context.Request.Path.Value?.EndsWith("/review", StringComparison.Ordinal) == true))));
         }
+    }
+
+    private sealed class ProtocolVarietyLockProbe : DbCommandInterceptor
+    {
+        internal LockRace? Race { get; set; }
+
+        private const string LockSql = "FROM Varieties WITH (UPDLOCK, HOLDLOCK)";
+
+        private static bool IsTarget(DbCommand command, LockRace race) =>
+            command.CommandText.Contains(LockSql, StringComparison.Ordinal)
+            && command.Parameters.Cast<DbParameter>().Any(parameter => Equals(parameter.Value, race.VarietyId));
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (Race is { } race && IsTarget(command, race) && race.FirstHasLock.Task.IsCompletedSuccessfully)
+            {
+                var connection = (SqlConnection)command.Connection!;
+                await using var probe = connection.CreateCommand();
+                probe.Transaction = (SqlTransaction)command.Transaction!;
+                // Prove SQL Server would block this connection while the first transaction still owns the lock.
+                probe.CommandText = "SELECT 1 FROM Varieties WITH (UPDLOCK, HOLDLOCK, NOWAIT) WHERE Id = @varietyId";
+                probe.Parameters.AddWithValue("@varietyId", race.VarietyId);
+                await Assert.ThatAsync(async () => { await probe.ExecuteNonQueryAsync(cancellationToken); },
+                    Throws.TypeOf<SqlException>().With.Property(nameof(SqlException.Number)).EqualTo(1222));
+                race.SecondAtLock.TrySetResult(connection.ServerProcessId);
+            }
+
+            return result;
+        }
+
+        public override async ValueTask<int> NonQueryExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            if (Race is { } race && IsTarget(command, race)
+                && race.FirstHasLock.TrySetResult(((SqlConnection)command.Connection!).ServerProcessId))
+            {
+                await race.ReleaseFirst.Task.WaitAsync(cancellationToken);
+            }
+
+            return result;
+        }
+    }
+
+    private sealed class LockRace(Guid varietyId)
+    {
+        internal Guid VarietyId { get; } = varietyId;
+        internal TaskCompletionSource<int> FirstHasLock { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<int> SecondAtLock { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource ReleaseFirst { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private sealed class MandatoryNotificationWriteFault : SaveChangesInterceptor
@@ -209,10 +268,12 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         int allowedToleranceDays = 2,
         CareEnforcementLevel enforcementLevel = CareEnforcementLevel.Mandatory,
         int? preHarvestCutoff = null,
-        bool oneTime = false)
+        bool oneTime = false,
+        HttpClient? scopedClient = null)
     {
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
-        var cmd = new CreateVarietyLifecycleCommand(
+        var client = scopedClient ?? _client;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        var request = new CreateVarietyLifecycleRequest(
             varietyId,
             effectiveDate,
             [
@@ -263,13 +324,20 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             ApproverTechnicalTitle: "Chief Agronomist",
             ApproverCredentialRef: "CERT-VG-2026");
 
-        var createResp = await _client.PostAsJsonAsync("/api/variety-lifecycles", cmd, JsonOptions);
+        if (scopedClient is not null)
+        {
+            var token = await PreviewPublicationTokenAsync(client, new ProtocolImpactRequest(null, request, null),
+                TestContext.CurrentContext.CancellationToken);
+            request = request with { ImpactToken = token };
+        }
+
+        var createResp = await client.PostAsJsonAsync("/api/variety-lifecycles", request, JsonOptions);
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created), await createResp.Content.ReadAsStringAsync());
 
         var created = await createResp.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions);
         Assert.That(created, Is.Not.Null);
 
-        var detailResp = await _client.GetAsync($"/api/variety-lifecycles/{created!.Id}");
+        var detailResp = await client.GetAsync($"/api/variety-lifecycles/{created!.Id}");
         Assert.That(detailResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var detail = await detailResp.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
@@ -278,6 +346,249 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var sStage = lStage.SeasonalStages.Single();
         var careAction = sStage.CareActions.Single();
         return (detail, lStage.Id, sStage.Id, careAction.Id);
+    }
+
+    [Test]
+    public async Task SeasonOperations_PersistDecisionsAndSeparateOwnerRevenueAndSafetyReview()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var (staff, _, _, _, staffId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (reviewer, _, _, _, reviewerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (owner, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (other, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var data = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId);
+        var today = TimeProvider.System.GetVietnamToday();
+        var day = data.Season.StartDate;
+        var path = $"/api/crop-seasons/{data.Season.Id}/operations";
+        async Task SendAsync(string token, OperationInput input, HttpStatusCode expected = HttpStatusCode.OK)
+        {
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await _client.PostAsJsonAsync(path, input, JsonOptions, ct);
+            Assert.That(response.StatusCode, Is.EqualTo(expected), input.Kind);
+        }
+
+        async Task<SeasonWorkspace> GetAsync(string token)
+        {
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return (await _client.GetFromJsonAsync<SeasonWorkspace>(path, JsonOptions, ct))!;
+        }
+
+        var sale = new OperationInput(Guid.NewGuid(), "sale", "receipt 42", Code: "Retail", From: day, Amount: 45000);
+        await SendAsync(other, sale, HttpStatusCode.NotFound);
+        await SendAsync(staff, sale, HttpStatusCode.Forbidden);
+        await SendAsync(owner, sale);
+        await SendAsync(owner, sale);
+        await SendAsync(owner, sale with { Amount = 47000 }, HttpStatusCode.Conflict);
+        var personal = await GetAsync(owner);
+        Assert.That(personal.Revenue, Is.EqualTo(45000));
+        Assert.That(personal.History.Count(h => h.Kind == "sale"), Is.EqualTo(1));
+        var group = await GetAsync(staff);
+        Assert.That(group.Revenue, Is.Null);
+        Assert.That(group.History, Is.Empty);
+        var closePath = $"/api/crop-seasons/{data.Season.Id}/close";
+        var closeBody = new CloseCropSeasonRequest(today, Convert.ToBase64String(data.Season.RowVersion));
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", other);
+        using var foreignClose = await _client.PostAsJsonAsync(closePath, closeBody, JsonOptions, ct);
+        Assert.That(foreignClose.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner);
+        using var closed = await _client.PostAsJsonAsync(closePath, closeBody, JsonOptions, ct);
+        Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await SendAsync(owner, sale with { RequestId = Guid.NewGuid() }, HttpStatusCode.Conflict);
+        await SendAsync(owner, sale);
+        var alert = new OperationInput(Guid.NewGuid(), "alert", "Incident 23", Scope: "variety", AssignedVerifierId: reviewerId);
+        await SendAsync(owner, alert, HttpStatusCode.Forbidden);
+        await SendAsync(staff, alert with { AssignedVerifierId = staffId }, HttpStatusCode.Conflict);
+        await SendAsync(staff, alert);
+        var release = new OperationInput(Guid.NewGuid(), "release", "Report 25", alert.RequestId);
+        await SendAsync(staff, release, HttpStatusCode.Conflict);
+        Assert.That((await GetAsync(owner)).OnHold, Is.True);
+        await SendAsync(reviewer, release);
+        Assert.That((await GetAsync(owner)).OnHold, Is.False);
+        var rule = new OperationInput(Guid.NewGuid(), "criterion", "Test source", Version: "T", Code: "C1",
+            Detail: "Check sample", From: today, Required: true);
+        await SendAsync(staff, rule, HttpStatusCode.Conflict);
+        var source = new OperationInput(Guid.NewGuid(), "register", "Fixture source", Version: "T", Scope: "variety",
+            From: today, AssignedVerifierId: reviewerId, Clauses: [new ClauseSource("C1", "Check sample", true)]);
+        await SendAsync(staff, source);
+        var sign = new OperationInput(Guid.NewGuid(), "authorize", "Checked fixture", source.RequestId, Version: "T");
+        await SendAsync(staff, sign, HttpStatusCode.Conflict);
+        await SendAsync(reviewer, sign);
+        await SendAsync(staff, rule with { Code = "unknown" }, HttpStatusCode.Conflict);
+        await SendAsync(staff, rule);
+        var publish = new OperationInput(Guid.NewGuid(), "publish", "Review", Version: "T");
+        await SendAsync(staff, publish, HttpStatusCode.Conflict);
+        await SendAsync(staff, new OperationInput(Guid.NewGuid(), "evidence", "Doc", rule.RequestId,
+            Scope: "internal", Version: "T", Detail: "Checked"));
+        await SendAsync(staff, publish);
+        await SendAsync(staff, rule with { RequestId = Guid.NewGuid(), Code = "C2" }, HttpStatusCode.Conflict);
+        var audit = new OperationInput(Guid.NewGuid(), "audit", "Test cycle");
+        await SendAsync(staff, audit);
+        var finding = new OperationInput(Guid.NewGuid(), "finding", "Site", audit.RequestId,
+            data.Zone.MemberOrchardId, AssignedVerifierId: reviewerId, Required: true, Detail: "Cause", Code: "F1", Severity: "critical");
+        await SendAsync(staff, finding with { HandlerId = reviewerId }, HttpStatusCode.Conflict);
+        await SendAsync(staff, finding);
+        var verify = new OperationInput(Guid.NewGuid(), "verify", "Proof", finding.RequestId);
+        await SendAsync(reviewer, verify, HttpStatusCode.Conflict);
+        await SendAsync(staff, new OperationInput(Guid.NewGuid(), "correct", "Proof", finding.RequestId, Detail: "Resolved"));
+        await SendAsync(reviewer, verify);
+        Assert.That((await GetAsync(staff)).OnHold, Is.False);
+        await SendAsync(reviewer, new OperationInput(Guid.NewGuid(), "reopen", "New evidence", finding.RequestId));
+        Assert.That((await GetAsync(staff)).OnHold, Is.True);
+    }
+
+    [Test]
+    public async Task DeliveryHolds_RequireAssignedReviewerAndClearIndependentlyOfPhi()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var (staffToken, _, _, _, staffId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (reviewToken, _, _, _, reviewerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (foreignToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var data = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId);
+        var today = TimeProvider.System.GetVietnamToday();
+        var harvestId = await PhiHarvestTestData.SeedDeliverableHarvestAsync(_factory, data.Season.Id, ownerId, staffId, today);
+        var path = $"/api/crop-seasons/{data.Season.Id}/delivery-holds";
+        var phi = scope.ServiceProvider.GetRequiredService<IPhiComplianceQueries>();
+        Task<PhiAssessmentResponse> AssessAsync() =>
+            phi.AssessAsync(data.Season.Id, data.Zone.Id, harvestId, null, today, ct);
+        async Task DecideAsync(string token, DeliveryHoldRequest request, HttpStatusCode expected)
+        {
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await _client.PostAsJsonAsync(path, request, JsonOptions, ct);
+            Assert.That(response.StatusCode, Is.EqualTo(expected));
+        }
+
+        var first = new DeliveryHoldRequest(Guid.NewGuid(), reviewerId, "Input investigation", null);
+        var second = first with { RequestId = Guid.NewGuid(), Reason = "Site inspection" };
+        Assert.That((await AssessAsync()).PermitsDelivery, Is.True);
+        await DecideAsync(ownerToken, first, HttpStatusCode.Forbidden);
+        await DecideAsync(staffToken, first with { AssignedVerifierId = staffId }, HttpStatusCode.Conflict);
+        await DecideAsync(staffToken, first, HttpStatusCode.OK);
+        await DecideAsync(staffToken, first, HttpStatusCode.OK);
+        await DecideAsync(staffToken, second, HttpStatusCode.OK);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", foreignToken);
+        using var denied = await _client.GetAsync(path, ct);
+        Assert.That(denied.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var visible = await _client.GetFromJsonAsync<DeliveryHoldResponse[]>(path, JsonOptions, ct);
+        Assert.That(visible, Has.Length.EqualTo(2));
+        Assert.That(visible!.Any(h => h.CanRelease), Is.False);
+        var release = new DeliveryHoldRequest(first.RequestId, null, null, "Reviewed case A");
+        await DecideAsync(staffToken, release, HttpStatusCode.NotFound);
+        await DecideAsync(reviewToken, release, HttpStatusCode.OK);
+        await DecideAsync(reviewToken, release, HttpStatusCode.OK);
+        var held = await AssessAsync();
+        Assert.That(held.Status, Is.EqualTo(PhiAssessmentStatus.Compliant));
+        Assert.That(held.HasActiveSafetyHold, Is.True);
+        Assert.That(held.PermitsDelivery, Is.False);
+        Assert.That(held.PermitsAcceptance, Is.False);
+        await DecideAsync(reviewToken, release with { RequestId = second.RequestId, ReleaseReference = "Reviewed case B" }, HttpStatusCode.OK);
+        Assert.That((await AssessAsync()).PermitsDelivery, Is.True);
+        var ids = db.Set<DeliveryHold>().Where(h => h.CropSeasonId == data.Season.Id).Select(h => h.Id);
+        Assert.That(await db.ChangeHistories.CountAsync(h => ids.Contains(h.EntityId), ct), Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task ReviewedBackfill_RequiresEvidenceAndReplaysWithoutDuplicatingGrantOrAudit()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var (coop, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (_, _, _, _, owner) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var varietyId = await SeedVarietyAsync();
+        var orchard = await SeedOrchardWithExistingVarietyAsync(owner, varietyId, "Backfill");
+        var date = TimeProvider.System.GetVietnamToday();
+        var (protocol, _, _, _) = await CreatePublishedProtocolAsync(coop, varietyId, date);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var historyId = await db.ChangeHistories.Where(h => h.EntityId == protocol.Id && h.Action == "Create")
+            .Select(h => h.Id).SingleAsync(ct);
+        var grantId = Guid.NewGuid();
+        var path = Path.GetFullPath("../../../../../tools/VietGap/BackfillReviewedProtocolScopes.sql", AppContext.BaseDirectory);
+        var sql = (await File.ReadAllTextAsync(path, ct))
+            .Replace("DECLARE @Apply bit = 0;", string.Empty, StringComparison.Ordinal)
+            .Replace("DECLARE @ExpectedDatabase sysname = NULL;", string.Empty, StringComparison.Ordinal)
+            .Replace("DECLARE @ReviewedGrants nvarchar(max) = N'[]';", string.Empty, StringComparison.Ordinal);
+
+        async Task<string> ReviewAsync(bool apply, Guid sourceHistoryId, bool failAfterInsert = false)
+        {
+            var grants = JsonSerializer.Serialize(new[]
+            {
+                new { id = grantId, varietyLifecycleId = protocol.Id, memberOrchardId = orchard.OrchardId,
+                    validFrom = date, sourceHistoryId, reviewReason = "Reviewed fixture publication" }
+            });
+            await db.Database.OpenConnectionAsync(ct);
+            try
+            {
+                var connection = db.Database.GetDbConnection();
+                Assert.That(connection.Database, Does.EndWith("_IntegrationTests").IgnoreCase);
+                await using var command = connection.CreateCommand();
+                command.CommandText = failAfterInsert
+                    ? sql.Replace("INSERT dbo.ChangeHistories", "THROW 50024, 'Fixture fault', 1; INSERT dbo.ChangeHistories", StringComparison.Ordinal)
+                    : sql;
+                command.Parameters.Add(new SqlParameter("@Apply", apply));
+                command.Parameters.Add(new SqlParameter("@ExpectedDatabase", connection.Database));
+                command.Parameters.Add(new SqlParameter("@ReviewedGrants", grants));
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                Assert.That(await reader.ReadAsync(ct), Is.True);
+                var outcome = reader.GetString(1);
+                Assert.That(reader.GetInt64(2), Is.EqualTo(1));
+                Assert.That(await reader.NextResultAsync(ct), Is.True);
+                Assert.That(await reader.ReadAsync(ct), Is.True);
+                Assert.That(await reader.NextResultAsync(ct), Is.False);
+                return outcome;
+            }
+            finally
+            {
+                await db.Database.CloseConnectionAsync();
+            }
+        }
+
+        Assert.That(await ReviewAsync(false, Guid.NewGuid()), Is.EqualTo("MissingReviewedEvidence"));
+        Assert.That(await ReviewAsync(false, historyId), Is.EqualTo("Ready"));
+        Assert.That(await db.ProtocolOrchardScopes.AnyAsync(s => s.Id == grantId, ct), Is.False);
+        Assert.That(Assert.ThrowsAsync<SqlException>(async () => await ReviewAsync(true, historyId, true))!.Number, Is.EqualTo(50024));
+        Assert.That(await db.ProtocolOrchardScopes.AnyAsync(s => s.Id == grantId, ct), Is.False);
+        Assert.That(await ReviewAsync(true, historyId), Is.EqualTo("Ready"));
+        Assert.That(await ReviewAsync(true, historyId), Is.EqualTo("AlreadyApplied"));
+        Assert.That(await db.ProtocolOrchardScopes.CountAsync(s => s.VarietyLifecycleId == protocol.Id, ct), Is.EqualTo(1));
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == grantId, ct), Is.EqualTo(1));
+        Assert.That(await db.ProtocolAdoptions.CountAsync(a => a.VarietyLifecycleId == protocol.Id, ct), Is.EqualTo(1));
+
+        var reconcile = (await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(path)!, "VerifyRestoredOperations.sql"), ct))
+            .Replace("DECLARE @ExpectedDatabase sysname = NULL;", string.Empty, StringComparison.Ordinal)
+            .Replace("DECLARE @ReviewedGrants nvarchar(max) = N'[]';", string.Empty, StringComparison.Ordinal);
+        async Task<long> VerifyRestoredAsync(Guid evidenceId, string reason = "Reviewed fixture publication")
+        {
+            await db.Database.OpenConnectionAsync(ct);
+            try
+            {
+                var connection = db.Database.GetDbConnection();
+                Assert.That(connection.Database, Does.EndWith("_IntegrationTests").IgnoreCase);
+                await using var command = connection.CreateCommand();
+                command.CommandText = reconcile;
+                command.Parameters.Add(new SqlParameter("@ExpectedDatabase", connection.Database));
+                command.Parameters.Add(new SqlParameter("@ReviewedGrants", JsonSerializer.Serialize(new[]
+                {
+                    new { id = grantId, varietyLifecycleId = protocol.Id, memberOrchardId = orchard.OrchardId,
+                        validFrom = date, sourceHistoryId = evidenceId, reviewReason = reason }
+                })));
+                return (long)(await command.ExecuteScalarAsync(ct))!;
+            }
+            finally
+            {
+                await db.Database.CloseConnectionAsync();
+            }
+        }
+
+        Assert.That(await VerifyRestoredAsync(historyId), Is.EqualTo(1));
+        Assert.That(Assert.ThrowsAsync<SqlException>(async () => await VerifyRestoredAsync(historyId, "Unexpected reason"))!.Number,
+            Is.EqualTo(50031));
+        Assert.That(Assert.ThrowsAsync<SqlException>(async () => await VerifyRestoredAsync(Guid.NewGuid()))!.Number,
+            Is.EqualTo(50031));
     }
 
     [TestCase(CareEnforcementLevel.Mandatory)]
@@ -342,9 +653,13 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         });
     }
 
-    private static async Task AssertPhiConflictAsync(HttpResponseMessage response, string code)
+    private static Task AssertPhiConflictAsync(HttpResponseMessage response, string code) =>
+        AssertProblemAsync(response, HttpStatusCode.Conflict, code);
+
+    private static async Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)
     {
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict), await response.Content.ReadAsStringAsync());
+        Assert.That(response.StatusCode, Is.EqualTo(status), await response.Content.ReadAsStringAsync());
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.That(body.GetProperty("errorCode").GetString(), Is.EqualTo(code));
     }
@@ -603,7 +918,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
     [Test]
     public async Task Phi6_VersionedProtocolKeepsPinned2017BasisAndValidatesTyped2026Changes()
     {
-        var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (coopToken, _, _, _, approverId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var varietyId = await SeedVarietyAsync();
         var today = TimeProvider.System.GetVietnamToday();
         Guid legacyId;
@@ -620,7 +935,9 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             await db.InputProducts.AddRangeAsync(product, replacement);
             await db.SaveChangesAsync();
 
-            var legacy = VarietyLifecycle.Create(Guid.Empty, varietyId, today.AddDays(-30)).Value;
+            var legacy = VarietyLifecycle.CreatePublished(varietyId, "VG-PHI-2017", "2017 PHI protocol",
+                today.AddDays(-30), today, approverId, "Cooperative Representative",
+                "Agronomist", "HTX-020", TimeProvider.System.GetUtcNow()).Value;
             var seasonal = legacy.AddLifecycleStage(1, "Production").Value.AddSeasonalStage(1, "Preharvest").Value;
             var action = seasonal.AddCareAction("Spray", CareActionRecurrence.OneTime, null, "Pest inspection",
                 defaultInputProductId: product.Id, defaultQuantity: 2m, defaultInputProduct: product,
@@ -743,6 +1060,750 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
     }
 
     [Test]
+    public async Task EffectiveProtocol_UsesVietnamMidnightWithoutWorker_AndMasksForeignOrchard()
+    {
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, foreignOwnerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, approverId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var varietyId = await SeedVarietyAsync();
+        var orchard = await SeedOrchardWithExistingVarietyAsync(ownerId, varietyId, "Scheduled");
+        var foreign = await SeedOrchardWithExistingVarietyAsync(foreignOwnerId, varietyId, "Foreign");
+        var effectiveDate = new DateOnly(2026, 12, 22);
+        var approvedAt = new DateTimeOffset(2026, 12, 21, 16, 0, 0, TimeSpan.Zero);
+        var midnight = VietnamTime.GetStartOfVietnamDay(effectiveDate);
+        var clock = new FakeTimeProvider(midnight.AddTicks(-1));
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var first = VarietyLifecycle.CreatePublished(varietyId, "VG-FIRST", "Original",
+            effectiveDate.AddDays(-1), effectiveDate.AddDays(-1), approverId, "Cooperative Representative",
+            "Agronomist", "VG-CERT-001", approvedAt, scopeType: ProtocolScopeType.DesignatedOrchards).Value;
+        var second = VarietyLifecycle.CreatePublished(varietyId, "VG-NEXT", "Scheduled",
+            effectiveDate, effectiveDate.AddDays(-1), approverId, "Cooperative Representative",
+            "Agronomist", "VG-CERT-001", approvedAt, scopeType: ProtocolScopeType.DesignatedOrchards, version: 2).Value;
+        await db.AddRangeAsync(first, second,
+            ProtocolAdoption.Create(first.Id, orchard.OrchardId, approvedAt),
+            ProtocolAdoption.Create(second.Id, orchard.OrchardId, approvedAt));
+        await db.SaveChangesAsync();
+        var states = scope.ServiceProvider.GetRequiredService<PhiAdjustmentDecisionReader>();
+        var queries = new VarietyLifecycleQueries(db, states, clock);
+        var repository = new VarietyLifecycleRepository(db);
+
+        var preview = await queries.GetDetailByIdAsync(ownerId, false, second.Id, orchard.OrchardId);
+        Assert.That(preview?.CanSelectForNewSeason, Is.False);
+        var masked = await queries.GetDetailByIdAsync(ownerId, false, second.Id, foreign.OrchardId);
+        Assert.That(masked, Is.Null);
+
+        foreach (var expected in new[] { first, second, second })
+        {
+            var current = await queries.GetCurrentByVarietyAsync(ownerId, false, varietyId, orchard.OrchardId);
+            Assert.That(current.IsSuccess, Is.True);
+            Assert.That(current.Value.Id, Is.EqualTo(expected.Id));
+            Assert.That(current.Value.CanSelectForNewSeason, Is.True);
+            var list = await queries.GetPagedSummaryAsync(ownerId, false, varietyId, null, 1, 20, orchard.OrchardId);
+            Assert.That(list.Value.Items.Select(item => item.Id), Is.EqualTo(new[] { expected.Id }));
+            var versions = await queries.GetVersionsByLifecycleIdAsync(ownerId, false, second.Id, orchard.OrchardId);
+            Assert.That(versions!.Single(item => item.IsCurrent).Id, Is.EqualTo(expected.Id));
+            Assert.That((await repository.CheckCurrentForOrchardAsync(expected, orchard.OrchardId, clock.GetVietnamToday(), CancellationToken.None)).IsSuccess, Is.True);
+            clock.Advance(TimeSpan.FromTicks(1));
+        }
+
+        Assert.That(second.IsCurrent, Is.False);
+        for (var activation = 0; activation < 2; activation++)
+        {
+            first.Supersede();
+            await db.SaveChangesAsync();
+            second.ActivateScheduledVersion();
+            await db.SaveChangesAsync();
+            var current = await queries.GetCurrentByVarietyAsync(ownerId, false, varietyId, orchard.OrchardId);
+            Assert.That(current.IsSuccess, Is.True);
+            Assert.That(current.Value.Id, Is.EqualTo(second.Id));
+        }
+        Assert.That(await db.ProtocolAdoptions.CountAsync(adoption => adoption.VarietyLifecycleId == second.Id), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ScheduledProtocol_CreateUpdateAndApplyRejectBeforeEffectiveDate()
+    {
+        var (coopToken, _, _, _, approverId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (otherToken, _, _, _, otherOwnerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var varietyId = await SeedVarietyAsync();
+        var orchard = await SeedOrchardWithExistingVarietyAsync(ownerId, varietyId, "Current");
+        var other = await SeedOrchardWithExistingVarietyAsync(otherOwnerId, varietyId, "Pinned");
+        var now = TimeProvider.System.GetUtcNow();
+        var today = now.ToVietnamDate();
+        var (v1, v1Stage, v1SeasonalStage, _) = await CreatePublishedProtocolAsync(coopToken, varietyId, today.AddDays(-1));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var future = VarietyLifecycle.CreatePublished(varietyId, "VG-FUTURE", "Scheduled protocol",
+            today.AddDays(1), today, approverId, "Cooperative Representative", "Agronomist", "VG-CERT-001",
+            now, version: 2).Value;
+        var stage = future.AddLifecycleStage(1, "Productive").Value;
+        var seasonal = stage.AddSeasonalStage(1, "Flowering").Value;
+        var otherZone = await db.Zones.SingleAsync(zone => zone.Id == other.ZoneId);
+        var pinned = CropSeason.Create(other.ZoneId, varietyId, stage.Id, future.Id, seasonal.Id,
+            "Previously pinned season", today.AddDays(1), baselineLifecycle: future, zone: otherZone).Value;
+        await db.AddRangeAsync(future, pinned,
+            ProtocolAdoption.Create(future.Id, orchard.OrchardId, now),
+            ProtocolAdoption.Create(future.Id, other.OrchardId, now));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var command = new CreateCropSeasonCommand(orchard.OrchardId, orchard.ZoneId, varietyId,
+            stage.Id, future.Id, seasonal.Id, "Future season", today.AddDays(1));
+        using var earlyCreate = await _client.PostAsJsonAsync("/api/crop-seasons", command, JsonOptions);
+        await AssertPhiConflictAsync(earlyCreate, CropSeasonErrors.ProtocolNotEffectiveCode);
+        using var created = await _client.PostAsJsonAsync("/api/crop-seasons", command with
+        {
+            BaselineLifecycleId = v1.Id, CurrentLifecycleStageId = v1Stage, InitialSeasonalStageId = v1SeasonalStage
+        }, JsonOptions);
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
+        var season = (await created.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        using var earlyUpdate = await _client.PutAsJsonAsync($"/api/crop-seasons/{season.Id}",
+            new UpdateCropSeasonRequest(orchard.ZoneId, varietyId, stage.Id, future.Id, seasonal.Id,
+                "Still in setup", today.AddDays(1), null, season.RowVersion), JsonOptions);
+        await AssertPhiConflictAsync(earlyUpdate, CropSeasonErrors.ProtocolNotEffectiveCode);
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", otherToken);
+        using var earlyApply = await _client.PostAsJsonAsync($"/api/crop-seasons/{pinned.Id}/care-plan",
+            new ApplySeasonalCarePlanRequest { RowVersion = Convert.ToBase64String(pinned.RowVersion) }, JsonOptions);
+        await AssertPhiConflictAsync(earlyApply, CropSeasonErrors.ProtocolNotEffectiveCode);
+
+        Assert.That(await db.CropSeasons.Where(item => item.Id == season.Id).Select(item => item.BaselineLifecycleId).SingleAsync(),
+            Is.EqualTo(v1.Id));
+        Assert.That(await db.SeasonalCarePlans.AnyAsync(plan => plan.CropSeasonId == pinned.Id), Is.False);
+    }
+
+    [TestCase(false, false, false)]
+    [TestCase(true, false, false)]
+    [TestCase(true, true, false)]
+    [TestCase(true, true, true)]
+    public async Task ScopedPublication_RevisionDraftAndPreview_ReplaceOnlySelectedOrchardAtVietnamMidnight(
+        bool publishOnEffectiveDay, bool extendPlan, bool expenseOnly) =>
+        await VerifyScopedTransferAsync(publishOnEffectiveDay, extendPlan, expenseOnly, false);
+
+    [Test]
+    [Explicit("Requires the sibling Angular workspace and local Chrome.")]
+    public async Task SeasonOperationsBrowser_TransferWithExpenses() =>
+        await VerifyScopedTransferAsync(true, true, true, true);
+
+    private async Task VerifyScopedTransferAsync(bool publishOnEffectiveDay, bool extendPlan, bool expenseOnly, bool inChrome)
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 22, 5, 0, 0, TimeSpan.Zero));
+        using var scopedFactory = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(time);
+            services.AddSingleton(new OrchardProtocolRollout(true));
+        }));
+        using var coop = scopedFactory.CreateClient();
+        using var ownerA = scopedFactory.CreateClient();
+        using var ownerB = scopedFactory.CreateClient();
+        var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (aToken, _, _, _, aId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (bToken, _, _, _, bId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        coop.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        ownerA.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", aToken);
+        ownerB.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bToken);
+        var varietyId = await SeedVarietyAsync();
+        var a = await SeedOrchardWithExistingVarietyAsync(aId, varietyId, "A");
+        var b = await SeedOrchardWithExistingVarietyAsync(bId, varietyId, "B");
+        var firstDay = time.GetVietnamToday();
+        var revisionDay = firstDay.AddDays(1);
+        List<CreateLifecycleStageInput> stages =
+        [
+            new() { StageOrder = 1, StageName = "Production",
+                SeasonalStages = [new CreateSeasonalStageInput { StageOrder = 1, StageName = "Starting", CareActions = [] }] },
+        ];
+        const string route = "/api/variety-lifecycles";
+        var first = new CreateVarietyLifecycleRequest(varietyId, firstDay, stages, "VGP-SCOPED", "Garden protocol",
+            ScopeType: ProtocolScopeType.DesignatedOrchards, DesignatedOrchardIds: [a.OrchardId, b.OrchardId],
+            ApproverTechnicalTitle: "Agronomist", ApproverCredentialRef: "VG-SCOPED-CERT");
+
+        async Task<ProtocolImpactResponse> PreviewAsync(ProtocolImpactRequest body)
+        {
+            using var response = await coop.PostAsJsonAsync(route + "/preview", body, JsonOptions, ct);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync(ct));
+            return (await response.Content.ReadFromJsonAsync<ProtocolImpactResponse>(JsonOptions, ct))!;
+        }
+
+        async Task<Guid> CurrentAsync(HttpClient client, Guid orchardId)
+        {
+            using var response = await client.GetAsync($"{route}/current?varietyId={varietyId}&orchardId={orchardId}", ct);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync(ct));
+            return (await response.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions, ct))!.Id;
+        }
+
+        var modePath = $"{route}/write-mode?varietyId={varietyId}";
+        using var anonymous = scopedFactory.CreateClient();
+        using var challenge = await anonymous.GetAsync(modePath, ct);
+        using var forbiddenMode = await ownerA.GetAsync(modePath, ct);
+        Assert.That(challenge.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(forbiddenMode.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await coop.GetFromJsonAsync<ProtocolWriteModeResponse>(modePath, JsonOptions, ct),
+            Is.EqualTo(new ProtocolWriteModeResponse(true, false)));
+        using var legacy = _factory.CreateClient();
+        legacy.DefaultRequestHeaders.Authorization = coop.DefaultRequestHeaders.Authorization;
+        Assert.That(await legacy.GetFromJsonAsync<ProtocolWriteModeResponse>(modePath, JsonOptions, ct),
+            Is.EqualTo(new ProtocolWriteModeResponse(false, false)));
+        foreach (var client in new[] { coop, legacy })
+        {
+            using var changed = await client.PostAsJsonAsync(route, first with
+            {
+                PublishImmediately = false,
+                ExpectedOrchardScopesEnabled = client == legacy
+            }, JsonOptions, ct);
+            await AssertProblemAsync(changed, HttpStatusCode.Conflict, VarietyLifecycleErrors.ScopeConflictCode);
+        }
+
+        using var missingPreview = await coop.PostAsJsonAsync(route, first, JsonOptions, ct);
+        await AssertProblemAsync(missingPreview, HttpStatusCode.Conflict, VarietyLifecycleErrors.ImpactChanged.Code);
+        var originalImpact = await PreviewAsync(new ProtocolImpactRequest(null, first, null));
+        using var createdResponse = await coop.PostAsJsonAsync(route, first with { ImpactToken = originalImpact.ImpactToken }, JsonOptions, ct);
+        Assert.That(createdResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created), await createdResponse.Content.ReadAsStringAsync(ct));
+        var v1 = (await createdResponse.Content.ReadFromJsonAsync<CreateVarietyLifecycleResponse>(JsonOptions, ct))!;
+        Assert.That(await CurrentAsync(ownerA, a.OrchardId), Is.EqualTo(v1.Id));
+        Assert.That(await CurrentAsync(ownerB, b.OrchardId), Is.EqualTo(v1.Id));
+        var firstDetail = (await ownerA.GetFromJsonAsync<VarietyLifecycleDetailResponse>(
+            $"{route}/{v1.Id}?orchardId={a.OrchardId}", JsonOptions, ct))!;
+        var initialStage = firstDetail.Stages.Single();
+        var seasonInput = new CreateCropSeasonCommand(a.OrchardId, a.ZoneId, varietyId,
+            initialStage.Id, v1.Id, initialStage.SeasonalStages.Single().Id, "Pinned season", firstDay);
+        using var createdSeason = await ownerA.PostAsJsonAsync("/api/crop-seasons", seasonInput, JsonOptions, ct);
+        Assert.That(createdSeason.StatusCode, Is.EqualTo(HttpStatusCode.Created), await createdSeason.Content.ReadAsStringAsync(ct));
+        var season = (await createdSeason.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions, ct))!;
+        if (expenseOnly)
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var existing = await db.CropSeasons.Include(row => row.Zone).SingleAsync(row => row.Id == season.Id, ct);
+            db.OperationalExpenses.Add(OperationalExpense.Create(a.OrchardId, firstDay, 350000m, ExpenseCategory.Other,
+                relatedCropSeasonId: season.Id, relatedCropSeason: existing).Value);
+            await db.SaveChangesAsync(ct);
+        }
+        else
+        {
+            using var applied = await ownerA.PostAsJsonAsync($"/api/crop-seasons/{season.Id}/care-plan",
+                new ApplySeasonalCarePlanRequest { RowVersion = season.RowVersion }, JsonOptions, ct);
+            Assert.That(applied.StatusCode, Is.EqualTo(HttpStatusCode.OK), await applied.Content.ReadAsStringAsync(ct));
+        }
+
+        if (extendPlan)
+        {
+            var phases = stages.Single().SeasonalStages!;
+            phases.Single().CareActions!.Add(new CreateCareActionInput
+            {
+                CareType = "New mandatory inspection",
+                Recurrence = nameof(CareActionRecurrence.OneTime),
+                Milestone = "Beginning of coverage",
+                EnforcementLevel = CareEnforcementLevel.Mandatory,
+                VietGapCriterionCode = "TEST-01",
+                AllowedToleranceDays = 1
+            });
+            phases.Add(new CreateSeasonalStageInput { StageOrder = 2, StageName = "Next", CareActions = [] });
+        }
+
+        var revision = new UpdateVarietyLifecycleRequest(revisionDay, v1.RowVersion, "Updated production guidance",
+            stages, ProtocolName: "Garden protocol revision",
+            ScopeType: ProtocolScopeType.DesignatedOrchards, DesignatedOrchardIds: [a.OrchardId],
+            PublishImmediately: false, ApproverTechnicalTitle: "Agronomist", ApproverCredentialRef: "VG-SCOPED-CERT",
+            EffectiveTo: revisionDay);
+        using var draftResponse = await coop.PutAsJsonAsync($"{route}/{v1.Id}", revision, JsonOptions, ct);
+        Assert.That(draftResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK), await draftResponse.Content.ReadAsStringAsync(ct));
+        var draft = (await draftResponse.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions, ct))!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(draft.Id, Is.Not.EqualTo(v1.Id));
+            Assert.That(draft.BaseLifecycleId, Is.EqualTo(v1.Id));
+            Assert.That(draft.Status, Is.EqualTo(ProtocolLifecycleStatus.Draft));
+        });
+        Assert.That(await CurrentAsync(ownerA, a.OrchardId), Is.EqualTo(v1.Id));
+
+        var vietnamMidnight = new DateTimeOffset(revisionDay, TimeOnly.MinValue, TimeSpan.FromHours(7)).ToUniversalTime();
+        if (publishOnEffectiveDay)
+        {
+            time.SetUtcNow(vietnamMidnight);
+        }
+
+        var publish = revision with { RowVersion = draft.RowVersion, PublishImmediately = true };
+        var impact = await PreviewAsync(new ProtocolImpactRequest(draft.Id, null, publish));
+        Assert.Multiple(() =>
+        {
+            Assert.That(impact.Orchards.Single(row => row.MemberOrchardId == a.OrchardId).ProposedVersion, Is.EqualTo(2));
+            Assert.That(impact.Orchards.Single(row => row.MemberOrchardId == a.OrchardId).ActiveSeasonCount, Is.EqualTo(1));
+            Assert.That(impact.Orchards.Single(row => row.MemberOrchardId == b.OrchardId).Decision, Is.EqualTo("Keep"));
+        });
+        using var stale = await coop.PutAsJsonAsync($"{route}/{draft.Id}",
+            publish with { ImpactToken = impact.ImpactToken, ReviewOn = revisionDay }, JsonOptions, ct);
+        await AssertProblemAsync(stale, HttpStatusCode.Conflict, VarietyLifecycleErrors.ImpactChanged.Code);
+        var confirmed = publish with { ImpactToken = impact.ImpactToken };
+        var competing = await Task.WhenAll(
+            coop.PutAsJsonAsync($"{route}/{draft.Id}", confirmed, JsonOptions, ct),
+            coop.PutAsJsonAsync($"{route}/{draft.Id}", confirmed, JsonOptions, ct));
+        using var firstPublish = competing[0];
+        using var secondPublish = competing[1];
+        HttpStatusCode[] expectedStatuses = [HttpStatusCode.OK, HttpStatusCode.Conflict];
+        Assert.That(competing.Select(response => response.StatusCode), Is.EquivalentTo(expectedStatuses));
+        await AssertProblemAsync(competing.Single(response => response.StatusCode == HttpStatusCode.Conflict),
+            HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
+        Assert.That(await CurrentAsync(ownerA, a.OrchardId), Is.EqualTo(publishOnEffectiveDay ? draft.Id : v1.Id));
+        var putDetail = (await competing.Single(response => response.StatusCode == HttpStatusCode.OK)
+            .Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions, ct))!;
+        var getDetail = (await coop.GetFromJsonAsync<VarietyLifecycleDetailResponse>($"{route}/{draft.Id}", JsonOptions, ct))!;
+        using var hidden = await ownerB.GetAsync($"{route}/{draft.Id}?orchardId={b.OrchardId}", ct);
+        Assert.That(hidden.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        time.SetUtcNow(vietnamMidnight);
+        Assert.That(await CurrentAsync(ownerA, a.OrchardId), Is.EqualTo(draft.Id));
+        Assert.That(await CurrentAsync(ownerB, b.OrchardId), Is.EqualTo(v1.Id));
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            if (expenseOnly)
+            {
+                Assert.That(await db.SeasonalCarePlans.AnyAsync(plan => plan.CropSeasonId == season.Id, ct), Is.False);
+                Assert.That(await db.CropSeasons.Where(row => row.Id == season.Id).Select(row => row.BaselineLifecycleId).SingleAsync(ct), Is.EqualTo(v1.Id));
+            }
+            else
+            {
+                Assert.That(await db.SeasonalCarePlans.Where(plan => plan.CropSeasonId == season.Id)
+                    .Select(plan => plan.VarietyLifecycleId).SingleAsync(ct), Is.EqualTo(v1.Id));
+            }
+        }
+        Assert.That(await legacy.GetFromJsonAsync<ProtocolWriteModeResponse>(modePath, JsonOptions, ct),
+            Is.EqualTo(new ProtocolWriteModeResponse(false, true)));
+        using var staleUpdate = await legacy.PutAsJsonAsync($"{route}/{draft.Id}",
+            publish with { ExpectedOrchardScopesEnabled = true }, JsonOptions, ct);
+        await AssertProblemAsync(staleUpdate, HttpStatusCode.Conflict, VarietyLifecycleErrors.ScopeConflictCode);
+        using var unscopedCurrent = await coop.GetAsync($"{route}/current?varietyId={varietyId}", ct);
+        await AssertProblemAsync(unscopedCurrent, HttpStatusCode.Conflict, VarietyLifecycleErrors.ScopeConflictCode);
+        using var acknowledged = await ownerA.PostAsync($"{route}/{draft.Id}/acknowledge-adoption?memberOrchardId={a.OrchardId}", null, ct);
+        Assert.That(acknowledged.StatusCode, Is.EqualTo(HttpStatusCode.OK), await acknowledged.Content.ReadAsStringAsync(ct));
+        var receipt = await acknowledged.Content.ReadFromJsonAsync<ProtocolAdoptionResponse>(JsonOptions, ct);
+        Assert.That(receipt!.AcknowledgmentSource, Is.EqualTo(ProtocolAcknowledgmentSource.Explicit));
+
+        var operationsPath = $"/api/crop-seasons/{season.Id}/operations";
+        var comparison = (await ownerA.GetFromJsonAsync<SeasonWorkspace>(operationsPath, JsonOptions, ct))!;
+        Assert.That(comparison.Protocols.Any(p => p.Id == draft.Id), Is.True);
+        var proposal = new OperationInput(Guid.NewGuid(), "propose", "Transfer open season",
+            SubjectId: draft.Id, Revision: comparison.Revision,
+            Dates: extendPlan ? [new ActionDueDate(comparison.DueActions.Single().Id, revisionDay)] : null);
+        using var staleProposal = await ownerA.PostAsJsonAsync(operationsPath, proposal with { Revision = "stale" }, JsonOptions, ct);
+        Assert.That(staleProposal.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        if (inChrome)
+        {
+            using var browserClient = scopedFactory.CreateClient();
+            await SeasonOperationsBrowserTests.RunAsync(browserClient, season.Id, revisionDay, aToken, coopToken,
+                null, Guid.Empty, a.OrchardId, Guid.Empty, revisionDay, ct);
+        }
+        else
+        {
+            using var proposed = await ownerA.PostAsJsonAsync(operationsPath, proposal, JsonOptions, ct);
+            Assert.That(proposed.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var approval = new OperationInput(Guid.NewGuid(), "approve", "Scope verified", proposal.RequestId);
+            using var approved = await coop.PostAsJsonAsync(operationsPath, approval, JsonOptions, ct);
+            Assert.That(approved.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var transfer = new OperationInput(Guid.NewGuid(), "execute", "Confirmed", approval.RequestId);
+            using var executed = await ownerA.PostAsJsonAsync(operationsPath, transfer, JsonOptions, ct);
+            var diagnostics = executed.StatusCode == HttpStatusCode.OK ? null :
+                await scopedFactory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(executed);
+            Assert.That(executed.StatusCode, Is.EqualTo(HttpStatusCode.OK), diagnostics);
+            using var duplicate = await ownerA.PostAsJsonAsync(operationsPath, transfer, JsonOptions, ct);
+            Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+        await using (var verification = _factory.Services.CreateAsyncScope())
+        {
+            var context = verification.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.That(await context.SeasonalCarePlans.Where(plan => plan.CropSeasonId == season.Id)
+                .Select(plan => plan.VarietyLifecycleId).SingleAsync(ct), Is.EqualTo(draft.Id));
+            Assert.That(await context.Set<SeasonOperation>().CountAsync(e => e.CropSeasonId == season.Id, ct), Is.EqualTo(3));
+            if (expenseOnly)
+            {
+                Assert.That(await context.OperationalExpenses.Where(row => row.RelatedCropSeasonId == season.Id)
+                    .Select(row => row.Amount).SingleAsync(ct), Is.EqualTo(350000m));
+            }
+            if (extendPlan)
+            {
+                var changed = await context.CropSeasons.Include(s => s.Stages).ThenInclude(st => st.ExpectedCares)
+                    .SingleAsync(s => s.Id == season.Id, ct);
+                Assert.That(changed.Stages, Has.Count.EqualTo(2));
+                var obligation = changed.Stages.SelectMany(st => st.ExpectedCares).Single();
+                Assert.That(obligation.EnforcementLevel, Is.EqualTo(CareEnforcementLevel.Mandatory));
+                Assert.That(obligation.ExpectedDate, Is.EqualTo(revisionDay));
+                Assert.That(obligation.AssignedOwnerUserId, Is.EqualTo(aId));
+            }
+        }
+
+        time.Advance(TimeSpan.FromDays(1));
+        using var expired = await ownerA.GetAsync($"{route}/current?varietyId={varietyId}&orchardId={a.OrchardId}", ct);
+        Assert.That(expired.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(await CurrentAsync(ownerB, b.OrchardId), Is.EqualTo(v1.Id));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(getDetail.IsCurrent, Is.EqualTo(publishOnEffectiveDay));
+            Assert.That(putDetail.IsCurrent, Is.EqualTo(getDetail.IsCurrent));
+            Assert.That(putDetail.Availability, Is.EqualTo(getDetail.Availability));
+            Assert.That(putDetail.ScopeRows, Is.EqualTo(getDetail.ScopeRows));
+            Assert.That(putDetail.EffectiveTo, Is.EqualTo(getDetail.EffectiveTo));
+            Assert.That(putDetail.Status, Is.EqualTo(getDetail.Status));
+            Assert.That(putDetail.RowVersion, Is.EqualTo(getDetail.RowVersion));
+            Assert.That(putDetail.CanRevise, Is.EqualTo(getDetail.CanRevise));
+        });
+    }
+
+    [Test]
+    public async Task PublishRevision_RejectsSameDateAndPartialReplacementWithoutChangingOriginalScope()
+    {
+        var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (_, _, _, _, ownerA) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerB) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var varietyId = await SeedVarietyAsync();
+        var orchardA = await SeedOrchardWithExistingVarietyAsync(ownerA, varietyId, "A");
+        var orchardB = await SeedOrchardWithExistingVarietyAsync(ownerB, varietyId, "B");
+        var today = TimeProvider.System.GetVietnamToday();
+        var (v1, _, _, _) = await CreatePublishedProtocolAsync(coopToken, varietyId, today,
+            ProtocolScopeType.DesignatedOrchards, [orchardA.OrchardId, orchardB.OrchardId]);
+        var input = new UpdateVarietyLifecycleRequest(
+            today, v1.RowVersion, "Revise production guidance",
+            [new CreateLifecycleStageInput
+            {
+                StageOrder = 1, StageName = "Productive Stage",
+                SeasonalStages = [new CreateSeasonalStageInput
+                {
+                    StageOrder = 1, StageName = "Flowering & Fruit Set",
+                    CareActions = [new CreateCareActionInput
+                    {
+                        CareType = "Mandatory VietGAP Spray", Recurrence = "Recurring",
+                        CycleIntervalDays = 10, EnforcementLevel = CareEnforcementLevel.Mandatory,
+                        VietGapCriterionCode = "TCVN-3.2.2.1", AllowedToleranceDays = 2,
+                        RecommendedDosage = "25ml/16L"
+                    }]
+                }]
+            }],
+            ScopeType: ProtocolScopeType.DesignatedOrchards, DesignatedOrchardIds: [orchardA.OrchardId, orchardB.OrchardId],
+            ApproverTechnicalTitle: "Agronomist", ApproverCredentialRef: "VG-CERT-001");
+        var route = $"/api/variety-lifecycles/{v1.Id}";
+
+        using var sameDate = await _client.PutAsJsonAsync(route, input, JsonOptions);
+        await AssertPhiConflictAsync(sameDate, VarietyLifecycleErrors.ScopeConflictCode);
+        using var partial = await _client.PutAsJsonAsync(route,
+            input with { EffectiveDate = today.AddDays(1), DesignatedOrchardIds = [orchardA.OrchardId] }, JsonOptions);
+        await AssertPhiConflictAsync(partial, VarietyLifecycleErrors.ScopeConflictCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var versions = await db.VarietyLifecycles.Where(version => version.VarietyId == varietyId)
+            .Include(version => version.Adoptions).ToListAsync();
+        Assert.That(versions.Select(version => version.Id), Is.EqualTo(new[] { v1.Id }));
+        Guid[] expectedOrchards = [orchardA.OrchardId, orchardB.OrchardId];
+        Assert.That(versions.Single().Adoptions.Select(adoption => adoption.MemberOrchardId),
+            Is.EquivalentTo(expectedOrchards));
+    }
+
+    private static async Task<string> PreviewPublicationTokenAsync(HttpClient client, ProtocolImpactRequest request, CancellationToken ct)
+    {
+        using var response = await client.PostAsJsonAsync("/api/variety-lifecycles/preview", request, JsonOptions, ct);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync(ct));
+        var preview = await response.Content.ReadFromJsonAsync<ProtocolImpactResponse>(JsonOptions, ct);
+        Assert.That(preview?.ImpactToken, Is.Not.Null.And.Not.Empty);
+        return preview!.ImpactToken!;
+    }
+
+    [TestCase(false, false, false)]
+    [TestCase(false, true, false)]
+    [TestCase(true, false, false)]
+    [TestCase(true, true, false)]
+    [TestCase(false, false, true)]
+    [TestCase(false, true, true)]
+    [TestCase(true, false, true)]
+    [TestCase(true, true, true)]
+    public async Task PublishRevision_RacesSeasonWrite_SerializesOnTheVariety(bool applyPlan, bool publishFirst, bool useOrchardScopes)
+    {
+        var now = TimeProvider.System.GetUtcNow();
+        var time = new FakeTimeProvider(now.AddDays(-1));
+        using var scopedFactory = useOrchardScopes ? _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(time);
+            services.AddSingleton(new OrchardProtocolRollout(true));
+        })) : null;
+        var runtime = scopedFactory ?? _factory;
+        using var coop = runtime.CreateClient();
+        using var owner = runtime.CreateClient();
+        var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        coop.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var varietyId = await SeedVarietyAsync();
+        var orchard = await SeedOrchardWithExistingVarietyAsync(ownerId, varietyId, "Race");
+        var today = now.ToVietnamDate();
+        var (v1, growth, stage, action) = await CreatePublishedProtocolAsync(coopToken, varietyId, today.AddDays(-1),
+            scopedClient: useOrchardScopes ? coop : null);
+        time.SetUtcNow(now);
+        var create = new CreateCropSeasonCommand(orchard.OrchardId, orchard.ZoneId, varietyId, growth,
+            v1.Id, stage, "Season racing publication", today);
+        CreateCropSeasonResponse? pinned = null;
+        if (applyPlan)
+        {
+            using var seed = await owner.PostAsJsonAsync("/api/crop-seasons", create, JsonOptions);
+            Assert.That(seed.StatusCode, Is.EqualTo(HttpStatusCode.Created), await seed.Content.ReadAsStringAsync());
+            pinned = await seed.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions);
+            Assert.That(pinned, Is.Not.Null);
+        }
+
+        var revision = new UpdateVarietyLifecycleRequest(today, v1.RowVersion, "Revise field guidance",
+            [new CreateLifecycleStageInput
+            {
+                StageOrder = 1, StageName = "Productive Stage",
+                SeasonalStages = [new CreateSeasonalStageInput
+                {
+                    StageOrder = 1, StageName = "Flowering & Fruit Set",
+                    CareActions = [new CreateCareActionInput
+                    {
+                        CareType = "Mandatory VietGAP Spray", Recurrence = "Recurring",
+                        CycleIntervalDays = 10, EnforcementLevel = CareEnforcementLevel.Mandatory,
+                        VietGapCriterionCode = "TCVN-3.2.2.1", AllowedToleranceDays = 2
+                    }]
+                }]
+            }], ApproverTechnicalTitle: "Agronomist", ApproverCredentialRef: "VG-CERT-001");
+
+        if (useOrchardScopes)
+        {
+            var token = await PreviewPublicationTokenAsync(coop, new ProtocolImpactRequest(v1.Id, null, revision),
+                TestContext.CurrentContext.CancellationToken);
+            revision = revision with { ImpactToken = token };
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+        Task<HttpResponseMessage> PublishAsync() =>
+            coop.PutAsJsonAsync($"/api/variety-lifecycles/{v1.Id}", revision, JsonOptions, ct);
+        Task<HttpResponseMessage> WriteSeasonAsync() => pinned is null
+            ? owner.PostAsJsonAsync("/api/crop-seasons", create, JsonOptions, ct)
+            : owner.PostAsJsonAsync($"/api/crop-seasons/{pinned.Id}/care-plan",
+                new ApplySeasonalCarePlanRequest { RowVersion = pinned.RowVersion }, JsonOptions, ct);
+
+        var race = new LockRace(varietyId);
+        _factory.ProtocolLock.Race = race;
+        var first = publishFirst ? PublishAsync() : WriteSeasonAsync();
+        Task<HttpResponseMessage>? second = null;
+        try
+        {
+            var firstSession = await race.FirstHasLock.Task.WaitAsync(ct);
+            second = publishFirst ? WriteSeasonAsync() : PublishAsync();
+            var secondSession = await race.SecondAtLock.Task.WaitAsync(ct);
+            Assert.That(secondSession, Is.Not.EqualTo(firstSession));
+        }
+        finally
+        {
+            race.ReleaseFirst.TrySetResult();
+            try
+            {
+                await Task.WhenAll(first, second ?? first);
+            }
+            finally
+            {
+                _factory.ProtocolLock.Race = null;
+            }
+        }
+
+        using var publish = await (publishFirst ? first : second!);
+        using var write = await (publishFirst ? second! : first);
+        VarietyLifecycleDetailResponse? v2 = null;
+        if (useOrchardScopes && !publishFirst)
+        {
+            await AssertProblemAsync(publish, HttpStatusCode.Conflict, VarietyLifecycleErrors.ImpactChanged.Code);
+        }
+        else
+        {
+            Assert.That(publish.StatusCode, Is.EqualTo(HttpStatusCode.OK), await publish.Content.ReadAsStringAsync(ct));
+            v2 = await publish.Content.ReadFromJsonAsync<VarietyLifecycleDetailResponse>(JsonOptions, ct);
+            Assert.That(v2, Is.Not.Null);
+        }
+
+        if (publishFirst)
+        {
+            if (useOrchardScopes)
+            {
+                await AssertPhiConflictAsync(write, CropSeasonErrors.ProtocolNotEffectiveCode);
+            }
+            else if (applyPlan)
+            {
+                await AssertPhiConflictAsync(write, CropSeasonErrors.ProtocolNotPublishedCode);
+            }
+            else
+            {
+                await AssertProblemAsync(write, HttpStatusCode.NotFound, VarietyLifecycleErrors.NotFoundCode);
+            }
+        }
+        else
+        {
+            Assert.That(write.StatusCode, Is.EqualTo(applyPlan ? HttpStatusCode.OK : HttpStatusCode.Created),
+                await write.Content.ReadAsStringAsync(ct));
+        }
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var versions = await db.VarietyLifecycles.Where(protocol => protocol.VarietyId == varietyId)
+            .Include(protocol => protocol.Adoptions).OrderBy(protocol => protocol.Version).ToListAsync(ct);
+        Guid[] expectedVersions = v2 is null ? [v1.Id] : [v1.Id, v2.Id];
+        Assert.That(versions.Select(protocol => protocol.Id), Is.EqualTo(expectedVersions));
+        Assert.That(versions[0].Status, Is.EqualTo(useOrchardScopes
+            ? ProtocolLifecycleStatus.Published : ProtocolLifecycleStatus.Superseded));
+        var oldAdoption = versions[0].Adoptions.Single();
+        var newAdoption = v2 is null ? null : versions[1].Adoptions.Single();
+        var seasons = await db.CropSeasons.Where(season => season.ZoneId == orchard.ZoneId)
+            .Include(season => season.CarePlan).Include(season => season.Stages).ThenInclude(stage => stage.ExpectedCares)
+            .AsSplitQuery().ToListAsync(ct);
+        var applied = applyPlan && !publishFirst;
+        Guid[] expectedActions = applied ? [action] : [];
+        var lifecycleAction = useOrchardScopes ? "Create" : "Update";
+        var lifecycleAudit = await db.ChangeHistories.CountAsync(entry =>
+            expectedVersions.Contains(entry.EntityId) && entry.Action == lifecycleAction, ct);
+        var seasonIds = seasons.Select(season => season.Id).ToArray();
+        var seasonAudit = await db.ChangeHistories.CountAsync(entry => seasonIds.Contains(entry.EntityId), ct);
+        var hasDefaultMaterials = await db.CareActions.AnyAsync(care =>
+            care.SeasonalStage!.LifecycleStage!.VarietyLifecycle!.VarietyId == varietyId
+            && care.DefaultInputProductId != null, ct);
+        if (useOrchardScopes)
+        {
+            var grants = await db.ProtocolOrchardScopes.Where(grant => grant.VarietyId == varietyId)
+                .OrderBy(grant => grant.ValidFrom).ToListAsync(ct);
+            Assert.That(grants.Select(grant => grant.VarietyLifecycleId), Is.EqualTo(expectedVersions));
+            Assert.That(grants[0].ValidTo, Is.EqualTo(v2 is null ? (DateOnly?)null : today.AddDays(-1)));
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(hasDefaultMaterials, Is.False);
+            if (newAdoption is not null)
+            {
+                Assert.That(newAdoption.MemberOrchardId, Is.EqualTo(orchard.OrchardId));
+                Assert.That(newAdoption.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.PendingAcknowledgment));
+                Assert.That(newAdoption.FirstAppliedCropSeasonId, Is.Null);
+            }
+            Assert.That(oldAdoption.FirstAppliedCropSeasonId, Is.EqualTo(applied ? pinned!.Id : null));
+            Assert.That(lifecycleAudit, Is.EqualTo(useOrchardScopes ? expectedVersions.Length : 1));
+            Assert.That(seasons, Has.Count.EqualTo(applyPlan || !publishFirst ? 1 : 0));
+            Assert.That(seasons.Select(season => season.BaselineLifecycleId), Has.All.EqualTo(v1.Id));
+            Assert.That(seasons.Count(season => season.CarePlan is not null), Is.EqualTo(applied ? 1 : 0));
+            Assert.That(seasons.Where(season => season.CarePlan is not null)
+                .Select(season => season.CarePlan!.VarietyLifecycleId), Has.All.EqualTo(v1.Id));
+            Assert.That(seasons.SelectMany(season => season.Stages).SelectMany(stage => stage.ExpectedCares)
+                .Select(care => care.CareActionId), Is.EqualTo(expectedActions));
+            Assert.That(seasonAudit, Is.EqualTo(seasons.Count + (applied ? 1 : 0)));
+        });
+    }
+
+    [Test]
+    public async Task SeasonWrites_MaskVersionsOutsideTheOrchard_AndKeepConflictForVisiblePin()
+    {
+        var (coopToken, _, _, _, approverId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (_, _, _, _, ownerA) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (ownerToken, _, _, _, ownerB) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var variety = await SeedVarietyAsync();
+        var orchardA = await SeedOrchardWithExistingVarietyAsync(ownerA, variety, "A");
+        var orchardB = await SeedOrchardWithExistingVarietyAsync(ownerB, variety, "B");
+        var now = TimeProvider.System.GetUtcNow();
+        var today = now.ToVietnamDate();
+        var (v1, v1Growth, v1Stage, _) = await CreatePublishedProtocolAsync(coopToken, variety, today.AddDays(-1),
+            ProtocolScopeType.DesignatedOrchards, [orchardB.OrchardId]);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var v2 = RequireSuccess(VarietyLifecycle.CreatePublished(variety, "VG-DESIGNATED", "A protocol",
+            today, today.AddDays(-1), approverId, "Cooperative Representative", "Agronomist", "VG-CERT-001", now,
+            version: 2, scopeType: ProtocolScopeType.DesignatedOrchards));
+        var v2Growth = RequireSuccess(v2.AddLifecycleStage(1, "Productive"));
+        var v2Stage = RequireSuccess(v2Growth.AddSeasonalStage(1, "Flowering"));
+        var future = RequireSuccess(VarietyLifecycle.CreatePublished(variety, "VG-SCHEDULED", "Future A protocol",
+            today.AddDays(1), today, approverId, "Cooperative Representative", "Agronomist", "VG-CERT-001", now,
+            version: 3, scopeType: ProtocolScopeType.DesignatedOrchards));
+        var draft = RequireSuccess(VarietyLifecycle.CreateDraft(variety, "VG-DRAFT", "Draft protocol", today.AddDays(2)));
+        var futureGrowth = RequireSuccess(future.AddLifecycleStage(1, "Productive"));
+        var futureStage = RequireSuccess(futureGrowth.AddSeasonalStage(1, "Flowering"));
+        var draftGrowth = RequireSuccess(draft.AddLifecycleStage(1, "Productive"));
+        var draftStage = RequireSuccess(draftGrowth.AddSeasonalStage(1, "Flowering"));
+        var zone = await db.Zones.SingleAsync(item => item.Id == orchardB.ZoneId);
+        var baseline = await db.VarietyLifecycles.Include(item => item.Stages).ThenInclude(item => item.SeasonalStages)
+            .SingleAsync(item => item.Id == v1.Id);
+        var season = RequireSuccess(CropSeason.Create(zone.Id, variety, v1Growth, v1.Id, v1Stage,
+            "Existing B season", today, baselineLifecycle: baseline, zone: zone));
+        await db.AddRangeAsync(v2, future, draft, season,
+            ProtocolAdoption.Create(v2.Id, orchardA.OrchardId, now),
+            ProtocolAdoption.Create(future.Id, orchardA.OrchardId, now));
+        db.Entry(draft).Property(item => item.Version).CurrentValue = 4;
+        await db.SaveChangesAsync();
+        var rowVersion = Convert.ToBase64String(season.RowVersion);
+        var auditBefore = await db.ChangeHistories.CountAsync(item => item.ChangedBy == ownerB);
+        var adoptionsBefore = await db.ProtocolAdoptions.CountAsync(item => item.VarietyLifecycle!.VarietyId == variety);
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        (Guid Id, Guid Growth, Guid Stage)[] hidden =
+        [
+            (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()),
+            (v2.Id, v2Growth.Id, v2Stage.Id),
+            (future.Id, futureGrowth.Id, futureStage.Id),
+            (draft.Id, draftGrowth.Id, draftStage.Id),
+        ];
+        foreach (var (id, growth, stage) in hidden)
+        {
+            var protocolRoute = $"/api/variety-lifecycles/{id}";
+            using var detail = await _client.GetAsync($"{protocolRoute}?orchardId={orchardB.OrchardId}");
+            using var versions = await _client.GetAsync($"{protocolRoute}/versions?orchardId={orchardB.OrchardId}");
+            using var acknowledge = await _client.PostAsync(
+                $"{protocolRoute}/acknowledge-adoption?memberOrchardId={orchardB.OrchardId}", content: null);
+            using var create = await _client.PostAsJsonAsync("/api/crop-seasons",
+                new CreateCropSeasonCommand(orchardB.OrchardId, zone.Id, variety, growth, id, stage, "New season", today),
+                JsonOptions);
+            using var update = await _client.PutAsJsonAsync($"/api/crop-seasons/{season.Id}",
+                new UpdateCropSeasonRequest(zone.Id, variety, growth, id, stage, "Edit season", today, null, rowVersion),
+                JsonOptions);
+            foreach (var response in new[] { detail, versions, acknowledge, create, update })
+            {
+                await AssertProblemAsync(response, HttpStatusCode.NotFound, VarietyLifecycleErrors.NotFoundCode);
+            }
+        }
+
+        db.ChangeTracker.Clear();
+        var saved = await db.CropSeasons.SingleAsync(item => item.ZoneId == zone.Id);
+        Assert.That(saved.BaselineLifecycleId, Is.EqualTo(v1.Id));
+        Assert.That(saved.RowVersion, Is.EqualTo(season.RowVersion));
+        Assert.That(await db.SeasonalCarePlans.AnyAsync(item => item.CropSeasonId == saved.Id), Is.False);
+        Assert.That(await db.ChangeHistories.CountAsync(item => item.ChangedBy == ownerB), Is.EqualTo(auditBefore));
+        Assert.That(await db.ProtocolAdoptions.CountAsync(item => item.VarietyLifecycle!.VarietyId == variety), Is.EqualTo(adoptionsBefore));
+
+        // Existing data can grant historical visibility through a pin without granting delivery.
+        db.Entry(saved).Property(item => item.BaselineLifecycleId).CurrentValue = v2.Id;
+        db.Entry(saved).Property(item => item.CurrentLifecycleStageId).CurrentValue = v2Growth.Id;
+        db.Entry(saved).Property(item => item.InitialSeasonalStageId).CurrentValue = v2Stage.Id;
+        await db.SaveChangesAsync();
+        using var pinned = await _client.GetAsync($"/api/variety-lifecycles/{v2.Id}?orchardId={orchardB.OrchardId}");
+        Assert.That(pinned.StatusCode, Is.EqualTo(HttpStatusCode.OK), await pinned.Content.ReadAsStringAsync());
+        using var denied = await _client.PostAsJsonAsync("/api/crop-seasons",
+            new CreateCropSeasonCommand(orchardB.OrchardId, zone.Id, variety, v2Growth.Id, v2.Id, v2Stage.Id, "New season", today),
+            JsonOptions);
+        await AssertPhiConflictAsync(denied, CropSeasonErrors.ProtocolScopeExcludedCode);
+        var pinnedVersion = Convert.ToBase64String(saved.RowVersion);
+        using var deniedSetup = await _client.PutAsJsonAsync($"/api/crop-seasons/{saved.Id}",
+            new UpdateCropSeasonRequest(zone.Id, variety, v2Growth.Id, v2.Id, v2Stage.Id,
+                "Attempt to change setup", today.AddDays(1), null, pinnedVersion), JsonOptions);
+        await AssertPhiConflictAsync(deniedSetup, CropSeasonErrors.ProtocolScopeExcludedCode);
+        using var deniedPlan = await _client.PostAsJsonAsync($"/api/crop-seasons/{saved.Id}/care-plan",
+            new ApplySeasonalCarePlanRequest { RowVersion = pinnedVersion }, JsonOptions);
+        await AssertPhiConflictAsync(deniedPlan, CropSeasonErrors.ProtocolScopeExcludedCode);
+        Assert.That(await db.SeasonalCarePlans.AnyAsync(item => item.CropSeasonId == saved.Id), Is.False);
+        Assert.That(await db.ChangeHistories.CountAsync(item => item.ChangedBy == ownerB), Is.EqualTo(auditBefore));
+    }
+
+    private static T RequireSuccess<T>(Result<T> result)
+    {
+        Assert.That(result.IsSuccess, Is.True, () => result.Error.Code + ": " + result.Error.Description);
+        return result.Value;
+    }
+
+    [Test]
     public async Task ProtocolPublish_DesignatedScopeAndAcknowledgeAdoption_EnforcesScopeAndTracksAdoption()
     {
         var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
@@ -763,7 +1824,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
 
         // Allowed owner can view protocol and acknowledge adoption
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", allowedToken);
-        var allowedDetailResp = await _client.GetAsync($"/api/variety-lifecycles/{protocol.Id}?memberOrchardId={allowedOrchard.OrchardId}");
+        var allowedDetailResp = await _client.GetAsync($"/api/variety-lifecycles/{protocol.Id}?orchardId={allowedOrchard.OrchardId}");
         Assert.That(allowedDetailResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var ackResp = await _client.PostAsync(
@@ -780,9 +1841,9 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             Assert.That(adoptionDto.AcknowledgedAt, Is.Not.Null);
         });
 
-        // Excluded owner cannot view designated protocol (404) or start crop season with it (409 ProtocolScopeExcluded)
+        // Reads and writes must mask a version outside the owner's orchard.
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", excludedToken);
-        var excludedDetailResp = await _client.GetAsync($"/api/variety-lifecycles/{protocol.Id}?memberOrchardId={excludedOrchard.OrchardId}");
+        var excludedDetailResp = await _client.GetAsync($"/api/variety-lifecycles/{protocol.Id}?orchardId={excludedOrchard.OrchardId}");
         Assert.That(excludedDetailResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
 
         var excludedSeasonResp = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
@@ -795,9 +1856,9 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             "Excluded Season",
             today), JsonOptions);
 
-        Assert.That(excludedSeasonResp.StatusCode, Is.EqualTo(HttpStatusCode.Conflict), await excludedSeasonResp.Content.ReadAsStringAsync());
-        using var conflictJson = JsonDocument.Parse(await excludedSeasonResp.Content.ReadAsStringAsync());
-        Assert.That(conflictJson.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(CropSeasonErrors.ProtocolScopeExcludedCode));
+        Assert.That(excludedSeasonResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), await excludedSeasonResp.Content.ReadAsStringAsync());
+        using var notFoundJson = JsonDocument.Parse(await excludedSeasonResp.Content.ReadAsStringAsync());
+        Assert.That(notFoundJson.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(VarietyLifecycleErrors.NotFound(protocol.Id).Code));
 
         // Allowed owner can create crop season and apply the care plan
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", allowedToken);
@@ -814,11 +1875,26 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var seasonDto = await allowedSeasonResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions);
         Assert.That(seasonDto, Is.Not.Null);
 
-        var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{seasonDto!.Id}/care-plan", new ApplySeasonalCarePlanRequest
+        var applyRoute = $"/api/crop-seasons/{seasonDto!.Id}/care-plan";
+        var applyRequest = new ApplySeasonalCarePlanRequest
         {
             RowVersion = seasonDto.RowVersion
-        }, JsonOptions);
-        await AssertOkWithDiagnosticsAsync(applyResp);
+        };
+        var responses = await Task.WhenAll(
+            _client.PostAsJsonAsync(applyRoute, applyRequest, JsonOptions),
+            _client.PostAsJsonAsync(applyRoute, applyRequest, JsonOptions));
+        using var attempt1 = responses[0];
+        using var attempt2 = responses[1];
+        HttpStatusCode[] expectedStatuses = [HttpStatusCode.OK, HttpStatusCode.Conflict];
+        Assert.That(responses.Select(response => response.StatusCode),
+            Is.EquivalentTo(expectedStatuses));
+        await AssertPhiConflictAsync(responses.Single(response => response.StatusCode == HttpStatusCode.Conflict),
+            CommonErrors.ConcurrencyConflict.Code);
+        await using var verificationScope = _factory.Services.CreateAsyncScope();
+        var verification = verificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await verification.SeasonalCarePlans.CountAsync(plan => plan.CropSeasonId == seasonDto.Id), Is.EqualTo(1));
+        Assert.That(await verification.ChangeHistories.CountAsync(history => history.EntityId == seasonDto.Id && history.Action == "Update"),
+            Is.EqualTo(1));
     }
 
     [Test]

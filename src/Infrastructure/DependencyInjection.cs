@@ -1,4 +1,5 @@
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -33,6 +34,7 @@ public static partial class DependencyInjection
     {
         AddStagedContractUploads(services);
         services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton(new OrchardProtocolRollout(configuration.GetValue<bool>("VietGap:UseOrchardScopes")));
         AddContractFileStorage(services);
         AddRequestIdentity(services);
         AddDatabase(services);

@@ -524,12 +524,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var expiresAt = utcNow.AddDays(tokenOptions.RefreshTokenDays);
 
         var ct = TestContext.CurrentContext.CancellationToken;
-#if NAME_KEY_DROP || NAME_KEY_ENFORCE
         await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions(authContinuity: true));
-#else
-        using var migrationScope = _factory.Services.CreateScope();
-        var db = migrationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-#endif
         await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261023155910_AddLifecycleAndCropSeasons");
 
         await db.Database.ExecuteSqlRawAsync(
@@ -553,11 +548,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
         await lease.VerifyAsync(ct);
         await db.GetService<IMigrator>().MigrateAsync(cancellationToken: ct);
         await lease.VerifyAsync(ct);
-#if NAME_KEY_DROP || NAME_KEY_ENFORCE
         await using var authHost = await lease.BindAuthHostAsync(_factory, ct);
-#else
-        var authHost = _factory;
-#endif
         using var client = authHost.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 

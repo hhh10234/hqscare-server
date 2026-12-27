@@ -1,15 +1,16 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.AcknowledgeProtocolAdoption;
-using HQSCare.Application.Features.VarietyLifecycles.Commands.CreateVarietyLifecycle;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.DeleteVarietyLifecycleDraft;
 using HQSCare.Application.Features.VarietyLifecycles.Commands.ReviewProtocolException;
-using HQSCare.Application.Features.VarietyLifecycles.Commands.UpdateVarietyLifecycle;
 using HQSCare.Application.Features.VarietyLifecycles.Contracts;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 using HQSCare.Application.Features.VarietyLifecycles.Queries.GetPendingProtocolExceptions;
+using HQSCare.Application.Features.VarietyLifecycles.Queries.GetProtocolWriteMode;
 using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecycleByVariety;
 using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecycleDetail;
 using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecyclesPaged;
 using HQSCare.Application.Features.VarietyLifecycles.Queries.GetVarietyLifecycleVersions;
+using HQSCare.Application.Features.VarietyLifecycles.Queries.PreviewProtocol;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -21,6 +22,17 @@ namespace HQSCare.Api.Controllers;
 [Route("api/variety-lifecycles")]
 public sealed class VarietyLifecyclesController : ApiControllerBase
 {
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpGet("write-mode", Name = "VarietyLifecycles_GetWriteMode")]
+    [ActionName("GetWriteMode")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(ProtocolWriteModeResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetWriteModeAsync([FromQuery] Guid varietyId, CancellationToken ct)
+        => HandleResult(await Sender.Send(new GetProtocolWriteModeQuery(varietyId), ct));
+
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost(Name = "VarietyLifecycles_Create")]
     [ActionName("Create")]
@@ -35,23 +47,7 @@ public sealed class VarietyLifecyclesController : ApiControllerBase
         [FromBody] CreateVarietyLifecycleRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await Sender.Send(
-            new CreateVarietyLifecycleCommand(
-                request.VarietyId,
-                request.EffectiveDate,
-                request.Stages,
-                request.ProtocolCode,
-                request.ProtocolName,
-                request.StandardCode,
-                request.StandardVersion,
-                request.TechnicalReference,
-                request.ScopeType,
-                request.DesignatedOrchardIds,
-                request.PublishImmediately,
-                request.ApproverTechnicalTitle,
-                request.ApproverCredentialRef,
-                request.ChangeSummary),
-            cancellationToken);
+        var result = await Sender.Send(request.ToCommand(), cancellationToken);
         var location = result.IsSuccess ? $"/api/variety-lifecycles/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
     }
@@ -71,26 +67,22 @@ public sealed class VarietyLifecyclesController : ApiControllerBase
         [FromBody] UpdateVarietyLifecycleRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new UpdateVarietyLifecycleCommand(
-            id,
-            request.EffectiveDate,
-            request.RowVersion,
-            request.Reason,
-            request.Stages,
-            request.ProtocolName,
-            request.StandardCode,
-            request.StandardVersion,
-            request.TechnicalReference,
-            request.ScopeType,
-            request.DesignatedOrchardIds,
-            request.PublishImmediately,
-            request.ApproverTechnicalTitle,
-            request.ApproverCredentialRef,
-            request.ChangeSummary);
-
-        var result = await Sender.Send(command, cancellationToken);
+        var result = await Sender.Send(request.ToCommand(id), cancellationToken);
         return HandleResult(result);
     }
+
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("preview", Name = "VarietyLifecycles_Preview")]
+    [ActionName("Preview")]
+    [ProducesResponseType(typeof(ProtocolImpactResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> PreviewAsync([FromBody] ProtocolImpactRequest request, CancellationToken ct)
+        => HandleResult(await Sender.Send(new PreviewProtocolQuery(request), ct));
 
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpDelete("{id:guid}/draft", Name = "VarietyLifecycles_DeleteDraft")]
@@ -131,6 +123,7 @@ public sealed class VarietyLifecyclesController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> GetCurrentByVarietyAsync(
         [FromQuery] Guid varietyId,
         [FromQuery] Guid? orchardId = null,
@@ -146,14 +139,17 @@ public sealed class VarietyLifecyclesController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> GetPagedAsync(
         [FromQuery] Guid? varietyId,
         [FromQuery] ProtocolLifecycleStatus? status = null,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] Guid? orchardId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetVarietyLifecyclesPagedQuery(varietyId, pageNumber, pageSize, status);
+        var query = new GetVarietyLifecyclesPagedQuery(varietyId, pageNumber, pageSize, status, orchardId);
         var result = await Sender.Send(query, cancellationToken);
         return HandleResult(result);
     }
@@ -167,9 +163,10 @@ public sealed class VarietyLifecyclesController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetVersionsAsync(
         [FromRoute] Guid id,
-        CancellationToken cancellationToken)
+        [FromQuery] Guid? orchardId = null,
+        CancellationToken cancellationToken = default)
     {
-        var result = await Sender.Send(new GetVarietyLifecycleVersionsQuery(id), cancellationToken);
+        var result = await Sender.Send(new GetVarietyLifecycleVersionsQuery(id, orchardId), cancellationToken);
         return HandleResult(result);
     }
 

@@ -74,6 +74,25 @@ public sealed class CropSeasonStage : BaseEntity
             expectedReviewDate);
     }
 
+    internal bool TryChangeProtocol(SeasonalStage stage, IReadOnlyDictionary<Guid, Guid> mapping)
+    {
+        foreach (var expected in ExpectedCares.Where(e => e.ComplianceStatus is not
+            (ExpectedCareComplianceStatus.Verified or ExpectedCareComplianceStatus.ExceptionApproved)))
+        {
+            var candidates = stage.CareActions.Where(a => mapping.TryGetValue(expected.Id, out var id)
+                ? a.Id == id : a.CareType == expected.CareAction?.CareType).ToArray();
+            if (candidates.Length != 1 || !expected.TryChangeProtocol(candidates[0]))
+            {
+                return false;
+            }
+        }
+
+        SeasonalStage = stage;
+        SeasonalStageId = stage.Id;
+        StageName = stage.StageName;
+        return true;
+    }
+
     internal void Activate(DateOnly startDate)
     {
         Status = CropSeasonStageStatus.Active;

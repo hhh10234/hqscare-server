@@ -25,6 +25,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var env = await SeedEnvironmentAsync(ownerId, toolStock: 5, materialStock: 20m, seedSeason: true, applyCarePlan: true);
         var tomorrow = TimeProvider.System.GetVietnamToday().AddDays(1);
+        await SetRecurringOccurrenceWindowAsync(env, tomorrow);
         var taskId = await SeedRoutineTaskAsync(env, CareTaskTargetScope.Zone, tomorrow, CareTaskStatus.Scheduled,
             CareTaskExecutionMethod.Worker, toolQuantity: 2m, materialQuantity: 3m,
             expectedCareId: env.RecurringExpectedCareId, cycleIntervalDays: 7, activateInvitation: true);
@@ -188,6 +189,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var env = await SeedEnvironmentAsync(ownerId, materialStock: 10m, seedSeason: true, applyCarePlan: true);
         var tomorrow = TimeProvider.System.GetVietnamToday().AddDays(1);
+        await SetRecurringOccurrenceWindowAsync(env, tomorrow);
         var raceTaskId = await SeedRoutineTaskAsync(env, CareTaskTargetScope.Zone, tomorrow,
             materialQuantity: 3m, expectedCareId: env.RecurringExpectedCareId);
 

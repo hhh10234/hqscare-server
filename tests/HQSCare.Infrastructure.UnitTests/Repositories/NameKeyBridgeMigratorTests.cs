@@ -53,6 +53,9 @@ public sealed class NameKeyBridgeMigratorTests
         "20261220103331_AddOperationalExpenseVoidAndInspectionVersion",
         "20261220105250_AddFindingCancellationReceiptCorrectionAndSupplementaryVersion",
         "20261220192129_AddInputProductUnitsAndPublicationSnapshot",
+        "20261223062836_ExpandOrchardProtocolScopes",
+        "20261223124944_ExpandDeliveryHolds",
+        "20261223153240_CreateSeasonOperations",
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

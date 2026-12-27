@@ -8,6 +8,10 @@ public sealed class CreateVarietyLifecycleCommandValidator : AbstractValidator<C
 {
     public CreateVarietyLifecycleCommandValidator()
     {
+        RuleFor(x => x.ExcludedOrchardIds)
+            .Must(ids => ids is null || ids.Count <= 500 && !ids.Contains(Guid.Empty) && ids.Distinct().Count() == ids.Count)
+            .WithErrorCode(VarietyLifecycleValidationCodes.ExcludedOrchardsInvalid);
+
         RuleFor(x => x.VarietyId)
             .NotNull().WithErrorCode(VarietyLifecycleValidationCodes.VarietyIdRequired)
             .NotEqual(Guid.Empty).WithErrorCode(VarietyLifecycleValidationCodes.VarietyIdRequired);

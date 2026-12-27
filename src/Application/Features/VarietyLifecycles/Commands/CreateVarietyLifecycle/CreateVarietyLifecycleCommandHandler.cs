@@ -23,14 +23,39 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ScopedProtocolPublication? scopedPublication = null)
     : IRequestHandler<CreateVarietyLifecycleCommand, Result<CreateVarietyLifecycleResponse>>
 {
     public async Task<Result<CreateVarietyLifecycleResponse>> Handle(
         CreateVarietyLifecycleCommand request,
         CancellationToken cancellationToken)
     {
+        if (request.ExpectedOrchardScopesEnabled is bool expected && expected != (scopedPublication?.Enabled == true))
+        {
+            return Result.Failure<CreateVarietyLifecycleResponse>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
+        if (scopedPublication?.Enabled == true)
+        {
+            var saved = await scopedPublication.SaveAsync(ProtocolPublicationProposal.From(request), cancellationToken);
+            return saved.IsFailure
+                ? Result.Failure<CreateVarietyLifecycleResponse>(saved.Error)
+                : Result.Success(MapCreated(saved.Value.Lifecycle));
+        }
+
+        if (request.EffectiveTo.HasValue || request.ReviewOn.HasValue || request.ExcludedOrchardIds?.Count > 0 || request.ImpactToken is not null)
+        {
+            return Result.Failure<CreateVarietyLifecycleResponse>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
         var varietyId = request.VarietyId!.Value;
+        if (request.PublishImmediately && scopedPublication is not null
+            && await scopedPublication.HasFinalScopesAsync(varietyId, cancellationToken))
+        {
+            return Result.Failure<CreateVarietyLifecycleResponse>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
         var existing = await varietyLifecycleRepository.ExistsByVarietyAsync(varietyId, cancellationToken);
         if (existing)
         {
@@ -64,7 +89,7 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
         }
 
         var nowUtc = timeProvider.GetUtcNow();
-        var todayVn = timeProvider.GetVietnamToday();
+        var todayVn = nowUtc.ToVietnamDate();
         var standardCode = request.PublishImmediately || string.IsNullOrWhiteSpace(request.StandardCode)
             ? VarietyLifecycle.CurrentStandardCode
             : request.StandardCode.Trim();
@@ -149,7 +174,11 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new CreateVarietyLifecycleResponse(() => Convert.ToBase64String(lifecycle.RowVersion))
+        return Result.Success(MapCreated(lifecycle));
+    }
+
+    private static CreateVarietyLifecycleResponse MapCreated(VarietyLifecycle lifecycle)
+        => new(() => Convert.ToBase64String(lifecycle.RowVersion))
         {
             Id = lifecycle.Id,
             VarietyId = lifecycle.VarietyId,
@@ -159,6 +188,5 @@ internal sealed class CreateVarietyLifecycleCommandHandler(
             EffectiveDate = lifecycle.EffectiveDate,
             IsCurrent = lifecycle.IsCurrent,
             Status = lifecycle.Status
-        });
-    }
+        };
 }

@@ -27,6 +27,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var env = await SeedEnvironmentAsync(ownerId, toolStock: 3, materialStock: 7m, seedSeason: true, applyCarePlan: true);
         var tomorrow = TimeProvider.System.GetVietnamToday().AddDays(1);
+        await SetRecurringOccurrenceWindowAsync(env, tomorrow);
 
         var req = new CreateRoutineCareTaskRequest
         {
@@ -732,6 +733,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var env = await SeedEnvironmentAsync(ownerId, seedSeason: true, applyCarePlan: true);
         var today = TimeProvider.System.GetVietnamToday();
+        await SetRecurringOccurrenceWindowAsync(env, today.AddDays(1));
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -790,6 +792,8 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         var envZero = await SeedEnvironmentAsync(ownerId, seedSeason: true, applyCarePlan: true);
         var (tokNeg, _, envNeg) = await CreateOwnedEnvironmentAsync(seedSeason: true, applyCarePlan: true);
         var today = TimeProvider.System.GetVietnamToday();
+        await SetRecurringOccurrenceWindowAsync(envZero, today.AddDays(1));
+        await SetRecurringOccurrenceWindowAsync(envNeg, today.AddDays(1));
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -843,6 +847,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var env = await SeedEnvironmentAsync(ownerId, seedSeason: true, applyCarePlan: true);
         var today = TimeProvider.System.GetVietnamToday();
+        await SetRecurringOccurrenceWindowAsync(env, today.AddDays(1));
 
         using (var scope = _factory.Services.CreateScope())
         {

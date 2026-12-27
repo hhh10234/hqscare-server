@@ -43,6 +43,11 @@ internal sealed class ProtocolAdoptionConfiguration : IEntityTypeConfiguration<P
 
         builder.Property(x => x.AcknowledgedByUserId);
 
+        builder.Property(x => x.AcknowledgmentSource)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsUnicode(false);
+
         builder.Property(x => x.FirstAppliedCropSeasonId);
 
         builder.Property(x => x.RowVersion)

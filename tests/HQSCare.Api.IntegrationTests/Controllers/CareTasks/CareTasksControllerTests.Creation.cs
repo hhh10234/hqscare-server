@@ -755,6 +755,7 @@ public sealed partial class CareTasksControllerTests
 
         typeof(CareAction).GetProperty(nameof(CareAction.CycleIntervalDays))!.SetValue(expectedCare.CareAction, 7);
         AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction!.Id, "7 days", "21 days", "Future adjustment", today.AddDays(5), newCycleIntervalDays: 21);
+        expectedCare.UpdateDate(executionDate, expectedCare.CareAction.AllowedToleranceDays);
         await db.SaveChangesAsync();
 
         var req = new CreateRoutineCareTaskRequest
@@ -829,7 +830,7 @@ public sealed partial class CareTasksControllerTests
             {
                 TargetScope = CareTaskTargetScope.Zone,
                 TargetZoneId = env.ZoneId,
-                ExecutionDate = tomorrow,
+                ExecutionDate = oneTimeExpectedCare.ExpectedDate,
                 ExecutionMethod = CareTaskExecutionMethod.Personal,
                 CropSeasonId = env.CropSeasonId,
                 CropSeasonStageId = env.CropSeasonStageId,

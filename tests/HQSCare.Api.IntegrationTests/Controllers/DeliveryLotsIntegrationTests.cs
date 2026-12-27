@@ -58,7 +58,8 @@ public class DeliveryLotsIntegrationTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, actor, "DELIVERY");
+            var (orchard, zone, variety, season, _, _) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, actor, "DELIVERY");
+            var unit = await PhiHarvestTestData.KgUnitAsync(db);
             var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
             var suffix = Guid.NewGuid().ToString("N");
             var contract = OutputContract.Create($"DL-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;

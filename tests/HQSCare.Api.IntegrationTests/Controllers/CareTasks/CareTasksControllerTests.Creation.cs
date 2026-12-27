@@ -832,14 +832,14 @@ public sealed partial class CareTasksControllerTests
             {
                 TargetScope = CareTaskTargetScope.Zone,
                 TargetZoneId = env.ZoneId,
-                ExecutionDate = oneTimeExpectedCare.ExpectedDate,
+                ExecutionDate = tomorrow,
                 ExecutionMethod = CareTaskExecutionMethod.Personal,
                 CropSeasonId = env.CropSeasonId,
                 CropSeasonStageId = env.CropSeasonStageId,
                 ExpectedCareId = oneTimeExpectedCare.Id
             };
             var respOneTime = await _client.PostAsJsonAsync("/api/care-tasks", reqOneTime);
-            Assert.That(respOneTime.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            Assert.That(respOneTime.StatusCode, Is.EqualTo(HttpStatusCode.Created), await respOneTime.Content.ReadAsStringAsync());
             var bodyOneTime = await respOneTime.Content.ReadFromJsonAsync<CreateCareTaskResponse>(JsonOptions);
             Assert.That(bodyOneTime, Is.Not.Null);
 

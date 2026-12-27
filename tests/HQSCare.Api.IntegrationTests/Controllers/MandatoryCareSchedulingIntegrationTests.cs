@@ -128,11 +128,11 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         Assert.That(sql.Commands, Has.Count.EqualTo(1), "The detail must read the token and links in one SQL statement.");
         var command = sql.Commands.Single();
 
-        // The edit, cancel and close permissions also check the season for linked records and unfinished tasks.
+        // The detail derives permissions and pending links from the same season and stage rows.
         var tables = new Dictionary<string, int>
         {
-            ["CropSeasons"] = 3,
-            ["CropSeasonStages"] = 3,
+            ["CropSeasons"] = 1,
+            ["CropSeasonStages"] = 1,
             ["ExpectedCares"] = 1,
             ["Zones"] = 1,
             ["CareTasks"] = 4

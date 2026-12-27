@@ -1027,7 +1027,7 @@ public sealed partial class CareTasksControllerTests
             Assert.That(recurringTask.Start(now.AddHours(-2)).IsSuccess, Is.True);
             Assert.That(recurringTask.ReportCompletion(now.AddHours(-1), [Guid.NewGuid()], "Recurring done early").IsSuccess, Is.True);
 
-            var oneTimeTask = oneTimeEc.WithDueWindowOn(today.AddDays(3), () => CareTask.CreateRoutine(
+            var oneTimeResult = oneTimeEc.WithDueWindowOn(initialOneTimeDate, () => CareTask.CreateRoutine(
                 env.OrchardId,
                 env.CropSeasonId,
                 env.CropSeasonStageId,
@@ -1040,7 +1040,9 @@ public sealed partial class CareTasksControllerTests
                 expectedCare: oneTimeEc,
                 targetZoneId: zone.Id,
                 targetZone: zone,
-                cycleIntervalDays: null)).Value;
+                cycleIntervalDays: null));
+            Assert.That(oneTimeResult.IsSuccess, Is.True, () => oneTimeResult.Error.Code);
+            var oneTimeTask = oneTimeResult.Value;
 
             Assert.That(oneTimeTask.Start(now.AddHours(-2)).IsSuccess, Is.True);
             Assert.That(oneTimeTask.ReportCompletion(now.AddHours(-1), [Guid.NewGuid()], "OneTime done").IsSuccess, Is.True);

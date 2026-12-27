@@ -215,10 +215,11 @@ public sealed class OutputContractClosureIntegrationTests
         });
         using var cancel = await _client.PostAsJsonAsync($"/api/output-contracts/{seed.ContractId}/cancel", new { rowVersion, reason = Reason });
         using var closeAgain = await _client.PostAsJsonAsync($"/api/output-contracts/{seed.ContractId}/close-short", CloseShortBody(seed, [], null, rowVersion));
+        var lateHarvestId = await PhiHarvestTestData.SeedHarvestAsync(_factory, seed.SeasonId, seed.Today.AddDays(-1));
         using var lot = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/delivery-lots", new
         {
             lotCode = "LATE-" + Guid.NewGuid().ToString("N")[..8], supplyRequestItemId = seed.SupplyItemId, cropSeasonId = seed.SeasonId,
-            zoneId = seed.ZoneId, harvestRecordId = (Guid?)null, supplementaryRequestId = (Guid?)null, deliveryDate = today,
+            zoneId = seed.ZoneId, harvestRecordId = lateHarvestId, supplementaryRequestId = (Guid?)null, deliveryDate = today,
             deliveredQuantity = 1m, deliveryInformation = "Late lot"
         });
 
@@ -313,12 +314,13 @@ public sealed class OutputContractClosureIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
-        var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, _ownerId, "CLOSE");
+        var (orchard, zone, variety, season, _, _) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, _ownerId, "CLOSE");
         var today = clock.GetVietnamToday();
         var now = clock.GetUtcNow();
         var contract = OutputContract.Create($"CS-{Guid.NewGuid():N}", "Private Buyer", today.AddDays(-5), today.AddMonths(1)).Value;
-        var first = contract.AddItem(variety.FruitTypeId, unit.Id, "Grade A", 100m, 10m, today.AddDays(10), variety.Id).Value;
-        var second = contract.AddItem(variety.FruitTypeId, unit.Id, "Grade B", 50m, 10m, today.AddDays(10), variety.Id).Value;
+        var kg = await PhiHarvestTestData.KgUnitAsync(db);
+        var first = contract.AddItem(variety.FruitTypeId, kg.Id, "Grade A", 100m, 10m, today.AddDays(10), variety.Id).Value;
+        var second = contract.AddItem(variety.FruitTypeId, kg.Id, "Grade B", 50m, 10m, today.AddDays(10), variety.Id).Value;
         var published = OrchardSupplyRequest.Create(contract.Id, $"RP-{Guid.NewGuid():N}").Value;
         var firstSupply = published.AddItem(first.Id, 100m, "Grade A", today.AddDays(2), today.AddDays(10)).Value;
         var secondSupply = published.AddItem(second.Id, 50m, "Grade B", today.AddDays(2), today.AddDays(10)).Value;

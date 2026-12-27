@@ -21,7 +21,8 @@ internal sealed class CorrectHarvestRecordCommandHandler(
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
     TimeProvider clock,
-    IPhiComplianceQueries phiComplianceQueries) : IRequestHandler<CorrectHarvestRecordCommand, Result>
+    IPhiComplianceQueries phiComplianceQueries,
+    IHarvestUsageQueries harvestUsage) : IRequestHandler<CorrectHarvestRecordCommand, Result>
 {
     public async Task<Result> Handle(
         CorrectHarvestRecordCommand request,
@@ -116,6 +117,12 @@ internal sealed class CorrectHarvestRecordCommandHandler(
         if (correctResult.IsFailure)
         {
             return Result.Failure(correctResult.Error);
+        }
+
+        // GBR-134: the corrected total may not drop below what delivery lots already use; read under the crop season lock.
+        if (record.TotalHarvestedQuantity < await harvestUsage.GetUsedKgAsync(record.Id, null, cancellationToken))
+        {
+            return Result.Failure(HarvestRecordErrors.BelowDeliveredQuantity);
         }
 
         var phiAssessment = await phiComplianceQueries.AssessAsync(

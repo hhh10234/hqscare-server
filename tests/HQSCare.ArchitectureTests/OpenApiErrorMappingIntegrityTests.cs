@@ -19,7 +19,8 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public partial class OpenApiErrorMappingIntegrityTests
 {
-    private const int ExpectedMergedOperationCount = 302;
+    // +1: commitment reconfirmation.
+    private const int ExpectedMergedOperationCount = 302 + 1;
     private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -68,6 +69,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             CreateInputCoordinationOracle(),
             CreateSupplyAndInventoryOracle(),
             CreateOutputContractsOracle(),
+            CreateOfferResponsesOracle(),
         ];
 
         return featureMappings.SelectMany(mappings => mappings)
@@ -154,8 +156,8 @@ public partial class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(158),
-            "All 158 operations with a structured request body must declare the content negotiation profile.");
+        Assert.That(bodyOps, Has.Count.EqualTo(158 + 1),
+            "All 159 operations with a structured request body must declare the content negotiation profile.");
         Assert.That(bodyOps.Where(entry => entry.Value.ControllerType == typeof(PhiEvidenceController)).Select(entry => entry.Key),
             Is.EquivalentTo(_expectedPhiEvidenceBodyOperations));
 

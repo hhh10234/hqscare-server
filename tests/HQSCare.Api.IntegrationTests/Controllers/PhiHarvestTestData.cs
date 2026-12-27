@@ -10,21 +10,44 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 
 internal static class PhiHarvestTestData
 {
-    public static async Task<Guid> SeedDeliverableHarvestAsync(CustomWebApplicationFactory factory, Guid seasonId,
-        Guid ownerId, Guid verifierId, DateOnly harvestDate)
+    // AMENDMENT-v0.6 §4: lots are checked against harvests in kg, so contract items of lot tests use the shared KG unit.
+    public static async Task<Unit> KgUnitAsync(ApplicationDbContext db)
     {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var season = await db.CropSeasons.SingleAsync(s => s.Id == seasonId);
-        var unit = await db.Units.SingleOrDefaultAsync(u => u.Code == "KG");
+        var unit = db.Units.Local.SingleOrDefault(u => u.Code == "KG") ?? await db.Units.SingleOrDefaultAsync(u => u.Code == "KG");
         if (unit is null)
         {
             unit = Unit.Create("KG", "Kilogram");
             db.Units.Add(unit);
         }
 
+        return unit;
+    }
+
+    // A harvest record without PHI evidence, for paths that stop before the PHI check.
+    public static async Task<Guid> SeedHarvestAsync(CustomWebApplicationFactory factory, Guid seasonId, DateOnly harvestDate,
+        decimal quantityKg = 100m)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == seasonId);
+        var unit = await KgUnitAsync(db);
+        var harvest = HarvestRecord.Create(season.Id, season.ZoneId, unit.Id, unit.Code, harvestDate, quantityKg, season);
+        Assert.That(harvest.IsSuccess, Is.True, harvest.Error?.Description);
+        db.HarvestRecords.Add(harvest.Value);
+        await db.SaveChangesAsync();
+        return harvest.Value.Id;
+    }
+
+    public static async Task<Guid> SeedDeliverableHarvestAsync(CustomWebApplicationFactory factory, Guid seasonId,
+        Guid ownerId, Guid verifierId, DateOnly harvestDate, decimal quantityKg = 100m)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == seasonId);
+        var unit = await KgUnitAsync(db);
+
         await SeedCoverageAsync(db, season, ownerId, verifierId, harvestDate, nonUse: true);
-        var harvest = HarvestRecord.Create(season.Id, season.ZoneId, unit.Id, unit.Code, harvestDate, 100m, season);
+        var harvest = HarvestRecord.Create(season.Id, season.ZoneId, unit.Id, unit.Code, harvestDate, quantityKg, season);
         Assert.That(harvest.IsSuccess, Is.True, harvest.Error?.Description);
         db.HarvestRecords.Add(harvest.Value);
         await db.SaveChangesAsync();

@@ -186,4 +186,20 @@ public static class DeliveryLotErrors
     [ErrorMetadata(Description = "Only an inspected delivery lot can have its inspection result corrected.", Conditions = "The lot is still awaiting inspection or has been cancelled.",
         Distinctions = "First inspection uses the inspect endpoint; corrections require an existing result.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error NotInspected = Error.Conflict(NotInspectedCode, "Only an inspected delivery lot can have its inspection result corrected.");
+
+    // FE-02 AMENDMENT-v0.6 §4 (GBR-132, GBR-133).
+    public const string TermsReconfirmationRequiredCode = "DeliveryLot.TermsReconfirmationRequired";
+    [ErrorMetadata(Description = "The orchard must reconfirm its commitment before delivering.", Conditions = "Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98).",
+        Distinctions = "Lowering the quantity, changing the date or delivery information and cancelling stay allowed; orchards without a commitment are not checked.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error TermsReconfirmationRequired = Error.Conflict(TermsReconfirmationRequiredCode, "Reconfirm the commitment under the changed terms before delivering.");
+
+    public const string HarvestUnitMismatchCode = "DeliveryLot.HarvestUnitMismatch";
+    [ErrorMetadata(Description = "The item is not measured by mass, so the lot cannot be compared with the harvest.", Conditions = "Creating a lot for an item whose unit code is not KG, TA or TAN (MSG-101).",
+        Distinctions = "Harvest records are always kept in kilograms; existing lots of such items are left unchecked when edited.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error HarvestUnitMismatch = Error.Validation(HarvestUnitMismatchCode, "The item is not measured in kg, quintal or tonne, so it cannot be checked against the harvest record.");
+
+    public const string ExceedsHarvestRemainingCode = "DeliveryLot.ExceedsHarvestRemaining";
+    [ErrorMetadata(Description = "The lot exceeds what is left of its harvest record.", Conditions = "Kilograms of the non-cancelled lots of the harvest record in any contract, plus this lot, exceed the harvested total (MSG-100).",
+        Distinctions = "Inspected lots count their delivered quantity; an edited lot is not counted against itself; cancelling a lot frees its share.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ExceedsHarvestRemaining = Error.Validation(ExceedsHarvestRemainingCode, "The lot exceeds the quantity left on the harvest record.");
 }

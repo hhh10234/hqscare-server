@@ -14,7 +14,7 @@ public sealed record SupplyRequestDetailResponse(Guid Id, Guid OutputContractId,
 public sealed record SupplyRequestItemResponse(Guid Id, Guid ContractItemId, decimal QuantityNeeded,
     string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice,
     Guid FruitTypeId, string FruitTypeName, Guid? VarietyId, string? VarietyName,
-    Guid UnitId, string UnitName, string UnitCode, string? Grade);
+    Guid UnitId, string UnitName, string UnitCode, string? Grade, int TermsVersion);
 
 public sealed record SupplyRequestMutationResponse
 {

@@ -24,9 +24,8 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
             return Result.Failure<SupplyRequestMutationResponse>(loaded.Error);
         }
         var request = loaded.Value;
-        var committed = await store.GetItemIdsWithActiveCommitmentsAsync(request.Id, ct);
         var changed = request.ApplyChanges(command.Items.Select(i => new SupplyRequestItemChange(i.Id!.Value, i.ResponseDeadline,
-            i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice)).ToArray(), clock.GetVietnamToday(), committed);
+            i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice)).ToArray(), clock.GetVietnamToday());
         if (changed.IsFailure)
         {
             return Result.Failure<SupplyRequestMutationResponse>(changed.Error);
@@ -35,8 +34,8 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         var now = clock.GetUtcNow();
         var reason = command.Reason!.Trim();
         await histories.AddRangeAsync(changed.Value.Select(r => ChangeHistory.Create("SupplyRequestItem", r.ItemId, "Update",
-            ChangedFields(r), JsonSerializer.Serialize(r.Before), JsonSerializer.Serialize(r.After), reason, actor.Id, ActorType.User, now,
-            clientIp: ip.ClientIp)), ct);
+            ChangedFields(r), Snapshot(r.Before, r.TermsVersionBefore), Snapshot(r.After, r.TermsVersionAfter), reason, actor.Id,
+            ActorType.User, now, clientIp: ip.ClientIp)), ct);
         var items = await queries.GetItemCatalogAsync(request.SupplyRequestItems.Select(i => i.ContractItemId).Distinct().ToArray(), ct);
         await store.StageChangedRecipientsAsync(request.Id, actor.Id, now,
             SupplyRequestChangeMessage.ForRevisions(request.RequestCode, changed.Value, items), ct);
@@ -52,7 +51,13 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
             after.ResponseDeadline != before.ResponseDeadline ? nameof(SupplyRequestItem.ResponseDeadline) : null,
             after.QuantityNeeded != before.QuantityNeeded ? nameof(SupplyRequestItem.QuantityNeeded) : null,
             after.QualityCriteria != before.QualityCriteria ? nameof(SupplyRequestItem.QualityCriteria) : null,
-            after.MemberPurchasePrice != before.MemberPurchasePrice ? nameof(SupplyRequestItem.MemberPurchasePrice) : null
+            after.MemberPurchasePrice != before.MemberPurchasePrice ? nameof(SupplyRequestItem.MemberPurchasePrice) : null,
+            revision.ReconfirmationRequired ? nameof(SupplyRequestItem.TermsVersion) : null
         }.OfType<string>());
     }
+
+    private static string Snapshot(SupplyRequestItemTerms terms, int termsVersion) => JsonSerializer.Serialize(new
+    {
+        terms.ResponseDeadline, terms.QuantityNeeded, terms.QualityCriteria, terms.MemberPurchasePrice, TermsVersion = termsVersion
+    });
 }

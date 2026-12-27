@@ -89,10 +89,11 @@ public class OpenApiErrorCatalogIntegrityTests
             // pagination error code unification (-6 redundant pagination validation codes),
             // InputCoordination flat query pagination normalization (-4 redundant pagination validation codes),
             // four calendar boundary Domain codes from RF-26–31 and four catalog validation codes.
+            // and output coordination: reconfirmation (+2 Domain), harvest-bound delivery (+4).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1337), "Merged error catalog must contain 1337 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1326), "Non-G6, non-staging error catalog must contain 1326 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(540), "Non-G6, non-staging Domain layer must declare 540 error codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1343), "Merged error catalog must contain 1343 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1332), "Non-G6, non-staging error catalog must contain 1332 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(546), "Non-G6, non-staging Domain layer must declare 546 error codes.");
             Assert.That(appCount, Is.EqualTo(774), "Application layer must declare 774 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
@@ -238,7 +239,9 @@ public class OpenApiErrorCatalogIntegrityTests
             (SupplyRequestItemErrors.HasActiveCommitments, ErrorType.Conflict, 409),
             (SupplyRequestItemErrors.MemberPurchasePriceInvalid, ErrorType.Validation, 400),
             (SupplyRequestItemErrors.MemberPurchasePriceRequired, ErrorType.Validation, 400),
-            (OutputCommitmentErrors.SupplyRequestClosed, ErrorType.Validation, 400)
+            (OutputCommitmentErrors.SupplyRequestClosed, ErrorType.Validation, 400),
+            (OutputCommitmentErrors.TermsChanged, ErrorType.Conflict, 409),
+            (OutputCommitmentErrors.NoReconfirmationNeeded, ErrorType.Conflict, 409)
         ];
         foreach (var item in expected)
         {
@@ -275,7 +278,11 @@ public class OpenApiErrorCatalogIntegrityTests
             (ContractAllocationErrors.BelowDeliveredQuantity(Guid.Empty, Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.RequiredBelowAccepted(Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.InUse, ErrorType.Conflict, 409),
-            (OutputContractErrors.NoChanges, ErrorType.Validation, 400)
+            (OutputContractErrors.NoChanges, ErrorType.Validation, 400),
+            (DeliveryLotErrors.TermsReconfirmationRequired, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.HarvestUnitMismatch, ErrorType.Validation, 400),
+            (DeliveryLotErrors.ExceedsHarvestRemaining, ErrorType.Validation, 400),
+            (HarvestRecordErrors.BelowDeliveredQuantity, ErrorType.Conflict, 409)
         ];
         foreach (var item in expected)
         {

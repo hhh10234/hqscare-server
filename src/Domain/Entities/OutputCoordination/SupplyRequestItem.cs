@@ -50,6 +50,9 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
 
     public decimal? MemberPurchasePrice { get; private set; }
 
+    // GBR-131: starts at 1 and rises when published terms change in a way orchards must accept again (AMENDMENT-v0.6 §1).
+    public int TermsVersion { get; private set; } = 1;
+
     public OrchardSupplyRequest? OrchardSupplyRequest { get; private set; }
 
     public ContractItem? ContractItem { get; private set; }
@@ -119,8 +122,12 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
 
     internal SupplyRequestItemTerms Terms => new(ResponseDeadline, QuantityNeeded, QualityCriteria, MemberPurchasePrice);
 
-    internal void ApplyPublishedChange(SupplyRequestItemTerms terms)
+    // The terms an orchard accepts when it commits, revises or reconfirms (GBR-132).
+    public CommitmentTerms CurrentCommitmentTerms => new(TermsVersion, QualityCriteria, MemberPurchasePrice);
+
+    internal void ApplyPublishedChange(SupplyRequestItemTerms terms, int termsVersion)
     {
+        TermsVersion = termsVersion;
         ResponseDeadline = terms.ResponseDeadline;
         QuantityNeeded = terms.QuantityNeeded;
         QualityCriteria = terms.QualityCriteria;

@@ -531,8 +531,8 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         await WriteCommittedPlannedHarvestAsync(scopeFactory, season.Id, ownerId, verifierId, today.AddDays(15), CancellationToken.None);
         using var approved = await _client.PostAsJsonAsync(reviewUrl, review, JsonOptions);
         await AssertOkWithDiagnosticsAsync(approved);
-        var approvedDto = (await approved.Content.ReadFromJsonAsync<ProtocolExceptionReviewResponse>(JsonOptions))!;
-        Assert.That(approvedDto.AdjustmentStatus, Is.EqualTo(CarePlanAdjustmentStatus.Pending));
+        var approvedResponse = (await approved.Content.ReadFromJsonAsync<ProtocolExceptionReviewResponse>(JsonOptions))!;
+        Assert.That(approvedResponse.AdjustmentStatus, Is.EqualTo(CarePlanAdjustmentStatus.Pending));
         using var stale = await _client.PostAsJsonAsync(reviewUrl, review, JsonOptions);
         await AssertPhiConflictAsync(stale, "Common.ConcurrencyConflict");
 
@@ -771,13 +771,13 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             content: null);
         Assert.That(ackResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), await ackResp.Content.ReadAsStringAsync());
 
-        var adoptionDto = await ackResp.Content.ReadFromJsonAsync<ProtocolAdoptionResponse>(JsonOptions);
+        var adoptionResponse = await ackResp.Content.ReadFromJsonAsync<ProtocolAdoptionResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
-            Assert.That(adoptionDto, Is.Not.Null);
-            Assert.That(adoptionDto!.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.Adopted));
-            Assert.That(adoptionDto.MemberOrchardId, Is.EqualTo(allowedOrchard.OrchardId));
-            Assert.That(adoptionDto.AcknowledgedAt, Is.Not.Null);
+            Assert.That(adoptionResponse, Is.Not.Null);
+            Assert.That(adoptionResponse!.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.Adopted));
+            Assert.That(adoptionResponse.MemberOrchardId, Is.EqualTo(allowedOrchard.OrchardId));
+            Assert.That(adoptionResponse.AcknowledgedAt, Is.Not.Null);
         });
 
         // Excluded owner cannot view designated protocol (404) or start crop season with it (409 ProtocolScopeExcluded)
@@ -811,12 +811,12 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             "Allowed Season",
             today), JsonOptions);
         Assert.That(allowedSeasonResp.StatusCode, Is.EqualTo(HttpStatusCode.Created), await allowedSeasonResp.Content.ReadAsStringAsync());
-        var seasonDto = await allowedSeasonResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions);
-        Assert.That(seasonDto, Is.Not.Null);
+        var seasonResponse = await allowedSeasonResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions);
+        Assert.That(seasonResponse, Is.Not.Null);
 
-        var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{seasonDto!.Id}/care-plan", new ApplySeasonalCarePlanRequest
+        var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{seasonResponse!.Id}/care-plan", new ApplySeasonalCarePlanRequest
         {
-            RowVersion = seasonDto.RowVersion
+            RowVersion = seasonResponse.RowVersion
         }, JsonOptions);
         await AssertOkWithDiagnosticsAsync(applyResp);
     }
@@ -1131,15 +1131,15 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             gradeQuantities = new[] { new { harvestGradeId = gradeAId, quantityKg = 50m } }
         }, JsonOptions);
         Assert.That(harvestResp.StatusCode, Is.EqualTo(HttpStatusCode.Created), await harvestResp.Content.ReadAsStringAsync());
-        var harvestDto = (await harvestResp.Content.ReadFromJsonAsync<RecordHarvestResponse>(JsonOptions))!;
+        var harvestResponse = (await harvestResp.Content.ReadFromJsonAsync<RecordHarvestResponse>(JsonOptions))!;
 
         Assert.Multiple(() =>
         {
-            Assert.That(harvestDto.HasPhiWarning, Is.True);
-            Assert.That(harvestDto.PhiWarningDetails, Is.Not.Null);
-            Assert.That(harvestDto.PhiAssessment.Status, Is.EqualTo(PhiAssessmentStatus.Violation));
-            Assert.That(harvestDto.PhiAssessment.Applications.Single().ActualApplicationDate, Is.EqualTo(actualHarvestDate));
-            Assert.That(harvestDto.PhiAssessment.Applications.Single().CareTaskId, Is.EqualTo(scheduledTask.Id));
+            Assert.That(harvestResponse.HasPhiWarning, Is.True);
+            Assert.That(harvestResponse.PhiWarningDetails, Is.Not.Null);
+            Assert.That(harvestResponse.PhiAssessment.Status, Is.EqualTo(PhiAssessmentStatus.Violation));
+            Assert.That(harvestResponse.PhiAssessment.Applications.Single().ActualApplicationDate, Is.EqualTo(actualHarvestDate));
+            Assert.That(harvestResponse.PhiAssessment.Applications.Single().CareTaskId, Is.EqualTo(scheduledTask.Id));
         });
 
         // Verify the delivery conflict after commitment and allocation.
@@ -1164,7 +1164,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             supplyRequestItemId = supplyId,
             cropSeasonId = season.Id,
             zoneId = orchard.ZoneId,
-            harvestRecordId = harvestDto.Id,
+            harvestRecordId = harvestResponse.Id,
             deliveryDate = today,
             deliveredQuantity = 10m,
             deliveryInformation = "Collection bay 1"
@@ -1181,12 +1181,12 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             var db = historicScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Assert.That(await db.DeliveryLots.AnyAsync(l => l.CropSeasonId == season.Id), Is.False);
             var source = await historicScope.ServiceProvider.GetRequiredService<HQSCare.Application.Features.DeliveryLots.IDeliveryMutationContext>()
-                .LoadSourceAsync(orchard.OrchardId, supplyId, season.Id, orchard.ZoneId, harvestDto.Id, null, ownerId, contractId, CancellationToken.None);
+                .LoadSourceAsync(orchard.OrchardId, supplyId, season.Id, orchard.ZoneId, harvestResponse.Id, null, ownerId, contractId, CancellationToken.None);
             Assert.That(source.IsSuccess, Is.True, source.Error?.Description);
             var s = source.Value;
             var legacy = DeliveryLot.Create($"LEGACY-{Guid.NewGuid():N}", orchard.OrchardId, supplyId, season.Id, orchard.ZoneId, today, 10m,
                 nowUtc, s.Season, s.Zone, s.Contract, s.SupplyItem, s.ContractItem, "Historical collection", s.Allocation,
-                harvestRecordId: harvestDto.Id, harvestRecord: s.Harvest).Value;
+                harvestRecordId: harvestResponse.Id, harvestRecord: s.Harvest).Value;
             db.DeliveryLots.Add(legacy);
             await db.SaveChangesAsync();
             legacyLotId = legacy.Id;
@@ -1213,12 +1213,12 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var reportResp = await _client.GetAsync($"/api/reports/protocol-compliance?memberOrchardId={orchard.OrchardId}");
         Assert.That(reportResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), await reportResp.Content.ReadAsStringAsync());
         var reportJson = await reportResp.Content.ReadAsStringAsync();
-        var reportDto = JsonSerializer.Deserialize<ProtocolComplianceReportResponse>(reportJson, JsonOptions)!;
+        var reportResponse = JsonSerializer.Deserialize<ProtocolComplianceReportResponse>(reportJson, JsonOptions)!;
 
         var orchardDetailResp = await _client.GetAsync($"/api/reports/protocol-compliance/orchards/{orchard.OrchardId}");
         Assert.That(orchardDetailResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), await orchardDetailResp.Content.ReadAsStringAsync());
         var orchardDetailJson = await orchardDetailResp.Content.ReadAsStringAsync();
-        var orchardDetailDto = JsonSerializer.Deserialize<OrchardProtocolComplianceDetailResponse>(orchardDetailJson, JsonOptions)!;
+        var orchardDetailResponse = JsonSerializer.Deserialize<OrchardProtocolComplianceDetailResponse>(orchardDetailJson, JsonOptions)!;
 
         string[] forbiddenFinancialOrInventoryKeys =
         [
@@ -1229,12 +1229,12 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(reportDto.Overview.PublishedProtocolsCount, Is.GreaterThanOrEqualTo(1));
-            Assert.That(reportDto.Overview.AdoptedCount, Is.GreaterThanOrEqualTo(1));
-            Assert.That(reportDto.Overview.PhiWarningsCount, Is.EqualTo(1));
-            Assert.That(reportDto.Overview.OverallMandatoryComplianceRatePercent, Is.EqualTo(100m));
-            Assert.That(orchardDetailDto.MemberOrchardId, Is.EqualTo(orchard.OrchardId));
-            Assert.That(orchardDetailDto.PhiWarnings, Has.Count.EqualTo(1));
+            Assert.That(reportResponse.Overview.PublishedProtocolsCount, Is.GreaterThanOrEqualTo(1));
+            Assert.That(reportResponse.Overview.AdoptedCount, Is.GreaterThanOrEqualTo(1));
+            Assert.That(reportResponse.Overview.PhiWarningsCount, Is.EqualTo(1));
+            Assert.That(reportResponse.Overview.OverallMandatoryComplianceRatePercent, Is.EqualTo(100m));
+            Assert.That(orchardDetailResponse.MemberOrchardId, Is.EqualTo(orchard.OrchardId));
+            Assert.That(orchardDetailResponse.PhiWarnings, Has.Count.EqualTo(1));
             foreach (var forbiddenKey in forbiddenFinancialOrInventoryKeys)
             {
                 Assert.That(reportJson, Does.Not.Contain($"\"{forbiddenKey}\"").IgnoreCase);

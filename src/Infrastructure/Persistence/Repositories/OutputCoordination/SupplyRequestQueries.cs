@@ -22,7 +22,7 @@ internal sealed class SupplyRequestQueries(ApplicationDbContext db) : ISupplyReq
                     x.f.Id, x.f.Name,
                     x.c.VarietyId,
                     db.Varieties.Where(v => v.Id == x.c.VarietyId).Select(v => v.Name).FirstOrDefault(),
-                    x.u.Id, x.u.Name, x.u.Code, x.c.Grade))
+                    x.u.Id, x.u.Name, x.u.Code, x.c.Grade, x.i.TermsVersion))
                 .ToList());
 
     public Task<SupplyRequestDetailResponse?> GetDetailAsync(Guid id, Guid actorId, bool representative, CancellationToken ct) =>

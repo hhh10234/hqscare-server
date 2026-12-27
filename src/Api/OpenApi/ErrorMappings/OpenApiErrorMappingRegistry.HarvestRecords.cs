@@ -195,6 +195,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     HarvestRecordErrors.MeasurementUnitInactiveCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The measurement unit is inactive and cannot replace the unit of the harvest record.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    HarvestRecordErrors.BelowDeliveredQuantityCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The corrected total in kg is below what the non-cancelled delivery lots of the harvest record already use.");
             });
     }
 }

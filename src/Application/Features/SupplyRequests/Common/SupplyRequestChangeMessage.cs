@@ -5,21 +5,25 @@ using HQSCare.Application.Features.SupplyRequests.Contracts;
 namespace HQSCare.Application.Features.SupplyRequests.Common;
 
 // MSG-81 text for owners ("Supply request {code} has been updated: {change}."). Stored in English like other FE-02 notifications;
-// the change reason is internal to the cooperative and never part of it.
+// the change reason is internal to the cooperative and never part of it (GBR-135). When an item's terms version rises
+// (GBR-131) the request to reconfirm comes before the item list so truncation never removes it (AMENDMENT-v0.6 §1).
 public static class SupplyRequestChangeMessage
 {
     private const int MaxLength = 1000;
 
     public static string ForRevisions(string requestCode, IReadOnlyList<SupplyRequestItemRevision> revisions,
         IReadOnlyDictionary<Guid, SupplyRequestItemCatalogResponse> catalog) =>
-        Compose(requestCode, string.Join("; ", revisions.Select(r => Describe(r, catalog[r.ContractItemId]))));
+        Compose(revisions.Any(r => r.ReconfirmationRequired)
+                ? $"Supply request {requestCode} has been updated; orchards that committed to an item marked \"reconfirm\" must reconfirm their commitment"
+                : $"Supply request {requestCode} has been updated",
+            string.Join("; ", revisions.Select(r => Describe(r, catalog[r.ContractItemId]))));
 
     public static string ForClosure(string requestCode) =>
-        Compose(requestCode, "the request has been closed and no longer accepts commitments");
+        Compose($"Supply request {requestCode} has been updated", "the request has been closed and no longer accepts commitments");
 
-    private static string Compose(string requestCode, string change)
+    private static string Compose(string lead, string change)
     {
-        var message = $"Supply request {requestCode} has been updated: {change}.";
+        var message = $"{lead}: {change}.";
         return message.Length <= MaxLength ? message : string.Concat(message.AsSpan(0, MaxLength - 3), "...");
     }
 
@@ -47,7 +51,7 @@ public static class SupplyRequestChangeMessage
                 : $"member purchase price set to {Number(after.MemberPurchasePrice!.Value)}");
         }
         var name = item.VarietyName is null ? item.FruitTypeName : $"{item.FruitTypeName} {item.VarietyName}";
-        return $"{name}: {string.Join(", ", parts)}";
+        return revision.ReconfirmationRequired ? $"{name} (reconfirm): {string.Join(", ", parts)}" : $"{name}: {string.Join(", ", parts)}";
     }
 
     private static string Number(decimal value) => value.ToString("0.####", CultureInfo.InvariantCulture);

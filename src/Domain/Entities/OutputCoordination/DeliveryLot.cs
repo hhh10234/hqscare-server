@@ -1,6 +1,7 @@
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Domain.Entities;
 
@@ -116,6 +117,20 @@ public sealed class DeliveryLot : BaseAuditableEntity
     public HarvestRecord? HarvestRecord { get; private set; }
 
     public SupplementaryRequest? SupplementaryRequest { get; private set; }
+
+    // GBR-133 (AMENDMENT-v0.6 §4, F1): harvests are kept in kg, so the lot is converted through the item's mass unit and, together with
+    // the other non-cancelled lots of the same harvest (any contract), may not exceed the harvested total. Exact comparison, no rounding.
+    public static Result CheckHarvestRemaining(decimal harvestTotalKg, string? itemUnitCode, decimal deliveredQuantity, decimal usedKgByOtherLots)
+    {
+        var factor = HarvestMassUnit.GetConversionFactor(itemUnitCode);
+        if (factor is null)
+        {
+            return Result.Failure(DeliveryLotErrors.HarvestUnitMismatch);
+        }
+        return usedKgByOtherLots + deliveredQuantity * factor.Value <= harvestTotalKg
+            ? Result.Success()
+            : Result.Failure(DeliveryLotErrors.ExceedsHarvestRemaining);
+    }
 
     public static Result<DeliveryLot> Create(
         string lotCode,

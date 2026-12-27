@@ -10,6 +10,9 @@ public interface IContractAmendmentStore
 
     Task AddAsync(ContractAmendment amendment, CancellationToken ct);
 
+    // RequestCodes of Published or Closed supply requests that contain the given contract items (AMENDMENT-v0.6 §6).
+    Task<IReadOnlyList<string>> GetVisibleRequestCodesAsync(IReadOnlyList<Guid> contractItemIds, CancellationToken ct);
+
     // Stages an OutputContractAmended job for orchard owners holding an active commitment or a positive allocation
     // on supply request items of the given contract items. No job is staged when nobody qualifies.
     Task StageAmendedRecipientsAsync(Guid contractId, IReadOnlyList<Guid> contractItemIds, Guid actorId, DateTimeOffset occurredAt,

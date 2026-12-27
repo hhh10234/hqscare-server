@@ -59,8 +59,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 SupplyRequestItemErrors.ResponseDeadlineInPastCode, SupplyRequestItemErrors.ResponseDeadlineExceedsDeliveryCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode, SupplyRequestItemErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.AlreadyClosedCode,
-                SupplyRequestItemErrors.HasActiveCommitmentsCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
-                CommonErrors.ConcurrencyConflict.Code);
+                OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
         });
 
         ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.CloseAsync), "SupplyRequests_Close", mapping =>

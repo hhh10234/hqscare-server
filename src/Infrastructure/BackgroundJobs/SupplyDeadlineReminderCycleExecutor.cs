@@ -1,4 +1,5 @@
 using System.Globalization;
+using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -40,7 +41,7 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
                 $"supply:supplementary-response:{x.Request.Id:N}:{day}"), x.Request.MarkReminded));
         }
 
-        // B7 (AMENDMENT-v0.9 §8): commitments awaiting reconfirmation of changed terms.
+        // B7 (AMENDMENT-v0.9 §8): commitments awaiting reconfirmation of changed terms, and issued settlement statements (MSG-119).
         var reconfirmations = await db.OutputCommitments
             .Where(c => c.DeletedAt == null && c.ReconfirmationReminderCount < MaxResponseReminders && c.MemberOrchard!.OwnerId != null &&
                 c.AcceptedTermsVersion < c.SupplyRequestItem!.TermsVersion && c.SupplyRequestItem.ContractItem!.OutputContract!.Status == OutputContractStatus.Open)
@@ -51,6 +52,15 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
             pending.Add((Notification.Create(x.OwnerId, "CommitmentReconfirmationReminder",
                 $"The terms of supply request {x.RequestCode} have changed; your commitment awaits reconfirmation.", now, "OrchardSupplyRequest", x.OrchardSupplyRequestId,
                 $"supply:reconfirmation:{x.Commitment.Id:N}:{day}"), x.Commitment.MarkReconfirmationReminded));
+        }
+        var statements = await db.SettlementStatements
+            .Where(s => s.Status == SettlementStatementStatus.Issued && s.ReminderCount < MaxResponseReminders && s.MemberOrchard!.OwnerId != null)
+            .Select(s => new { Statement = s, OwnerId = s.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
+        foreach (var x in statements.Where(x => x.Statement.IssuedAt?.ToVietnamDate() < today))
+        {
+            pending.Add((Notification.Create(x.OwnerId, "SettlementStatementReminder",
+                $"Settlement statement {x.Statement.StatementNumber} awaits your confirmation.", now, "SettlementStatement", x.Statement.Id,
+                $"supply:settlement-response:{x.Statement.Id:N}:{day}"), x.Statement.MarkReminded));
         }
 
         // 2. Orchards that have not committed, one day before the response deadline of an item still open for registration.

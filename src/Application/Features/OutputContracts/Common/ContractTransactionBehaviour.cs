@@ -93,6 +93,7 @@ internal sealed class ContractTransactionBehaviour<TRequest, TResponse>(
                     {
                         OfferTarget.Allocation => HQSCare.Domain.Errors.ContractAllocationErrors.NotFound(offer.TargetId),
                         OfferTarget.Supplementary => HQSCare.Domain.Errors.SupplementaryRequestErrors.NotFound(offer.TargetId),
+                        OfferTarget.SettlementStatement => HQSCare.Domain.Errors.SettlementStatementErrors.NotFound(offer.TargetId),
                         _ => HQSCare.Domain.Errors.CommitmentAdjustmentErrors.NotFound(offer.TargetId)
                     });
                 }

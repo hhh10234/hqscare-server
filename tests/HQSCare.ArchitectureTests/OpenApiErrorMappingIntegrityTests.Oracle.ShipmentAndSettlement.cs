@@ -63,5 +63,120 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
+        ["SettlementStatements_GetList"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SettlementStatementsController), ActionMethodName = nameof(SettlementStatementsController.GetListAsync),
+            OperationId = "SettlementStatements_GetList", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode")]
+            }
+        },
+        ["SettlementStatements_Prepare"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SettlementStatementsController), ActionMethodName = nameof(SettlementStatementsController.PrepareAsync),
+            OperationId = "SettlementStatements_Prepare", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"), ("SettlementStatement.NothingToSettle", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode")],
+                [409] = [("SettlementStatement.ContractNotEnded", "errorCode"), ("SettlementStatement.LotsPending", "errorCode"), ("SettlementStatement.ShipmentsMissing", "errorCode"), ("SettlementStatement.PriceMissing", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")]
+            }
+        },
+        ["SettlementStatements_UpdateDeductions"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SettlementStatementsController), ActionMethodName = nameof(SettlementStatementsController.UpdateDeductionsAsync),
+            OperationId = "SettlementStatements_UpdateDeductions", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("SettlementStatement.Input.InvalidValue", "validationErrorItem"), ("SettlementStatement.DeductionInvalid", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("SettlementStatement.NotFound", "errorCode")],
+                [409] = [("SettlementStatement.InvalidStatus", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["SettlementStatements_Issue"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SettlementStatementsController), ActionMethodName = nameof(SettlementStatementsController.IssueAsync),
+            OperationId = "SettlementStatements_Issue", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("SettlementStatement.Input.InvalidValue", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode"), ("SettlementStatement.NotFound", "errorCode")],
+                [409] = [("SettlementStatement.ContractNotEnded", "errorCode"), ("SettlementStatement.LotsPending", "errorCode"), ("SettlementStatement.ShipmentsMissing", "errorCode"), ("SettlementStatement.InvalidStatus", "errorCode"), ("SettlementStatement.DraftOutdated", "errorCode"), ("SettlementStatement.InputAlreadyDeducted", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["SettlementStatements_Cancel"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SettlementStatementsController), ActionMethodName = nameof(SettlementStatementsController.CancelAsync),
+            OperationId = "SettlementStatements_Cancel", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("SettlementStatement.Input.InvalidValue", "validationErrorItem"), ("SettlementStatement.ReasonRequired", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("SettlementStatement.NotFound", "errorCode")],
+                [409] = [("SettlementStatement.InvalidStatus", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["SettlementStatements_RecordPayment"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SettlementStatementsController), ActionMethodName = nameof(SettlementStatementsController.RecordPaymentAsync),
+            OperationId = "SettlementStatements_RecordPayment", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("SettlementStatement.Payment.InvalidValue", "validationErrorItem"), ("SettlementStatement.PaymentInvalid", "errorCode"), ("Attachment.InvalidUploadPurpose", "errorCode"), ("Attachment.UploadExpired", "errorCode"), ("Attachment.InvalidFileContent", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("SettlementStatement.NotFound", "errorCode"), ("Attachment.UploadNotFound", "errorCode")],
+                [409] = [("SettlementStatement.NotConfirmed", "errorCode"), ("SettlementStatement.ReturnNotSettled", "errorCode"), ("Attachment.UploadConflict", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["SettlementStatements_GetOrchardList"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SettlementStatementsController), ActionMethodName = nameof(SettlementStatementsController.GetOrchardListAsync),
+            OperationId = "SettlementStatements_GetOrchardList", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("MemberOrchard.OrchardId.Required", "validationErrorItem"), ("Common.PageNumber.OutOfRange", "validationErrorItem"), ("Common.PageSize.OutOfRange", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("MemberOrchard.NotFound", "errorCode")]
+            }
+        },
+        ["SettlementStatements_Respond"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SettlementStatementsController), ActionMethodName = nameof(SettlementStatementsController.RespondAsync),
+            OperationId = "SettlementStatements_Respond", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("SettlementStatement.Input.InvalidValue", "validationErrorItem"), ("SettlementStatement.ReasonRequired", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("SettlementStatement.NotFound", "errorCode")],
+                [409] = [("SettlementStatement.InvalidStatus", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
     };
 }

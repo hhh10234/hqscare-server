@@ -16,6 +16,10 @@ public class CreateDeliveryLotCommandValidatorTests
     }
 
     [TestCase("quantity-zero")]
+    [TestCase("quantity-negative")]
+    [TestCase("quantity-null")]
+    [TestCase("supply-empty")]
+    [TestCase("zone-empty")]
     [TestCase("quantity-scale")]
     [TestCase("quantity-overflow")]
     [TestCase("info-empty")]
@@ -31,6 +35,10 @@ public class CreateDeliveryLotCommandValidatorTests
         request = variant switch
         {
             "quantity-zero" => request with { DeliveredQuantity = 0m },
+            "quantity-negative" => request with { DeliveredQuantity = -1m },
+            "quantity-null" => request with { DeliveredQuantity = null },
+            "supply-empty" => request with { SupplyRequestItemId = Guid.Empty },
+            "zone-empty" => request with { ZoneId = Guid.Empty },
             "quantity-scale" => request with { DeliveredQuantity = 1.00001m },
             "quantity-overflow" => request with { DeliveredQuantity = 100_000_000_000_000m },
             "info-empty" => request with { DeliveryInformation = " " },

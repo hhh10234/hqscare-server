@@ -62,7 +62,7 @@ public class SupplyRequestsIntegrationTests
     [Test]
     public async Task CreateDraft_ValidContract_ReturnsCreatedLocationAndToken()
     {
-        await LoginAsync(Roles.CooperativeRepresentative);
+        var representative = await LoginAsync(Roles.CooperativeRepresentative);
         var existing = await SeedAsync(false);
         Guid contractId;
         Guid itemId;
@@ -86,6 +86,15 @@ public class SupplyRequestsIntegrationTests
         Assert.That(document.RootElement.GetProperty("status").GetString(), Is.EqualTo("Draft"));
         Assert.That(document.RootElement.GetProperty("rowVersion").GetBytesFromBase64(), Has.Length.EqualTo(8));
         Assert.That((await _client.GetAsync(response.Headers.Location)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await _client.GetAsync($"/api/supply-requests/{Guid.NewGuid()}")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        var draftId = document.RootElement.GetProperty("id").GetGuid();
+        using (var audit = _factory.Services.CreateScope())
+        {
+            var history = await audit.ServiceProvider.GetRequiredService<ApplicationDbContext>().ChangeHistories.AsNoTracking().SingleAsync(h => h.EntityId == draftId);
+            Assert.That((history.Action, history.ChangedBy), Is.EqualTo(("Create", (Guid?)representative)));
+        }
+        await LoginAsync(Roles.OrchardOwner);
+        Assert.That((await _client.GetAsync(response.Headers.Location)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "An owner never sees a draft.");
     }
 
     [Test]
@@ -317,6 +326,10 @@ public class SupplyRequestsIntegrationTests
             new { rowVersion = draft.RootElement.GetProperty("rowVersion").GetString() });
         Assert.That(expired.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await expired.Content.ReadAsStringAsync(), Does.Contain("OrchardSupplyRequest.ResponseDeadlineExpired"));
+        using var after = _factory.Services.CreateScope();
+        var stored = after.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await stored.OrchardSupplyRequests.Where(r => r.Id == draftId).Select(r => r.Status).SingleAsync(), Is.EqualTo(HQSCare.Domain.Enums.SupplyRequestStatus.Draft));
+        Assert.That(await stored.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={draftId}").SingleAsync(), Is.Zero);
     }
 
     [TestCase(false, HttpStatusCode.Unauthorized)]

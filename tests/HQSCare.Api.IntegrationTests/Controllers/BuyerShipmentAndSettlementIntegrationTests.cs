@@ -321,6 +321,49 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
         });
     }
 
+    // UC-095 Step 5.3 and UC-097 Step 2.1: no shipment after the end, no statement while a lot is still open.
+    [Test]
+    public async Task EndedContract_TakesNoShipment_AndAPendingLotBlocksTheStatements()
+    {
+        var seed = await SeedAsync();
+        await OkAsync(await ShipAsync(seed, "GH-1", [(seed.A.LotId, 60m), (seed.B.LotId, 40m)]));
+        await CompleteAsync(seed);
+        await AssertErrorAsync(await ShipAsync(seed, "GH-2", [(seed.B.LotId, 1m)]), HttpStatusCode.Conflict, "OutputContract.ContractAlreadyCompleted");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE DeliveryLots SET Status={(int)DeliveryLotStatus.Received}, AcceptedQuantity=NULL, RejectedQuantity=NULL, QualityResult=NULL, Grade=NULL, RejectionReason=NULL, DowngradedQuantity=NULL, ReturnedQuantity=NULL, DestroyedQuantity=NULL, InspectedAt=NULL, InspectedBy=NULL WHERE Id={seed.B.LotId}");
+        }
+        await AssertErrorAsync(await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null), HttpStatusCode.Conflict, "SettlementStatement.LotsPending");
+    }
+
+    // UC-097 Step 5.1 and UC-098 Step 4 (MSG-142, MSG-143): the other side is told, without the reason of the cooperative.
+    [Test]
+    public async Task Statement_CancelAndConfirm_TellTheOtherSide()
+    {
+        var seed = await SeedAsync();
+        await OkAsync(await ShipAsync(seed, "GH-1", [(seed.A.LotId, 60m), (seed.B.LotId, 40m)]));
+        await CompleteAsync(seed);
+        Assert.That((await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        await OkAsync(await IssueAsync(seed, await StatementsAsync(seed)));
+        var issued = await StatementsAsync(seed);
+        var a = issued.Single(s => s.OrchardId == seed.A.Id);
+        var b = issued.Single(s => s.OrchardId == seed.B.Id);
+        await OkAsync(await RespondAsync(_ownerA, seed.A.Id, a, "Confirm"));
+        await OkAsync(await _coop.PostAsJsonAsync($"{seed.Contract}/settlement-statements/{b.Id}/cancel", new { rowVersion = b.RowVersion, reason = "Wrong fee agreed by phone" }));
+
+        using var scope = _factory.Services.CreateScope();
+        var notices = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Notifications.AsNoTracking()
+            .Where(n => n.ReferenceRecordId == a.Id || n.ReferenceRecordId == b.Id).ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(notices.Where(n => n.EventType == "SettlementStatementConfirmed").Select(n => n.UserId), Does.Contain(_coopId));
+            Assert.That(notices.Where(n => n.EventType == "SettlementStatementCancelled").Select(n => n.UserId), Is.EqualTo([_ownerBId]));
+            Assert.That(notices.Select(n => n.Content), Has.None.Contains("Wrong fee"));
+        });
+    }
+
     private async Task<(HttpClient Client, Guid UserId)> LoginAsync(string role)
     {
         var client = _factory.CreateClient();

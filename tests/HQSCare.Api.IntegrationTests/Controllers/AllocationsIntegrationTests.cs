@@ -108,6 +108,8 @@ public class AllocationsIntegrationTests
             confirmAboveCommitment = false
         });
         Assert.That(unconfirmed.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await unconfirmed.Content.ReadAsStringAsync(), Does.Contain("ContractAllocation.ConfirmationRequired"));
+        Assert.That(await verifyDb.ContractAllocations.AnyAsync(a => a.SupplyRequestItemId == supplyId), Is.False);
         var applyBody = new { pairs, preview.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true };
         var tampered = await _client.PutAsJsonAsync(applyPath, applyBody with { SnapshotToken = "invalid-protected-snapshot" });
         Assert.That(tampered.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));

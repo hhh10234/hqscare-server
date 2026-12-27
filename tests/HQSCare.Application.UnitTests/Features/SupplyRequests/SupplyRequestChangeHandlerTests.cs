@@ -289,6 +289,25 @@ public class SupplyRequestChangeHandlerTests
         });
     }
 
+    // UC-024 Step 3.1 (MSG-07): a draft without one of its required values is refused before the handler runs.
+    [TestCase("valid", null)]
+    [TestCase("code", "OrchardSupplyRequest.RequestCode.Required")]
+    [TestCase("items", "OrchardSupplyRequest.Items.Required")]
+    [TestCase("quantity", "OrchardSupplyRequest.Items.InvalidValue")]
+    [TestCase("criteria", "OrchardSupplyRequest.Items.InvalidValue")]
+    [TestCase("response", "OrchardSupplyRequest.Items.InvalidValue")]
+    [TestCase("delivery", "OrchardSupplyRequest.Items.InvalidValue")]
+    [TestCase("order", "SupplyRequestItem.ResponseDeadline.ExceedsDelivery")]
+    public void CreateValidator_ReportsTheMissingValue(string missing, string? code)
+    {
+        var item = new CreateSupplyRequestItem(Guid.NewGuid(), missing == "quantity" ? 0m : 1m, missing == "criteria" ? " " : "Grade A",
+            missing == "response" ? null : missing == "order" ? _today.AddDays(1) : _today, missing == "delivery" ? null : _today, 10_000m);
+        var result = new CreateSupplyRequestCommandValidator().Validate(new CreateSupplyRequestCommand(Guid.NewGuid(), missing == "code" ? " " : "SR", null,
+            missing == "items" ? [] : [item]));
+        Assert.That(result.IsValid, Is.EqualTo(code is null));
+        Assert.That(result.Errors.Select(e => e.ErrorCode).Distinct(), Is.EqualTo(code is null ? Array.Empty<string>() : [code]));
+    }
+
     [TestCase(null, false)]
     [TestCase("-1", false)]
     [TestCase("1.001", false)]

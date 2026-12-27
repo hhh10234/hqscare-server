@@ -66,6 +66,248 @@ public class DeliveryLotChangesIntegrationTests
         return new Seed(token, orchardId, zoneId, seasonId, supplyId, contractId, itemId, harvestId, varietyId);
     }
 
+    // UC-028 Step 3.1 (GBR-30): every delivery is its own lot; the orchard's total is their sum.
+    [Test]
+    public async Task Create_SecondLotForTheSameItem_KeepsBothLots()
+    {
+        var s = await SeedAsync(25m);
+        As(s.OwnerToken);
+        var first = await CreateLotAsync(s, 10m);
+        var second = await CreateLotAsync(s, 15m);
+        Assert.That(new[] { first.StatusCode, second.StatusCode }, Is.All.EqualTo(HttpStatusCode.Created));
+
+        using var scope = _factory.Services.CreateScope();
+        var lots = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DeliveryLots.AsNoTracking()
+            .Where(l => l.MemberOrchardId == s.OrchardId).ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(lots.Select(l => l.LotCode), Is.Unique);
+            Assert.That(lots.Select(l => l.DeliveredQuantity), Is.EquivalentTo([10m, 15m]));
+            Assert.That(lots.Sum(l => l.DeliveredQuantity), Is.EqualTo(25m));
+        });
+    }
+
+    // UC-028 Step 6.2 (GBR-108, GBR-133): the harvest record has to be of the same season, and the season of the item's variety.
+    [Test]
+    public async Task Create_WrongHarvestVarietyOrInputType_IsRefused()
+    {
+        var s = await SeedAsync();
+        var other = await SeedAsync();
+        As(s.OwnerToken);
+        var foreignHarvest = await CreateLotAsync(s with { HarvestId = other.HarvestId }, 1m);
+        var body = new
+        {
+            lotCode = $"LOT-{Guid.NewGuid():N}", supplyRequestItemId = s.SupplyId, cropSeasonId = s.SeasonId, zoneId = s.ZoneId, harvestRecordId = s.HarvestId,
+            deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System), deliveredQuantity = "1", deliveryInformation = "Collection point"
+        };
+        var text = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", body);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            // The contract item asks for a variety of another fruit from now on.
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var fruitTypeId = await db.Varieties.Where(v => v.Id == other.VarietyId).Select(v => v.FruitTypeId).SingleAsync();
+            await db.ContractItems.Where(i => i.Id == s.ItemId)
+                .ExecuteUpdateAsync(u => u.SetProperty(i => i.FruitTypeId, fruitTypeId).SetProperty(i => i.VarietyId, other.VarietyId));
+        }
+        var variety = await CreateLotAsync(s, 1m);
+
+        await AssertProblemAsync(foreignHarvest, HttpStatusCode.NotFound, "NotFound");
+        await AssertProblemAsync(text, HttpStatusCode.BadRequest, "Common.InvalidInputType");
+        await AssertProblemAsync(variety, HttpStatusCode.BadRequest, "DeliveryLot.CropSeasonVarietyMismatch");
+        using var verify = _factory.Services.CreateScope();
+        Assert.That(await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().DeliveryLots.AnyAsync(l => l.MemberOrchardId == s.OrchardId), Is.False);
+    }
+
+    // UC-029 Steps 7 to 10, 7.2 (GBR-29): only the accepted part counts, and a lot is inspected once.
+    [Test]
+    public async Task Inspect_CountsOnlyTheAcceptedPart_AndCannotRunAgain()
+    {
+        var s = await SeedAsync(40m);
+        As(s.OwnerToken);
+        var (lotId, rowVersion) = await ReadLotAsync(await CreateLotAsync(s, 40m));
+        var (htxToken, _, _, _, htxId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(htxToken);
+        var received = await ReceiveAsync(lotId, rowVersion, 40m);
+        var path = $"/api/delivery-lots/{lotId}/inspect";
+        var body = new { rowVersion = received, acceptedQuantity = 30m, rejectedQuantity = 10m, qualityResult = "Good", rejectionReason = "Bruised", returnedQuantity = 10m };
+
+        await AssertProblemAsync(await _client.PostAsJsonAsync(path, body with { qualityResult = " " }), HttpStatusCode.BadRequest, "\"field\":\"qualityResult\"");
+        var inspected = await _client.PostAsJsonAsync(path, body);
+        Assert.That(inspected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await inspected.Content.ReadAsStringAsync());
+        using var answer = JsonDocument.Parse(await inspected.Content.ReadAsStringAsync());
+        await AssertProblemAsync(await _client.PostAsJsonAsync(path, body with { rowVersion = answer.RootElement.GetProperty("rowVersion").GetString()!, acceptedQuantity = 40m, rejectedQuantity = 0m }),
+            HttpStatusCode.BadRequest, "DeliveryLot.InvalidStatusForInspection");
+
+        using var summary = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/fulfillment/summary"));
+        var item = summary.RootElement.GetProperty("items").EnumerateArray().Single();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var lot = await db.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == lotId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Inspected));
+            Assert.That((lot.DeliveredQuantity, lot.AcceptedQuantity, lot.RejectedQuantity), Is.EqualTo((40m, (decimal?)30m, (decimal?)10m)));
+            Assert.That(lot.InspectedBy, Is.EqualTo(htxId));
+            Assert.That(lot.InspectedAt, Is.Not.Null);
+            Assert.That(item.GetProperty("totalAccepted").GetDecimal(), Is.EqualTo(30m));
+            Assert.That(item.GetProperty("totalRejected").GetDecimal(), Is.EqualTo(10m));
+        });
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == lotId && h.ChangedBy == htxId && h.ChangedFields!.Contains("AcceptedQuantity")), Is.EqualTo(1));
+        Assert.That(await db.Notifications.CountAsync(n => n.ReferenceRecordId == lotId && n.EventType == "DeliveryInspected"), Is.EqualTo(1));
+    }
+
+    // UC-029 Step 5.2 (GBR-110): a fully rejected lot adds nothing to the contract and leaves the harvest as it was.
+    [Test]
+    public async Task Inspect_WholeLotRejected_AddsNothingAndKeepsTheHarvest()
+    {
+        var s = await SeedAsync(40m);
+        As(s.OwnerToken);
+        var (lotId, rowVersion) = await ReadLotAsync(await CreateLotAsync(s, 40m));
+        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(htxToken);
+        var received = await ReceiveAsync(lotId, rowVersion, 40m);
+        var inspected = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect",
+            new { rowVersion = received, acceptedQuantity = 0m, rejectedQuantity = 40m, qualityResult = "Refused", rejectionReason = "Bruising", returnedQuantity = 40m });
+        Assert.That(inspected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await inspected.Content.ReadAsStringAsync());
+
+        using var summary = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/fulfillment/summary"));
+        using var scope = _factory.Services.CreateScope();
+        var harvest = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().HarvestRecords.AsNoTracking().SingleAsync(h => h.Id == s.HarvestId);
+        Assert.That(summary.RootElement.GetProperty("items").EnumerateArray().Single().GetProperty("totalAccepted").GetDecimal(), Is.Zero);
+        Assert.That(harvest.TotalHarvestedQuantity, Is.EqualTo(100m));
+    }
+
+    // MSG-73: of two inspections sent with the same version only one is stored.
+    [Test]
+    public async Task Inspect_TwoRepresentativesAtOnce_StoreOneResult()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        var (lotId, rowVersion) = await ReadLotAsync(await CreateLotAsync(s, 10m));
+        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(htxToken);
+        var received = await ReceiveAsync(lotId, rowVersion, 10m);
+        var body = new { rowVersion = received, acceptedQuantity = 10m, rejectedQuantity = 0m, qualityResult = "Good" };
+        var answers = await Task.WhenAll(_client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", body), _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", body));
+
+        Assert.That(answers.Select(a => a.StatusCode), Is.EquivalentTo([HttpStatusCode.OK, HttpStatusCode.Conflict]));
+        await AssertProblemAsync(answers.Single(a => a.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+        using var scope = _factory.Services.CreateScope();
+        Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Notifications
+            .CountAsync(n => n.ReferenceRecordId == lotId && n.EventType == "DeliveryInspected"), Is.EqualTo(1));
+    }
+
+    // GBR-04, GBR-26: an owner reads only the own lots, without buyer data; the cooperative reads and filters all lots of a contract.
+    [Test]
+    public async Task Lots_AreReadableOnlyForTheirOwnerAndTheCooperative()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        var (lotId, _) = await ReadLotAsync(await CreateLotAsync(s, 5m));
+        var own = await _client.GetStringAsync($"/api/delivery-lots/{lotId}");
+        var ownPage = await _client.GetStringAsync("/api/delivery-lots?PageNumber=1&PageSize=20");
+        var (foreignToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        As(foreignToken);
+        var foreign = await _client.GetAsync($"/api/delivery-lots/{lotId}");
+        var foreignPage = await _client.GetStringAsync("/api/delivery-lots?PageNumber=1&PageSize=20");
+        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(htxToken);
+        var all = await _client.GetAsync($"/api/delivery-lots/{lotId}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(own, Does.Contain(lotId.ToString()).And.Not.Contain("buyerName").And.Not.Contain("agreedUnitPrice"));
+            Assert.That(ownPage, Does.Contain(lotId.ToString()));
+            Assert.That(foreign.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That(foreignPage, Does.Not.Contain(lotId.ToString()));
+            Assert.That(all.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        });
+    }
+
+    // GBR-121: a delivery sent while the contract is being ended waits for the lock, then finds the contract closed.
+    [Test]
+    public async Task Create_WhileTheContractIsBeingEnded_WaitsAndIsRefused()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        Task<HttpResponseMessage> delivery;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var acquired = await scope.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IContractTransactionManager>().BeginAsync(s.ContractId);
+            await using var held = acquired.Value;
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var contract = await db.OutputContracts.Include(c => c.ContractItems).SingleAsync(c => c.Id == s.ContractId);
+            var today = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
+            Assert.That(contract.CloseShort(today, "The buyer stopped", false, null, DateTimeOffset.UtcNow).IsSuccess, Is.True);
+            await db.SaveChangesAsync();
+            delivery = CreateLotAsync(s, 5m);
+            await Task.Delay(1500);
+            Assert.That(delivery.IsCompleted, Is.False, "The delivery must wait for the contract lock.");
+            await held.CommitAsync();
+        }
+        await AssertProblemAsync(await delivery, HttpStatusCode.Conflict, "OutputContract.ContractNotOpen");
+        using var verify = _factory.Services.CreateScope();
+        Assert.That(await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().DeliveryLots.AnyAsync(l => l.MemberOrchardId == s.OrchardId), Is.False);
+    }
+
+    // GBR-04: a notification opens only for its user, and shows nothing once the orchard has another owner.
+    [Test]
+    public async Task Notification_OfALot_OpensOnlyForTheCurrentOwner()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        var (lotId, rowVersion) = await ReadLotAsync(await CreateLotAsync(s, 10m));
+        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(htxToken);
+        var received = await ReceiveAsync(lotId, rowVersion, 10m);
+        var inspected = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect",
+            new { rowVersion = received, acceptedQuantity = 10m, rejectedQuantity = 0m, qualityResult = "Good" });
+        Assert.That(inspected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await inspected.Content.ReadAsStringAsync());
+        Guid noticeId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            noticeId = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Notifications.AsNoTracking()
+                .Where(n => n.ReferenceRecordId == lotId && n.EventType == "DeliveryInspected").Select(n => n.Id).SingleAsync();
+        }
+
+        var (foreignToken, _, _, _, foreignId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        As(foreignToken);
+        await AssertProblemAsync(await _client.PostAsync($"/api/notifications/{noticeId}/open", null), HttpStatusCode.NotFound, "Notification.NotFound");
+        As(s.OwnerToken);
+        var own = await _client.PostAsync($"/api/notifications/{noticeId}/open", null);
+        var ownText = await own.Content.ReadAsStringAsync();
+        Assert.That(ownText, Does.Contain("Available").And.Contain(lotId.ToString()));
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().MemberOrchards.Where(o => o.Id == s.OrchardId)
+                .ExecuteUpdateAsync(u => u.SetProperty(o => o.OwnerId, foreignId));
+        }
+        var moved = await _client.PostAsync($"/api/notifications/{noticeId}/open", null);
+        Assert.That(moved.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await moved.Content.ReadAsStringAsync(), Does.Contain("Unavailable").And.Not.Contain(lotId.ToString()));
+    }
+
+    // MSG-73: when the contract stays locked for too long the request ends with a conflict and writes nothing.
+    [Test]
+    public async Task Create_ContractLockedTooLong_ReturnsConflictAndWritesNothing()
+    {
+        var s = await SeedAsync();
+        As(s.OwnerToken);
+        HttpResponseMessage answer;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var acquired = await scope.ServiceProvider.GetRequiredService<HQSCare.Application.Common.Interfaces.IContractTransactionManager>().BeginAsync(s.ContractId);
+            await using var held = acquired.Value;
+            answer = await CreateLotAsync(s, 5m);
+            await held.RollbackAsync();
+        }
+        await AssertProblemAsync(answer, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+        using var verify = _factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.DeliveryLots.AnyAsync(l => l.MemberOrchardId == s.OrchardId), Is.False);
+        Assert.That(await db.ChangeHistories.AnyAsync(h => h.EntityType == "DeliveryLot" && h.NewValues!.Contains(s.OrchardId.ToString())), Is.False);
+    }
+
     private void As(string token) => _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
     private Task<HttpResponseMessage> CreateLotAsync(Seed s, decimal quantity, bool confirm = false, string? trip = null,

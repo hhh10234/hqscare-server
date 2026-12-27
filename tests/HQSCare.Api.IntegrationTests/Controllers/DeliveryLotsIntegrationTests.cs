@@ -113,6 +113,7 @@ public class DeliveryLotsIntegrationTests
         using var verification = _factory.Services.CreateScope();
         var verifyDb = verification.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.That(await verifyDb.ChangeHistories.CountAsync(h => h.EntityId == lotId && h.Action == "Create"), Is.EqualTo(1));
+        Assert.That(await verifyDb.HarvestRecords.Where(h => h.Id == harvestId).Select(h => h.TotalHarvestedQuantity).SingleAsync(), Is.EqualTo(100m), "A delivery never changes the harvest.");
         Assert.That(await verifyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={lotId} AND EventKind='DeliveryRecorded'").SingleAsync(), Is.EqualTo(1));
         var listResponse = await _client.GetAsync($"/api/delivery-lots?orchardId={orchardId}&pageSize=1");
         Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));

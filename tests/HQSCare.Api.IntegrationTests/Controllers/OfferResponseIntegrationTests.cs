@@ -423,6 +423,238 @@ public class OfferResponseIntegrationTests
         Assert.That((await _client.GetAsync($"/api/output-contracts/{s.ContractId}/allocations")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
+    // UC-025 Step 6.1, UC-026 Step 2.1 (GBR-27, GBR-28): a commitment is only a promise.
+    [Test]
+    public async Task Commitment_DoesNotCreateAnAllocation_AndAnEmptySummaryIsZero()
+    {
+        var s = await SeedAsync("OFFER-PROMISE");
+        UseToken(s.RepresentativeToken);
+        using (var empty = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/commitments/summary")))
+        {
+            Assert.That(empty.RootElement.GetProperty("items").EnumerateArray().Single().GetProperty("totalCommitted").GetDecimal(), Is.Zero);
+        }
+        using (var none = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/commitments")))
+        {
+            Assert.That(none.RootElement.GetProperty("items").GetArrayLength(), Is.Zero);
+        }
+
+        await CommitAsync(s, 20m);
+        UseToken(s.RepresentativeToken);
+        using var summary = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/commitments/summary"));
+        using var scope = _factory.Services.CreateScope();
+        Assert.That(summary.RootElement.GetProperty("items").EnumerateArray().Single().GetProperty("totalCommitted").GetDecimal(), Is.EqualTo(20m));
+        Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ContractAllocations.AnyAsync(a => a.SupplyRequestItemId == s.SupplyItemId), Is.False);
+    }
+
+    // UC-092 Steps 3.1 and 5 (MSG-111, GBR-135): the cooperative is told to reallocate; the reason of the orchard stays out of the notice.
+    [Test]
+    public async Task Allocation_Declined_FreesTheOrchardAndTellsTheCooperative()
+    {
+        var s = await SeedAsync("OFFER-DECLINE");
+        await CommitAsync(s, 10m);
+        await CloseAndAllocateAsync(s, 10m);
+        UseToken(s.OwnerToken);
+        using var pending = JsonDocument.Parse(await _client.GetStringAsync($"/api/orchards/{s.OrchardId}/allocations?responseStatus=Pending"));
+        var allocation = pending.RootElement.EnumerateArray().Single();
+        var allocationId = allocation.GetProperty("id").GetGuid();
+        var declined = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/allocations/{allocationId}/response",
+            new { action = "Decline", reason = "Private trouble at home", rowVersion = allocation.GetProperty("rowVersion").GetString() });
+        Assert.That(declined.StatusCode, Is.EqualTo(HttpStatusCode.OK), await declined.Content.ReadAsStringAsync());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var stored = await db.ContractAllocations.AsNoTracking().SingleAsync(a => a.Id == allocationId);
+        var notice = await db.Notifications.AsNoTracking().FirstAsync(n => n.UserId == s.RepresentativeId && n.EventType == "AllocationDeclined" && n.ReferenceRecordId == allocationId);
+        Assert.Multiple(() =>
+        {
+            Assert.That((stored.ResponseStatus, stored.AcceptedQuantity), Is.EqualTo((OfferResponseStatus.Declined, 0m)));
+            Assert.That(notice.Content, Does.Contain("please reallocate").And.Not.Contain("Private trouble"));
+        });
+    }
+
+    // UC-027 Step 6.1 (GBR-27, GBR-93): an accepted warning allows more than the commitment, and the commitment stays as it was.
+    [Test]
+    public async Task Allocation_AboveTheCommitment_KeepsTheCommitment()
+    {
+        var s = await SeedAsync("OFFER-ABOVE");
+        var commitmentId = await CommitAsync(s, 20m);
+        await CloseAndAllocateAsync(s, 30m);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var allocation = await db.ContractAllocations.AsNoTracking().SingleAsync(a => a.SupplyRequestItemId == s.SupplyItemId);
+        Assert.Multiple(() => Assert.That(allocation.AllocatedQuantity, Is.EqualTo(30m)));
+        Assert.That(await db.OutputCommitments.Where(c => c.Id == commitmentId).Select(c => c.CommittedQuantity).SingleAsync(), Is.EqualTo(20m));
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == allocation.Id), Is.EqualTo(1));
+        Assert.That(await db.Notifications.CountAsync(n => n.UserId == s.Owner && n.EventType == "AllocationOffered" && n.ReferenceRecordId == allocation.Id), Is.EqualTo(1));
+    }
+
+    // UC-094 Steps 2.1 and 4.1: one open request at a time; a rejection changes neither the commitment nor the allocation.
+    [Test]
+    public async Task Adjustment_SecondRequestIsRefused_AndARejectionChangesNothing()
+    {
+        var s = await SeedAsync("OFFER-REJECT");
+        var commitmentId = await CommitAsync(s, 20m);
+        await CloseAndAllocateAsync(s, 20m);
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
+        UseToken(s.OwnerToken);
+        var path = $"/api/orchards/{s.OrchardId}/output-commitments/{commitmentId}/adjustment-requests";
+        var first = await _client.PostAsJsonAsync(path, new { requestedQuantity = 12m, reason = "Storm", rowVersion = await CommitmentRowVersionAsync(commitmentId) });
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK), await first.Content.ReadAsStringAsync());
+        await AssertErrorAsync(await _client.PostAsJsonAsync(path, new { requestedQuantity = 10m, reason = "Storm", rowVersion = await CommitmentRowVersionAsync(commitmentId) }),
+            HttpStatusCode.Conflict, "CommitmentAdjustment.PendingExists");
+
+        UseToken(s.RepresentativeToken);
+        using var list = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/adjustment-requests"));
+        var pending = list.RootElement.EnumerateArray().Single();
+        var decision = $"/api/commitment-adjustments/{pending.GetProperty("id").GetGuid()}/decision";
+        var version = pending.GetProperty("rowVersion").GetString();
+        await AssertErrorAsync(await _client.PostAsJsonAsync(decision, new { decision = "Reject", rowVersion = version }), HttpStatusCode.BadRequest, "CommitmentAdjustment.TextRequired");
+        var rejected = await _client.PostAsJsonAsync(decision, new { decision = "Reject", note = "The buyer needs the full quantity", rowVersion = version });
+        Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await rejected.Content.ReadAsStringAsync());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var commitment = await db.OutputCommitments.AsNoTracking().SingleAsync(c => c.Id == commitmentId);
+        var allocation = await db.ContractAllocations.AsNoTracking().SingleAsync(a => a.SupplyRequestItemId == s.SupplyItemId);
+        Assert.That((commitment.CommittedQuantity, allocation.AllocatedQuantity, allocation.AcceptedQuantity), Is.EqualTo((20m, 20m, 20m)));
+        Assert.That(await OwnerNoticesAsync(s, "CommitmentAdjustmentRejected"), Is.EqualTo(["Your commitment adjustment request has been rejected."]));
+    }
+
+    // GBR-31, GBR-143: the reservation of a supplementary request follows its lots; what was rejected can be asked again, not delivered again.
+    [Test]
+    public async Task SupplementaryQuota_FollowsDeliveriesInspectionsAndTheDeadline()
+    {
+        var s = await SeedAsync("OFFER-QUOTA");
+        var harvestId = await PhiHarvestTestData.SeedDeliverableHarvestAsync(_factory, s.SeasonId, s.Owner, s.RepresentativeId, HarvestRecordTestData.VietnamToday().AddDays(-1), 500m);
+        await CommitAsync(s, 60m);
+        await CloseAndAllocateAsync(s, 60m);
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
+        await InspectAsync(s, await SupplementaryLotAsync(s, harvestId, 60m, null), 60m, 0m);
+
+        var itemId = await ContractItemIdAsync(s);
+        var first = await AskAsync(s, itemId, 40m);
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created), await first.Content.ReadAsStringAsync());
+        await OfferTestData.AcceptPendingSupplementaryAsync(_factory.Services, s.OrchardId);
+        var firstId = await NewestSupplementaryIdAsync(itemId);
+        var lot = await SupplementaryLotAsync(s, harvestId, 40m, firstId);
+        await AssertErrorAsync(await AskAsync(s, itemId, 1m), HttpStatusCode.BadRequest, "SupplementaryRequest.QuantityExceedsRemaining");
+
+        await InspectAsync(s, lot, 30m, 10m);
+        var second = await AskAsync(s, itemId, 10m);
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created), await second.Content.ReadAsStringAsync());
+        UseToken(s.OwnerToken);
+        await AssertErrorAsync(await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", SupplementaryLotBody(s, harvestId, 1m, firstId)),
+            HttpStatusCode.BadRequest, "DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota");
+
+        // The second request expires with 4 of 10 delivered and still waiting: only these 4 stay reserved.
+        await OfferTestData.AcceptPendingSupplementaryAsync(_factory.Services, s.OrchardId);
+        var secondId = await NewestSupplementaryIdAsync(itemId);
+        await SupplementaryLotAsync(s, harvestId, 4m, secondId);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var yesterday = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System).AddDays(-1);
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().SupplementaryRequests.Where(r => r.Id == secondId)
+                .ExecuteUpdateAsync(u => u.SetProperty(r => r.DeliveryDeadline, yesterday).SetProperty(r => r.RequestDate, yesterday));
+        }
+        UseToken(s.OwnerToken);
+        await AssertErrorAsync(await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", SupplementaryLotBody(s, harvestId, 1m, secondId)),
+            HttpStatusCode.BadRequest, "DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota");
+        await AssertErrorAsync(await AskAsync(s, itemId, 7m), HttpStatusCode.BadRequest, "SupplementaryRequest.QuantityExceedsRemaining");
+        var third = await AskAsync(s, itemId, 6m);
+        Assert.That(third.StatusCode, Is.EqualTo(HttpStatusCode.Created), await third.Content.ReadAsStringAsync());
+    }
+
+    // JOB-06 Steps 1 to 3 and 6 (GBR-144, MSG-115 to MSG-117): each reminder once per user and milestone.
+    [Test]
+    public async Task Job06_RemindsOfCommitmentDeliveryAndOverdueItems_OnceEach()
+    {
+        var s = await SeedAsync("OFFER-DUE");
+        var today = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
+        async Task RunAsync(DateOnly day)
+        {
+            using var scope = _factory.Services.CreateScope();
+            await new HQSCare.Infrastructure.BackgroundJobs.SupplyDeadlineReminderCycleExecutor(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>())
+                .RunAsync(day, DateTimeOffset.UtcNow, CancellationToken.None);
+        }
+
+        async Task<Guid[]> RemindersAsync(string eventType, Guid recordId)
+        {
+            using var scope = _factory.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Notifications.AsNoTracking()
+                .Where(n => n.UserId == s.Owner && n.EventType == eventType && n.ReferenceRecordId == recordId).Select(n => n.Id).ToArrayAsync();
+        }
+
+        // The response deadline of the seeded item is today, so yesterday is the day before it.
+        await RunAsync(today.AddDays(-1));
+        await RunAsync(today.AddDays(-1));
+        Assert.That(await RemindersAsync("CommitmentDeadlineReminder", s.SupplyItemId), Has.Length.EqualTo(1));
+
+        await CommitAsync(s, 10m);
+        await CloseAndAllocateAsync(s, 10m);
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
+        var allocationId = (await ContractAllocationsAsync(s)).Single().GetProperty("id").GetGuid();
+        // Its delivery deadline is in ten days.
+        await RunAsync(today.AddDays(7));
+        Assert.That(await RemindersAsync("DeliveryDeadlineReminder", allocationId), Is.Empty);
+        await RunAsync(today.AddDays(8));
+        await RunAsync(today.AddDays(8));
+        Assert.That(await RemindersAsync("DeliveryDeadlineReminder", allocationId), Has.Length.EqualTo(1));
+
+        await RunAsync(today.AddDays(11));
+        await RunAsync(today.AddDays(12));
+        var itemId = await ContractItemIdAsync(s);
+        using var verify = _factory.Services.CreateScope();
+        var overdue = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().Notifications.AsNoTracking()
+            .Where(n => n.EventType == "ContractItemDeliveryOverdue" && n.ReferenceRecordId == itemId).Select(n => n.UserId).ToListAsync();
+        Assert.That(overdue, Is.Unique.And.Contains(s.RepresentativeId).And.Not.Contains(s.Owner));
+    }
+
+    private async Task<HttpResponseMessage> AskAsync(Scenario s, Guid itemId, decimal quantity)
+    {
+        UseToken(s.RepresentativeToken);
+        return await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/items/{itemId}/supplementary-requests", new
+        {
+            recipients = new[] { new { memberOrchardId = s.OrchardId, additionalQuantity = quantity } },
+            deliveryDeadline = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System).AddDays(3), responseInformation = "Cooperative warehouse"
+        });
+    }
+
+    private async Task<Guid> NewestSupplementaryIdAsync(Guid itemId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().SupplementaryRequests.AsNoTracking()
+            .Where(r => r.ContractItemId == itemId).OrderByDescending(r => r.CreatedAt).Select(r => r.Id).FirstAsync();
+    }
+
+    private static object SupplementaryLotBody(Scenario s, Guid harvestId, decimal quantity, Guid? supplementaryRequestId) => new
+    {
+        lotCode = $"LOT-{Guid.NewGuid():N}", supplyRequestItemId = s.SupplyItemId, cropSeasonId = s.SeasonId, zoneId = s.ZoneId,
+        deliveryDate = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System),
+        deliveredQuantity = quantity, deliveryInformation = "Collection point", harvestRecordId = harvestId, supplementaryRequestId
+    };
+
+    private async Task<Guid> SupplementaryLotAsync(Scenario s, Guid harvestId, decimal quantity, Guid? supplementaryRequestId)
+    {
+        UseToken(s.OwnerToken);
+        var created = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", SupplementaryLotBody(s, harvestId, quantity, supplementaryRequestId));
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private async Task InspectAsync(Scenario s, Guid lotId, decimal accepted, decimal rejected)
+    {
+        UseToken(s.RepresentativeToken);
+        var received = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/receipt", new { rowVersion = await LotRowVersionAsync(lotId), receivedQuantity = accepted + rejected });
+        Assert.That(received.StatusCode, Is.EqualTo(HttpStatusCode.OK), await received.Content.ReadAsStringAsync());
+        var inspected = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", new
+        {
+            rowVersion = await LotRowVersionAsync(lotId), acceptedQuantity = accepted, rejectedQuantity = rejected, qualityResult = "Checked",
+            rejectionReason = rejected > 0m ? "Bruised" : null, returnedQuantity = rejected > 0m ? rejected : (decimal?)null
+        });
+        Assert.That(inspected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await inspected.Content.ReadAsStringAsync());
+    }
+
     private async Task<JsonElement[]> ContractAllocationsAsync(Scenario s)
     {
         UseToken(s.RepresentativeToken);

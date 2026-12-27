@@ -80,6 +80,34 @@ public class CommitmentHandlerTests
         return (store, request, item);
     }
 
+    private sealed class InstantClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    // GBR-23, GBR-105: the response deadline ends with the day in Vietnam, not in UTC.
+    [TestCase("2026-11-18T16:59:59+00:00", true)]
+    [TestCase("2026-11-18T17:00:00+00:00", false)]
+    public async Task Revise_FollowsTheVietnamDayOfTheDeadline(string instant, bool accepted)
+    {
+        var clock = new InstantClock(DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture));
+        var store = new Store();
+        store.PinLockedContract(store.Contract.Id);
+        var signed = new DateOnly(2026, 11, 17);
+        var request = OrchardSupplyRequest.Create(store.Contract.Id, "PUBLISHED").Value;
+        var item = request.AddItem(Guid.NewGuid(), 100m, "Grade A", signed.AddDays(1), signed.AddDays(5)).Value;
+        store.Commitment = OutputCommitment.Create(Guid.NewGuid(), item.Id, 10m, signed, new FixedClock().GetUtcNow(), signed.AddDays(1)).Value;
+        typeof(OutputCommitment).GetProperty(nameof(OutputCommitment.SupplyRequestItem))!.SetValue(store.Commitment, item);
+        var actor = new FakeCurrentUser(Guid.NewGuid());
+
+        var result = await new ReviseCommitmentCommandHandler(new CommitmentMutationGuard(store, store, store, actor), new FakeChangeHistoryRepository(), actor,
+            new FakeClientIpProvider("198.51.100.42"), clock).Handle(new ReviseCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, 30m, "Updated", "Reason",
+                store.Commitment.RowVersion), CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.EqualTo(accepted), result.Error?.Code);
+        Assert.That(store.Commitment.CommittedQuantity, Is.EqualTo(accepted ? 30m : 10m));
+    }
+
     private static ReconfirmCommitmentCommandHandler Reconfirmer(Store store, FakeChangeHistoryRepository history, TimeProvider clock)
     {
         var actor = new FakeCurrentUser(Guid.NewGuid());

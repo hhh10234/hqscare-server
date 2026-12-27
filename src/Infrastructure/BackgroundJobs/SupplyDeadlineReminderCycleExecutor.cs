@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace HQSCare.Infrastructure.BackgroundJobs;
 
 // JOB-06 (GBR-144, AMENDMENT-v0.8 B5). Each reminder carries a deduplication key, so a restart on the same day sends nothing twice.
-// Messages are fixed English templates (GBR-135).
+// Messages are fixed English templates (GBR-135). The numbers below are the processing steps of JOB-06 in Report 3.
 public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
 {
     public const int MaxResponseReminders = 3;
@@ -19,51 +19,7 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
         var day = today.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
         var pending = new List<(Notification Notice, Action? OnSent)>();
 
-        // 1. Allocations and supplementary requests awaiting the orchard's answer: daily, at most 3 times.
-        var allocations = await db.ContractAllocations
-            .Where(a => a.ResponseStatus == OfferResponseStatus.Pending && a.ResponseDeadline >= today && a.ReminderCount < MaxResponseReminders &&
-                a.MemberOrchard!.OwnerId != null && a.SupplyRequestItem!.ContractItem!.OutputContract!.Status == OutputContractStatus.Open)
-            .Select(a => new { Allocation = a, OwnerId = a.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
-        foreach (var x in allocations)
-        {
-            pending.Add((Notification.Create(x.OwnerId, "AllocationResponseReminder",
-                $"A supply allocation awaits your response by {x.Allocation.ResponseDeadline:dd/MM/yyyy}.", now, "ContractAllocation", x.Allocation.Id,
-                $"supply:allocation-response:{x.Allocation.Id:N}:{day}"), x.Allocation.MarkReminded));
-        }
-        var supplementary = await db.SupplementaryRequests
-            .Where(s => s.Status == SupplementaryRequestStatus.Open && s.ResponseStatus == OfferResponseStatus.Pending && s.ResponseDeadline >= today &&
-                s.ReminderCount < MaxResponseReminders && s.MemberOrchard!.OwnerId != null)
-            .Select(s => new { Request = s, OwnerId = s.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
-        foreach (var x in supplementary)
-        {
-            pending.Add((Notification.Create(x.OwnerId, "SupplementaryResponseReminder",
-                $"A supplementary request awaits your response by {x.Request.ResponseDeadline:dd/MM/yyyy}.", now, "SupplementaryRequest", x.Request.Id,
-                $"supply:supplementary-response:{x.Request.Id:N}:{day}"), x.Request.MarkReminded));
-        }
-
-        // B7 (AMENDMENT-v0.9 §8): commitments awaiting reconfirmation of changed terms, and issued settlement statements (MSG-119).
-        var reconfirmations = await db.OutputCommitments
-            .Where(c => c.DeletedAt == null && c.ReconfirmationReminderCount < MaxResponseReminders && c.MemberOrchard!.OwnerId != null &&
-                c.AcceptedTermsVersion < c.SupplyRequestItem!.TermsVersion && c.SupplyRequestItem.ContractItem!.OutputContract!.Status == OutputContractStatus.Open)
-            .Select(c => new { Commitment = c, OwnerId = c.MemberOrchard!.OwnerId!.Value, c.SupplyRequestItem!.OrchardSupplyRequestId,
-                c.SupplyRequestItem.OrchardSupplyRequest!.RequestCode }).ToListAsync(ct);
-        foreach (var x in reconfirmations)
-        {
-            pending.Add((Notification.Create(x.OwnerId, "CommitmentReconfirmationReminder",
-                $"The terms of supply request {x.RequestCode} have changed; your commitment awaits reconfirmation.", now, "OrchardSupplyRequest", x.OrchardSupplyRequestId,
-                $"supply:reconfirmation:{x.Commitment.Id:N}:{day}"), x.Commitment.MarkReconfirmationReminded));
-        }
-        var statements = await db.SettlementStatements
-            .Where(s => s.Status == SettlementStatementStatus.Issued && s.ReminderCount < MaxResponseReminders && s.MemberOrchard!.OwnerId != null)
-            .Select(s => new { Statement = s, OwnerId = s.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
-        foreach (var x in statements.Where(x => x.Statement.IssuedAt?.ToVietnamDate() < today))
-        {
-            pending.Add((Notification.Create(x.OwnerId, "SettlementStatementReminder",
-                $"Settlement statement {x.Statement.StatementNumber} awaits your confirmation.", now, "SettlementStatement", x.Statement.Id,
-                $"supply:settlement-response:{x.Statement.Id:N}:{day}"), x.Statement.MarkReminded));
-        }
-
-        // 2. Orchards that have not committed, one day before the response deadline of an item still open for registration.
+        // 1. Orchards that have not committed, one day before the response deadline of an item still open for registration.
         var tomorrow = today.AddDays(1);
         var uncommitted = await (
             from item in db.SupplyRequestItems
@@ -81,7 +37,7 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
                 $"supply:commitment-due:{x.ItemId:N}:{x.OrchardId:N}"), null));
         }
 
-        // 3. Orchards that have not delivered their accepted allocation, two days before the delivery deadline.
+        // 2. Orchards that have not delivered their accepted allocation, two days before the delivery deadline.
         var inTwoDays = today.AddDays(2);
         var undelivered = await db.ContractAllocations
             .Where(a => a.AcceptedQuantity > 0m && a.SupplyRequestItem!.DeliveryDeadline == inTwoDays && a.MemberOrchard!.OwnerId != null &&
@@ -97,7 +53,7 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
                 $"supply:delivery-due:{x.Id:N}"), null));
         }
 
-        // 4. The cooperative, once a contract item is past its delivery deadline without enough accepted quantity.
+        // 3. The cooperative, once a contract item is past its delivery deadline without enough accepted quantity.
         var overdue = await db.ContractItems
             .Where(i => i.DeliveryDeadline < today && i.OutputContract!.Status == OutputContractStatus.Open &&
                 (db.DeliveryLots.Where(l => l.SupplyRequestItem!.ContractItemId == i.Id && l.Status == DeliveryLotStatus.Inspected)
@@ -132,6 +88,50 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
                         "ContractItem", tranche.ItemId, $"supply:tranche-overdue:{tranche.ItemId:N}:{tranche.Sequence}:{tranche.Deadline:yyyyMMdd}:{user:N}"), null));
                 }
             }
+        }
+
+        // 4. Allocations, supplementary requests and changed terms (B7) awaiting the orchard's answer: daily, at most 3 times.
+        var allocations = await db.ContractAllocations
+            .Where(a => a.ResponseStatus == OfferResponseStatus.Pending && a.ResponseDeadline >= today && a.ReminderCount < MaxResponseReminders &&
+                a.MemberOrchard!.OwnerId != null && a.SupplyRequestItem!.ContractItem!.OutputContract!.Status == OutputContractStatus.Open)
+            .Select(a => new { Allocation = a, OwnerId = a.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
+        foreach (var x in allocations)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "AllocationResponseReminder",
+                $"A supply allocation awaits your response by {x.Allocation.ResponseDeadline:dd/MM/yyyy}.", now, "ContractAllocation", x.Allocation.Id,
+                $"supply:allocation-response:{x.Allocation.Id:N}:{day}"), x.Allocation.MarkReminded));
+        }
+        var supplementary = await db.SupplementaryRequests
+            .Where(s => s.Status == SupplementaryRequestStatus.Open && s.ResponseStatus == OfferResponseStatus.Pending && s.ResponseDeadline >= today &&
+                s.ReminderCount < MaxResponseReminders && s.MemberOrchard!.OwnerId != null)
+            .Select(s => new { Request = s, OwnerId = s.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
+        foreach (var x in supplementary)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "SupplementaryResponseReminder",
+                $"A supplementary request awaits your response by {x.Request.ResponseDeadline:dd/MM/yyyy}.", now, "SupplementaryRequest", x.Request.Id,
+                $"supply:supplementary-response:{x.Request.Id:N}:{day}"), x.Request.MarkReminded));
+        }
+
+        var reconfirmations = await db.OutputCommitments
+            .Where(c => c.DeletedAt == null && c.ReconfirmationReminderCount < MaxResponseReminders && c.MemberOrchard!.OwnerId != null &&
+                c.AcceptedTermsVersion < c.SupplyRequestItem!.TermsVersion && c.SupplyRequestItem.ContractItem!.OutputContract!.Status == OutputContractStatus.Open)
+            .Select(c => new { Commitment = c, OwnerId = c.MemberOrchard!.OwnerId!.Value, c.SupplyRequestItem!.OrchardSupplyRequestId,
+                c.SupplyRequestItem.OrchardSupplyRequest!.RequestCode }).ToListAsync(ct);
+        foreach (var x in reconfirmations)
+        {
+            pending.Add((Notification.Create(x.OwnerId, "CommitmentReconfirmationReminder",
+                $"The terms of supply request {x.RequestCode} have changed; your commitment awaits reconfirmation.", now, "OrchardSupplyRequest", x.OrchardSupplyRequestId,
+                $"supply:reconfirmation:{x.Commitment.Id:N}:{day}"), x.Commitment.MarkReconfirmationReminded));
+        }
+        // 5. Issued settlement statements awaiting confirmation (MSG-119): daily, at most 3 times.
+        var statements = await db.SettlementStatements
+            .Where(s => s.Status == SettlementStatementStatus.Issued && s.ReminderCount < MaxResponseReminders && s.MemberOrchard!.OwnerId != null)
+            .Select(s => new { Statement = s, OwnerId = s.MemberOrchard!.OwnerId!.Value }).ToListAsync(ct);
+        foreach (var x in statements.Where(x => x.Statement.IssuedAt?.ToVietnamDate() < today))
+        {
+            pending.Add((Notification.Create(x.OwnerId, "SettlementStatementReminder",
+                $"Settlement statement {x.Statement.StatementNumber} awaits your confirmation.", now, "SettlementStatement", x.Statement.Id,
+                $"supply:settlement-response:{x.Statement.Id:N}:{day}"), x.Statement.MarkReminded));
         }
 
         if (pending.Count == 0)

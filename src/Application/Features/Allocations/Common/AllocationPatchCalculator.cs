@@ -9,9 +9,13 @@ public sealed record AllocationPatchResult(IReadOnlyList<AllocationPair> FinalPa
 
 public static class AllocationPatchCalculator
 {
+    public const string TermsNotReconfirmed = "ContractAllocation.TermsNotReconfirmed";
+
+    // awaitingReconfirmation: (supply item, orchard) pairs whose active commitment still holds older terms (GBR-132). Allocating to them
+    // only warns (TermsNotReconfirmed, no confirmation flag); delivery is blocked until the orchard reconfirms (AMENDMENT-v0.6 §3).
     public static AllocationPatchResult Calculate(IReadOnlyList<AllocationPair> current, IReadOnlyList<AllocationPair> patch,
         IReadOnlyList<AllocationPair> activeCommitments, IReadOnlyList<AllocationSupplyItem> supplyItems,
-        IReadOnlyList<AllocationItemTarget> targets)
+        IReadOnlyList<AllocationItemTarget> targets, IReadOnlyCollection<AllocationPair>? awaitingReconfirmation = null)
     {
         var final = current.ToDictionary(p => (p.SupplyRequestItemId, p.MemberOrchardId));
         var changes = new List<AllocationPair>();
@@ -43,6 +47,13 @@ public static class AllocationPatchCalculator
                 warnings.Add(new AllocationWarning("ContractAllocation.AboveCommitment", supplyToItem[pair.SupplyRequestItemId],
                     pair.SupplyRequestItemId, pair.MemberOrchardId));
             }
+        }
+        var awaiting = (awaitingReconfirmation ?? []).Select(p => (p.SupplyRequestItemId, p.MemberOrchardId)).ToHashSet();
+        foreach (var pair in final.Values.Where(p => p.Quantity > 0m && awaiting.Contains((p.SupplyRequestItemId, p.MemberOrchardId)))
+            .OrderBy(p => p.SupplyRequestItemId).ThenBy(p => p.MemberOrchardId))
+        {
+            warnings.Add(new AllocationWarning(TermsNotReconfirmed, supplyToItem[pair.SupplyRequestItemId], pair.SupplyRequestItemId,
+                pair.MemberOrchardId));
         }
         return new AllocationPatchResult(final.Values.OrderBy(p => p.SupplyRequestItemId).ThenBy(p => p.MemberOrchardId).ToArray(),
             changes.OrderBy(p => p.SupplyRequestItemId).ThenBy(p => p.MemberOrchardId).ToArray(), warnings);

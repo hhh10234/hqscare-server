@@ -1,4 +1,5 @@
 using HQSCare.Application.Features.Commitments;
+using HQSCare.Application.Features.Commitments.Commands.ReconfirmCommitment;
 using HQSCare.Application.Features.Commitments.Commands.SubmitCommitments;
 using HQSCare.Application.Features.Commitments.Commands.ReviseCommitment;
 using HQSCare.Application.Features.Commitments.Commands.WithdrawCommitment;
@@ -31,6 +32,8 @@ public class CommitmentHandlerTests
         public Task<OutputContract?> GetWithDetailsByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult<OutputContract?>(Contract);
         public Task AddAsync(OutputContract contract, CancellationToken ct = default) => Task.CompletedTask;
         public CommitmentAllocationInfo? Allocation { get; set; }
+        public bool HasLots { get; set; }
+        public Task<bool> HasActiveLotsAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(HasLots);
         public List<string> Staged { get; } = [];
         public Task<CommitmentAllocationInfo?> GetAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(Allocation);
         public Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
@@ -43,6 +46,154 @@ public class CommitmentHandlerTests
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new(2026, 11, 17, 8, 0, 0, TimeSpan.Zero);
+    }
+
+    // Three days after the response deadline used by the reconfirmation tests.
+    private sealed class LateClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 11, 20, 8, 0, 0, TimeSpan.Zero);
+    }
+
+    // A published item at terms version 1 (Grade A, 12 000) with a commitment of 10 that accepted it; bumpTerms moves the item to
+    // version 2 by changing the criteria (GBR-131).
+    private static (Store Store, OrchardSupplyRequest Request, SupplyRequestItem Item) SeedAccepted(bool bumpTerms)
+    {
+        var store = new Store();
+        store.PinLockedContract(store.Contract.Id);
+        var day = new DateOnly(2026, 11, 17);
+        var request = OrchardSupplyRequest.Create(store.Contract.Id, "TERMS").Value;
+        var item = request.AddItem(Guid.NewGuid(), 100m, "Grade A", day, day.AddDays(5), 12_000m).Value;
+        request.Publish(day);
+        typeof(SupplyRequestItem).GetProperty(nameof(SupplyRequestItem.OrchardSupplyRequest))!.SetValue(item, request);
+        store.Items = [item];
+        store.Commitment = OutputCommitment.Create(Guid.NewGuid(), item.Id, 10m, day, new FixedClock().GetUtcNow(), day,
+            terms: item.CurrentCommitmentTerms).Value;
+        typeof(OutputCommitment).GetProperty(nameof(OutputCommitment.SupplyRequestItem))!.SetValue(store.Commitment, item);
+        if (bumpTerms)
+        {
+            Assert.That(request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, "Grade B", null)], day).IsSuccess, Is.True);
+        }
+        return (store, request, item);
+    }
+
+    private static ReconfirmCommitmentCommandHandler Reconfirmer(Store store, FakeChangeHistoryRepository history, TimeProvider clock)
+    {
+        var actor = new FakeCurrentUser(Guid.NewGuid());
+        return new ReconfirmCommitmentCommandHandler(new CommitmentMutationGuard(store, store, store, actor), history, actor,
+            new FakeClientIpProvider("198.51.100.42"), clock);
+    }
+
+    [Test]
+    public async Task Reconfirm_AwaitingCommitment_AcceptsCurrentTermsWithUpdateHistory()
+    {
+        var (store, _, item) = SeedAccepted(bumpTerms: true);
+        var history = new FakeChangeHistoryRepository();
+        var result = await Reconfirmer(store, history, new FixedClock()).Handle(new ReconfirmCommitmentCommand(store.Commitment!.MemberOrchardId,
+            store.Commitment.Id, 2, null, store.Commitment.RowVersion), CancellationToken.None);
+        Assert.That(result.IsSuccess, Is.True);
+        var entry = history.Histories.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value.AcceptedTermsVersion, Is.EqualTo(2));
+            Assert.That(store.Commitment.NeedsReconfirmation(item.TermsVersion), Is.False);
+            Assert.That(store.Commitment.AcceptedQualityCriteria, Is.EqualTo("Grade B"));
+            Assert.That(entry.Action, Is.EqualTo("Update"));
+            Assert.That(entry.ChangedFields, Is.EqualTo("AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice"));
+            Assert.That(entry.OldValues, Does.Contain("\"AcceptedTermsVersion\":1").And.Contain("Grade A"));
+            Assert.That(entry.NewValues, Does.Contain("\"AcceptedTermsVersion\":2").And.Contain("Grade B"));
+            Assert.That(store.Staged, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Reconfirm_LowerQuantityWithAllocation_StagesRevisedNotice()
+    {
+        var (store, _, _) = SeedAccepted(bumpTerms: true);
+        store.Allocation = new CommitmentAllocationInfo("Orchard A", 8m);
+        var history = new FakeChangeHistoryRepository();
+        var result = await Reconfirmer(store, history, new FixedClock()).Handle(new ReconfirmCommitmentCommand(store.Commitment!.MemberOrchardId,
+            store.Commitment.Id, 2, 6m, store.Commitment.RowVersion), CancellationToken.None);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(store.Commitment.CommittedQuantity, Is.EqualTo(6m));
+            Assert.That(history.Histories.Single().ChangedFields, Does.EndWith(",CommittedQuantity,CommitmentDate,CommittedAt"));
+            Assert.That(store.Staged.Single(), Is.EqualTo("Orchard Orchard A has revised its commitment from 10 to 6 while holding an allocation of 8."));
+        });
+    }
+
+    // F4: a Closed request still lets an orchard accept the new terms; a commitment already on the current terms is refused there.
+    [TestCase(true, null)]
+    [TestCase(false, "OutputCommitment.SupplyRequestClosed")]
+    public async Task Reconfirm_ClosedRequest_AllowedOnlyWhileAwaiting(bool awaiting, string? code)
+    {
+        var (store, request, item) = SeedAccepted(bumpTerms: awaiting);
+        request.ClosePublished("Enough supply", new FixedClock().GetUtcNow());
+        var result = await Reconfirmer(store, new FakeChangeHistoryRepository(), new FixedClock()).Handle(new ReconfirmCommitmentCommand(
+            store.Commitment!.MemberOrchardId, store.Commitment.Id, item.TermsVersion, null, store.Commitment.RowVersion), CancellationToken.None);
+        Assert.That(result.IsSuccess ? null : result.Error.Code, Is.EqualTo(code));
+    }
+
+    [TestCase(1, "OutputCommitment.TermsChanged")]
+    [TestCase(2, null)]
+    public async Task Reconfirm_PresentedVersion_MustBeCurrent(int presented, string? code)
+    {
+        var (store, _, _) = SeedAccepted(bumpTerms: true);
+        var result = await Reconfirmer(store, new FakeChangeHistoryRepository(), new FixedClock()).Handle(new ReconfirmCommitmentCommand(
+            store.Commitment!.MemberOrchardId, store.Commitment.Id, presented, null, store.Commitment.RowVersion), CancellationToken.None);
+        Assert.That(result.IsSuccess ? null : result.Error.Code, Is.EqualTo(code));
+    }
+
+    // D3: past the deadline an orchard awaiting reconfirmation may still withdraw, unless it has already delivered.
+    [TestCase(true, false, null)]
+    [TestCase(true, true, "OutputCommitment.ResponseDeadlineExpired")]
+    [TestCase(false, false, "OutputCommitment.ResponseDeadlineExpired")]
+    public async Task Withdraw_AfterDeadline_AllowedWhileAwaitingWithoutLots(bool awaiting, bool hasLots, string? code)
+    {
+        var (store, _, _) = SeedAccepted(bumpTerms: awaiting);
+        store.HasLots = hasLots;
+        var actor = new FakeCurrentUser(Guid.NewGuid());
+        var result = await new WithdrawCommitmentCommandHandler(new CommitmentMutationGuard(store, store, store, actor), new FakeChangeHistoryRepository(),
+            actor, new FakeClientIpProvider("198.51.100.42"), new LateClock()).Handle(new WithdrawCommitmentCommand(store.Commitment!.MemberOrchardId,
+            store.Commitment.Id, null, store.Commitment.RowVersion), CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess ? null : result.Error.Code, Is.EqualTo(code));
+            Assert.That(store.Commitment.DeletedAt.HasValue, Is.EqualTo(code is null));
+        });
+    }
+
+    [Test]
+    public async Task Submit_StaleTermsVersion_RejectsWholeBatch()
+    {
+        var (store, _, item) = SeedAccepted(bumpTerms: true);
+        var history = new FakeChangeHistoryRepository();
+        var result = await new SubmitCommitmentsCommandHandler(store, store, store, history, new FakeCurrentUser(Guid.NewGuid()),
+            new FakeClientIpProvider("198.51.100.42"), new FixedClock()).Handle(
+                new SubmitCommitmentsCommand(Guid.NewGuid(), [new SubmitCommitmentItem(item.Id, 10m, null, 1)]), CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo("OutputCommitment.TermsChanged"));
+            Assert.That(store.Added, Is.Empty);
+            Assert.That(history.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Revise_AwaitingCommitment_AcceptsCurrentTerms()
+    {
+        var (store, _, _) = SeedAccepted(bumpTerms: true);
+        var history = new FakeChangeHistoryRepository();
+        var actor = new FakeCurrentUser(Guid.NewGuid());
+        var result = await new ReviseCommitmentCommandHandler(new CommitmentMutationGuard(store, store, store, actor), history, actor,
+            new FakeClientIpProvider("198.51.100.42"), new FixedClock()).Handle(new ReviseCommitmentCommand(store.Commitment!.MemberOrchardId,
+            store.Commitment.Id, 12m, null, null, store.Commitment.RowVersion, 2), CancellationToken.None);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value.AcceptedTermsVersion, Is.EqualTo(2));
+            Assert.That(history.Histories.Single().ChangedFields, Does.EndWith(",AcceptedTermsVersion"));
+        });
     }
 
     [Test]

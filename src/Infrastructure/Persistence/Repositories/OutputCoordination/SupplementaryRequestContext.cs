@@ -19,8 +19,9 @@ internal sealed class SupplementaryRequestContext(ApplicationDbContext db) : ISu
         var reservations = await db.SupplementaryRequests.AsNoTracking().Where(s => s.ContractItemId == itemId)
             .Select(s => new SupplementaryReservationData(s.AdditionalQuantity,
                 db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id && l.Status != DeliveryLotStatus.Cancelled).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
-                db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id && l.Status == DeliveryLotStatus.Delivered).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
-                s.DeliveryDeadline, s.Id, s.Status == SupplementaryRequestStatus.Open)).ToListAsync(ct);
+                db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id &&
+                    (l.Status == DeliveryLotStatus.Delivered || l.Status == DeliveryLotStatus.Received)).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
+                s.DeliveryDeadline)).ToListAsync(ct);
         return new SupplementaryItemContext(item, item.OutputContract, accepted, reservations, owners);
     }
     public Task<SupplementaryRequest?> GetForChangeAsync(Guid contractId, Guid id, CancellationToken ct) =>

@@ -9,4 +9,4 @@ public sealed record CreateSupplyRequestCommand(Guid OutputContractId, string Re
 
 public sealed record CreateSupplyRequestItem(Guid? ContractItemId, decimal? QuantityNeeded, string QualityCriteria,
     DateOnly? ResponseDeadline, DateOnly? DeliveryDeadline,
-    decimal? MemberPurchasePrice = null);
+    decimal? MemberPurchasePrice = null, decimal? DowngradedMemberPrice = null);

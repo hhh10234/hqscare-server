@@ -127,13 +127,22 @@ public sealed class MandatoryCareSchedulingIntegrationTests
 
         Assert.That(sql.Commands, Has.Count.EqualTo(1), "The detail must read the token and links in one SQL statement.");
         var command = sql.Commands.Single();
-        string[] tables = ["CropSeasons", "CropSeasonStages", "ExpectedCares", "Zones", "CareTasks"];
+
+        // The edit, cancel and close permissions also check the season for linked records and unfinished tasks.
+        var tables = new Dictionary<string, int>
+        {
+            ["CropSeasons"] = 3,
+            ["CropSeasonStages"] = 3,
+            ["ExpectedCares"] = 1,
+            ["Zones"] = 1,
+            ["CareTasks"] = 4
+        };
         Assert.Multiple(() =>
         {
-            foreach (var table in tables)
+            foreach (var (table, count) in tables)
             {
                 var references = Regex.Count(command, $@"\b(?:FROM|JOIN)\s+(?:\[[^\]]+\]\.)?\[{table}\]", RegexOptions.IgnoreCase);
-                Assert.That(references, Is.EqualTo(1), $"The detail statement must reference {table} once.");
+                Assert.That(references, Is.EqualTo(count), $"The detail statement must reference {table} {count} time(s).");
             }
         });
 
@@ -599,6 +608,7 @@ public sealed class MandatoryCareSchedulingIntegrationTests
         var originalDate = fixture.Today.AddDays(5);
         var replacementDate = fixture.Today.AddDays(10);
         var nextDate = fixture.Today.AddDays(7);
+        await _factory.Services.OpenDueWindowAsync(expectedId, fixture.Today, replacementDate);
 
         var generated = await GetAsync(owner, $"{TaskPath}/{generatedId}");
         using var arranged = await owner.PutAsJsonAsync($"{TaskPath}/{generatedId}/schedule",

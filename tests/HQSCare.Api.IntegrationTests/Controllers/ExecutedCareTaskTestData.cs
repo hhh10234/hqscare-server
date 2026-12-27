@@ -180,7 +180,8 @@ internal static class ExecutedCareTaskTestData
 
                 if (spec.Status != CareTaskStatus.InProgress)
                 {
-                    var compRes = careTask.ReportCompletion(spec.CompletedAt, [Guid.NewGuid()], "Done", careTask.AssignedWorkers.SingleOrDefault()?.WorkerId);
+                    var compRes = careTask.ReportCompletion(spec.CompletedAt, [Guid.NewGuid()], "Done",
+                        careTask.AssignedWorkers.SingleOrDefault()?.WorkerId);
                     Assert.That(compRes.IsSuccess, Is.True, $"ReportCompletion must succeed: {compRes.Error?.Description}");
 
                     if (spec.Status == CareTaskStatus.Completed)

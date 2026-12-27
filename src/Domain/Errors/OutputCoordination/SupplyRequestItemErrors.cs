@@ -85,4 +85,15 @@ public static class SupplyRequestItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error MemberPurchasePriceRequired =
         Error.Validation(MemberPurchasePriceRequiredCode, "Every item needs a member purchase price before publishing.");
+
+    // AMENDMENT-v0.7 §A4: substandard purchase price ("giá mua hàng dưới chuẩn").
+    public const string DowngradedPriceInvalidCode = "SupplyRequestItem.DowngradedPriceInvalid";
+    [ErrorMetadata(
+        Description = "The substandard purchase price must be positive, have at most two decimals and be below the member purchase price.",
+        Conditions = "DowngradedMemberPrice <= 0, has more than two decimals, or is not lower than the item's member purchase price.",
+        Distinctions = "Optional; lowering it does not require orchards to reconfirm (AMENDMENT-v0.7 F3).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DowngradedPriceInvalid =
+        Error.Validation(DowngradedPriceInvalidCode, "The substandard purchase price must be positive and lower than the member purchase price.");
 }

@@ -90,11 +90,11 @@ public class OpenApiErrorCatalogIntegrityTests
             // pagination error code unification (-6 redundant pagination validation codes),
             // InputCoordination flat query pagination normalization (-4 redundant pagination validation codes),
             // four calendar boundary Domain codes from RF-26–31 and four catalog validation codes.
+            // and output coordination: reconfirmation (+2 Domain), harvest-bound delivery (+4), receipt and disposition (+10).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            // VG-01 adds two Domain protocol eligibility conflict codes.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1351), "Merged error catalog must contain 1351 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1340), "Non-G6, non-staging error catalog must contain 1340 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(549), "Non-G6, non-staging Domain layer must declare 549 error codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1367), "Merged error catalog must contain 1367 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1356), "Non-G6, non-staging error catalog must contain 1356 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(565), "Non-G6, non-staging Domain layer must declare 565 error codes.");
             Assert.That(appCount, Is.EqualTo(779), "Application layer must declare 779 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
@@ -259,7 +259,9 @@ public class OpenApiErrorCatalogIntegrityTests
             (SupplyRequestItemErrors.HasActiveCommitments, ErrorType.Conflict, 409),
             (SupplyRequestItemErrors.MemberPurchasePriceInvalid, ErrorType.Validation, 400),
             (SupplyRequestItemErrors.MemberPurchasePriceRequired, ErrorType.Validation, 400),
-            (OutputCommitmentErrors.SupplyRequestClosed, ErrorType.Validation, 400)
+            (OutputCommitmentErrors.SupplyRequestClosed, ErrorType.Validation, 400),
+            (OutputCommitmentErrors.TermsChanged, ErrorType.Conflict, 409),
+            (OutputCommitmentErrors.NoReconfirmationNeeded, ErrorType.Conflict, 409)
         ];
         foreach (var item in expected)
         {
@@ -296,7 +298,21 @@ public class OpenApiErrorCatalogIntegrityTests
             (ContractAllocationErrors.BelowDeliveredQuantity(Guid.Empty, Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.RequiredBelowAccepted(Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.InUse, ErrorType.Conflict, 409),
-            (OutputContractErrors.NoChanges, ErrorType.Validation, 400)
+            (OutputContractErrors.NoChanges, ErrorType.Validation, 400),
+            (DeliveryLotErrors.TermsReconfirmationRequired, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.HarvestUnitMismatch, ErrorType.Validation, 400),
+            (DeliveryLotErrors.ExceedsHarvestRemaining, ErrorType.Validation, 400),
+            (HarvestRecordErrors.BelowDeliveredQuantity, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.NotDelivered, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.NotReceived, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.ReceivedQuantityInvalid, ErrorType.Validation, 400),
+            (DeliveryLotErrors.WeighingNoteRequired, ErrorType.Validation, 400),
+            (DeliveryLotErrors.ReceiptDisputeReasonRequired, ErrorType.Validation, 400),
+            (DeliveryLotErrors.ReceiptTextTooLong, ErrorType.Validation, 400),
+            (DeliveryLotErrors.RejectionDispositionRequired, ErrorType.Validation, 400),
+            (DeliveryLotErrors.DestructionReasonRequired, ErrorType.Validation, 400),
+            (DeliveryLotErrors.DowngradedPriceMissing, ErrorType.Validation, 400),
+            (SupplyRequestItemErrors.DowngradedPriceInvalid, ErrorType.Validation, 400)
         ];
         foreach (var item in expected)
         {

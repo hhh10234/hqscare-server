@@ -24,5 +24,11 @@ public sealed class CorrectInspectionCommandValidator : AbstractValidator<Correc
         RuleFor(x => x.QualityResult).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.Grade).MaximumLength(100).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.RejectionReason).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.DowngradedQuantity).Must(BeQuantity).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.ReturnedQuantity).Must(BeQuantity).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.DestroyedQuantity).Must(BeQuantity).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.DestructionReason).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
     }
+
+    private static bool BeQuantity(decimal? q) => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q;
 }

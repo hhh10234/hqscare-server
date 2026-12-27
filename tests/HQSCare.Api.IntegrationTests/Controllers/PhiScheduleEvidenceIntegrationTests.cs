@@ -366,20 +366,12 @@ public sealed class PhiScheduleEvidenceIntegrationTests
         var stage = season.Stages.Single();
         var expected = stage.ExpectedCares.Single(item => item.CareActionId == fixture.ActionId);
         var zone = season.Zone!;
-        var currentDate = expected.ExpectedDate;
-        var tolerance = expected.DueWindowEnd.DayNumber - expected.DueWindowStart.DayNumber;
-        // A cancelled task can precede the obligation's current window.
-        if (cancelled && original < expected.DueWindowStart)
-        {
-            expected.UpdateDate(original, tolerance);
-        }
-        var task = Require(CareTask.CreateRoutine(zone.MemberOrchardId, season.Id, stage.Id, CareTaskTargetScope.Zone,
+        var task = Require(expected.WithDueWindowOn(original, () => CareTask.CreateRoutine(zone.MemberOrchardId, season.Id, stage.Id, CareTaskTargetScope.Zone,
             original, cropSeason: season, cropSeasonStage: stage, expectedCareId: expected.Id, expectedCare: expected,
-            targetZoneId: zone.Id, targetZone: zone));
+            targetZoneId: zone.Id, targetZone: zone)));
         if (cancelled)
         {
             RequireSuccess(task.Cancel("Cancelled to arrange a replacement", TimeProvider.System.GetUtcNow()));
-            expected.UpdateDate(currentDate, tolerance);
         }
 
         db.CareTasks.Add(task);
@@ -658,8 +650,8 @@ public sealed class PhiScheduleEvidenceIntegrationTests
         CropSeason season, CropSeasonStage stage, ExpectedCare expected, InventoryItem inventory,
         DateOnly applied, DateTimeOffset taskTime, decimal plannedQuantity)
     {
-        var task = Require(CareTask.CreateRoutine(orchard.Id, season.Id, stage.Id, CareTaskTargetScope.Zone, applied,
-            cropSeason: season, cropSeasonStage: stage, expectedCareId: expected.Id, expectedCare: expected, targetZoneId: zone.Id, targetZone: zone));
+        var task = Require(expected.WithDueWindowOn(applied, () => CareTask.CreateRoutine(orchard.Id, season.Id, stage.Id, CareTaskTargetScope.Zone, applied,
+            cropSeason: season, cropSeasonStage: stage, expectedCareId: expected.Id, expectedCare: expected, targetZoneId: zone.Id, targetZone: zone)));
         RequireSuccess(task.AddPlannedResource(inventory, plannedQuantity, taskTime));
         RequireSuccess(task.Start(taskTime));
         RequireSuccess(task.ReportCompletion(taskTime.AddMinutes(15), [Guid.NewGuid()]));

@@ -125,12 +125,14 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("MemberOrchard.OrchardId.Required", "validationErrorItem"), ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"),
                     ("DeliveryLot.CropSeasonVarietyMismatch", "errorCode"), ("DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota", "errorCode"),
                     ("DeliveryLot.OrchardNotEligibleForDelivery", "errorCode"), ("DeliveryLot.SupplementaryRequestMismatch", "errorCode"),
-                    ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode")],
+                    ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode"), ("DeliveryLot.HarvestUnitMismatch", "errorCode"),
+                    ("DeliveryLot.ExceedsHarvestRemaining", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"), ("DeliveryHold.Active", "errorCode")],
+                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"),
+                    ("DeliveryLot.TermsReconfirmationRequired", "errorCode"), ("DeliveryHold.Active", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -178,7 +180,8 @@ public partial class OpenApiErrorMappingIntegrityTests
             {
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
                     ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.InvalidStatusForInspection", "errorCode"),
-                    ("DeliveryLot.QualityResultRequired", "errorCode"), ("DeliveryLot.MassConservationViolation", "errorCode"), ("DeliveryLot.RejectionReasonRequired", "errorCode")],
+                    ("DeliveryLot.QualityResultRequired", "errorCode"), ("DeliveryLot.MassConservationViolation", "errorCode"), ("DeliveryLot.RejectionReasonRequired", "errorCode"),
+                    ("DeliveryLot.RejectionDispositionRequired", "errorCode"), ("DeliveryLot.DestructionReasonRequired", "errorCode"), ("DeliveryLot.DowngradedPriceMissing", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("DeliveryLot.NotFound", "errorCode")],
@@ -198,10 +201,11 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
                     ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.Reason.Required", "validationErrorItem"),
                     ("DeliveryLot.Reason.TooLong", "validationErrorItem"), ("DeliveryLot.NoChanges", "errorCode"), ("DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota", "errorCode"),
-                    ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode")],
+                    ("DeliveryLot.AllocationExceededConfirmationRequired", "errorCode"), ("DeliveryLot.ExceedsHarvestRemaining", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("DeliveryLot.NotEditable", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
-                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"), ("DeliveryHold.Active", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode")],
+                    ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.TermsReconfirmationRequired", "errorCode"), ("DeliveryHold.Active", "errorCode"),
+                    ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -216,7 +220,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
                     ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.Reason.Required", "validationErrorItem"),
                     ("DeliveryLot.Reason.TooLong", "validationErrorItem"), ("DeliveryLot.NoChanges", "errorCode"), ("DeliveryLot.QualityResultRequired", "errorCode"),
-                    ("DeliveryLot.MassConservationViolation", "errorCode"), ("DeliveryLot.RejectionReasonRequired", "errorCode")],
+                    ("DeliveryLot.MassConservationViolation", "errorCode"), ("DeliveryLot.RejectionReasonRequired", "errorCode"),
+                    ("DeliveryLot.RejectionDispositionRequired", "errorCode"), ("DeliveryLot.DestructionReasonRequired", "errorCode"), ("DeliveryLot.DowngradedPriceMissing", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("DeliveryLot.NotInspected", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"),
@@ -333,7 +338,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode")],
-                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
+                    ("OutputCommitment.TermsChanged", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
 
@@ -374,7 +380,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("OutputCommitment.NotFound", "errorCode"), ("OutputContract.NotFound", "errorCode")],
-                [409] = [("OutputCommitment.AlreadyCommitted", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [409] = [("OutputCommitment.AlreadyCommitted", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"),
+                    ("OutputCommitment.TermsChanged", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },

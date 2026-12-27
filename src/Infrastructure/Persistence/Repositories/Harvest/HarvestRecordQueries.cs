@@ -7,9 +7,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class HarvestRecordQueries(ApplicationDbContext context, IPhiComplianceQueries phiComplianceQueries) : IHarvestRecordQueries
+internal sealed class HarvestRecordQueries(ApplicationDbContext context, IPhiComplianceQueries phiComplianceQueries,
+    IHarvestUsageQueries harvestUsage) : IHarvestRecordQueries
 {
-    private static readonly Expression<Func<HarvestRecord, HarvestRecordResponse>> ToDto = r => new HarvestRecordResponse(
+    private static readonly Expression<Func<HarvestRecord, HarvestRecordResponse>> ToResponse = r => new HarvestRecordResponse(
         r.Id,
         r.CropSeasonId,
         r.ZoneId,
@@ -61,12 +62,16 @@ internal sealed class HarvestRecordQueries(ApplicationDbContext context, IPhiCom
             .ThenBy(r => r.Id)
             .Skip((int)offset)
             .Take(pageSize)
-            .Select(ToDto)
+            .Select(ToResponse)
             .ToListAsync(ct);
 
         var targets = items.Select(r => new PhiAssessmentTarget(r.CropSeasonId, r.ZoneId, r.Id, null, r.HarvestDate)).ToArray();
         var assessments = await phiComplianceQueries.AssessBatchAsync(targets, ct);
-        var assessed = items.Select((record, index) => record with { PhiAssessment = assessments[targets[index]] }).ToList();
+        var used = await harvestUsage.GetUsedKgAsync(items.Select(r => r.Id).ToArray(), ct);
+        var assessed = items.Select((record, index) => record with
+        {
+            PhiAssessment = assessments[targets[index]], DeliveredQuantityKg = used.GetValueOrDefault(record.Id)
+        }).ToList();
         return new PaginatedList<HarvestRecordResponse>(assessed, count, pageNumber, pageSize);
     }
 
@@ -78,7 +83,7 @@ internal sealed class HarvestRecordQueries(ApplicationDbContext context, IPhiCom
         var record = await context.HarvestRecords
             .AsNoTracking()
             .Where(r => r.Id == harvestRecordId && r.CropSeasonId == cropSeasonId)
-            .Select(ToDto)
+            .Select(ToResponse)
             .FirstOrDefaultAsync(ct);
         if (record is null)
         {
@@ -86,6 +91,6 @@ internal sealed class HarvestRecordQueries(ApplicationDbContext context, IPhiCom
         }
 
         var assessment = await phiComplianceQueries.AssessAsync(record.CropSeasonId, record.ZoneId, record.Id, null, record.HarvestDate, ct);
-        return record with { PhiAssessment = assessment };
+        return record with { PhiAssessment = assessment, DeliveredQuantityKg = await harvestUsage.GetUsedKgAsync(record.Id, null, ct) };
     }
 }

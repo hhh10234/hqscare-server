@@ -14,6 +14,8 @@ public sealed class CreateDeliveryLotCommandValidator : AbstractValidator<Create
         RuleFor(x => x.SupplyRequestItemId).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
         RuleFor(x => x.CropSeasonId).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
         RuleFor(x => x.ZoneId).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        // D6: every new lot names the harvest it comes from (GBR-133).
+        RuleFor(x => x.HarvestRecordId).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
         RuleFor(x => x.HarvestRecordId).Must(id => id is null || id != Guid.Empty).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.SupplementaryRequestId).Must(id => id is null || id != Guid.Empty).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.DeliveryDate).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);

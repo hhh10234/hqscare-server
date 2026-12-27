@@ -7,7 +7,7 @@ namespace HQSCare.Application.UnitTests.Features.DeliveryLots;
 public class CreateDeliveryLotCommandValidatorTests
 {
     private static CreateDeliveryLotCommand Valid() => new(Guid.NewGuid(), "DELIVERY", Guid.NewGuid(), Guid.NewGuid(),
-        Guid.NewGuid(), null, null, new DateOnly(2026, 11, 22), 10m, "Orchard collection point");
+        Guid.NewGuid(), Guid.NewGuid(), null, new DateOnly(2026, 11, 22), 10m, "Orchard collection point");
 
     [Test]
     public void Validate_ValidRequest_Accepts()
@@ -23,6 +23,8 @@ public class CreateDeliveryLotCommandValidatorTests
     [TestCase("code-long")]
     [TestCase("season-empty")]
     [TestCase("date-null")]
+    [TestCase("harvest-null")]
+    [TestCase("harvest-empty")]
     public void Validate_InvalidInput_ReturnsFieldError(string variant)
     {
         var request = Valid();
@@ -35,10 +37,21 @@ public class CreateDeliveryLotCommandValidatorTests
             "info-long" => request with { DeliveryInformation = new string('a', 1001) },
             "code-long" => request with { LotCode = new string('a', 51) },
             "season-empty" => request with { CropSeasonId = Guid.Empty },
+            "harvest-null" => request with { HarvestRecordId = null },
+            "harvest-empty" => request with { HarvestRecordId = Guid.Empty },
             _ => request with { DeliveryDate = null }
         };
         var result = new CreateDeliveryLotCommandValidator().Validate(request);
         Assert.That(result.IsValid, Is.False);
         Assert.That(result.Errors.All(e => e.ErrorCode.StartsWith("DeliveryLot.Field.", StringComparison.Ordinal)), Is.True);
+    }
+
+    // AMENDMENT-v0.6 D6: a new lot always names its harvest record.
+    [Test]
+    public void Validate_MissingHarvestRecord_ReturnsFieldRequired()
+    {
+        var result = new CreateDeliveryLotCommandValidator().Validate(Valid() with { HarvestRecordId = null });
+        Assert.That(result.Errors.Select(e => (e.PropertyName, e.ErrorCode)),
+            Is.EquivalentTo(((string, string)[])[("HarvestRecordId", "DeliveryLot.Field.Required")]));
     }
 }

@@ -27,7 +27,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         var env = await SeedEnvironmentAsync(ownerId, seedSeason: true, applyCarePlan: true);
         var today = TimeProvider.System.GetVietnamToday();
         var targetDate = today.AddDays(7);
-        await SetRecurringOccurrenceWindowAsync(env, today.AddDays(2), toleranceDays: 5);
+        await _factory.Services.OpenDueWindowAsync(env.RecurringExpectedCareId!.Value, today, targetDate);
         var taskId = await SeedRoutineTaskAsync(env, CareTaskTargetScope.Zone, today.AddDays(2),
             expectedCareId: env.RecurringExpectedCareId, cycleIntervalDays: 14);
 
@@ -184,6 +184,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         var today = TimeProvider.System.GetVietnamToday();
         await SetRecurringOccurrenceWindowAsync(envA, today.AddDays(2), toleranceDays: 6);
 
+        await _factory.Services.OpenDueWindowAsync(envA.RecurringExpectedCareId!.Value, today, today.AddDays(8));
         var inProgId = await SeedRoutineTaskAsync(envA, CareTaskTargetScope.Zone, today.AddDays(2), CareTaskStatus.InProgress);
         var compId = await SeedRoutineTaskAsync(envA, CareTaskTargetScope.Zone, today.AddDays(2), CareTaskStatus.Completed);
         var verId = await SeedRoutineTaskAsync(envA, CareTaskTargetScope.Zone, today.AddDays(2), CareTaskStatus.Verified);

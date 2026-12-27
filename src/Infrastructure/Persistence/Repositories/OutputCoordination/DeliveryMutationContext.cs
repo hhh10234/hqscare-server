@@ -1,4 +1,5 @@
 using HQSCare.Application.Features.DeliveryLots;
+using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class DeliveryMutationContext(ApplicationDbContext db) : IDeliveryMutationContext
+internal sealed class DeliveryMutationContext(ApplicationDbContext db, IHarvestUsageQueries harvestUsage) : IDeliveryMutationContext
 {
     public Guid? LockedContractId { get; private set; }
     public void PinLockedContract(Guid contractId) => LockedContractId = contractId;
@@ -52,8 +53,11 @@ internal sealed class DeliveryMutationContext(ApplicationDbContext db) : IDelive
         var delivered = supplementaryId is null ? 0m : await SupplementaryDeliveredAsync(supplementaryId.Value, null, ct);
         var orchardDelivered = await OrchardDeliveredAsync(orchardId, supplyItemId, null, ct);
         db.Entry(season).Property(value => value.Status).IsModified = true;
+        var awaiting = await AwaitingReconfirmationAsync(orchardId, supplyItemId, ct);
+        var unitCode = await UnitCodeAsync(supply.ContractItem.UnitId, ct);
+        var used = harvest is null ? 0m : await harvestUsage.GetUsedKgAsync(harvest.Id, null, ct);
         return Result.Success(new DeliverySourceContext(season, zone, supply.ContractItem.OutputContract, supply,
-            supply.ContractItem, allocation, supplementary, harvest, delivered, orchardDelivered));
+            supply.ContractItem, allocation, supplementary, harvest, delivered, orchardDelivered, awaiting, unitCode, used));
     }
 
     public async Task<Result<DeliveryLotEditContext>> LoadLotAsync(Guid deliveryLotId, Guid actorId, CancellationToken ct)
@@ -74,8 +78,21 @@ internal sealed class DeliveryMutationContext(ApplicationDbContext db) : IDelive
             : await db.SupplementaryRequests.SingleOrDefaultAsync(s => s.Id == lot.SupplementaryRequestId, ct);
         var supplementaryDelivered = supplementary is null ? 0m : await SupplementaryDeliveredAsync(supplementary.Id, lot.Id, ct);
         var orchardDelivered = await OrchardDeliveredAsync(lot.MemberOrchardId, lot.SupplyRequestItemId, lot.Id, ct);
-        return Result.Success(new DeliveryLotEditContext(lot, contract, allocation, supplementary, supplementaryDelivered, orchardDelivered));
+        var awaiting = await AwaitingReconfirmationAsync(lot.MemberOrchardId, lot.SupplyRequestItemId, ct);
+        var unitCode = await UnitCodeAsync(lot.SupplyRequestItem!.ContractItem!.UnitId, ct);
+        var harvestTotal = lot.HarvestRecordId is null ? null : await db.HarvestRecords.AsNoTracking().Where(h => h.Id == lot.HarvestRecordId)
+            .Select(h => (decimal?)h.TotalHarvestedQuantity).SingleOrDefaultAsync(ct);
+        var used = lot.HarvestRecordId is null ? 0m : await harvestUsage.GetUsedKgAsync(lot.HarvestRecordId.Value, lot.Id, ct);
+        return Result.Success(new DeliveryLotEditContext(lot, contract, allocation, supplementary, supplementaryDelivered, orchardDelivered,
+            awaiting, unitCode, harvestTotal, used));
     }
+
+    private Task<bool> AwaitingReconfirmationAsync(Guid orchardId, Guid supplyItemId, CancellationToken ct) =>
+        db.OutputCommitments.AsNoTracking().AnyAsync(c => c.MemberOrchardId == orchardId && c.SupplyRequestItemId == supplyItemId &&
+            c.DeletedAt == null && c.AcceptedTermsVersion < c.SupplyRequestItem!.TermsVersion, ct);
+
+    private Task<string> UnitCodeAsync(Guid unitId, CancellationToken ct) =>
+        db.Units.AsNoTracking().Where(u => u.Id == unitId).Select(u => u.Code).SingleAsync(ct);
 
     public Task StageDeliveryChangedRecipientsAsync(Guid deliveryId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct) =>
         StageRepresentativesAsync("DeliveryChanged", deliveryId, actorId, occurredAt, message, ct);
@@ -85,11 +102,12 @@ internal sealed class DeliveryMutationContext(ApplicationDbContext db) : IDelive
         await db.DeliveryLots.Where(l => l.SupplementaryRequestId == supplementaryId && l.Status != DeliveryLotStatus.Cancelled &&
             (excludedLotId == null || l.Id != excludedLotId)).SumAsync(l => (decimal?)l.DeliveredQuantity, ct) ?? 0m;
 
-    // H2: ordinary (non-supplementary) lots of the orchard for the item, pending by delivered and inspected by accepted quantity.
+    // H2 + AMENDMENT-v0.7: ordinary lots of the orchard for the item — declared, weighed or accepted quantity by status.
     private async Task<decimal> OrchardDeliveredAsync(Guid orchardId, Guid supplyItemId, Guid? excludedLotId, CancellationToken ct) =>
         await db.DeliveryLots.Where(l => l.MemberOrchardId == orchardId && l.SupplyRequestItemId == supplyItemId &&
                 l.SupplementaryRequestId == null && l.Status != DeliveryLotStatus.Cancelled && (excludedLotId == null || l.Id != excludedLotId))
-            .SumAsync(l => (decimal?)(l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m : l.DeliveredQuantity), ct) ?? 0m;
+            .SumAsync(l => (decimal?)(l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m
+                : l.Status == DeliveryLotStatus.Received ? l.ReceivedQuantity ?? l.DeliveredQuantity : l.DeliveredQuantity), ct) ?? 0m;
 
     public Task StageDeliveryRecipientsAsync(Guid deliveryId, Guid actorId, DateTimeOffset occurredAt, CancellationToken ct) =>
         StageRepresentativesAsync("DeliveryRecorded", deliveryId, actorId, occurredAt, null, ct);

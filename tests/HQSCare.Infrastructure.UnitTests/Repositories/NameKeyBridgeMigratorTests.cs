@@ -29,6 +29,8 @@ public sealed class NameKeyBridgeMigratorTests
     private const string AddCareTaskPendingScheduling = "20261206104500_AddCareTaskPendingScheduling";
     private const string MergeVietGapGovernanceAfterDevelop = "20261207082625_MergeVietGapGovernanceAfterDevelop";
     private const string SeedCommonInventoryUnits = "20261220090000_SeedCommonInventoryUnits";
+    private const string AddSupplyRequestTermsVersion = "20261221100000_AddSupplyRequestTermsVersion";
+    private const string AddDeliveryLotReceiptAndDisposition = "20261221100100_AddDeliveryLotReceiptAndDisposition";
 
     private static readonly string[] ExpectedMigrations =
     [
@@ -53,9 +55,12 @@ public sealed class NameKeyBridgeMigratorTests
         "20261220103331_AddOperationalExpenseVoidAndInspectionVersion",
         "20261220105250_AddFindingCancellationReceiptCorrectionAndSupplementaryVersion",
         "20261220192129_AddInputProductUnitsAndPublicationSnapshot",
+        AddSupplyRequestTermsVersion,
+        AddDeliveryLotReceiptAndDisposition,
         "20261223062836_ExpandOrchardProtocolScopes",
         "20261223124944_ExpandDeliveryHolds",
         "20261223153240_CreateSeasonOperations",
+        "20261227152659_MergeVietGapDeliveryReceiptModel",
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

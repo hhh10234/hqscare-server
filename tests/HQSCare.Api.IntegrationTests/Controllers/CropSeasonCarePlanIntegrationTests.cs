@@ -1805,7 +1805,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             expectedCare.UpdateDate(executionDate, tolerance);
         }
 
-        var createResult = CareTask.Create(
+        var createResult = expectedCare.WithDueWindowOn(executionDate, () => CareTask.Create(
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Zone,
@@ -1818,8 +1818,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
             expectedCareId,
             expectedCare,
             targetZoneId: zoneId,
-            targetZone: season.Zone);
-        Assert.That(createResult.IsSuccess, Is.True, () => createResult.Error.Code + ": " + createResult.Error.Description);
+            targetZone: season.Zone));
+        Assert.That(createResult.IsSuccess, Is.True);
         var task = createResult.Value;
 
         if (targetStatus is CareTaskStatus.Completed or CareTaskStatus.Verified)

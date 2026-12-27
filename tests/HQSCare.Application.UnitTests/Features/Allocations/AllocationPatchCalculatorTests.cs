@@ -40,6 +40,24 @@ public class AllocationPatchCalculatorTests
         Assert.That(result.FinalPairs.Single().Quantity, Is.EqualTo(60m));
     }
 
+    // AMENDMENT-v0.6 §3: positive allocations to a commitment awaiting reconfirmation warn; zero allocations do not.
+    [Test]
+    public void Calculate_AwaitingReconfirmation_WarnsOnlyForPositivePairs()
+    {
+        var item = Guid.NewGuid();
+        var supply = Guid.NewGuid();
+        var waiting = Guid.NewGuid();
+        var cleared = Guid.NewGuid();
+        var zeroed = Guid.NewGuid();
+        AllocationPair[] commitments = [new(supply, waiting, 40m), new(supply, cleared, 40m), new(supply, zeroed, 20m)];
+        var result = AllocationPatchCalculator.Calculate([],
+            [new AllocationPair(supply, waiting, 40m), new AllocationPair(supply, cleared, 40m), new AllocationPair(supply, zeroed, 0m)],
+            commitments, [new AllocationSupplyItem(supply, item)], [new AllocationItemTarget(item, 80m)],
+            [new AllocationPair(supply, waiting, 40m), new AllocationPair(supply, zeroed, 20m)]);
+        Assert.That(result.Warnings,
+            Is.EqualTo((AllocationWarning[])[new(AllocationPatchCalculator.TermsNotReconfirmed, item, supply, waiting)]));
+    }
+
     [Test]
     public void Calculate_IdenticalPatch_IsNoOp()
     {

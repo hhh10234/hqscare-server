@@ -27,6 +27,12 @@ internal sealed class ContractAmendmentStore(ApplicationDbContext db) : IContrac
 
     public async Task AddAsync(ContractAmendment amendment, CancellationToken ct) => await db.ContractAmendments.AddAsync(amendment, ct);
 
+    public async Task<IReadOnlyList<string>> GetVisibleRequestCodesAsync(IReadOnlyList<Guid> contractItemIds, CancellationToken ct) =>
+        await db.SupplyRequestItems.AsNoTracking()
+            .Where(s => contractItemIds.Contains(s.ContractItemId) && (s.OrchardSupplyRequest!.Status == SupplyRequestStatus.Published ||
+                s.OrchardSupplyRequest.Status == SupplyRequestStatus.Closed))
+            .Select(s => s.OrchardSupplyRequest!.RequestCode).Distinct().OrderBy(c => c).ToListAsync(ct);
+
     public async Task StageAmendedRecipientsAsync(Guid contractId, IReadOnlyList<Guid> contractItemIds, Guid actorId,
         DateTimeOffset occurredAt, string message, CancellationToken ct)
     {

@@ -12,11 +12,8 @@ using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
@@ -24,18 +21,16 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [TestFixture]
 public sealed class ProtocolComplianceOccurrenceIntegrationTests
 {
-    private const string CareTasksPath = "/api/care-tasks";
-
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private ObservedFactory _factory = null!;
+    private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
 
     [OneTimeSetUp]
-    public void OneTimeSetUp() => _factory = new ObservedFactory();
+    public void OneTimeSetUp() => _factory = new CustomWebApplicationFactory();
 
     [SetUp]
     public void SetUp() => _client = _factory.CreateClient();
@@ -45,17 +40,6 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
 
     [OneTimeTearDown]
     public async Task OneTimeTearDownAsync() => await _factory.DisposeAsync();
-
-    private sealed class ObservedFactory : CustomWebApplicationFactory
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            base.ConfigureWebHost(builder);
-            builder.ConfigureServices(services => RequestFailureDiagnostics.Register(services, static context =>
-                HttpMethods.IsPost(context.Request.Method)
-                && string.Equals(context.Request.Path.Value, CareTasksPath, StringComparison.Ordinal)));
-        }
-    }
 
     [Test]
     public async Task RecurringVerifications_PreserveBothDueOccurrencesAcrossScheduleRolls()
@@ -75,8 +59,8 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
         await db.SaveChangesAsync();
 
         Authorize(ownerToken);
-        var firstTask = await CreateCompletedTaskAsync(data.Season, stage, expectedCare, data.Zone.Id, firstDue);
-        var duplicateTask = await CreateCompletedTaskAsync(data.Season, stage, expectedCare, data.Zone.Id, firstDue);
+        var firstTask = await CreateCompletedTaskAsync(expectedCare.Id, firstDue);
+        var duplicateTask = await CreateCompletedTaskAsync(expectedCare.Id, firstDue);
         await VerifyAsync(firstTask, firstDue.AddDays(-data.CareAction.AllowedToleranceDays));
         await VerifyAsync(duplicateTask, firstDue.AddDays(-data.CareAction.AllowedToleranceDays));
 
@@ -90,7 +74,7 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
         });
 
         Authorize(ownerToken);
-        var secondTask = await CreateCompletedTaskAsync(data.Season, stage, expectedCare, data.Zone.Id, secondDue);
+        var secondTask = await CreateCompletedTaskAsync(expectedCare.Id, secondDue);
         await VerifyAsync(secondTask, secondDue.AddDays(-data.CareAction.AllowedToleranceDays));
 
         Authorize(coopToken);
@@ -196,37 +180,22 @@ public sealed class ProtocolComplianceOccurrenceIntegrationTests
     private void Authorize(string token) =>
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-    private async Task<(Guid Id, string RowVersion)> CreateCompletedTaskAsync(
-        CropSeason season, CropSeasonStage stage, ExpectedCare expectedCare, Guid zoneId, DateOnly executionDate)
+    /// <summary>Seeds past work directly, because the API no longer accepts an execution date before today.</summary>
+    private async Task<(Guid Id, string RowVersion)> CreateCompletedTaskAsync(Guid expectedCareId, DateOnly executionDate)
     {
-        // Schedule on the occurrence date. The reporting client still observes both elapsed periods.
-        var clock = new FakeTimeProvider(VietnamTime.GetStartOfVietnamDay(executionDate).AddHours(8));
-        using var scheduler = _factory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
-        using var client = scheduler.CreateClient();
-        client.DefaultRequestHeaders.Authorization = _client.DefaultRequestHeaders.Authorization;
-        using var response = await client.PostAsJsonAsync(CareTasksPath, new CreateRoutineCareTaskRequest
-        {
-            CropSeasonId = season.Id,
-            CropSeasonStageId = stage.Id,
-            ExpectedCareId = expectedCare.Id,
-            TargetScope = CareTaskTargetScope.Zone,
-            TargetZoneId = zoneId,
-            ExecutionDate = executionDate,
-            ExecutionMethod = CareTaskExecutionMethod.Personal
-        }, JsonOptions);
-        var diagnostics = response.StatusCode == HttpStatusCode.InternalServerError
-            ? await scheduler.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(response)
-            : null;
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), diagnostics);
-        var created = (await response.Content.ReadFromJsonAsync<CreateCareTaskResponse>(JsonOptions))!;
-
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var task = await db.CareTasks.SingleAsync(t => t.Id == created.Id);
-        var now = clock.GetUtcNow();
+        var expectedCare = await db.ExpectedCares.Include(care => care.CareAction).SingleAsync(care => care.Id == expectedCareId);
+        var stage = await db.CropSeasonStages.SingleAsync(item => item.Id == expectedCare.CropSeasonStageId);
+        var season = await db.CropSeasons.Include(item => item.Zone).SingleAsync(item => item.Id == stage.CropSeasonId);
+        var task = expectedCare.WithDueWindowOn(executionDate, () => CareTask.CreateRoutine(season.Zone!.MemberOrchardId,
+            season.Id, stage.Id, CareTaskTargetScope.Zone, executionDate, CareTaskExecutionMethod.Personal,
+            cropSeason: season, cropSeasonStage: stage, expectedCareId: expectedCare.Id, expectedCare: expectedCare,
+            targetZoneId: season.ZoneId, targetZone: season.Zone, cycleIntervalDays: expectedCare.CareAction!.CycleIntervalDays)).Value;
+        var now = TimeProvider.System.GetUtcNow();
         Assert.That(task.Start(now.AddMinutes(-10)).IsSuccess, Is.True);
         Assert.That(task.ReportCompletion(now.AddMinutes(-5), [Guid.NewGuid()], "Field work completed").IsSuccess, Is.True);
+        db.CareTasks.Add(task);
         await db.SaveChangesAsync();
         return (task.Id, Convert.ToBase64String(task.RowVersion));
     }

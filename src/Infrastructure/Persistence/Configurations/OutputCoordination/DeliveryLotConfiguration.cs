@@ -10,7 +10,13 @@ internal sealed class DeliveryLotConfiguration : IEntityTypeConfiguration<Delive
     {
         builder.ToTable("DeliveryLots", table =>
         {
-            table.HasCheckConstraint("CK_DeliveryLots_Status", "[Status] IN (1,2,3)");
+            table.HasCheckConstraint("CK_DeliveryLots_Status", "[Status] IN (1,2,3,4)");
+            // AMENDMENT-v0.7 (GBR-136, GBR-137): weighed and inspected lots always carry the received quantity.
+            table.HasCheckConstraint("CK_DeliveryLots_Received",
+                "[Status] IN (1,3) OR [ReceivedQuantity] IS NOT NULL");
+            // GBR-139: disposition parts are never negative.
+            table.HasCheckConstraint("CK_DeliveryLots_Disposition",
+                "([DowngradedQuantity] IS NULL OR [DowngradedQuantity] >= 0) AND ([ReturnedQuantity] IS NULL OR [ReturnedQuantity] >= 0) AND ([DestroyedQuantity] IS NULL OR [DestroyedQuantity] >= 0)");
             // GBR-125: cancellation metadata exists exactly when the lot is cancelled.
             table.HasCheckConstraint("CK_DeliveryLots_Cancellation",
                 "([Status] = 3 AND [CancellationReason] IS NOT NULL AND [CancelledAt] IS NOT NULL) OR ([Status] <> 3 AND [CancellationReason] IS NULL AND [CancelledAt] IS NULL)");
@@ -72,6 +78,29 @@ internal sealed class DeliveryLotConfiguration : IEntityTypeConfiguration<Delive
             .HasMaxLength(DeliveryLot.MaxCancellationReasonLength);
 
         builder.Property(x => x.CancelledAt);
+
+        builder.Property(x => x.ReceivedQuantity)
+            .HasPrecision(18, 4);
+
+        builder.Property(x => x.WeighingNote)
+            .HasMaxLength(DeliveryLot.MaxWeighingNoteLength);
+
+        builder.Property(x => x.ReceiptDisputeReason)
+            .HasMaxLength(DeliveryLot.MaxReceiptDisputeReasonLength);
+
+        builder.Property(x => x.DowngradedQuantity)
+            .HasPrecision(18, 4);
+
+        builder.Property(x => x.ReturnedQuantity)
+            .HasPrecision(18, 4);
+
+        builder.Property(x => x.DestroyedQuantity)
+            .HasPrecision(18, 4);
+
+        builder.Property(x => x.DestructionReason)
+            .HasMaxLength(DeliveryLot.MaxDestructionReasonLength);
+
+        builder.Ignore(x => x.Shrinkage);
 
         builder.HasOne(x => x.MemberOrchard)
             .WithMany()

@@ -617,26 +617,13 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             await context.Plants.AddAsync(plant);
             plantId = plant.Id;
 
-            // Batch 3 Financial: OperationalExpense here; the inventory rows are inserted with SQL below
-            var expense = OperationalExpense.Create(
-                orchard.Id,
-                _today,
-                1500000.00m,
-                ExpenseCategory.EquipmentRental,
-                "Thuê máy xới đất",
-                relatedZoneId: zone.Id,
-                relatedZone: zone).Value;
-            expenseId = expense.Id;
+            await context.SaveChangesAsync(ct);
 
-            await context.SaveChangesAsync();
-
-            // Batch 3 predates the soft-delete columns mapped by the current OperationalExpense entity.
-            var category = expense.Category.ToString();
+            // Batch 3 Financial: the current entities map columns added later, so these rows are inserted with SQL.
+            expenseId = Guid.NewGuid();
             await context.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO dbo.OperationalExpenses
-                    (Id, MemberOrchardId, ExpenseDate, Amount, Category, Note, RelatedZoneId)
-                VALUES ({expense.Id}, {expense.MemberOrchardId}, {expense.ExpenseDate}, {expense.Amount},
-                    {category}, {expense.Note}, {expense.RelatedZoneId});
+                INSERT INTO [OperationalExpenses] ([Id], [MemberOrchardId], [ExpenseDate], [Amount], [Category], [Note], [RelatedZoneId])
+                VALUES ({expenseId}, {orchard.Id}, {_today}, 1500000.00, 'EquipmentRental', N'Thuê máy xới đất', {zone.Id})
                 """, ct);
 
             // The current entity maps columns added after Batch 3 (FE-05 package size), so EF cannot insert it into

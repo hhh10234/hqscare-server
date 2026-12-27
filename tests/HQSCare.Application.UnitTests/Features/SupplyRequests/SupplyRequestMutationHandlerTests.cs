@@ -44,8 +44,6 @@ public class SupplyRequestMutationHandlerTests
             Snapshots++;
             return Task.CompletedTask;
         }
-        public Task<IReadOnlySet<Guid>> GetItemIdsWithActiveCommitmentsAsync(Guid requestId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
         public Task StageChangedRecipientsAsync(Guid requestId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct) =>
             Task.CompletedTask;
     }

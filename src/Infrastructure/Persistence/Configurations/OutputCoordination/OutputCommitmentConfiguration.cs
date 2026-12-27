@@ -8,7 +8,8 @@ internal sealed class OutputCommitmentConfiguration : IEntityTypeConfiguration<O
 {
     public void Configure(EntityTypeBuilder<OutputCommitment> builder)
     {
-        builder.ToTable("OutputCommitments");
+        builder.ToTable("OutputCommitments", table =>
+            table.HasCheckConstraint("CK_OutputCommitments_AcceptedTermsVersion", "[AcceptedTermsVersion] >= 1"));
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.RowVersion).IsRowVersion();
@@ -30,6 +31,17 @@ internal sealed class OutputCommitmentConfiguration : IEntityTypeConfiguration<O
 
         builder.Property(x => x.Notes)
             .HasMaxLength(500);
+
+        // AMENDMENT-v0.6 §2: accepted terms version and snapshot (GBR-131, GBR-132).
+        builder.Property(x => x.AcceptedTermsVersion)
+            .HasDefaultValue(1)
+            .IsRequired();
+
+        builder.Property(x => x.AcceptedQualityCriteria)
+            .HasMaxLength(1000);
+
+        builder.Property(x => x.AcceptedMemberPurchasePrice)
+            .HasPrecision(18, 2);
 
         builder.HasOne(x => x.MemberOrchard)
             .WithMany()

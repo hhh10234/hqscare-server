@@ -300,7 +300,9 @@ public class FulfillmentContributionsIntegrationTests
         var pending = DeliveryLot.Create($"PE-{suffix}", orchard.Id, first.Value.Id, season.Id, zone.Id, _day, 10m, _now,
             season, zone, contract, first.Value, item.Value, "Orchard collection point", allocation.Value);
         Assert.That(inspected.IsSuccess && pending.IsSuccess, Is.True);
-        Assert.That(inspected.Value.Inspect(30m, 10m, "Partial acceptance", _now, actor, rejectionReason: "Bruising").IsSuccess, Is.True);
+        Assert.That(inspected.Value.Receive(40m, null, _now, actor).IsSuccess, Is.True);
+        Assert.That(inspected.Value.Inspect(30m, 10m, "Partial acceptance", _now, actor, rejectionReason: "Bruising",
+            disposition: new RejectionDisposition(0m, 10m, 0m, null)).IsSuccess, Is.True);
         await db.AddRangeAsync(activeFirst.Value, activeSecond.Value, allocation.Value, secondAllocation.Value, zeroAllocation.Value, inspected.Value, pending.Value);
         await db.SaveChangesAsync();
         return new Seed(contract.Id, item.Value.Id, orchard.Id, b.Id, c.Id, contract.RowVersion);

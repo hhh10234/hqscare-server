@@ -250,7 +250,8 @@ internal static class TaskLaborCostTestData
             return;
         }
 
-        var compRes = careTask.ReportCompletion(BaseTime.AddHours(5), [Guid.NewGuid()], "Done", careTask.AssignedWorkers.SingleOrDefault()?.WorkerId);
+        var compRes = careTask.ReportCompletion(BaseTime.AddHours(5), [Guid.NewGuid()], "Done",
+            careTask.AssignedWorkers.SingleOrDefault()?.WorkerId);
         Assert.That(compRes.IsSuccess, Is.True, $"ReportCompletion must succeed: {compRes.Error?.Description}");
 
         if (status == CareTaskStatus.Completed)

@@ -1354,10 +1354,10 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("OrchardSupplyRequest.Items.Required", "validationErrorItem"), ("OrchardSupplyRequest.Items.InvalidValue", "validationErrorItem"),
                     ("OrchardSupplyRequest.InvalidStatusTransition", "errorCode"), ("OrchardSupplyRequest.NoChanges", "errorCode"),
                     ("SupplyRequestItem.ResponseDeadlineNotExtended", "errorCode"), ("SupplyRequestItem.ResponseDeadlineInPast", "errorCode"),
-                    ("SupplyRequestItem.ResponseDeadlineExceedsDelivery", "errorCode")],
+                    ("SupplyRequestItem.ResponseDeadlineExceedsDelivery", "errorCode"), ("SupplyRequestItem.DowngradedPriceInvalid", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
                 [404] = [("OrchardSupplyRequest.NotFound", "errorCode"), ("SupplyRequestItem.NotFound", "errorCode")],
-                [409] = [("OrchardSupplyRequest.AlreadyClosed", "errorCode"), ("SupplyRequestItem.HasActiveCommitments", "errorCode"),
+                [409] = [("OrchardSupplyRequest.AlreadyClosed", "errorCode"),
                     ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }

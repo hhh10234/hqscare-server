@@ -1381,6 +1381,54 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.ContractDocumentRemoval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OutputContractId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("RemovedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RemovedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ReplacementAttachmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttachmentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ContractDocumentRemovals_Attachment");
+
+                    b.HasIndex("OutputContractId");
+
+                    b.HasIndex("RemovedBy");
+
+                    b.HasIndex("ReplacementAttachmentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ContractDocumentRemovals_Replacement")
+                        .HasFilter("[ReplacementAttachmentId] IS NOT NULL");
+
+                    b.ToTable("ContractDocumentRemovals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ContractDocumentRemovals_Reason", "LEN(LTRIM(RTRIM([Reason]))) > 0");
+
+                            t.HasCheckConstraint("CK_ContractDocumentRemovals_Replacement", "[ReplacementAttachmentId] IS NULL OR [ReplacementAttachmentId] <> [AttachmentId]");
+                        });
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.ContractItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6521,6 +6569,32 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ContractItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.ContractDocumentRemoval", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.Attachment", null)
+                        .WithMany()
+                        .HasForeignKey("AttachmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.OutputContract", null)
+                        .WithMany()
+                        .HasForeignKey("OutputContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RemovedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Attachment", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacementAttachmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.ContractItem", b =>

@@ -63,6 +63,7 @@ public static partial class DependencyInjection
         services.AddScoped<IAllocationPreviewService, AllocationPreviewService>();
         services.AddScoped<IOfferResponseContext, OfferResponseContext>();
         services.AddScoped<IBuyerShipmentContext, BuyerShipmentContext>();
+        services.AddScoped<IContractDocumentStore, ContractDocumentStore>();
         services.AddScoped<ISettlementContext, SettlementContext>();
         services.AddScoped<ISupplyCapacityQueries, SupplyCapacityQueries>();
         services.AddScoped<CommitmentMutationContext>();

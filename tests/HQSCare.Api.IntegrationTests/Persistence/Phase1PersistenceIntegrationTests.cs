@@ -714,6 +714,11 @@ public class Phase1PersistenceIntegrationTests
         ("FK_ContractAmendments_OutputContracts_OutputContractId", "ContractAmendments", "OutputContractId", "OutputContracts", "Id", "NO_ACTION"),
         ("FK_ContractAmendments_Users_ActorId", "ContractAmendments", "ActorId", "Users", "Id", "NO_ACTION"),
         ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", "NO_ACTION"),
+        // FE-02 AMENDMENT-v0.9 §9 (GBR-156): append-only log of removed contract documents.
+        ("FK_ContractDocumentRemovals_OutputContracts_OutputContractId", "ContractDocumentRemovals", "OutputContractId", "OutputContracts", "Id", "NO_ACTION"),
+        ("FK_ContractDocumentRemovals_Users_RemovedBy", "ContractDocumentRemovals", "RemovedBy", "Users", "Id", "NO_ACTION"),
+        ("FK_ContractDocumentRemovals_Attachments_AttachmentId", "ContractDocumentRemovals", "AttachmentId", "Attachments", "Id", "NO_ACTION"),
+        ("FK_ContractDocumentRemovals_Attachments_ReplacementAttachmentId", "ContractDocumentRemovals", "ReplacementAttachmentId", "Attachments", "Id", "NO_ACTION"),
         // FE-02 AMENDMENT-v0.8 B4: commitment adjustment requests.
         ("FK_CommitmentAdjustmentRequests_OutputCommitments_OutputCommitmentId", "CommitmentAdjustmentRequests", "OutputCommitmentId", "OutputCommitments", "Id", "NO_ACTION"),
         // FE-02 AMENDMENT-v0.9: shipments, buyer returns, delivery tranches and member settlement.

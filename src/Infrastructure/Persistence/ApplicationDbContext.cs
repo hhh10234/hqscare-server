@@ -183,6 +183,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<ContractDeliveryTranche> ContractDeliveryTranches => Set<ContractDeliveryTranche>();
 
+    public DbSet<ContractDocumentRemoval> ContractDocumentRemovals => Set<ContractDocumentRemoval>();
+
     public DbSet<SettlementStatement> SettlementStatements => Set<SettlementStatement>();
 
     public DbSet<SettlementLine> SettlementLines => Set<SettlementLine>();

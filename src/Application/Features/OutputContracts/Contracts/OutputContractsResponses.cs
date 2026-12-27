@@ -3,11 +3,21 @@ using HQSCare.Domain.Enums;
 namespace HQSCare.Application.Features.OutputContracts.Contracts;
 
 public sealed record AttachmentMetadataResponse(Guid Id, string DocumentKind, string FileName, string ContentType, long FileSize,
-    DateTimeOffset UploadedAt, bool IsPrimary);
+    DateTimeOffset UploadedAt, bool IsPrimary)
+{
+    // GBR-156: a removed document stays in the list with its reason but can no longer be read.
+    public DateTimeOffset? RemovedAt { get; init; }
+    public string? RemovedByName { get; init; }
+    public string? RemovalReason { get; init; }
+}
 
 // PreviousValues/NewValues are JSON snapshots of the contract header and items.
 public sealed record ContractAmendmentResponse(Guid Id, Guid ActorId, string? ActorName, DateTimeOffset OccurredAt, string Reason,
-    string PreviousValues, string NewValues, Guid? AppendixAttachmentId);
+    string PreviousValues, string NewValues, Guid? AppendixAttachmentId)
+{
+    // GBR-156: the appendix was removed and nothing replaced it. A replaced appendix is reported through AppendixAttachmentId.
+    public bool AppendixRemoved { get; init; }
+}
 
 public sealed record OutputContractDetailResponse
 {

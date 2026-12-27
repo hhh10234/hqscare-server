@@ -547,6 +547,29 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
+        ["OutputContracts_RemoveAttachment"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OutputContractsController),
+            ActionMethodName = nameof(OutputContractsController.RemoveAttachmentAsync),
+            OperationId = "OutputContracts_RemoveAttachment",
+            HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"),
+                    ("Attachment.Id.Required", "validationErrorItem"), ("OutputContract.Reason.Required", "validationErrorItem"), ("OutputContract.Reason.TooLong", "validationErrorItem"),
+                    ("OutputContract.UploadRowVersions.InvalidValue", "validationErrorItem"), ("Attachment.RemovalNotAllowed", "errorCode"),
+                    ("Attachment.InvalidUploadPurpose", "errorCode"), ("Attachment.UploadExpired", "errorCode"), ("Attachment.InvalidFileContent", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode"), ("Attachment.NotFound", "errorCode"), ("Attachment.UploadNotFound", "errorCode")],
+                [409] = [("Attachment.AlreadyRemoved", "errorCode"), ("Attachment.UploadConflict", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"),
+                    ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+
         ["Fulfillment_GetContributions"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(FulfillmentController),

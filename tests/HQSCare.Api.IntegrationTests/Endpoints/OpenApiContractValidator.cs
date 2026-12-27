@@ -108,6 +108,7 @@ internal static class OpenApiContractValidator
             ["post /api/output-contracts/{id}/complete"] = new("post", "/api/output-contracts/{id}/complete", true, 200, true),
             ["post /api/output-contracts/{id}/close-short"] = new("post", "/api/output-contracts/{id}/close-short", true, 200, true),
             ["post /api/output-contracts/{id}/cancel"] = new("post", "/api/output-contracts/{id}/cancel", true, 200, true),
+            ["post /api/output-contracts/{id}/attachments/{attachmentId}/removal"] = new("post", "/api/output-contracts/{id}/attachments/{attachmentId}/removal", true, 204, false),
             ["get /api/output-contracts/{id}/attachments"] = new("get", "/api/output-contracts/{id}/attachments", false, 200, true),
             ["get /api/output-contracts/{id}/attachments/{attachmentId}/content"] = new("get", "/api/output-contracts/{id}/attachments/{attachmentId}/content", false, 200, true, SuccessMediaType: "application/octet-stream"),
             ["get /api/orchards/{orchardId}/supply-contributions"] = new("get", "/api/orchards/{orchardId}/supply-contributions", false, 200, true),

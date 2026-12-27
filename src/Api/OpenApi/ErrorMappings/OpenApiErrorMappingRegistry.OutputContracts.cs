@@ -152,6 +152,24 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, AttachmentErrors.NotFoundCode, AttachmentErrors.ContentNotFoundCode);
         });
 
+        ForAction<OutputContractsController>(nameof(OutputContractsController.RemoveAttachmentAsync), "OutputContracts_RemoveAttachment", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                FulfillmentValidationCodes.AttachmentIdRequired, OutputContractValidationCodes.ReasonRequired, OutputContractValidationCodes.ReasonTooLong,
+                OutputContractValidationCodes.UploadRowVersionsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, AttachmentErrors.RemovalNotAllowedCode, AttachmentErrors.InvalidUploadPurposeCode,
+                AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, AttachmentErrors.NotFoundCode,
+                AttachmentErrors.UploadNotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, AttachmentErrors.AlreadyRemovedCode, AttachmentErrors.UploadConflictCode,
+                OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+
         ForAction<OutputContractsController>(nameof(OutputContractsController.SetDeliveryScheduleAsync), "OutputContracts_SetDeliverySchedule", mapping =>
         {
             mapping.ApplyProfile("common-content-negotiation");

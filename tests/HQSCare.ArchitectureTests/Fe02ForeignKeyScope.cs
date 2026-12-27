@@ -18,6 +18,11 @@ internal static class Fe02ForeignKeyScope
         ("FK_ContractAmendments_OutputContracts_OutputContractId", "ContractAmendments", "OutputContractId", "OutputContracts", "Id", DeleteBehavior.Restrict),
         ("FK_ContractAmendments_Users_ActorId", "ContractAmendments", "ActorId", "Users", "Id", DeleteBehavior.Restrict),
         ("FK_ContractAmendments_Attachments_AppendixAttachmentId", "ContractAmendments", "AppendixAttachmentId", "Attachments", "Id", DeleteBehavior.Restrict),
+        // FE-02 AMENDMENT-v0.9 §9 (GBR-156): append-only log of removed contract documents.
+        ("FK_ContractDocumentRemovals_OutputContracts_OutputContractId", "ContractDocumentRemovals", "OutputContractId", "OutputContracts", "Id", DeleteBehavior.Restrict),
+        ("FK_ContractDocumentRemovals_Users_RemovedBy", "ContractDocumentRemovals", "RemovedBy", "Users", "Id", DeleteBehavior.Restrict),
+        ("FK_ContractDocumentRemovals_Attachments_AttachmentId", "ContractDocumentRemovals", "AttachmentId", "Attachments", "Id", DeleteBehavior.Restrict),
+        ("FK_ContractDocumentRemovals_Attachments_ReplacementAttachmentId", "ContractDocumentRemovals", "ReplacementAttachmentId", "Attachments", "Id", DeleteBehavior.Restrict),
         // FE-02 AMENDMENT-v0.8 B4 (UC-094): commitment adjustment requests.
         ("FK_CommitmentAdjustmentRequests_OutputCommitments_OutputCommitmentId", "CommitmentAdjustmentRequests", "OutputCommitmentId", "OutputCommitments", "Id",
             DeleteBehavior.Restrict),

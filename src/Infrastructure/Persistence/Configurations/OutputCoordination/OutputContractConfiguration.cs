@@ -46,6 +46,9 @@ internal sealed class OutputContractConfiguration : IEntityTypeConfiguration<Out
         builder.Property(x => x.Notes)
             .HasMaxLength(1000);
 
+        builder.Property(x => x.PenaltyTerms)
+            .HasMaxLength(OutputContract.MaxPenaltyTermsLength);
+
         builder.Property(x => x.CompletedAt);
 
         builder.Property(x => x.ClosureReason)

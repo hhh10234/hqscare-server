@@ -28,6 +28,7 @@ public sealed record OutputContractDetailResponse
     public Guid? PrimaryAttachmentId { get; init; }
     public IReadOnlyList<Guid> FinalAttachmentIds { get; init; } = [];
     public string? Notes { get; init; }
+    public string? PenaltyTerms { get; init; }
     public IReadOnlyList<OutputContractItemResponse> Items { get; init; } = [];
     public string RowVersion
     {
@@ -42,4 +43,8 @@ public sealed record OutputContractDetailResponse
 
 public sealed record OutputContractItemResponse(Guid Id, Guid FruitTypeId, Guid? VarietyId, Guid UnitId,
     string QualityCriteria, string? Grade, decimal RequiredQuantity, decimal AgreedUnitPrice,
-    DateOnly DeliveryDeadline, decimal QuantityDeliveredToBuyer);
+    DateOnly DeliveryDeadline, decimal QuantityDeliveredToBuyer, decimal TolerancePercent,
+    IReadOnlyList<DeliveryTrancheResponse> DeliveryTranches);
+
+// UC-101: ShippedQuantity is the part of the net shipped quantity that falls into this tranche, filled from the first one.
+public sealed record DeliveryTrancheResponse(int Sequence, decimal Quantity, DateOnly Deadline, decimal ShippedQuantity);

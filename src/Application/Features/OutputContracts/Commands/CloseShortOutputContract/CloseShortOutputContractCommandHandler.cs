@@ -55,8 +55,7 @@ internal sealed class CloseShortOutputContractCommandHandler(IOutputContractRepo
 
         var now = clock.GetUtcNow();
         var closed = contract.CloseShort(command.HandoverDate!.Value, command.Reason!,
-            command.BuyerDeliveries.ToDictionary(line => line.ContractItemId, line => line.Quantity!.Value),
-            state.AcceptedByItem.ToDictionary(), state.HasPendingLots, primary, now);
+            state.HasPendingLots, primary, now);
         if (closed.IsFailure)
         {
             return Result.Failure<OutputContractDetailResponse>(closed.Error);
@@ -69,14 +68,6 @@ internal sealed class CloseShortOutputContractCommandHandler(IOutputContractRepo
             JsonSerializer.Serialize(new { contract.Status, contract.HandoverDate, contract.FinalHandoverDocumentRef,
                 contract.PrimaryFinalAttachmentId, contract.ClosureReason, contract.ClosedAt, FinalAttachmentIds = finalAttachmentIds }),
             contract.ClosureReason, actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
-        foreach (var item in contract.ContractItems)
-        {
-            await histories.AddAsync(ChangeHistory.Create("ContractItem", item.Id, "Update", "QuantityDeliveredToBuyer",
-                JsonSerializer.Serialize(new { QuantityDeliveredToBuyer = 0m }),
-                JsonSerializer.Serialize(new { item.QuantityDeliveredToBuyer }), contract.ClosureReason, actor.Id, ActorType.User, now,
-                clientIp: ip.ClientIp), ct);
-        }
-
         await OutputContractClosure.CloseDependentsAsync(contract, store, histories, actor.Id, ip.ClientIp, now, ct);
         return Result.Success(OutputContractClosure.ToDetail(contract, finalAttachmentIds));
     }

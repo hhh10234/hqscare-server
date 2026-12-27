@@ -346,7 +346,7 @@ public sealed class SupplyRequestChangesIntegrationTests
             Assert.That(stored.AcceptedTermsVersion, Is.EqualTo(2));
             Assert.That(stored.AcceptedQualityCriteria, Is.EqualTo("Grade B, Brix >= 11"));
             Assert.That(stored.CommittedQuantity, Is.EqualTo(10m));
-            Assert.That(history.ChangedFields, Is.EqualTo("AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice"));
+            Assert.That(history.ChangedFields, Is.EqualTo("AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice,AcceptedServiceFeePerUnit"));
             Assert.That(history.ChangedBy, Is.EqualTo(_ownerId));
             Assert.That(job, Does.Contain("must reconfirm their commitment").And.Contain("(reconfirm)"));
             Assert.That(commitmentJobs, Is.Zero);

@@ -53,7 +53,7 @@ internal sealed class ChangeSupplementaryRequestCommandHandler(
         if (before != after)
         {
             await history.AddAsync(ChangeHistory.Create(nameof(SupplementaryRequest), request.Id, "Update",
-                command.Correction is null ? "Status,ClosedAt" : "AdditionalQuantity,DeliveryDeadline,ResponseInformation,Notes",
+                command.Correction is null ? "Status,ClosedAt" : "AdditionalQuantity,DeliveryDeadline,ResponseInformation,Notes,ResponseStatus",
                 before, after, reason: command.Reason.Trim(), changedBy: user.Id, actorType: ActorType.User,
                 changedAt: now, clientIp: ip.ClientIp), ct);
         }
@@ -88,12 +88,18 @@ internal sealed class ChangeSupplementaryRequestCommandHandler(
             return Result.Failure(SupplementaryRequestErrors.QuantityExceedsRemaining);
         }
 
-        return request.Correct(correction.AdditionalQuantity, correction.DeliveryDeadline, correction.ResponseInformation, correction.Notes);
+        var corrected = request.Correct(correction.AdditionalQuantity, correction.DeliveryDeadline, correction.ResponseInformation, correction.Notes);
+        if (corrected.IsSuccess)
+        {
+            // B5 (AMENDMENT-v0.9 §8): the orchard answered other terms, so it is asked again.
+            request.AwaitResponse(today);
+        }
+        return corrected;
     }
 
     private static string Snapshot(SupplementaryRequest request) => JsonSerializer.Serialize(new
     {
         request.AdditionalQuantity, request.DeliveryDeadline, request.ResponseInformation, request.Notes,
-        request.Status, request.ClosedAt
+        request.Status, request.ClosedAt, request.ResponseStatus
     });
 }

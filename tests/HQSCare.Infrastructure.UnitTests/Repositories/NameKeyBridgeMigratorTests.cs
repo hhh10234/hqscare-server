@@ -59,6 +59,7 @@ public sealed class NameKeyBridgeMigratorTests
         AddSupplyRequestTermsVersion,
         AddDeliveryLotReceiptAndDisposition,
         AddAllocationResponseAndAdjustment,
+        "20261222081743_AddBuyerShipmentAndMemberSettlement",
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

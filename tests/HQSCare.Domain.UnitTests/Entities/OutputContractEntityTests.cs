@@ -132,14 +132,11 @@ public class OutputContractEntityTests
             deliveryDeadline: new DateOnly(2026, 12, 1),
             varietyId: _varietyId).Value;
 
-        var deliveries = new Dictionary<Guid, decimal> { [item.Id] = 500m };
-        var acceptedTotals = new Dictionary<Guid, decimal> { [item.Id] = 500m };
+        item.RecordShipment(500m);
 
         var completeResult = contract.Complete(
             new DateOnly(2026, 12, 5),
             "BBBG-HD001.pdf",
-            deliveries,
-            acceptedTotals,
             hasPendingLots: false,
             primaryFinalAttachmentId: Guid.NewGuid(),
             completedAt: DateTimeOffset.UnixEpoch);
@@ -166,14 +163,11 @@ public class OutputContractEntityTests
             deliveryDeadline: new DateOnly(2026, 12, 1),
             varietyId: _varietyId).Value;
 
-        var deliveries = new Dictionary<Guid, decimal> { [item.Id] = 500m };
-        var acceptedTotals = new Dictionary<Guid, decimal> { [item.Id] = 500m };
+        item.RecordShipment(500m);
 
         var completeResult = contract.Complete(
             new DateOnly(2026, 12, 5),
             "BBBG-HD001.pdf",
-            deliveries,
-            acceptedTotals,
             hasPendingLots: false,
             primaryFinalAttachmentId: Guid.NewGuid(),
             completedAt: DateTimeOffset.UnixEpoch);
@@ -188,65 +182,21 @@ public class OutputContractEntityTests
     }
 
     [Test]
-    public void OutputContract_Complete_PartialFailure_ShouldNotMutateBuyerDelivery()
+    public void ContractItem_ShipmentsAndReturns_KeepTheNetQuantity()
     {
-        var contract = OutputContract.Create("HD-PARTIAL-01", "Bên Mua", _signingDate, _expiryDate).Value;
-        var item1 = contract.AddItem(_fruitTypeId, _unitId, "QC 1", 100m, 30000m, _expiryDate).Value;
-        var item2 = contract.AddItem(_fruitTypeId, _unitId, "QC 2", 200m, 40000m, _expiryDate).Value;
+        var item = ContractItem.Create(Guid.NewGuid(), _fruitTypeId, _unitId, "QC 1", 100m, 30000m, _expiryDate, tolerancePercent: 10m).Value;
+        item.RecordShipment(60m);
+        item.RecordShipment(50m);
+        item.RecordReturn(20m);
 
-        // Item 1 meets required quantity, but Item 2 fails (100 < 200)
-        var deliveries = new Dictionary<Guid, decimal> { [item1.Id] = 100m, [item2.Id] = 100m };
-        var acceptedTotals = new Dictionary<Guid, decimal> { [item1.Id] = 100m, [item2.Id] = 100m };
-
-        var result = contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
-
-        Assert.That(result.IsFailure, Is.True);
         Assert.Multiple(() =>
         {
-            Assert.That(item1.QuantityDeliveredToBuyer, Is.EqualTo(0m), "Item 1 must not be mutated on failure.");
-            Assert.That(item2.QuantityDeliveredToBuyer, Is.EqualTo(0m), "Item 2 must not be mutated on failure.");
-            Assert.That(contract.Status, Is.EqualTo(OutputContractStatus.Open));
+            Assert.That(item.QuantityDeliveredToBuyer, Is.EqualTo(90m));
+            Assert.That(item.MinimumToComplete, Is.EqualTo(90m));
+            Assert.That(item.MaximumWithoutConfirmation, Is.EqualTo(110m));
+            Assert.Throws<ArgumentOutOfRangeException>(() => item.RecordReturn(90.0001m));
+            Assert.Throws<ArgumentOutOfRangeException>(() => item.RecordShipment(0m));
         });
-    }
-
-    [Test]
-    public void ContractItem_UpdateBuyerDelivery_WhenContractCompleted_ShouldFail()
-    {
-        var contract = OutputContract.Create("HD-LOCK-01", "Bên Mua", _signingDate, _expiryDate).Value;
-        var item = contract.AddItem(_fruitTypeId, _unitId, "QC 1", 100m, 30000m, _expiryDate).Value;
-
-        var deliveries = new Dictionary<Guid, decimal> { [item.Id] = 100m };
-        var acceptedTotals = new Dictionary<Guid, decimal> { [item.Id] = 100m };
-        contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
-
-        Assert.That(contract.Status, Is.EqualTo(OutputContractStatus.Completed));
-        Assert.That(item.QuantityDeliveredToBuyer, Is.EqualTo(100m));
-
-        // 1. Direct call on item with completed contract navigation
-        var updateResult = item.UpdateBuyerDelivery(150m);
-        Assert.That(updateResult.IsFailure, Is.True);
-        Assert.That(updateResult.Error.Code, Is.EqualTo(OutputContractErrors.ContractAlreadyCompletedCode));
-        Assert.That(item.QuantityDeliveredToBuyer, Is.EqualTo(100m), "Quantity must not be mutated on failure.");
-
-        // 2. Passing an arbitrary open contract B cannot bypass completed parent contract
-        var contractBOpen = OutputContract.Create("HD-OPEN-B", "Bên Mua B", _signingDate, _expiryDate).Value;
-        var updateWithContractB = item.UpdateBuyerDelivery(150m, contractBOpen);
-        Assert.That(updateWithContractB.IsFailure, Is.True);
-        Assert.That(updateWithContractB.Error.Code, Is.EqualTo(OutputContractErrors.NotFoundCode));
-        Assert.That(item.QuantityDeliveredToBuyer, Is.EqualTo(100m), "Quantity must not be mutated on failure.");
-
-        // 3. Passing the completed contract explicitly also fails
-        var updateWithCompletedContract = item.UpdateBuyerDelivery(150m, contract);
-        Assert.That(updateWithCompletedContract.IsFailure, Is.True);
-        Assert.That(updateWithCompletedContract.Error.Code, Is.EqualTo(OutputContractErrors.ContractAlreadyCompletedCode));
-        Assert.That(item.QuantityDeliveredToBuyer, Is.EqualTo(100m), "Quantity must not be mutated on failure.");
-
-        // 4. Standalone item with no parent contract context fails-closed
-        var standaloneItem = ContractItem.Create(Guid.NewGuid(), _fruitTypeId, _unitId, "QC Standalone", 100m, 30000m, _expiryDate).Value;
-        var updateStandalone = standaloneItem.UpdateBuyerDelivery(150m);
-        Assert.That(updateStandalone.IsFailure, Is.True);
-        Assert.That(updateStandalone.Error.Code, Is.EqualTo(OutputContractErrors.ContractAlreadyCompletedCode));
-        Assert.That(standaloneItem.QuantityDeliveredToBuyer, Is.EqualTo(0m));
     }
 
     [Test]
@@ -254,9 +204,8 @@ public class OutputContractEntityTests
     {
         var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
 
-        var deliveries = new Dictionary<Guid, decimal> { [contractItem.Id] = 1000m };
-        var acceptedTotals = new Dictionary<Guid, decimal> { [contractItem.Id] = 1000m };
-        contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
+        contractItem.RecordShipment(contractItem.RequiredQuantity);
+        Assert.That(contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", false, Guid.NewGuid(), DateTimeOffset.UnixEpoch).IsSuccess, Is.True);
 
         var lotResult = DeliveryLot.Create(
             "LOT-COMPLETED-01",

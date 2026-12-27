@@ -1,4 +1,5 @@
 using FluentValidation;
+using HQSCare.Domain.Entities;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OutputContracts.Validation;
@@ -21,6 +22,7 @@ public sealed class UpdateOutputContractCommandValidator : AbstractValidator<Upd
         RuleFor(x => x.ExpiryDate).Must((x, expiry) => expiry is null || x.SigningDate is null || expiry >= x.SigningDate)
             .WithMessage("Expiry date must not precede signing date.").WithErrorCode(OutputContractValidationCodes.ExpiryDatePrecedesSigning);
         RuleFor(x => x.Notes).MaximumLength(1000).WithErrorCode(OutputContractValidationCodes.NotesTooLong);
+        RuleFor(x => x.PenaltyTerms).MaximumLength(OutputContract.MaxPenaltyTermsLength).WithErrorCode(OutputContractValidationCodes.PenaltyTermsTooLong);
         RuleFor(x => x.Items).NotEmpty().WithErrorCode(OutputContractValidationCodes.ItemsRequired);
         RuleForEach(x => x.Items).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
         RuleForEach(x => x.Items).ChildRules(item =>
@@ -29,7 +31,7 @@ public sealed class UpdateOutputContractCommandValidator : AbstractValidator<Upd
             OutputContractItemRules.Register(item,
                 x => x.FruitTypeId, x => x.UnitId, x => x.VarietyId,
                 x => x.QualityCriteria, x => x.Grade, x => x.RequiredQuantity,
-                x => x.AgreedUnitPrice, x => x.DeliveryDeadline);
+                x => x.AgreedUnitPrice, x => x.DeliveryDeadline, x => x.TolerancePercent);
             // Existing items may keep a past deadline; a changed one is checked by the handler.
             item.RuleFor(x => x.DeliveryDeadline).Must(d => d is null || d >= clock.GetVietnamToday())
                 .When(x => x.Id is null)

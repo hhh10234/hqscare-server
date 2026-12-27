@@ -23,7 +23,7 @@ public sealed class CompleteOutputContractCommandTests
     private static readonly byte[] _version = [1, 2, 3, 4, 5, 6, 7, 8];
     private static readonly Guid _uploadA = Guid.NewGuid();
     private static readonly Guid _uploadB = Guid.NewGuid();
-    private static readonly string[] _historyTypes = ["OutputContract", "ContractItem", "ContractItem"];
+    private static readonly string[] _historyTypes = ["OutputContract"];
 
     private OutputContract _contract = null!;
     private ContractItem _first = null!;
@@ -31,6 +31,7 @@ public sealed class CompleteOutputContractCommandTests
     private Repository _repository = null!;
     private Reads _reads = null!;
     private Claims _claims = null!;
+    private ClosureStore _store = null!;
     private FakeChangeHistoryRepository _history = null!;
     private FakeCurrentUser _actor = null!;
 
@@ -40,21 +41,24 @@ public sealed class CompleteOutputContractCommandTests
         _contract = OutputContract.Create("UC031-UNIT", "Private Buyer", _todayVietnam.AddDays(-10), _todayVietnam.AddMonths(1)).Value;
         _first = _contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "Grade A", 100m, 10m, _todayVietnam.AddDays(5)).Value;
         _second = _contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "Grade B", 50m, 10m, _todayVietnam.AddDays(5)).Value;
+        _first.RecordShipment(100m);
+        _second.RecordShipment(55m);
         typeof(OutputContract).GetProperty(nameof(OutputContract.RowVersion))!.SetValue(_contract, _version);
         _repository = new Repository { Contract = _contract };
         _reads = new Reads { State = new(new Dictionary<Guid, decimal> { [_first.Id] = 100m, [_second.Id] = 60m }, false) };
         _claims = new Claims();
+        _store = new ClosureStore();
         _history = new FakeChangeHistoryRepository();
         _actor = new FakeCurrentUser(Guid.NewGuid());
     }
 
     private CompleteOutputContractCommand Command() => new(_contract.Id, _version, _todayVietnam,
-        [new BuyerDeliveryInput(_first.Id, 100m), new BuyerDeliveryInput(_second.Id, 55m)], [_uploadA, _uploadB], _uploadB,
+        [_uploadA, _uploadB], _uploadB,
         new Dictionary<string, string> { [_uploadA.ToString("D")] = "AAAAAAAAB9E=", [_uploadB.ToString("D")] = "AAAAAAAAB9I=" });
 
     private static CompleteOutputContractCommandValidator Validator() => new(new FixedTime(_now));
 
-    private CompleteOutputContractCommandHandler Handler() => new(_repository, _reads, _claims, _history, _actor,
+    private CompleteOutputContractCommandHandler Handler() => new(_repository, _reads, _claims, _store, _history, _actor,
         new FakeClientIpProvider("198.51.100.7"), new FixedTime(_now));
 
     [Test]
@@ -66,13 +70,12 @@ public sealed class CompleteOutputContractCommandTests
     {
         var result = Validator().TestValidate(Command() with
         {
-            RowVersion = [], HandoverDate = null, BuyerDeliveries = [], FinalUploadIds = [], PrimaryFinalUploadId = null,
+            RowVersion = [], HandoverDate = null, FinalUploadIds = [], PrimaryFinalUploadId = null,
             UploadRowVersions = new Dictionary<string, string>()
         });
 
         result.ShouldHaveValidationErrorFor(x => x.RowVersion).WithErrorCode(OutputContractValidationCodes.RowVersionRequired);
         result.ShouldHaveValidationErrorFor(x => x.HandoverDate).WithErrorCode(OutputContractValidationCodes.HandoverDateRequired);
-        result.ShouldHaveValidationErrorFor(x => x.BuyerDeliveries).WithErrorCode(OutputContractValidationCodes.BuyerDeliveriesRequired);
         result.ShouldHaveValidationErrorFor(x => x.FinalUploadIds).WithErrorCode(OutputContractValidationCodes.FinalUploadIdsRequired);
     }
 
@@ -91,26 +94,6 @@ public sealed class CompleteOutputContractCommandTests
         {
             result.ShouldNotHaveValidationErrorFor(x => x.HandoverDate);
         }
-    }
-
-    [TestCase("duplicate")]
-    [TestCase("emptyId")]
-    [TestCase("negative")]
-    [TestCase("scale")]
-    [TestCase("null")]
-    public void Validator_InvalidBuyerDelivery_UsesInvalidValueCode(string variant)
-    {
-        BuyerDeliveryInput[] lines = variant switch
-        {
-            "duplicate" => [new(_first.Id, 1m), new(_first.Id, 2m)],
-            "emptyId" => [new(Guid.Empty, 1m)],
-            "negative" => [new(_first.Id, -1m)],
-            "scale" => [new(_first.Id, 1.00001m)],
-            _ => [new(_first.Id, null)]
-        };
-
-        Validator().TestValidate(Command() with { BuyerDeliveries = lines })
-            .ShouldHaveValidationErrorFor(x => x.BuyerDeliveries).WithErrorCode(OutputContractValidationCodes.BuyerDeliveriesInvalidValue);
     }
 
     [Test]
@@ -139,8 +122,7 @@ public sealed class CompleteOutputContractCommandTests
         }
         else if (variant == "completed")
         {
-            var accepted = new Dictionary<Guid, decimal> { [_first.Id] = 100m, [_second.Id] = 50m };
-            Assert.That(_contract.Complete(_todayVietnam, "ref", accepted, accepted, false, Guid.NewGuid(), _now).IsSuccess, Is.True);
+            Assert.That(_contract.Complete(_todayVietnam, "ref", false, Guid.NewGuid(), _now).IsSuccess, Is.True);
         }
 
         var result = await Handler().Handle(variant == "stale" ? Command() with { RowVersion = [9, 9, 9, 9, 9, 9, 9, 9] } : Command(), CancellationToken.None);
@@ -207,6 +189,8 @@ public sealed class CompleteOutputContractCommandTests
             Assert.That(_contract.PrimaryFinalAttachmentId, Is.EqualTo(primary));
             Assert.That(_contract.FinalHandoverDocumentRef, Is.EqualTo(primary.ToString("D")));
             Assert.That(_second.QuantityDeliveredToBuyer, Is.EqualTo(55m));
+            // B1: completion ends open requests and tells the orchards, like closing short does.
+            Assert.That(_store.StagedFor, Is.EqualTo([(_contract.Id, _actor.Id, _now)]));
             Assert.That(result.Value.Status, Is.EqualTo(OutputContractStatus.Completed));
             Assert.That(result.Value.CompletedAt, Is.EqualTo(_now));
             Assert.That(result.Value.PrimaryAttachmentId, Is.EqualTo(primary));
@@ -247,6 +231,21 @@ public sealed class CompleteOutputContractCommandTests
         public Task<ContractAttachmentFile?> FindAttachmentFileAsync(Guid contractId, Guid attachmentId, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    private sealed class ClosureStore : IOutputContractClosureStore
+    {
+        public List<SupplementaryRequest> Open { get; } = [];
+        public List<(Guid ContractId, Guid ActorId, DateTimeOffset OccurredAt)> StagedFor { get; } = [];
+
+        public Task<IReadOnlyList<SupplementaryRequest>> GetOpenSupplementaryRequestsAsync(Guid contractId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<SupplementaryRequest>>(Open.ToArray());
+
+        public Task StageContractEndedRecipientsAsync(Guid contractId, Guid actorId, DateTimeOffset occurredAt, CancellationToken ct)
+        {
+            StagedFor.Add((contractId, actorId, occurredAt));
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class Claims : IContractUploadClaims
     {
         public Error? Failure { get; set; }
@@ -255,7 +254,8 @@ public sealed class CompleteOutputContractCommandTests
         public List<ClaimedContractUpload> Claimed { get; } = [];
 
         public Task<Result<IReadOnlyList<ClaimedContractUpload>>> StageClaimsAsync(Guid contractId, ContractDocumentPurpose purpose,
-            IReadOnlyList<Guid> uploadIds, IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct)
+            IReadOnlyList<Guid> uploadIds, IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct,
+            AttachmentOwner? owner = null)
         {
             Calls++;
             LastPurpose = purpose;

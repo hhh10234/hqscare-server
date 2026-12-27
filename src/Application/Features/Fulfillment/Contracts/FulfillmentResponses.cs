@@ -20,6 +20,12 @@ public sealed record ContractFulfillmentContributionResponse(
     public OfferResponseStatus? AllocationResponseStatus { get; init; }
     public DateOnly? AllocationResponseDeadline { get; init; }
     public string? AllocationDeclineReason { get; init; }
+
+    // AMENDMENT-v0.9 §8 B8: weighed quantity, shrinkage of the weighed lots, and what the buyer got and returned from this orchard.
+    public decimal TotalReceived { get; init; }
+    public decimal TotalShrinkage { get; init; }
+    public decimal TotalShipped { get; init; }
+    public decimal TotalReturned { get; init; }
 }
 
 public sealed record FulfillmentItemSummaryResponse(
@@ -34,7 +40,15 @@ public sealed record FulfillmentItemSummaryResponse(
     decimal PendingInspectionQuantity,
     decimal RemainingQuantity,
     DateOnly DeliveryDeadline,
-    bool IsOverdue);
+    bool IsOverdue)
+{
+    // AMENDMENT-v0.9 §8 B8 (UC-032).
+    public decimal TolerancePercent { get; init; }
+    public decimal TotalReceived { get; init; }
+    public decimal TotalShrinkage { get; init; }
+    public decimal TotalShipped { get; init; }
+    public decimal TotalReturned { get; init; }
+}
 
 public sealed record FulfillmentSummaryResponse(
     Guid ContractId,
@@ -52,4 +66,11 @@ public sealed record OrchardSupplyContributionResponse(
     decimal TotalAccepted,
     decimal TotalRejected,
     decimal PendingInspectionQuantity,
-    DateOnly DeliveryDeadline);
+    DateOnly DeliveryDeadline)
+{
+    // AMENDMENT-v0.9 §8 B8.
+    public decimal TotalReceived { get; init; }
+    public decimal TotalShrinkage { get; init; }
+    public decimal TotalShipped { get; init; }
+    public decimal TotalReturned { get; init; }
+}

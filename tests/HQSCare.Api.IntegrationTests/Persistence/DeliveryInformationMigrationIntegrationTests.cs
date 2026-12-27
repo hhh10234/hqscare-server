@@ -46,9 +46,9 @@ public class DeliveryInformationMigrationIntegrationTests
             await HistoricalMigrationDatabase.InsertVarietyAsync(db, variety, "DI-VARIETY", ct);
             await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, orchardLegacyCode, ct);
             await HistoricalMigrationDatabase.InsertZoneAsync(db, zone, zoneLegacyCode, ct);
-            await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             await db.AddRangeAsync([unit], ct);
             await db.SaveChangesAsync();
+            await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             // Raw SQL: the current model maps columns (ClosedAt, ClosureReason, MemberPurchasePrice) added after this historical migration.
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO OrchardSupplyRequests (Id,OutputContractId,RequestCode,Status,CreatedAt)

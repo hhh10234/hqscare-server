@@ -14,7 +14,7 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
     // allowAwaitingOnClosed: reconfirm and withdraw still reach a commitment awaiting reconfirmation on a Closed request
     // (AMENDMENT-v0.6 §2, F4); the domain method then applies the quantity and delivery-lot rules.
     public async Task<Result<OutputCommitment>> LoadAsync(Guid orchardId, Guid id, byte[] token, CancellationToken ct,
-        bool allowAwaitingOnClosed = false)
+        bool allowAwaitingOnClosed = false, bool allowClosedRequest = false)
     {
         var itemId = await context.ResolveSupplyItemAsync(orchardId, id, actor.Id, ct);
         if (itemId is null)
@@ -44,7 +44,8 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         {
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.NotFound(id));
         }
-        if (commitment.SupplyRequestItem?.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed &&
+        // B2 (AMENDMENT-v0.9 §8): an accepted allocation outlives the request, so asking to lower it stays possible (UC-094).
+        if (!allowClosedRequest && commitment.SupplyRequestItem?.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed &&
             !(allowAwaitingOnClosed && commitment.NeedsReconfirmation(commitment.SupplyRequestItem.TermsVersion)))
         {
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.SupplyRequestClosed);
@@ -65,13 +66,18 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         {
             return Result.Success();
         }
+        // GBR-132, C1 (AMENDMENT-v0.9 §8): an orchard may leave terms it no longer accepts, even with an accepted allocation or after
+        // registration closed; the withdrawal then sets that allocation to zero.
+        if (leavingChangedTerms)
+        {
+            return Result.Success();
+        }
         var allocation = await context.GetAllocationAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct);
         if (allocation is { AcceptedQuantity: > 0m })
         {
             return Result.Failure(OfferResponseErrors.CommitmentAllocationAccepted);
         }
-        // GBR-132 / D3: an orchard may still leave terms it no longer accepts.
-        return !leavingChangedTerms && commitment.SupplyRequestItem?.OrchardSupplyRequest?.RegistrationClosed == true
+        return commitment.SupplyRequestItem?.OrchardSupplyRequest?.RegistrationClosed == true
             ? Result.Failure(OfferResponseErrors.CommitmentRegistrationClosed)
             : Result.Success();
     }

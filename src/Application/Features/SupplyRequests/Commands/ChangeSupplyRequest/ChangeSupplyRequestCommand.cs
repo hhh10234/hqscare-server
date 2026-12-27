@@ -12,4 +12,5 @@ public sealed record ChangeSupplyRequestCommand(Guid SupplyRequestId, byte[] Row
 }
 
 public sealed record ChangeSupplyRequestItem(Guid? Id, DateOnly? ResponseDeadline, decimal? QuantityNeeded,
-    string? QualityCriteria, decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null);
+    string? QualityCriteria, decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null,
+    decimal? ServiceFeePerUnit = null);

@@ -69,6 +69,17 @@ public sealed class RevenueTransaction : BaseEntity
 
     public HarvestGrade? HarvestGrade { get; private set; }
 
+    // FE-02 AMENDMENT-v0.9 D8, D9 (GBR-152): recorded by the system when a member settlement is paid. Goods the buyer returned after
+    // payment lower the revenue, so only this source may hold a negative amount.
+    public static RevenueTransaction FromSettlement(CropSeason cropSeason, decimal amount, DateOnly paymentDate, string statementNumber)
+    {
+        ArgumentNullException.ThrowIfNull(cropSeason);
+        ArgumentException.ThrowIfNullOrWhiteSpace(statementNumber);
+        ArgumentOutOfRangeException.ThrowIfZero(amount);
+        return new RevenueTransaction(Guid.NewGuid(), cropSeason.Id, cropSeason.ZoneId, RevenueSource.CooperativeContract, null, null, null,
+            amount, paymentDate, statementNumber, null);
+    }
+
     public static Result<RevenueTransaction> Create(
         Guid cropSeasonId,
         Guid zoneId,

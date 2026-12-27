@@ -75,4 +75,10 @@ public static class OutputCommitmentErrors
         DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error NoReconfirmationNeeded =
         Error.Conflict(NoReconfirmationNeededCode, "The commitment already follows the current supply terms.");
+
+    public const string AboveExpectedYieldCode = "OutputCommitment.AboveExpectedYield";
+    [ErrorMetadata(AboveExpectedYieldCode, Description = "The commitments exceed the remaining expected yield (MSG-132).",
+        Conditions = "The orchard has recorded an expected yield for this fruit and variety, and the undelivered commitments including this one are above what is left of it.",
+        Distinctions = "Send the same request again with confirmAboveExpectedYield; an orchard without an expected yield is never asked.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AboveExpectedYield = Error.Conflict(AboveExpectedYieldCode, "The commitments exceed the remaining expected yield of the orchard.");
 }

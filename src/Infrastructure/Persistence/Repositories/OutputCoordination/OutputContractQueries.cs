@@ -2,6 +2,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.Common;
 using HQSCare.Application.Features.OutputContracts.Contracts;
+using HQSCare.Application.Features.OutputContracts.Mapping;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -12,23 +13,28 @@ internal sealed class OutputContractQueries(ApplicationDbContext db) : IOutputCo
 {
     private const string AttachmentEntityType = "OutputContract";
 
-    public Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct) =>
-        db.OutputContracts.AsNoTracking().Where(c => c.Id == id)
-            .Select(c => new OutputContractDetailResponse
-            {
-                Id = c.Id, ContractCode = c.ContractCode, BuyerName = c.BuyerName, SigningDate = c.SigningDate,
-                ExpiryDate = c.ExpiryDate, Status = c.Status, HandoverDate = c.HandoverDate,
-                FinalHandoverDocumentRef = c.FinalHandoverDocumentRef, Notes = c.Notes, CompletedAt = c.CompletedAt,
-                ClosureReason = c.ClosureReason, ClosedAt = c.ClosedAt,
-                PrimaryAttachmentId = c.PrimaryFinalAttachmentId,
-                FinalAttachmentIds = db.Set<Attachment>().Where(a => a.EntityType == "OutputContract" && a.EntityId == c.Id
-                        && a.DocumentKind == DocumentKind.FinalDeliveryReceipt)
-                    .OrderBy(a => a.UploadedAt).ThenBy(a => a.Id).Select(a => a.Id).ToList(),
-                RowVersion = Convert.ToBase64String(c.RowVersion),
-                Items = c.ContractItems.OrderBy(i => i.Id).Select(i => new OutputContractItemResponse(i.Id, i.FruitTypeId,
-                    i.VarietyId, i.UnitId, i.QualityCriteria, i.Grade, i.RequiredQuantity, i.AgreedUnitPrice,
-                    i.DeliveryDeadline, i.QuantityDeliveredToBuyer)).ToList()
-            }).SingleOrDefaultAsync(ct);
+    public async Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct)
+    {
+        var contract = await db.OutputContracts.AsNoTracking().AsSplitQuery().Include(c => c.ContractItems).ThenInclude(i => i.DeliveryTranches)
+            .SingleOrDefaultAsync(c => c.Id == id, ct);
+        if (contract is null)
+        {
+            return null;
+        }
+        var finalAttachments = await db.Set<Attachment>().AsNoTracking().Where(a => a.EntityType == AttachmentEntityType && a.EntityId == id
+                && a.DocumentKind == DocumentKind.FinalDeliveryReceipt)
+            .OrderBy(a => a.UploadedAt).ThenBy(a => a.Id).Select(a => a.Id).ToListAsync(ct);
+        return new OutputContractDetailResponse
+        {
+            Id = contract.Id, ContractCode = contract.ContractCode, BuyerName = contract.BuyerName, SigningDate = contract.SigningDate,
+            ExpiryDate = contract.ExpiryDate, Status = contract.Status, HandoverDate = contract.HandoverDate,
+            FinalHandoverDocumentRef = contract.FinalHandoverDocumentRef, Notes = contract.Notes, PenaltyTerms = contract.PenaltyTerms,
+            CompletedAt = contract.CompletedAt, ClosureReason = contract.ClosureReason, ClosedAt = contract.ClosedAt,
+            PrimaryAttachmentId = contract.PrimaryFinalAttachmentId, FinalAttachmentIds = finalAttachments,
+            RowVersion = Convert.ToBase64String(contract.RowVersion),
+            Items = contract.ContractItems.OrderBy(i => i.Id).Select(OutputContractItemMapping.ToResponse).ToArray()
+        };
+    }
 
     public async Task<OutputContractReferences> GetReferencesAsync(IReadOnlyList<Guid> fruitIds,
         IReadOnlyList<Guid> unitIds, IReadOnlyList<Guid> varietyIds, CancellationToken ct)
@@ -87,8 +93,12 @@ internal sealed class OutputContractQueries(ApplicationDbContext db) : IOutputCo
         return new PaginatedList<AttachmentMetadataResponse>(items, count, pageNumber, pageSize);
     }
 
+    // Shipment documents and payment receipts belong to their own record of the contract (GBR-24) but open through the same endpoint.
     public Task<ContractAttachmentFile?> FindAttachmentFileAsync(Guid contractId, Guid attachmentId, CancellationToken ct) =>
-        ScopeAttachments(contractId).Where(a => a.Id == attachmentId)
+        ScopeAttachments(contractId).Union(db.Set<Attachment>().AsNoTracking().Where(a =>
+                a.DocumentKind == DocumentKind.BuyerShipmentDocument && db.BuyerShipments.Any(s => s.Id == a.EntityId && s.OutputContractId == contractId) ||
+                a.DocumentKind == DocumentKind.SettlementPaymentReceipt && db.SettlementStatements.Any(s => s.Id == a.EntityId && s.OutputContractId == contractId)))
+            .Where(a => a.Id == attachmentId)
             .Select(a => new ContractAttachmentFile(a.FileUrl, a.FileName)).SingleOrDefaultAsync(ct);
 
     private IQueryable<Attachment> ScopeAttachments(Guid contractId) =>

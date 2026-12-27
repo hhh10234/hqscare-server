@@ -20,7 +20,8 @@ public static class SupplyRequestItemMapping
                 i.Id, i.ContractItemId, i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline, i.MemberPurchasePrice,
                 c.FruitTypeId, c.FruitTypeName, c.VarietyId, c.VarietyName, c.UnitId, c.UnitName, c.UnitCode, c.Grade, i.TermsVersion)
             {
-                DowngradedMemberPrice = i.DowngradedMemberPrice
+                DowngradedMemberPrice = i.DowngradedMemberPrice,
+                ServiceFeePerUnit = i.ServiceFeePerUnit
             };
         }).ToArray();
     }

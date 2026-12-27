@@ -28,6 +28,8 @@ public sealed class CreateSupplyRequestCommandValidator : AbstractValidator<Crea
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.DowngradedMemberPrice).Must((x, p) => SupplyRequestItem.IsValidDowngradedPrice(p, x.MemberPurchasePrice))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
+            item.RuleFor(x => x.ServiceFeePerUnit).Must((x, fee) => SupplyRequestItem.IsValidServiceFee(fee, x.MemberPurchasePrice))
+                .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.ResponseDeadline).Must((x, date) => date is null || x.DeliveryDeadline is null || date <= x.DeliveryDeadline)
                 .WithMessage("Response deadline must not exceed delivery deadline.").WithErrorCode(SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);
         }).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);

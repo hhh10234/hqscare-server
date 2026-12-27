@@ -52,6 +52,9 @@ internal sealed class CommitmentMutationContext(ApplicationDbContext db) : IComm
         db.ContractAllocations.AsNoTracking().Where(a => a.MemberOrchardId == orchardId && a.SupplyRequestItemId == supplyRequestItemId)
             .Select(a => new CommitmentAllocationInfo(a.MemberOrchard!.OrchardName, a.AllocatedQuantity, a.AcceptedQuantity)).SingleOrDefaultAsync(ct);
 
+    public Task<ContractAllocation?> GetTrackedAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) =>
+        db.ContractAllocations.SingleOrDefaultAsync(a => a.MemberOrchardId == orchardId && a.SupplyRequestItemId == supplyRequestItemId, ct);
+
     public async Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null)

@@ -473,4 +473,10 @@ public static class CropSeasonErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error PhiEvidenceInsufficient = Error.Conflict(
         "CarePlanAdjustment.PhiEvidenceInsufficient", "Verified planned harvest and applicable label evidence are required.");
+
+    public const string ExpectedYieldInvalidCode = "CropSeason.ExpectedYieldInvalid";
+    [ErrorMetadata(ExpectedYieldInvalidCode, Description = "The expected yield is invalid.",
+        Conditions = "Only part of quantity, start and end is given, the quantity is not positive with at most four decimals, the period ends before it starts, starts before the season or is longer than one year.",
+        Distinctions = "Leaving all three values empty clears the estimate.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ExpectedYieldInvalid = Error.Validation(ExpectedYieldInvalidCode, "The expected yield or harvest period is invalid.");
 }

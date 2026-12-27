@@ -22,9 +22,6 @@ public class OutputContractClosureTests
         return (contract, first.Value, second.Value);
     }
 
-    private static Dictionary<Guid, decimal> Lines(ContractItem first, decimal a, ContractItem second, decimal b) =>
-        new() { [first.Id] = a, [second.Id] = b };
-
     private static void AssertStillOpen(OutputContract contract)
     {
         Assert.Multiple(() =>
@@ -38,13 +35,14 @@ public class OutputContractClosureTests
     }
 
     [Test]
-    public void CloseShort_WithinAcceptedQuantities_ClosesShortAndRecordsHandover()
+    public void CloseShort_KeepsShippedQuantitiesAndRecordsHandover()
     {
         var (contract, first, second) = CreateContract();
         var primary = Guid.NewGuid();
+        first.RecordShipment(60m);
+        second.RecordShipment(50m);
 
-        var result = contract.CloseShort(_handover, "  " + Reason + "  ", Lines(first, 60m, second, 50m),
-            Lines(first, 60m, second, 50m), hasPendingLots: false, primary, _now);
+        var result = contract.CloseShort(_handover, "  " + Reason + "  ", hasPendingLots: false, primary, _now);
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
@@ -62,12 +60,11 @@ public class OutputContractClosureTests
     }
 
     [Test]
-    public void CloseShort_ZeroBuyerQuantitiesWithoutDocument_Succeeds()
+    public void CloseShort_NothingShippedWithoutDocument_Succeeds()
     {
-        var (contract, first, second) = CreateContract();
+        var (contract, _, _) = CreateContract();
 
-        var result = contract.CloseShort(_handover, Reason, Lines(first, 0m, second, 0m),
-            new Dictionary<Guid, decimal>(), hasPendingLots: false, primaryFinalAttachmentId: null, _now);
+        var result = contract.CloseShort(_handover, Reason, hasPendingLots: false, primaryFinalAttachmentId: null, _now);
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
@@ -79,38 +76,13 @@ public class OutputContractClosureTests
     }
 
     [Test]
-    public void CloseShort_BuyerQuantityAboveAccepted_FailsWithoutChanges()
-    {
-        var (contract, first, second) = CreateContract();
-
-        var result = contract.CloseShort(_handover, Reason, Lines(first, 61m, second, 10m),
-            Lines(first, 60m, second, 50m), hasPendingLots: false, null, _now);
-
-        Assert.That(result.Error, Is.EqualTo(OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity));
-        AssertStillOpen(contract);
-    }
-
-    [Test]
     public void CloseShort_LotAwaitingInspection_FailsWithoutChanges()
     {
-        var (contract, first, second) = CreateContract();
+        var (contract, _, _) = CreateContract();
 
-        var result = contract.CloseShort(_handover, Reason, Lines(first, 0m, second, 0m),
-            Lines(first, 60m, second, 50m), hasPendingLots: true, null, _now);
+        var result = contract.CloseShort(_handover, Reason, hasPendingLots: true, null, _now);
 
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.DeliveryLotAwaitingInspection));
-        AssertStillOpen(contract);
-    }
-
-    [Test]
-    public void CloseShort_LinesNotCoveringEveryItem_FailsWithoutChanges()
-    {
-        var (contract, first, _) = CreateContract();
-
-        var result = contract.CloseShort(_handover, Reason, new Dictionary<Guid, decimal> { [first.Id] = 10m, [Guid.NewGuid()] = 0m },
-            new Dictionary<Guid, decimal> { [first.Id] = 60m }, hasPendingLots: false, null, _now);
-
-        Assert.That(result.Error, Is.EqualTo(OutputContractErrors.BuyerDeliveriesMismatch));
         AssertStillOpen(contract);
     }
 
@@ -146,9 +118,8 @@ public class OutputContractClosureTests
     [Test]
     public void EndedContract_RejectsCloseCancelAndNewItems_WithStatusSpecificError()
     {
-        var (closed, first, second) = CreateContract();
-        Assert.That(closed.CloseShort(_handover, Reason, Lines(first, 0m, second, 0m), new Dictionary<Guid, decimal>(), false, null, _now).IsSuccess,
-            Is.True);
+        var (closed, _, _) = CreateContract();
+        Assert.That(closed.CloseShort(_handover, Reason, false, null, _now).IsSuccess, Is.True);
         var (cancelled, _, _) = CreateContract();
         Assert.That(cancelled.Cancel(Reason, false, _now).IsSuccess, Is.True);
 
@@ -157,12 +128,11 @@ public class OutputContractClosureTests
             foreach (var contract in new[] { closed, cancelled })
             {
                 Assert.That(contract.Cancel(Reason, false, _now).Error, Is.EqualTo(OutputContractErrors.ContractNotOpen));
-                Assert.That(contract.CloseShort(_handover, Reason, new Dictionary<Guid, decimal>(), new Dictionary<Guid, decimal>(), false, null, _now).Error,
+                Assert.That(contract.CloseShort(_handover, Reason, false, null, _now).Error,
                     Is.EqualTo(OutputContractErrors.ContractNotOpen));
                 Assert.That(contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "Grade C", 1m, 1m, _signing.AddDays(5)).Error,
                     Is.EqualTo(OutputContractErrors.ContractNotOpen));
-                Assert.That(contract.Complete(_handover, "receipt", new Dictionary<Guid, decimal>(), new Dictionary<Guid, decimal>(), false,
-                    Guid.NewGuid(), _now).Error, Is.EqualTo(OutputContractErrors.ContractNotOpen));
+                Assert.That(contract.Complete(_handover, "receipt", false, Guid.NewGuid(), _now).Error, Is.EqualTo(OutputContractErrors.ContractNotOpen));
             }
         });
     }

@@ -12,6 +12,9 @@ internal sealed class CropSeasonConfiguration : IEntityTypeConfiguration<CropSea
         builder.ToTable("CropSeasons", t =>
         {
             t.HasCheckConstraint("CK_CropSeasons_Status", "[Status] IN ('Active', 'Closed', 'Cancelled')");
+            // FE-02 AMENDMENT-v0.9 §6: the estimate is complete or absent.
+            t.HasCheckConstraint("CK_CropSeasons_ExpectedYield",
+                "([ExpectedYieldKg] IS NULL AND [ExpectedHarvestFrom] IS NULL AND [ExpectedHarvestTo] IS NULL) OR ([ExpectedYieldKg] > 0 AND [ExpectedHarvestTo] >= [ExpectedHarvestFrom])");
             t.HasCheckConstraint("CK_CropSeasons_Dates", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
         });
 
@@ -49,6 +52,9 @@ internal sealed class CropSeasonConfiguration : IEntityTypeConfiguration<CropSea
             .IsUnicode(false)
             .HasDefaultValue(CropSeasonStatus.Active)
             .IsRequired();
+
+        builder.Property(x => x.ExpectedYieldKg)
+            .HasPrecision(18, 4);
 
         builder.Property(x => x.RowVersion)
             .IsRowVersion();

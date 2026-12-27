@@ -60,7 +60,7 @@ public class CropSeasonModelMetadataTests
     }
 
     [Test]
-    public void Batch4Entities_MustDeclareExact31CheckConstraints()
+    public void Batch4Entities_MustDeclareExact32CheckConstraints()
     {
         Type[] batch4EntityTypes =
         [
@@ -100,6 +100,7 @@ public class CropSeasonModelMetadataTests
             "CK_CareActions_PreHarvestCutoffDays",
             "CK_CropSeasons_Status",
             "CK_CropSeasons_Dates",
+            "CK_CropSeasons_ExpectedYield",
             "CK_SeasonalCarePlans_Version",
             "CK_CropSeasonStages_Status",
             "CK_CropSeasonStages_StageOrder",
@@ -121,7 +122,7 @@ public class CropSeasonModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(declaredCheckConstraintNames, Has.Count.EqualTo(31), "Batch 4 entities must declare exactly 31 CHECK constraints.");
+            Assert.That(declaredCheckConstraintNames, Has.Count.EqualTo(32), "Batch 4 entities must declare exactly 32 CHECK constraints.");
             foreach (var expectedName in expectedCheckConstraintNames)
             {
                 Assert.That(declaredCheckConstraintNames, Contains.Item(expectedName), $"CHECK constraint '{expectedName}' must be declared.");

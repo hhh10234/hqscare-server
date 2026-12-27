@@ -11,7 +11,7 @@ internal sealed class RevenueTransactionConfiguration : IEntityTypeConfiguration
         builder.ToTable("RevenueTransactions", t =>
         {
             t.HasCheckConstraint("CHK_RevenueTransactions_Source", "[Source] IN ('CooperativeContract', 'DirectWholesale', 'Retail', 'Other')");
-            t.HasCheckConstraint("CHK_RevenueTransactions_Amount", "[Amount] > 0");
+            t.HasCheckConstraint("CHK_RevenueTransactions_Amount", "[Amount] > 0 OR ([Source] = 'CooperativeContract' AND [Amount] <> 0)");
             t.HasCheckConstraint("CHK_RevenueTransactions_Quantity", "[Quantity] IS NULL OR [Quantity] > 0");
             t.HasCheckConstraint("CHK_RevenueTransactions_UnitPrice", "[UnitPrice] IS NULL OR [UnitPrice] > 0");
         });

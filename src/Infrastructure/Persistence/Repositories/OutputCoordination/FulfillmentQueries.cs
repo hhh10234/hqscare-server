@@ -46,7 +46,17 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                 item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
                     .Where(x => x.MemberOrchardId == orchardId && (x.Status == DeliveryLotStatus.Delivered || x.Status == DeliveryLotStatus.Received))
                     .Sum(x => (decimal?)(x.Status == DeliveryLotStatus.Received ? x.ReceivedQuantity ?? x.DeliveredQuantity : x.DeliveredQuantity)) ?? 0m,
-                item.DeliveryDeadline)).ToListAsync(ct);
+                item.DeliveryDeadline)
+            {
+                TotalReceived = item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
+                    .Where(x => x.MemberOrchardId == orchardId && x.Status != DeliveryLotStatus.Cancelled && x.ReceivedQuantity != null).Sum(x => x.ReceivedQuantity) ?? 0m,
+                TotalShrinkage = item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
+                    .Where(x => x.MemberOrchardId == orchardId && x.Status != DeliveryLotStatus.Cancelled && x.ReceivedQuantity != null).Sum(x => x.DeliveredQuantity - x.ReceivedQuantity) ?? 0m,
+                TotalShipped = context.BuyerShipmentLines.Where(x => x.DeliveryLot!.MemberOrchardId == orchardId && x.DeliveryLot.SupplyRequestItem!.ContractItemId == item.Id)
+                    .Sum(x => (decimal?)x.Quantity) ?? 0m,
+                TotalReturned = context.BuyerReturnLines.Where(x => x.BuyerShipmentLine!.DeliveryLot!.MemberOrchardId == orchardId &&
+                    x.BuyerShipmentLine.DeliveryLot.SupplyRequestItem!.ContractItemId == item.Id).Sum(x => (decimal?)x.Quantity) ?? 0m
+            }).ToListAsync(ct);
         // Re-check scope after separate count/page reads; never return a former owner's page after reassignment.
         if (!await owned.AnyAsync(ct))
         {
@@ -113,7 +123,15 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                 AllocationResponseDeadline = context.ContractAllocations.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id)
                     .OrderByDescending(x => x.AllocationDate).Select(x => x.ResponseDeadline).FirstOrDefault(),
                 AllocationDeclineReason = context.ContractAllocations.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id)
-                    .OrderByDescending(x => x.AllocationDate).Select(x => x.DeclineReason).FirstOrDefault()
+                    .OrderByDescending(x => x.AllocationDate).Select(x => x.DeclineReason).FirstOrDefault(),
+                TotalReceived = context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id &&
+                    x.Status != DeliveryLotStatus.Cancelled && x.ReceivedQuantity != null).Sum(x => x.ReceivedQuantity) ?? 0m,
+                TotalShrinkage = context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id &&
+                    x.Status != DeliveryLotStatus.Cancelled && x.ReceivedQuantity != null).Sum(x => x.DeliveredQuantity - x.ReceivedQuantity) ?? 0m,
+                TotalShipped = context.BuyerShipmentLines.Where(x => x.DeliveryLot!.MemberOrchardId == orchard.Id && x.DeliveryLot.SupplyRequestItem!.ContractItemId == item.Id)
+                    .Sum(x => (decimal?)x.Quantity) ?? 0m,
+                TotalReturned = context.BuyerReturnLines.Where(x => x.BuyerShipmentLine!.DeliveryLot!.MemberOrchardId == orchard.Id &&
+                    x.BuyerShipmentLine.DeliveryLot.SupplyRequestItem!.ContractItemId == item.Id).Sum(x => (decimal?)x.Quantity) ?? 0m
             })
             .Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new PaginatedList<ContractFulfillmentContributionResponse>(page, count, pageNumber, pageSize);
@@ -134,6 +152,16 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                         item.UnitId,
                         item.RequiredQuantity,
                         item.DeliveryDeadline,
+                        item.TolerancePercent,
+                        Received = item.SupplyRequestItems.SelectMany(request => request.DeliveryLots)
+                            .Where(lot => lot.Status != DeliveryLotStatus.Cancelled).Sum(lot => lot.ReceivedQuantity) ?? 0m,
+                        Shrinkage = item.SupplyRequestItems.SelectMany(request => request.DeliveryLots)
+                            .Where(lot => lot.Status != DeliveryLotStatus.Cancelled && lot.ReceivedQuantity != null)
+                            .Sum(lot => lot.DeliveredQuantity - lot.ReceivedQuantity) ?? 0m,
+                        Shipped = context.BuyerShipmentLines.Where(line => line.DeliveryLot!.SupplyRequestItem!.ContractItemId == item.Id)
+                            .Sum(line => (decimal?)line.Quantity) ?? 0m,
+                        Returned = context.BuyerReturnLines.Where(line => line.BuyerShipmentLine!.DeliveryLot!.SupplyRequestItem!.ContractItemId == item.Id)
+                            .Sum(line => (decimal?)line.Quantity) ?? 0m,
                         Committed = item.SupplyRequestItems.SelectMany(request => request.OutputCommitments)
                             .Where(commitment => commitment.DeletedAt == null)
                             .Sum(commitment => (decimal?)commitment.CommittedQuantity) ?? 0m,
@@ -156,7 +184,11 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                         item.Id, item.UnitId, item.RequiredQuantity, item.Committed, item.Allocated,
                         item.Delivered, item.Accepted, item.Rejected, item.Pending,
                         item.RequiredQuantity > item.Accepted ? item.RequiredQuantity - item.Accepted : 0m,
-                        item.DeliveryDeadline, currentDateVietnam > item.DeliveryDeadline && item.RequiredQuantity > item.Accepted))
+                        item.DeliveryDeadline, currentDateVietnam > item.DeliveryDeadline && item.RequiredQuantity > item.Accepted)
+                    {
+                        TolerancePercent = item.TolerancePercent, TotalReceived = item.Received, TotalShrinkage = item.Shrinkage,
+                        TotalShipped = item.Shipped, TotalReturned = item.Returned
+                    })
                     .ToList()))
             .SingleOrDefaultAsync(ct);
 }

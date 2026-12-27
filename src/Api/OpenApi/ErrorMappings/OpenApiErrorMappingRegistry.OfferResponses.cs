@@ -59,7 +59,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, AllocationValidationCodes.AdjustmentInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, CommitmentAdjustmentErrors.InvalidQuantityCode, CommitmentAdjustmentErrors.BelowDeliveredCode,
-                CommitmentAdjustmentErrors.TextRequiredCode, OutputCommitmentErrors.SupplyRequestClosedCode);
+                CommitmentAdjustmentErrors.TextRequiredCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommitmentAdjustmentErrors.NoAcceptedAllocationCode, CommitmentAdjustmentErrors.PendingExistsCode,
                 OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);

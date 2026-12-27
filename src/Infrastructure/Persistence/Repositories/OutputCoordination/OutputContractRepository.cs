@@ -22,6 +22,8 @@ internal sealed class OutputContractRepository(ApplicationDbContext context)
                 .ThenInclude(i => i.Variety)
             .Include(x => x.ContractItems)
                 .ThenInclude(i => i.Unit)
+            .Include(x => x.ContractItems)
+                .ThenInclude(i => i.DeliveryTranches)
             .Include(x => x.OrchardSupplyRequests)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }

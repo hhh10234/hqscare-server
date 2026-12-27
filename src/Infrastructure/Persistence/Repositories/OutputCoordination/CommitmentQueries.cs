@@ -15,7 +15,8 @@ internal sealed class CommitmentQueries(ApplicationDbContext db) : ICommitmentQu
     private static readonly Expression<Func<OutputCommitment, OutputCommitmentDetailResponse>> _projection = c =>
         new OutputCommitmentDetailResponse(c.Id, c.MemberOrchardId, c.SupplyRequestItemId, c.CommittedQuantity,
             c.CommitmentDate, c.CommittedAt, c.Notes, c.DeletedAt, c.RowVersion, c.AcceptedTermsVersion, c.SupplyRequestItem!.TermsVersion,
-            c.DeletedAt == null && c.AcceptedTermsVersion < c.SupplyRequestItem.TermsVersion, c.AcceptedQualityCriteria, c.AcceptedMemberPurchasePrice);
+            c.DeletedAt == null && c.AcceptedTermsVersion < c.SupplyRequestItem.TermsVersion, c.AcceptedQualityCriteria, c.AcceptedMemberPurchasePrice,
+            c.AcceptedServiceFeePerUnit);
 
     public async Task<Result<OutputCommitmentDetailResponse>> GetDetailAsync(Guid orchardId, Guid id, Guid actorId, CancellationToken ct)
     {
@@ -60,11 +61,13 @@ internal sealed class CommitmentQueries(ApplicationDbContext db) : ICommitmentQu
                     .Sum(c => (decimal?)c.CommittedQuantity) ?? 0m,
                 Awaiting = db.OutputCommitments.Where(c => c.DeletedAt == null && c.SupplyRequestItem!.ContractItemId == i.Id &&
                     c.AcceptedTermsVersion < c.SupplyRequestItem.TermsVersion).Sum(c => (decimal?)c.CommittedQuantity) ?? 0m,
+                Orchards = db.OutputCommitments.Where(c => c.DeletedAt == null && c.SupplyRequestItem!.ContractItemId == i.Id)
+                    .Select(c => c.MemberOrchardId).Distinct().Count(),
                 Provisional = db.SupplyRequestItems.Any(s => s.ContractItemId == i.Id && s.ResponseDeadline >= today &&
                     s.OrchardSupplyRequest!.Status == SupplyRequestStatus.Published)
             }).Select(i => new ContractCommitmentItemSummaryResponse(i.Id, i.UnitId, i.RequiredQuantity, i.Total,
                 i.RequiredQuantity > i.Total ? i.RequiredQuantity - i.Total : 0m,
-                i.Total > i.RequiredQuantity ? i.Total - i.RequiredQuantity : 0m, i.Provisional, i.Awaiting)).ToListAsync(ct);
+                i.Total > i.RequiredQuantity ? i.Total - i.RequiredQuantity : 0m, i.Provisional, i.Awaiting, i.Orchards)).ToListAsync(ct);
         return Result.Success(new ContractCommitmentSummaryResponse(contractId, items));
     }
 

@@ -24,6 +24,22 @@
 
 ## [Chưa phát hành]
 
+### FE-02 đợt 4 · Chuyến giao cho bên mua và hàng trả lại
+
+Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.9.md`. Bản 318 operations (thêm 4).
+
+- 💥 **BREAKING** — `POST /api/output-contracts/{id}/complete` và `/close-short`: bỏ `buyerDeliveries`. Số giao cho bên mua lấy từ các chuyến giao. Hoàn thành khi mọi mặt hàng có lượng xuất ròng (đã xuất − bị trả) ≥ yêu cầu × (1 − dung sai) và không còn lô chờ; chưa đủ → 400 `OutputContract.ContractCompletionConditionsNotMet`. Bỏ các mã `OutputContract.BuyerDeliveryExceedsAcceptedQuantity`, `OutputContract.BuyerDeliveriesMismatch`, `OutputContract.BuyerDeliveries.Required`, `OutputContract.BuyerDeliveries.InvalidValue`.
+- 💥 **BREAKING** — Hoàn thành hợp đồng đóng mọi thông báo nhu cầu, yêu cầu bổ sung còn mở và báo cho vườn, giống đóng thiếu.
+- ➕ **ADDED** — Chuyến giao (Đại diện HTX): `GET …/{id}/shipment-proposal`, `GET …/{id}/shipments`, `POST …/{id}/shipments` body `{ shipmentCode, shipmentDate, note?, lines: [{ deliveryLotId, quantity }], uploadIds, uploadRowVersions, confirmAboveTolerance }`. Lỗi: 400 `BuyerShipment.LinesInvalid`, `.ExceedsUnshipped`, `.DateInvalid`; 409 `.CodeAlreadyExists`, `.AboveTolerance`.
+- ➕ **ADDED** — `POST …/{id}/shipments/{shipmentId}/returns` body `{ returnDate, reasonGroup: "Quality" | "PesticideResidue" | "WrongSpecification" | "Other", note?, lines: [{ shipmentLineId, quantity }] }`. Được ghi đến 30 ngày sau khi hợp đồng kết thúc (400 `BuyerShipment.ReturnPeriodEnded`); vượt phần còn lại của dòng → 400 `BuyerShipment.ReturnExceedsShipped`.
+- ➕ **ADDED** — Hợp đồng: `penaltyTerms`, `items[].tolerancePercent` (0–20), `items[].deliveryTranches[]`. Thông báo nhu cầu: `items[].serviceFeePerUnit`; tăng phí sau khi phát hành làm tăng `termsVersion`; sai → 400 `SupplyRequestItem.ServiceFeeInvalid`. Cam kết: `acceptedServiceFeePerUnit`.
+- ➕ **ADDED** — `PUT /api/supply-requests/{id}` nhận `removedItemIds` để xóa dòng của bản nháp; dòng không gửi vẫn giữ nguyên.
+- ➕ **ADDED** — `OrchardAllocationResponse`: `memberPurchasePrice`, `downgradedMemberPrice`, `serviceFeePerUnit`. Tổng hợp và đóng góp: `totalReceived`, `totalShrinkage`, `totalShipped`, `totalReturned`. Tổng hợp cam kết: `participatingOrchards`.
+- 🔧 **CHANGED** — Xin điều chỉnh cam kết và phân bổ dùng được khi thông báo nhu cầu đã đóng. Từ chối yêu cầu bổ sung thì yêu cầu chuyển `Closed`; HTX sửa yêu cầu thì vườn phải trả lời lại. Điều khoản đổi mà chưa giao lô nào thì vườn được rút cam kết dù đã nhận chỉ tiêu, và chỉ tiêu về 0.
+- 🔧 **CHANGED** — `POST /api/delivery-lots/{id}/inspection-corrections`: hạ lượng đạt dưới lượng đã xuất → 409 `DeliveryLot.AcceptedBelowShipped`.
+- 🔧 **CHANGED** — `POST /api/contract-document-uploads` nhận thêm `purpose` `BuyerShipment` và `SettlementPayment` (cần `targetContractId`; `SettlementPayment` dùng cho hợp đồng đã kết thúc).
+- 🔧 **CHANGED** — Migration `AddBuyerShipmentAndMemberSettlement`: 8 bảng mới, cột mới có giá trị mặc định 0 hoặc NULL; yêu cầu bổ sung đã từ chối chuyển `Closed`. JOB-06 nhắc thêm việc xác nhận lại điều khoản (tối đa 3 lần).
+
 ### FE-02 đợt 3 · Đóng đăng ký, xác nhận chỉ tiêu và xin điều chỉnh cam kết
 
 Theo `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.8.md`. Bản 292 operations (thêm 7 `OfferResponses_*`).

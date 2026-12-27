@@ -32,9 +32,9 @@ public class SupplyRequestTermsVersionMigrationIntegrationTests
             // Catalog tables still carry their legacy codes at the previous migration.
             await HistoricalMigrationDatabase.InsertFruitAsync(db, fruit, "TV-FRUIT", ct);
             await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, "TV-ORCHARD", ct);
-            await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             await db.AddRangeAsync([unit], ct);
             await db.SaveChangesAsync(ct);
+            await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             var requestId = Guid.NewGuid();
             var itemId = Guid.NewGuid();
             var activeId = Guid.NewGuid();

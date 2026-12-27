@@ -37,6 +37,7 @@ using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.VarietyLifecycles;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Application.Features.BuyerShipments;
 using HQSCare.Infrastructure.Persistence.Repositories;
 using HQSCare.Infrastructure.Persistence.Services;
 using HQSCare.Infrastructure.Security;
@@ -59,6 +60,7 @@ public static partial class DependencyInjection
         services.AddScoped<IContractAllocationRepository, ContractAllocationRepository>();
         services.AddScoped<IAllocationPreviewService, AllocationPreviewService>();
         services.AddScoped<IOfferResponseContext, OfferResponseContext>();
+        services.AddScoped<IBuyerShipmentContext, BuyerShipmentContext>();
         services.AddScoped<CommitmentMutationContext>();
         services.AddScoped<ICommitmentMutationContext>(sp => sp.GetRequiredService<CommitmentMutationContext>());
         services.AddScoped<IOutputCommitmentRepository>(sp => sp.GetRequiredService<CommitmentMutationContext>());

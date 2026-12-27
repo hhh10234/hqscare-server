@@ -37,7 +37,7 @@ public static class BuyerShipmentErrors
 
     public const string DateInvalidCode = "BuyerShipment.DateInvalid";
     [ErrorMetadata(DateInvalidCode, Description = "The shipment or return date is invalid.",
-        Conditions = "The date is after today in Vietnam, or a return date is before its shipment date.",
+        Conditions = "The date is after today in Vietnam, a shipment date is before one of its lots reached the cooperative, or a return date is before its shipment date.",
         Distinctions = "Today is allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error DateInvalid = Error.Validation(DateInvalidCode, "The shipment or return date is invalid.");
 

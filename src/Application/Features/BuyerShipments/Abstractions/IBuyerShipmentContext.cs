@@ -4,7 +4,8 @@ using HQSCare.Domain.Entities;
 namespace HQSCare.Application.Features.BuyerShipments;
 
 // An inspected lot of the contract with what was accepted and what already left for the buyer.
-public sealed record ShipmentLotContext(Guid LotId, string LotCode, Guid ContractItemId, decimal Accepted, decimal Shipped);
+public sealed record ShipmentLotContext(Guid LotId, string LotCode, Guid ContractItemId, decimal Accepted, decimal Shipped, DateOnly DeliveryDate,
+    DateTimeOffset? ReceivedAt);
 
 public sealed record ShippedLotOwner(Guid ShipmentLineId, Guid LotId, string LotCode, Guid ContractItemId, string UnitCode, Guid? OwnerId);
 

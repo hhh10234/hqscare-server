@@ -9,7 +9,11 @@ public sealed record ShipmentProposalItemResponse(Guid ContractItemId, decimal R
     decimal RemainingQuantity, IReadOnlyList<ShipmentProposalLineResponse> Lines);
 
 public sealed record ShipmentProposalLineResponse(Guid DeliveryLotId, string LotCode, string OrchardName, string? Grade, DateOnly DeliveryDate,
-    decimal UnshippedQuantity, decimal ProposedQuantity);
+    decimal UnshippedQuantity, decimal ProposedQuantity)
+{
+    // The shipment date cannot be before this day: the earlier of the declared delivery and the weighing.
+    public DateOnly ArrivedOn { get; init; }
+}
 
 public sealed record BuyerShipmentResponse(Guid Id, string ShipmentCode, DateOnly ShipmentDate, string? Note, DateTimeOffset CreatedAt,
     IReadOnlyList<BuyerShipmentLineResponse> Lines, IReadOnlyList<BuyerReturnResponse> Returns, IReadOnlyList<ShipmentDocumentResponse> Documents);

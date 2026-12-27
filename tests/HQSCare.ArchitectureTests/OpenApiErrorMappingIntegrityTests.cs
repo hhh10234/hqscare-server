@@ -19,8 +19,8 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public partial class OpenApiErrorMappingIntegrityTests
 {
-    // +12: commitment reconfirmation, lot receipt (3), grade suggestions and the 7 OfferResponses operations.
-    private const int ExpectedMergedOperationCount = 302 + 12 + 15;
+    // +12: commitment reconfirmation, lot receipt (3), grade suggestions and the 7 OfferResponses operations; +15: shipments, settlement, capacity and schedule; +1: the quotas of a contract.
+    private const int ExpectedMergedOperationCount = 302 + 12 + 15 + 1;
     private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase

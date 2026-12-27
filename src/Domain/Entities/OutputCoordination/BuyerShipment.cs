@@ -4,8 +4,9 @@ using HQSCare.Domain.Errors;
 
 namespace HQSCare.Domain.Entities;
 
-// One lot of a new shipment; Unshipped is the accepted quantity of the lot minus everything already shipped from it.
-public sealed record BuyerShipmentLot(Guid DeliveryLotId, string LotCode, decimal Quantity, decimal Unshipped);
+// One lot of a new shipment; Unshipped is the accepted quantity of the lot minus everything already shipped from it, ArrivedOn the first
+// day the lot can have been at the cooperative.
+public sealed record BuyerShipmentLot(Guid DeliveryLotId, string LotCode, decimal Quantity, decimal Unshipped, DateOnly? ArrivedOn = null);
 
 public sealed record BuyerReturnInput(Guid ShipmentLineId, decimal Quantity);
 
@@ -63,6 +64,10 @@ public sealed class BuyerShipment : BaseAuditableEntity
         if (lots.FirstOrDefault(l => l.Quantity > l.Unshipped) is { } exceeded)
         {
             return Result.Failure<BuyerShipment>(BuyerShipmentErrors.ExceedsUnshipped(exceeded.LotCode));
+        }
+        if (lots.Any(l => shipmentDate < l.ArrivedOn))
+        {
+            return Result.Failure<BuyerShipment>(BuyerShipmentErrors.DateInvalid);
         }
 
         var shipment = new BuyerShipment(id ?? Guid.NewGuid(), outputContractId, shipmentCode.Trim(), shipmentDate,

@@ -107,8 +107,32 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
                 a.RowVersion)
             {
                 MemberPurchasePrice = a.SupplyRequestItem.MemberPurchasePrice, DowngradedMemberPrice = a.SupplyRequestItem.DowngradedMemberPrice,
-                ServiceFeePerUnit = a.SupplyRequestItem.ServiceFeePerUnit
+                ServiceFeePerUnit = a.SupplyRequestItem.ServiceFeePerUnit,
+                DeliveredQuantity = db.DeliveryLots.Where(l => l.MemberOrchardId == orchardId && l.SupplyRequestItemId == a.SupplyRequestItemId &&
+                    l.Status != DeliveryLotStatus.Cancelled).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
+                InspectedAcceptedQuantity = db.DeliveryLots.Where(l => l.MemberOrchardId == orchardId && l.SupplyRequestItemId == a.SupplyRequestItemId &&
+                    l.Status == DeliveryLotStatus.Inspected).Sum(l => l.AcceptedQuantity) ?? 0m,
+                ContractOpen = a.SupplyRequestItem.ContractItem.OutputContract.Status == OutputContractStatus.Open
             })
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<ContractAllocationResponse>?> ListContractAllocationsAsync(Guid contractId, DateOnly today, CancellationToken ct)
+    {
+        if (!await db.OutputContracts.AsNoTracking().AnyAsync(c => c.Id == contractId, ct))
+        {
+            return null;
+        }
+        return await db.ContractAllocations.AsNoTracking()
+            .Where(a => a.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
+            .OrderBy(a => a.SupplyRequestItem!.OrchardSupplyRequest!.RequestCode).ThenBy(a => a.MemberOrchard!.OrchardName).ThenBy(a => a.Id)
+            .Select(a => new ContractAllocationResponse(a.Id, a.SupplyRequestItemId, a.SupplyRequestItem!.ContractItemId, a.MemberOrchardId,
+                a.AllocatedQuantity, a.AcceptedQuantity, a.ResponseStatus, a.ResponseDeadline,
+                a.ResponseStatus == OfferResponseStatus.Pending && a.ResponseDeadline < today, a.DeclineReason,
+                db.DeliveryLots.Where(l => l.MemberOrchardId == a.MemberOrchardId && l.SupplyRequestItemId == a.SupplyRequestItemId &&
+                        l.SupplementaryRequestId == null && l.Status != DeliveryLotStatus.Cancelled)
+                    .Sum(l => (decimal?)(l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m
+                        : l.Status == DeliveryLotStatus.Received ? l.ReceivedQuantity ?? l.DeliveredQuantity : l.DeliveredQuantity)) ?? 0m))
             .ToListAsync(ct);
     }
 

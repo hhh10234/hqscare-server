@@ -5,6 +5,7 @@ using HQSCare.Application.Features.OfferResponses.Commands.RequestCommitmentAdju
 using HQSCare.Application.Features.OfferResponses.Commands.RespondToAllocation;
 using HQSCare.Application.Features.OfferResponses.Commands.RespondToSupplementary;
 using HQSCare.Application.Features.OfferResponses.Queries.GetContractAdjustments;
+using HQSCare.Application.Features.OfferResponses.Queries.GetContractAllocations;
 using HQSCare.Application.Features.OfferResponses.Queries.GetOrchardAllocations;
 using HQSCare.Application.Features.SupplyRequests.Contracts;
 using HQSCare.Domain.Constants;
@@ -59,7 +60,7 @@ public sealed class OfferResponsesController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RespondToSupplementaryAsync(Guid orchardId, Guid id, SupplementaryResponseBody body, CancellationToken ct) =>
-        HandleResult(await Sender.Send(new RespondToSupplementaryCommand(orchardId, id, body.Action, body.Reason), ct));
+        HandleResult(await Sender.Send(new RespondToSupplementaryCommand(orchardId, id, body.Action, body.Reason, body.RowVersion), ct));
 
     [Authorize(Roles = Roles.OrchardOwner)]
     [HttpPost("/api/orchards/{orchardId:guid}/output-commitments/{id:guid}/adjustment-requests")]
@@ -71,6 +72,16 @@ public sealed class OfferResponsesController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RequestAdjustmentAsync(Guid orchardId, Guid id, AdjustmentRequestBody body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new RequestCommitmentAdjustmentCommand(orchardId, id, body.RequestedQuantity, body.Reason, body.RowVersion), ct));
+
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpGet("/api/output-contracts/{id:guid}/allocations")]
+    [ProducesResponseType<IReadOnlyList<ContractAllocationResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetContractAllocationsAsync(Guid id, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new GetContractAllocationsQuery(id), ct));
 
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpGet("/api/output-contracts/{id:guid}/adjustment-requests")]
@@ -96,6 +107,6 @@ public sealed class OfferResponsesController : ApiControllerBase
 
 public sealed record CloseRegistrationBody(byte[] RowVersion);
 public sealed record AllocationResponseBody(string? Action, string? Reason, byte[] RowVersion);
-public sealed record SupplementaryResponseBody(string? Action, string? Reason);
+public sealed record SupplementaryResponseBody(string? Action, string? Reason, byte[] RowVersion);
 public sealed record AdjustmentRequestBody(decimal? RequestedQuantity, string? Reason, byte[] RowVersion);
 public sealed record AdjustmentDecisionBody(string? Decision, string? Note, byte[] RowVersion);

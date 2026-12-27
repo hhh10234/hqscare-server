@@ -53,6 +53,20 @@ public sealed class BuyerShipmentTests
         Assert.That(BuyerShipment.Create(Guid.NewGuid(), "GH-03", _today, null, lots, _today).Error, Is.EqualTo(BuyerShipmentErrors.LinesInvalid));
     }
 
+    // UC-095: fruit cannot leave for the buyer before it reached the cooperative.
+    [TestCase(-1, false)]
+    [TestCase(0, true)]
+    public void Create_ComparesTheDateWithTheArrivalOfItsLots(int days, bool allowed)
+    {
+        BuyerShipmentLot[] lots = [new(Guid.NewGuid(), "A", 1m, 1m, _today.AddDays(-5)), new(Guid.NewGuid(), "B", 1m, 1m, _today.AddDays(-2))];
+        var result = BuyerShipment.Create(Guid.NewGuid(), "GH-05", _today.AddDays(-2 + days), null, lots, _today);
+        Assert.That(result.IsSuccess, Is.EqualTo(allowed));
+        if (!allowed)
+        {
+            Assert.That(result.Error, Is.EqualTo(BuyerShipmentErrors.DateInvalid));
+        }
+    }
+
     [Test]
     public void Create_FutureDate_Fails() =>
         Assert.That(BuyerShipment.Create(Guid.NewGuid(), "GH-04", _today.AddDays(1), null, [new BuyerShipmentLot(Guid.NewGuid(), "A", 1m, 1m)], _today).Error,

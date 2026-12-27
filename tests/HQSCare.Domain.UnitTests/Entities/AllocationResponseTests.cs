@@ -61,6 +61,32 @@ public class AllocationResponseTests
         Assert.That(allocation.ResponseStatus, Is.EqualTo(OfferResponseStatus.Accepted));
     }
 
+    // GBR-141: an answer that never came does not block the plan; offering the quantity again starts a new two-day period.
+    [TestCase(100)]
+    [TestCase(80)]
+    public void Offer_AfterTheDeadlinePassedUnanswered_AsksTheOrchardAgain(int quantity)
+    {
+        var allocation = Proposed();
+        allocation.MarkReminded();
+        allocation.Offer(quantity, _today.AddDays(3));
+        Assert.Multiple(() =>
+        {
+            Assert.That(allocation.ResponseStatus, Is.EqualTo(OfferResponseStatus.Pending));
+            Assert.That(allocation.ResponseDeadline, Is.EqualTo(_today.AddDays(5)));
+            Assert.That(allocation.ReminderCount, Is.Zero);
+            Assert.That(allocation.Accept(_today.AddDays(5), _now).IsSuccess, Is.True);
+            Assert.That(allocation.AcceptedQuantity, Is.EqualTo((decimal)quantity));
+        });
+    }
+
+    [Test]
+    public void Offer_SameQuantityWhileTheOrchardMayStillAnswer_KeepsItsDeadline()
+    {
+        var allocation = Proposed();
+        allocation.Offer(100m, _today.AddDays(1));
+        Assert.That(allocation.ResponseDeadline, Is.EqualTo(_today.AddDays(2)));
+    }
+
     [Test]
     public void DeclinedNewAllocation_GoesBackToZero()
     {

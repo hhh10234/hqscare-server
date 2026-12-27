@@ -80,6 +80,7 @@ public class OpenApiContractIntegrationTests
         ["delete /api/variety-lifecycles/{id}/draft"] = "VarietyLifecycles_DeleteDraft",
         ["put /api/output-contracts/{id}"] = "OutputContracts_Update",
         ["get /api/output-contracts/{id}/amendments"] = "OutputContracts_GetAmendments",
+        ["get /api/output-contracts/{id}/allocations"] = "OfferResponses_GetContractAllocations",
         ["put /api/output-contracts/{id}/allocations"] = "Allocations_Apply",
         ["post /api/output-contracts/{id}/allocations/preview"] = "Allocations_Preview",
         ["get /api/output-contracts/{id}/commitments"] = "ContractCommitments_GetPaged",

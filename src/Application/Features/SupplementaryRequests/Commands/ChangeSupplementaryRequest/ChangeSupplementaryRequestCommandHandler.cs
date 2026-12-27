@@ -2,6 +2,7 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.OfferResponses;
 using HQSCare.Application.Features.SupplementaryRequests.Common;
 using HQSCare.Application.Features.SupplementaryRequests.Contracts;
 using HQSCare.Application.Features.SupplementaryRequests.Validation;
@@ -16,7 +17,7 @@ namespace HQSCare.Application.Features.SupplementaryRequests.Commands.ChangeSupp
 
 internal sealed class ChangeSupplementaryRequestCommandHandler(
     ISupplementaryRequestRepository requests, ISupplementaryRequestContext context,
-    IChangeHistoryRepository history, ICurrentUser user, TimeProvider clock, IClientIpProvider ip)
+    IChangeHistoryRepository history, OfferNotifier notifier, ICurrentUser user, TimeProvider clock, IClientIpProvider ip)
     : IRequestHandler<ChangeSupplementaryRequestCommand, Result>
 {
     public async Task<Result> Handle(ChangeSupplementaryRequestCommand command, CancellationToken ct)
@@ -53,9 +54,14 @@ internal sealed class ChangeSupplementaryRequestCommandHandler(
         if (before != after)
         {
             await history.AddAsync(ChangeHistory.Create(nameof(SupplementaryRequest), request.Id, "Update",
-                command.Correction is null ? "Status,ClosedAt" : "AdditionalQuantity,DeliveryDeadline,ResponseInformation,Notes,ResponseStatus",
+                command.Correction is null ? "Status,ClosedAt" : "AdditionalQuantity,DeliveryDeadline,ResponseInformation,Notes,ResponseStatus,ResponseDeadline",
                 before, after, reason: command.Reason.Trim(), changedBy: user.Id, actorType: ActorType.User,
                 changedAt: now, clientIp: ip.ClientIp), ct);
+            await notifier.ToOwnerAsync(request.MemberOrchard?.OwnerId,
+                command.Correction is null ? "SupplementaryClosed" : "SupplementaryChanged",
+                command.Correction is null ? OfferResponseMessage.SupplementaryClosed
+                    : OfferResponseMessage.SupplementaryChanged(request.AdditionalQuantity, request.ContractItem.Unit?.Code ?? string.Empty, request.DeliveryDeadline),
+                nameof(SupplementaryRequest), request.Id, now, ct);
         }
         return Result.Success();
     }
@@ -100,6 +106,6 @@ internal sealed class ChangeSupplementaryRequestCommandHandler(
     private static string Snapshot(SupplementaryRequest request) => JsonSerializer.Serialize(new
     {
         request.AdditionalQuantity, request.DeliveryDeadline, request.ResponseInformation, request.Notes,
-        request.Status, request.ClosedAt, request.ResponseStatus
+        request.Status, request.ClosedAt, request.ResponseStatus, request.ResponseDeadline
     });
 }

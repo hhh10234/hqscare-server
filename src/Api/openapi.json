@@ -1685,6 +1685,150 @@
             "Bearer": [ ]
           }
         ]
+      },
+      "get": {
+        "tags": [
+          "OfferResponses"
+        ],
+        "operationId": "OfferResponses_GetContractAllocations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContractAllocationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OutputContract.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route contract identifier is empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `OutputContract.NotFound` (location: `errorCode`): The output contract was not found. Conditions: The specified output contract identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "OutputContract.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified output contract identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/output-contracts/{id}/allocations/preview": {
@@ -46606,7 +46750,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.InvalidFileContent` (location: `errorCode`): The file content is invalid. Conditions: Empty, malformed, incompatible signature or bounded OOXML violation.\n- `Attachment.InvalidUploadPurpose` (location: `errorCode`): The upload purpose is invalid. Conditions: Purpose and target binding do not match the operation.\n- `Attachment.UploadExpired` (location: `errorCode`): The staged upload has expired. Conditions: Expiry is at or before the current UTC instant.\n- `BuyerShipment.DateInvalid` (location: `errorCode`): The shipment or return date is invalid. Conditions: The date is after today in Vietnam, or a return date is before its shipment date.\n- `BuyerShipment.ExceedsUnshipped` (location: `errorCode`): A line exceeds the accepted quantity of its lot that is not shipped yet (MSG-122). Conditions: The line quantity is above the accepted quantity minus everything already shipped from the lot.\n- `BuyerShipment.LinesInvalid` (location: `errorCode`): The shipment or return lines are invalid. Conditions: No line, a repeated lot or shipment line, a lot that is not an inspected lot of the contract, or a quantity that is not positive with at most four decimals.\n- `BuyerShipment.Shipment.InvalidValue` (location: `validationErrorItem`): The shipment input is invalid. Conditions: Missing identifier, code, date or lines, code above 50 or note above 500 characters, a line without lot or quantity, or upload tokens that do not match the uploads.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.InvalidFileContent` (location: `errorCode`): The file content is invalid. Conditions: Empty, malformed, incompatible signature or bounded OOXML violation.\n- `Attachment.InvalidUploadPurpose` (location: `errorCode`): The upload purpose is invalid. Conditions: Purpose and target binding do not match the operation.\n- `Attachment.UploadExpired` (location: `errorCode`): The staged upload has expired. Conditions: Expiry is at or before the current UTC instant.\n- `BuyerShipment.DateInvalid` (location: `errorCode`): The shipment or return date is invalid. Conditions: The date is after today in Vietnam, a shipment date is before one of its lots reached the cooperative, or a return date is before its shipment date.\n- `BuyerShipment.ExceedsUnshipped` (location: `errorCode`): A line exceeds the accepted quantity of its lot that is not shipped yet (MSG-122). Conditions: The line quantity is above the accepted quantity minus everything already shipped from the lot.\n- `BuyerShipment.LinesInvalid` (location: `errorCode`): The shipment or return lines are invalid. Conditions: No line, a repeated lot or shipment line, a lot that is not an inspected lot of the contract, or a quantity that is not positive with at most four decimals.\n- `BuyerShipment.Shipment.InvalidValue` (location: `validationErrorItem`): The shipment input is invalid. Conditions: Missing identifier, code, date or lines, code above 50 or note above 500 characters, a line without lot or quantity, or upload tokens that do not match the uploads.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46637,7 +46781,7 @@
                 "code": "BuyerShipment.DateInvalid",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "The date is after today in Vietnam, or a return date is before its shipment date."
+                "conditions": "The date is after today in Vietnam, a shipment date is before one of its lots reached the cooperative, or a return date is before its shipment date."
               },
               {
                 "code": "BuyerShipment.ExceedsUnshipped",
@@ -46886,7 +47030,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `BuyerShipment.DateInvalid` (location: `errorCode`): The shipment or return date is invalid. Conditions: The date is after today in Vietnam, or a return date is before its shipment date.\n- `BuyerShipment.LinesInvalid` (location: `errorCode`): The shipment or return lines are invalid. Conditions: No line, a repeated lot or shipment line, a lot that is not an inspected lot of the contract, or a quantity that is not positive with at most four decimals.\n- `BuyerShipment.Return.InvalidValue` (location: `validationErrorItem`): The buyer return input is invalid. Conditions: Missing identifier, date, reason group or lines, note above 500 characters, or a line without shipment line or quantity.\n- `BuyerShipment.ReturnExceedsShipped` (location: `errorCode`): The returned quantity exceeds what is left on the shipment line. Conditions: The returned quantity is above the line quantity minus earlier returns.\n- `BuyerShipment.ReturnPeriodEnded` (location: `errorCode`): The return period of the contract has ended (MSG-125). Conditions: More than 30 days have passed since the contract was completed or closed short.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `BuyerShipment.DateInvalid` (location: `errorCode`): The shipment or return date is invalid. Conditions: The date is after today in Vietnam, a shipment date is before one of its lots reached the cooperative, or a return date is before its shipment date.\n- `BuyerShipment.LinesInvalid` (location: `errorCode`): The shipment or return lines are invalid. Conditions: No line, a repeated lot or shipment line, a lot that is not an inspected lot of the contract, or a quantity that is not positive with at most four decimals.\n- `BuyerShipment.Return.InvalidValue` (location: `validationErrorItem`): The buyer return input is invalid. Conditions: Missing identifier, date, reason group or lines, note above 500 characters, or a line without shipment line or quantity.\n- `BuyerShipment.ReturnExceedsShipped` (location: `errorCode`): The returned quantity exceeds what is left on the shipment line. Conditions: The returned quantity is above the line quantity minus earlier returns.\n- `BuyerShipment.ReturnPeriodEnded` (location: `errorCode`): The return period of the contract has ended (MSG-125). Conditions: More than 30 days have passed since the contract was completed or closed short.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46899,7 +47043,7 @@
                 "code": "BuyerShipment.DateInvalid",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "The date is after today in Vietnam, or a return date is before its shipment date."
+                "conditions": "The date is after today in Vietnam, a shipment date is before one of its lots reached the cooperative, or a return date is before its shipment date."
               },
               {
                 "code": "BuyerShipment.LinesInvalid",
@@ -79987,6 +80131,71 @@
           }
         }
       },
+      "ContractAllocationResponse": {
+        "required": [
+          "id",
+          "supplyRequestItemId",
+          "contractItemId",
+          "memberOrchardId",
+          "allocatedQuantity",
+          "acceptedQuantity",
+          "responseStatus",
+          "responseDeadline",
+          "responseExpired",
+          "declineReason",
+          "deliveredQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplyRequestItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "allocatedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "acceptedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "responseStatus": {
+            "$ref": "#/components/schemas/OfferResponseStatus"
+          },
+          "responseDeadline": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "responseExpired": {
+            "type": "boolean"
+          },
+          "declineReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveredQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "ContractAmendmentResponse": {
         "required": [
           "id",
@@ -87254,8 +87463,7 @@
         "enum": [
           "Pending",
           "Accepted",
-          "Declined",
-          null
+          "Declined"
         ]
       },
       "OfferResultResponse": {
@@ -87626,6 +87834,17 @@
           "serviceFeePerUnit": {
             "type": "number",
             "format": "double"
+          },
+          "deliveredQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "inspectedAcceptedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "contractOpen": {
+            "type": "boolean"
           }
         }
       },
@@ -95947,6 +96166,10 @@
           "proposedQuantity": {
             "type": "number",
             "format": "double"
+          },
+          "arrivedOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -96670,7 +96893,8 @@
       "SupplementaryResponseBody": {
         "required": [
           "action",
-          "reason"
+          "reason",
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -96685,6 +96909,10 @@
               "null",
               "string"
             ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -100453,6 +100681,9 @@
       "name": "Allocations"
     },
     {
+      "name": "OfferResponses"
+    },
+    {
       "name": "Auth"
     },
     {
@@ -100547,9 +100778,6 @@
     },
     {
       "name": "GradeSuggestions"
-    },
-    {
-      "name": "OfferResponses"
     },
     {
       "name": "OutputContracts"
@@ -104353,7 +104581,7 @@
         "defaultHttpStatus": 400,
         "defaultLocation": "errorCode",
         "description": "The shipment or return date is invalid.",
-        "conditions": "The date is after today in Vietnam, or a return date is before its shipment date.",
+        "conditions": "The date is after today in Vietnam, a shipment date is before one of its lots reached the cooperative, or a return date is before its shipment date.",
         "distinctions": "Today is allowed."
       },
       "BuyerShipment.ReturnExceedsShipped": {

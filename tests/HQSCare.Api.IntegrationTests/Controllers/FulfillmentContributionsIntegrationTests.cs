@@ -203,6 +203,31 @@ public class FulfillmentContributionsIntegrationTests
         Assert.That(properties, Is.EquivalentTo(_ownerFields));
     }
 
+    // The orchard agreed to the deadline of its supply request; the contract with the buyer may allow more time after an amendment.
+    [Test]
+    public async Task OwnerPage_ShowsTheSupplyRequestDeadline_WhenTheContractDeadlineIsLater()
+    {
+        var owner = await LoginAsync(Roles.OrchardOwner);
+        var seed = await SeedAsync(owner);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var item = await db.ContractItems.SingleAsync(i => i.Id == seed.ItemId);
+            db.Entry(item).Property(i => i.DeliveryDeadline).CurrentValue = _day.AddDays(20);
+            await db.SaveChangesAsync();
+        }
+
+        var own = await _client.GetFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>($"/api/orchards/{seed.OrchardA}/supply-contributions", _json);
+        await LoginAsync();
+        var cooperative = await _client.GetFromJsonAsync<PaginatedList<ContractFulfillmentContributionResponse>>($"/api/output-contracts/{seed.ContractId}/fulfillment", _json);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(own!.Items.Single().DeliveryDeadline, Is.EqualTo(_day.AddDays(5)));
+            Assert.That(cooperative!.Items.Select(i => i.DeliveryDeadline), Is.All.EqualTo(_day.AddDays(20)));
+        });
+    }
+
     [Test]
     public async Task OwnerPage_ForeignOrMissingOrchard_Returns404()
     {

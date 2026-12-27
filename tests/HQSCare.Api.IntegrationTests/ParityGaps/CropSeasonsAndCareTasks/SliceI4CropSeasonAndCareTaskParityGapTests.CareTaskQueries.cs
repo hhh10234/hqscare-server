@@ -272,12 +272,12 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             var tool = await db.InventoryItems.SingleAsync(i => i.Id == env.ToolItemId);
             var material = await db.InventoryItems.SingleAsync(i => i.Id == env.MaterialItemId);
 
-            var task = CareTask.CreateRoutine(
+            var task = expectedCare.WithDueWindowOn(tomorrow, () => CareTask.CreateRoutine(
                 env.OrchardId, season.Id, stage.Id, CareTaskTargetScope.Zone, tomorrow,
                 CareTaskExecutionMethod.Worker, season, stage,
                 expectedCareId: expectedCare.Id, expectedCare: expectedCare,
                 targetZoneId: zone.Id, targetZone: zone,
-                workInstructions: "Spray evenly", notes: "Note text", cycleIntervalDays: 14).Value;
+                workInstructions: "Spray evenly", notes: "Note text", cycleIntervalDays: 14)).Value;
 
             Assert.That(task.AddPlannedResource(tool, 5m, now).IsSuccess, Is.True);
             Assert.That(task.AddPlannedResource(material, 5m, now).IsSuccess, Is.True);

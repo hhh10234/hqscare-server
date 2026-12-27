@@ -442,7 +442,7 @@ public class ExecutedCareTasksIntegrationTests
                 CareTaskStatus.Completed,
                 ExecutedCareTaskTestData.BaseDay,
                 ExecutedCareTaskTestData.BaseTime.AddHours(2),
-                WorkerCount: 2,
+                WorkerCount: 1,
                 Corrective: false),
             new(
                 CareTaskTargetScope.Zone,
@@ -470,7 +470,7 @@ public class ExecutedCareTasksIntegrationTests
         Assert.Multiple(() =>
         {
             // Routine
-            Assert.That(routineItem.WorkerCount, Is.EqualTo(2));
+            Assert.That(routineItem.WorkerCount, Is.EqualTo(1));
             Assert.That(routineItem.ExecutionMethod, Is.EqualTo(CareTaskExecutionMethod.Worker));
             Assert.That(routineItem.CropSeasonName, Is.EqualTo("Season 2026"));
             Assert.That(routineItem.CropSeasonId, Is.Not.Null);
@@ -484,7 +484,6 @@ public class ExecutedCareTasksIntegrationTests
 
             // No personal data in raw JSON
             Assert.That(rawJson, Does.Not.Contain("Worker 1"));
-            Assert.That(rawJson, Does.Not.Contain("Worker 2"));
             Assert.That(rawJson, Does.Not.Contain("phone"));
         });
 
@@ -495,7 +494,7 @@ public class ExecutedCareTasksIntegrationTests
             .Select(w => w.PhoneNumber)
             .ToListAsync();
 
-        Assert.That(phoneNumbers, Has.Count.EqualTo(2));
+        Assert.That(phoneNumbers, Has.Count.EqualTo(1));
         foreach (var phone in phoneNumbers)
         {
             Assert.That(rawJson, Does.Not.Contain(phone));

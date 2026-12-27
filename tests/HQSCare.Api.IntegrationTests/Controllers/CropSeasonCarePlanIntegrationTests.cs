@@ -1728,7 +1728,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var stage = season.Stages.Single(s => s.Id == stageId);
         var expectedCare = stage.ExpectedCares.Single(e => e.Id == expectedCareId);
 
-        var createResult = CareTask.Create(
+        var createResult = expectedCare.WithDueWindowOn(executionDate, () => CareTask.Create(
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Zone,
@@ -1741,7 +1741,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             expectedCareId,
             expectedCare,
             targetZoneId: zoneId,
-            targetZone: season.Zone);
+            targetZone: season.Zone));
         Assert.That(createResult.IsSuccess, Is.True);
         var task = createResult.Value;
 

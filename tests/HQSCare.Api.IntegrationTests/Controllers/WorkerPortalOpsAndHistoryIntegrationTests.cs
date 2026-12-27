@@ -2660,7 +2660,8 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId, rowLegacyCode: targetRowLegacyCode);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId, rowLegacyCode: targetRowLegacyCode,
+            asOfDate: _timeProvider.GetVietnamToday());
         var zone = await db.Set<Zone>().SingleAsync(z => z.Id == seeded.ZoneId);
         var targetRow = targetRowLegacyCode is null
             ? null
@@ -2719,7 +2720,7 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId, asOfDate: _timeProvider.GetVietnamToday());
         var zone = await db.Set<Zone>().FirstAsync(z => z.MemberOrchardId == seeded.OrchardId);
         var row = await db.Set<PlantingRow>().FirstAsync(r => r.ZoneId == zone.Id);
         var plant1 = await db.Set<Plant>()

@@ -20,6 +20,7 @@ using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.MaterialConsumption;
 using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.Notifications;
+using HQSCare.Application.Features.OfferResponses;
 using HQSCare.Application.Features.OperationalCostSummaries;
 using HQSCare.Application.Features.OperationalExpenses;
 using HQSCare.Application.Features.OrchardMap;
@@ -57,6 +58,7 @@ public static partial class DependencyInjection
         services.AddScoped<IDeliveryMutationContext, DeliveryMutationContext>();
         services.AddScoped<IContractAllocationRepository, ContractAllocationRepository>();
         services.AddScoped<IAllocationPreviewService, AllocationPreviewService>();
+        services.AddScoped<IOfferResponseContext, OfferResponseContext>();
         services.AddScoped<CommitmentMutationContext>();
         services.AddScoped<ICommitmentMutationContext>(sp => sp.GetRequiredService<CommitmentMutationContext>());
         services.AddScoped<IOutputCommitmentRepository>(sp => sp.GetRequiredService<CommitmentMutationContext>());

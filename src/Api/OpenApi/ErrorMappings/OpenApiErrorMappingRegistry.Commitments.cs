@@ -20,7 +20,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode,
-                OutputContractErrors.ContractNotOpenCode, OutputCommitmentErrors.TermsChangedCode);
+                OutputContractErrors.ContractNotOpenCode, OutputCommitmentErrors.TermsChangedCode,
+                OfferResponseErrors.CommitmentRegistrationClosedCode, OfferResponseErrors.CommitmentAllocationAcceptedCode);
         });
 
         ForAction<CommitmentsController>(nameof(CommitmentsController.ReconfirmAsync), "Commitments_Reconfirm", mapping =>
@@ -33,7 +34,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode,
-                OutputContractErrors.ContractNotOpenCode, OutputCommitmentErrors.TermsChangedCode, OutputCommitmentErrors.NoReconfirmationNeededCode);
+                OutputContractErrors.ContractNotOpenCode, OutputCommitmentErrors.TermsChangedCode, OutputCommitmentErrors.NoReconfirmationNeededCode,
+                OfferResponseErrors.CommitmentRegistrationClosedCode, OfferResponseErrors.CommitmentAllocationAcceptedCode);
         });
 
         ForAction<CommitmentsController>(nameof(CommitmentsController.WithdrawAsync), "Commitments_Withdraw", mapping =>
@@ -45,7 +47,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode,
                 OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                OfferResponseErrors.CommitmentRegistrationClosedCode, OfferResponseErrors.CommitmentAllocationAcceptedCode);
         });
 
         ForAction<CommitmentsController>(nameof(CommitmentsController.SubmitAsync), "Commitments_Submit", mapping =>
@@ -63,7 +66,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 OutputCommitmentErrors.NotFoundCode, OutputContractErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyCommittedCode,
                 OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
-                OutputCommitmentErrors.TermsChangedCode);
+                OutputCommitmentErrors.TermsChangedCode, OfferResponseErrors.CommitmentRegistrationClosedCode);
         });
 
         ForAction<CommitmentsController>(nameof(CommitmentsController.GetByIdAsync), "Commitments_GetById", mapping =>

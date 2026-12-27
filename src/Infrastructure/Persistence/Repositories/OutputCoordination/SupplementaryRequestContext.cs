@@ -21,7 +21,11 @@ internal sealed class SupplementaryRequestContext(ApplicationDbContext db) : ISu
                 db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id && l.Status != DeliveryLotStatus.Cancelled).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
                 db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id &&
                     (l.Status == DeliveryLotStatus.Delivered || l.Status == DeliveryLotStatus.Received)).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
-                s.DeliveryDeadline)).ToListAsync(ct);
+                // AMENDMENT-v0.8 B3: a declined request, or one left unanswered past its response deadline, holds nothing.
+                s.ResponseStatus == OfferResponseStatus.Declined ? DateOnly.MinValue
+                    : s.ResponseStatus == OfferResponseStatus.Pending && s.ResponseDeadline < s.DeliveryDeadline ? s.ResponseDeadline!.Value
+                    : s.DeliveryDeadline,
+                s.Id, s.Status == SupplementaryRequestStatus.Open)).ToListAsync(ct);
         return new SupplementaryItemContext(item, item.OutputContract, accepted, reservations, owners);
     }
     public Task<SupplementaryRequest?> GetForChangeAsync(Guid contractId, Guid id, CancellationToken ct) =>

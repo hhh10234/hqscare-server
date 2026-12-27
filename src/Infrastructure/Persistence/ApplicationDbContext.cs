@@ -171,6 +171,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<SupplementaryRequest> SupplementaryRequests => Set<SupplementaryRequest>();
 
+    public DbSet<CommitmentAdjustmentRequest> CommitmentAdjustmentRequests => Set<CommitmentAdjustmentRequest>();
+
     public DbSet<DeliveryLot> DeliveryLots => Set<DeliveryLot>();
     public DbSet<ContractAmendment> ContractAmendments => Set<ContractAmendment>();
 

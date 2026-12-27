@@ -141,7 +141,9 @@ public class Fe02MigrationUpgradeIntegrationTests
             var commitment = await readDb.OutputCommitments.AsNoTracking().Where(x => x.Id == commitmentId)
                 .Select(x => new { x.CommittedQuantity, x.DeletedAt, x.CommitmentDate, x.CommittedAt, x.Notes, x.SupplyRequestItemId, x.RowVersion })
                 .SingleAsync();
-            var allocation = await readDb.ContractAllocations.AsNoTracking().SingleAsync(x => x.Id == allocationId);
+            // Allocations gained the response columns (AMENDMENT-v0.8) after this schema; read only the legacy ones.
+            var allocation = await readDb.ContractAllocations.AsNoTracking().Where(x => x.Id == allocationId)
+                .Select(x => new { x.AllocatedQuantity, x.Notes, x.RowVersion }).SingleAsync();
             Assert.Multiple(() =>
             {
                 Assert.That(contract.BuyerName, Is.EqualTo("Legacy Buyer"));

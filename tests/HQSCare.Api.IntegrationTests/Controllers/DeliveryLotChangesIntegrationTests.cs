@@ -446,7 +446,7 @@ public class DeliveryLotChangesIntegrationTests
 
     // FE-02 AMENDMENT-v0.5 Â§5: allocation floor (MSG-86) and commitment change notice (MSG-84).
     [Test]
-    public async Task Allocation_BelowDelivered_IsRejected_AndCommitmentChangeNotifiesCooperative()
+    public async Task Allocation_BelowDelivered_IsRejected_AndAcceptedAllocationFixesCommitment()
     {
         var s = await SeedAsync(10m);
         As(s.OwnerToken);
@@ -465,6 +465,7 @@ public class DeliveryLotChangesIntegrationTests
         var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         As(htxToken);
         var previewPath = $"/api/output-contracts/{s.ContractId}/allocations/preview";
+        await OfferTestData.CloseRegistrationForItemAsync(_factory.Services, s.SupplyId);
         var below = await _client.PostAsJsonAsync(previewPath, new { pairs = new[] { new { supplyRequestItemId = s.SupplyId, memberOrchardId = s.OrchardId, quantity = 7m } } });
         await AssertProblemAsync(below, HttpStatusCode.BadRequest, "ContractAllocation.BelowDeliveredQuantity");
         var atDelivered = await _client.PostAsJsonAsync(previewPath, new { pairs = new[] { new { supplyRequestItemId = s.SupplyId, memberOrchardId = s.OrchardId, quantity = 8m } } });
@@ -473,12 +474,10 @@ public class DeliveryLotChangesIntegrationTests
         As(s.OwnerToken);
         var revised = await _client.PutAsJsonAsync($"/api/orchards/{s.OrchardId}/output-commitments/{commitmentId}",
             new { quantity = 6m, notes = "Initial", reason = "Crop loss", rowVersion = commitmentVersion });
-        Assert.That(revised.StatusCode, Is.EqualTo(HttpStatusCode.OK), await revised.Content.ReadAsStringAsync());
+        // AMENDMENT-v0.8 F6: an accepted allocation fixes the commitment; lowering it goes through an adjustment request.
+        await AssertProblemAsync(revised, HttpStatusCode.Conflict, "OutputCommitment.AllocationAccepted");
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var detail = await db.Database.SqlQuery<string>(
-            $"SELECT Detail AS [Value] FROM Fe02NotificationJobs WHERE TargetId={commitmentId} AND EventKind='CommitmentChanged'").SingleAsync();
-        Assert.That(detail, Does.Contain("from 10 to 6").And.Contain("allocation of 10").And.Contain("Reason: Crop loss"));
         Assert.That(await db.ContractAllocations.Where(a => a.MemberOrchardId == s.OrchardId && a.SupplyRequestItemId == s.SupplyId)
             .Select(a => a.AllocatedQuantity).SingleAsync(), Is.EqualTo(10m), "A commitment change must not alter the allocation.");
     }

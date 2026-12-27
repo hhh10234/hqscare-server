@@ -33,6 +33,12 @@ internal sealed class OrchardSupplyRequestConfiguration : IEntityTypeConfigurati
 
         builder.Property(x => x.ClosedAt);
 
+        builder.Property(x => x.RegistrationClosedAt);
+
+        builder.Property(x => x.RegistrationClosedBy);
+
+        builder.Ignore(x => x.RegistrationClosed);
+
         builder.Property(x => x.Notes)
             .HasMaxLength(500);
 

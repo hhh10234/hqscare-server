@@ -14,10 +14,11 @@ public class Fe02ForeignKeyScopeTests
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer("Server=localhost;Database=Dummy;Trusted_Connection=True;", sql => sql.UseNetTopologySuite()).Options;
         using var db = new ApplicationDbContext(options);
-        Type[] types = [typeof(StagedUpload), typeof(Fe02NotificationJob), typeof(Fe02NotificationRecipient), typeof(HQSCare.Domain.Entities.ContractAmendment)];
+        Type[] types = [typeof(StagedUpload), typeof(Fe02NotificationJob), typeof(Fe02NotificationRecipient), typeof(HQSCare.Domain.Entities.ContractAmendment),
+            typeof(HQSCare.Domain.Entities.CommitmentAdjustmentRequest)];
         var relationships = db.Model.GetEntityTypes().Where(x => types.Contains(x.ClrType)).SelectMany(x => x.GetForeignKeys()).ToList();
         Assert.That(relationships.Select(Fe02ForeignKeyScope.Describe), Is.EquivalentTo(Fe02ForeignKeyScope.Expected));
-        Assert.That(relationships, Has.Count.EqualTo(10));
+        Assert.That(relationships, Has.Count.EqualTo(11));
         foreach (var foreignKey in relationships)
         {
             Assert.Multiple(() =>

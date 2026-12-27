@@ -28,6 +28,7 @@ public class OperationalExpensesValidationAccessIntegrationTests
         "relatedZoneName",
         "relatedCropSeasonId",
         "relatedCropSeasonName",
+        "recentCorrections",
         "rowVersion"
     ];
 

@@ -39,6 +39,7 @@ using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Application.Features.BuyerShipments;
 using HQSCare.Application.Features.Settlements;
+using HQSCare.Application.Features.SupplyCapacity;
 using HQSCare.Infrastructure.Persistence.Repositories;
 using HQSCare.Infrastructure.Persistence.Services;
 using HQSCare.Infrastructure.Security;
@@ -63,6 +64,7 @@ public static partial class DependencyInjection
         services.AddScoped<IOfferResponseContext, OfferResponseContext>();
         services.AddScoped<IBuyerShipmentContext, BuyerShipmentContext>();
         services.AddScoped<ISettlementContext, SettlementContext>();
+        services.AddScoped<ISupplyCapacityQueries, SupplyCapacityQueries>();
         services.AddScoped<CommitmentMutationContext>();
         services.AddScoped<ICommitmentMutationContext>(sp => sp.GetRequiredService<CommitmentMutationContext>());
         services.AddScoped<IOutputCommitmentRepository>(sp => sp.GetRequiredService<CommitmentMutationContext>());

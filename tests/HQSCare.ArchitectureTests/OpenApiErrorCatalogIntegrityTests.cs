@@ -90,13 +90,13 @@ public class OpenApiErrorCatalogIntegrityTests
             // InputCoordination flat query pagination normalization (-4 redundant pagination validation codes),
             // four calendar boundary Domain codes from RF-26–31 and four catalog validation codes.
             // and output coordination: reconfirmation (+2 Domain), harvest-bound delivery (+4), receipt and disposition (+10),
-            // registration close, offer responses and adjustments (+16 Domain, +2 Application), shipments, returns, member settlement
-            // and the data model of delivery schedules (+27 Domain: 29 new, 2 buyer delivery codes removed; +3 Application: 5 new, 2 removed).
+            // registration close, offer responses and adjustments (+16 Domain, +2 Application), shipments, returns, member settlement,
+            // delivery schedule and supply capacity (+27 Domain: 29 new, 2 buyer delivery codes removed; +5 Application: 7 new, 2 removed).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1401), "Merged error catalog must contain 1401 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1390), "Non-G6, non-staging error catalog must contain 1390 unique codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1403), "Merged error catalog must contain 1403 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1392), "Non-G6, non-staging error catalog must contain 1392 unique codes.");
             Assert.That(domainCount, Is.EqualTo(599), "Non-G6, non-staging Domain layer must declare 599 error codes.");
-            Assert.That(appCount, Is.EqualTo(779), "Application layer must declare 779 validation codes.");
+            Assert.That(appCount, Is.EqualTo(781), "Application layer must declare 781 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             var duplicateCareTask = fullCatalog[CareTaskErrors.ExpectedCareTaskAlreadyExists.Code];

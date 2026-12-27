@@ -82,6 +82,14 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
             : Result.Success();
     }
 
+    // MSG-132 (AMENDMENT-v0.9 §6, D12): warns once when the undelivered commitments go above what is left of the expected yield.
+    // Orchards without an expected yield, and items not measured in a mass unit, are never asked.
+    public async Task<Result> CheckExpectedYieldAsync(Guid orchardId, Guid supplyRequestItemId, decimal quantity, Guid? commitmentId, bool confirmed,
+        CancellationToken ct) =>
+        !confirmed && await context.ExceedsExpectedYieldAsync(orchardId, supplyRequestItemId, quantity, commitmentId, ct)
+            ? Result.Failure(OutputCommitmentErrors.AboveExpectedYield)
+            : Result.Success();
+
     public Task<bool> HasActiveLotsAsync(OutputCommitment commitment, CancellationToken ct) =>
         context.HasActiveLotsAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct);
 

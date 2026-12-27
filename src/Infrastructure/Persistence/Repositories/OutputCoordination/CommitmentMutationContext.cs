@@ -5,12 +5,15 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
+using HQSCare.Application.Features.SupplyCapacity;
+using HQSCare.Application.Features.SupplyCapacity.Common;
+using HQSCare.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using HQSCare.Application.Features.Commitments.Validation;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class CommitmentMutationContext(ApplicationDbContext db) : ICommitmentMutationContext, IOutputCommitmentRepository
+internal sealed class CommitmentMutationContext(ApplicationDbContext db, ISupplyCapacityQueries capacity) : ICommitmentMutationContext, IOutputCommitmentRepository
 {
     public Guid? LockedContractId { get; private set; }
     public void PinLockedContract(Guid contractId) => LockedContractId = contractId;
@@ -54,6 +57,19 @@ internal sealed class CommitmentMutationContext(ApplicationDbContext db) : IComm
 
     public Task<ContractAllocation?> GetTrackedAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) =>
         db.ContractAllocations.SingleOrDefaultAsync(a => a.MemberOrchardId == orchardId && a.SupplyRequestItemId == supplyRequestItemId, ct);
+
+    public async Task<bool> ExceedsExpectedYieldAsync(Guid orchardId, Guid supplyRequestItemId, decimal quantity, Guid? excludedCommitmentId,
+        CancellationToken ct)
+    {
+        var item = await db.SupplyRequestItems.AsNoTracking().Where(i => i.Id == supplyRequestItemId)
+            .Select(i => new { i.ContractItem!.FruitTypeId, i.ContractItem.VarietyId, UnitCode = i.ContractItem.Unit!.Code }).SingleAsync(ct);
+        if (HarvestMassUnit.GetConversionFactor(item.UnitCode) is not { } factor)
+        {
+            return false;
+        }
+        var facts = await capacity.GetFactsAsync(item.FruitTypeId, item.VarietyId, orchardId, ct);
+        return SupplyCapacityCalculator.RemainingKg(facts, excludedCommitmentId) is { } remaining && quantity * factor > remaining;
+    }
 
     public async Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
     {

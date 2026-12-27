@@ -36,6 +36,8 @@ public class CommitmentHandlerTests
         public Task<bool> HasActiveLotsAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(HasLots);
         public ContractAllocation? TrackedAllocation { get; set; }
         public Task<ContractAllocation?> GetTrackedAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(TrackedAllocation);
+        public bool AboveYield { get; set; }
+        public Task<bool> ExceedsExpectedYieldAsync(Guid orchardId, Guid supplyRequestItemId, decimal quantity, Guid? excludedCommitmentId, CancellationToken ct) => Task.FromResult(AboveYield);
         public List<string> Staged { get; } = [];
         public Task<CommitmentAllocationInfo?> GetAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(Allocation);
         public Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
@@ -398,5 +400,36 @@ public class CommitmentHandlerTests
             Assert.That(store.TrackedAllocation.AllocatedQuantity, Is.EqualTo(code is null ? 0m : 8m));
             Assert.That(history.Histories.Count(h => h.EntityType == "ContractAllocation"), Is.EqualTo(code is null ? 1 : 0));
         });
+    }
+
+    // MSG-132 (AMENDMENT-v0.9 §6): the warning stops the first attempt only, and only for a new or larger commitment.
+    [TestCase("submit", false, "OutputCommitment.AboveExpectedYield")]
+    [TestCase("submit", true, null)]
+    [TestCase("raise", false, "OutputCommitment.AboveExpectedYield")]
+    [TestCase("raise", true, null)]
+    [TestCase("lower", false, null)]
+    public async Task AboveExpectedYield_WarnsUntilConfirmed(string action, bool confirmed, string? code)
+    {
+        var (store, _, item) = SeedAccepted(bumpTerms: false);
+        store.AboveYield = true;
+        var history = new FakeChangeHistoryRepository();
+        var actor = new FakeCurrentUser(Guid.NewGuid());
+        var ip = new FakeClientIpProvider("198.51.100.42");
+        Error? error;
+        if (action == "submit")
+        {
+            var submitted = await new SubmitCommitmentsCommandHandler(store, store, store, history, actor, ip, new FixedClock()).Handle(
+                new SubmitCommitmentsCommand(Guid.NewGuid(), [new SubmitCommitmentItem(item.Id, 10m, null)], confirmed), CancellationToken.None);
+            error = submitted.IsSuccess ? null : submitted.Error;
+        }
+        else
+        {
+            var revised = await new ReviseCommitmentCommandHandler(new CommitmentMutationGuard(store, store, store, actor), history, actor, ip,
+                new FixedClock()).Handle(new ReviseCommitmentCommand(store.Commitment!.MemberOrchardId, store.Commitment.Id, action == "raise" ? 20m : 5m,
+                null, null, store.Commitment.RowVersion, null, confirmed), CancellationToken.None);
+            error = revised.IsSuccess ? null : revised.Error;
+        }
+        Assert.That(error?.Code, Is.EqualTo(code));
+        Assert.That(history.Histories, code is null ? Is.Not.Empty : Is.Empty);
     }
 }

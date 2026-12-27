@@ -103,7 +103,14 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
                 (db.DeliveryLots.Where(l => l.SupplyRequestItem!.ContractItemId == i.Id && l.Status == DeliveryLotStatus.Inspected)
                     .Sum(l => l.AcceptedQuantity) ?? 0m) < i.RequiredQuantity)
             .Select(i => new { i.Id, i.OutputContract!.ContractCode }).ToListAsync(ct);
-        if (overdue.Count > 0)
+        // UC-101: a delivery tranche past its deadline while the net shipped quantity does not cover it yet.
+        var yesterday = today.AddDays(-1);
+        var scheduled = await db.ContractItems.AsNoTracking().Include(i => i.DeliveryTranches).Include(i => i.OutputContract)
+            .Where(i => i.OutputContract!.Status == OutputContractStatus.Open && i.DeliveryTranches.Any(t => t.Deadline <= yesterday)).ToListAsync(ct);
+        var lateTranches = scheduled.SelectMany(i => i.DeliveryTranches.Where(t => t.Deadline < today &&
+                i.QuantityDeliveredToBuyer < i.DeliveryTranches.Where(p => p.Sequence <= t.Sequence).Sum(p => p.Quantity))
+            .Select(t => new { ItemId = i.Id, i.OutputContract!.ContractCode, t.Sequence, t.Deadline })).ToArray();
+        if (overdue.Count > 0 || lateTranches.Length > 0)
         {
             var representatives = await db.Users.AsNoTracking()
                 .Where(u => u.IsActive && !u.IsDeleted && u.Role == Roles.CooperativeRepresentative).Select(u => u.Id).ToListAsync(ct);
@@ -114,6 +121,15 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
                     pending.Add((Notification.Create(user, "ContractItemDeliveryOverdue",
                         $"An item of contract {item.ContractCode} is past its delivery deadline without enough accepted quantity.", now, "ContractItem", item.Id,
                         $"supply:item-overdue:{item.Id:N}:{user:N}"), null));
+                }
+            }
+            foreach (var tranche in lateTranches)
+            {
+                foreach (var user in representatives)
+                {
+                    pending.Add((Notification.Create(user, "DeliveryTrancheOverdue",
+                        $"Delivery tranche {tranche.Sequence} of contract {tranche.ContractCode} is past its deadline and not shipped in full.", now,
+                        "ContractItem", tranche.ItemId, $"supply:tranche-overdue:{tranche.ItemId:N}:{tranche.Sequence}:{tranche.Deadline:yyyyMMdd}:{user:N}"), null));
                 }
             }
         }

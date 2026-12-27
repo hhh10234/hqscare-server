@@ -20,6 +20,9 @@ public interface ICommitmentMutationContext
     // C1: tracked allocation of the orchard on the supply request item.
     Task<ContractAllocation?> GetTrackedAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct);
 
+    // MSG-132: whether this commitment and the orchard's other undelivered ones exceed the expected yield that is left.
+    Task<bool> ExceedsExpectedYieldAsync(Guid orchardId, Guid supplyRequestItemId, decimal quantity, Guid? excludedCommitmentId, CancellationToken ct);
+
     // Stages a CommitmentChanged outbox job for cooperative representatives in the contract transaction.
     Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct);
 }

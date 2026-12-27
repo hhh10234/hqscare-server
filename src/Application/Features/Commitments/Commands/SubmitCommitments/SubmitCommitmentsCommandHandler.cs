@@ -67,6 +67,11 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
             {
                 return Result.Failure<CommitmentBatchResultResponse>(created.Error);
             }
+            if (!command.ConfirmAboveExpectedYield &&
+                await context.ExceedsExpectedYieldAsync(command.OrchardId, item.Id, input.Quantity.Value, null, ct))
+            {
+                return Result.Failure<CommitmentBatchResultResponse>(OutputCommitmentErrors.AboveExpectedYield);
+            }
             added.Add(created.Value);
         }
         await commitments.AddRangeAsync(added, ct);

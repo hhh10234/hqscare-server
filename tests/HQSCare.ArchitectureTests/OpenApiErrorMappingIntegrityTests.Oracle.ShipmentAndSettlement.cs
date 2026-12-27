@@ -178,5 +178,47 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
+        ["SupplyCapacity_Get"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SupplyCapacityController), ActionMethodName = nameof(SupplyCapacityController.GetAsync),
+            OperationId = "SupplyCapacity_Get", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("SupplyCapacity.Filter.InvalidValue", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
+        ["OutputContracts_SetDeliverySchedule"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OutputContractsController), ActionMethodName = nameof(OutputContractsController.SetDeliveryScheduleAsync),
+            OperationId = "OutputContracts_SetDeliverySchedule", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"), ("OutputContract.DeliverySchedule.InvalidValue", "validationErrorItem"), ("OutputContract.RowVersion.Required", "validationErrorItem"), ("ContractItem.ScheduleQuantityMismatch", "errorCode"), ("ContractItem.ScheduleDeadlineInvalid", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode"), ("ContractItem.NotFound", "errorCode")],
+                [409] = [("ContractItem.TrancheLocked", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["CropSeasons_SetExpectedYield"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController), ActionMethodName = nameof(CropSeasonsController.SetExpectedYieldAsync),
+            OperationId = "CropSeasons_SetExpectedYield", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("CropSeason.Id.Required", "validationErrorItem"), ("CropSeason.RowVersion.Required", "validationErrorItem"), ("CropSeason.RowVersion.InvalidFormat", "validationErrorItem"), ("CropSeason.ExpectedYieldInvalid", "errorCode"), ("CropSeason.SeasonNotActive", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("CropSeason.NotFound", "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        }
     };
 }

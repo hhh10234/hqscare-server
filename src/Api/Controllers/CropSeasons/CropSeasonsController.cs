@@ -8,6 +8,7 @@ using HQSCare.Application.Features.CropSeasons.Commands.CloseCropSeason;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
 using HQSCare.Application.Features.CropSeasons.Commands.RenameCropSeason;
 using HQSCare.Application.Features.CropSeasons.Commands.ReviewCropSeasonStage;
+using HQSCare.Application.Features.CropSeasons.Commands.SetExpectedYield;
 using HQSCare.Application.Features.CropSeasons.Commands.UpdateCropSeason;
 using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.CompareCropSeasons;
@@ -92,6 +93,24 @@ public sealed class CropSeasonsController : ApiControllerBase
     public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] UpdateCropSeasonRequest request, CancellationToken ct)
     {
         var result = await Sender.Send(new UpdateCropSeasonCommand(id, request), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    // FE-02 AMENDMENT-v0.9 §6 (GBR-153).
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPut("{id:guid}/expected-yield", Name = "CropSeasons_SetExpectedYield")]
+    [ActionName("SetExpectedYield")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> SetExpectedYieldAsync(Guid id, [FromBody] SetExpectedYieldRequest request, CancellationToken ct)
+    {
+        var result = await Sender.Send(new SetExpectedYieldCommand(id, request.ExpectedYieldKg, request.HarvestFrom, request.HarvestTo,
+            request.RowVersion), ct);
         return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 

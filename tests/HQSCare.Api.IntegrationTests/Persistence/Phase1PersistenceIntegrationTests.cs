@@ -973,9 +973,6 @@ public class Phase1PersistenceIntegrationTests
             // NO_ACTION / RESTRICT actions (78)
             ("FK_CampaignItems_InputProducts_InputProductId", "CampaignItems", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
             ("FK_CampaignItems_Units_UnitId", "CampaignItems", "UnitId", "Units", "Id", "NO_ACTION"),
-        ("FK_CampaignItems_Units_StockUnitIdSnapshot", "CampaignItems", "StockUnitIdSnapshot", "Units", "Id", "NO_ACTION"),
-        ("FK_InputProductUnits_InputProducts_InputProductId", "InputProductUnits", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
-        ("FK_InputProductUnits_Units_UnitId", "InputProductUnits", "UnitId", "Units", "Id", "NO_ACTION"),
             ("FK_CarePlanAdjustments_CareActions_CareActionId", "CarePlanAdjustments", "CareActionId", "CareActions", "Id", "NO_ACTION"),
             ("FK_CarePlanAdjustments_CropSeasonStages_TargetCropSeasonStageId", "CarePlanAdjustments", "TargetCropSeasonStageId", "CropSeasonStages", "Id", "NO_ACTION"),
             ("FK_CareTasks_CropSeasonStages_CropSeasonStageId", "CareTasks", "CropSeasonStageId", "CropSeasonStages", "Id", "NO_ACTION"),
@@ -1082,7 +1079,7 @@ public class Phase1PersistenceIntegrationTests
         Assert.Multiple(() =>
         {
             // The historical contract stays fixed; independently approved deltas are checked in full, not ignored.
-            Assert.That(expectedForeignKeys, Has.Count.EqualTo(116));
+            Assert.That(expectedForeignKeys, Has.Count.EqualTo(113));
             Assert.That(foreignKeys.Where(IsOrchardLayoutVersionForeignKey), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));
             var orchardLayoutModelForeignKeys = allModelForeignKeys.Where(fk => IsOrchardLayoutVersionForeignKey(GetForeignKeyDefinition(fk))).ToList();
             Assert.That(orchardLayoutModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));

@@ -432,7 +432,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         var harvest = await RecordAsync(owner, fixture.Harvest, harvestDate);
         AssertAssessment(harvest.Json, "Violation", harvestDate, safeDate);
 
-        var delivery = await SeedLegacyDeliveryAsync(fixture, harvest.Id);
+        var delivery = await SeedLegacyDeliveryAsync(fixture, harvest.Id, received: false);
         using var detail = await ReadAsync(owner, DeliveryUrl(delivery.Id));
         AssertAssessment(detail.RootElement, "Violation", harvestDate, safeDate);
 
@@ -552,7 +552,12 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         using var acceptedCreate = await owner.PostAsJsonAsync(CreateUrl(fixture), DeliveryBody(fixture, atBoundary.Id));
         Assert.That(acceptedCreate.StatusCode, Is.EqualTo(HttpStatusCode.Created), await acceptedCreate.Content.ReadAsStringAsync());
         var created = await acceptedCreate.Content.ReadFromJsonAsync<JsonElement>();
-        var safeDelivery = new LegacyDelivery(created.GetProperty("id").GetGuid(), created.GetProperty("rowVersion").GetString()!);
+        var createdId = created.GetProperty("id").GetGuid();
+        using var receipt = await representative.PostAsJsonAsync($"{DeliveryUrl(createdId)}/receipt",
+            new { rowVersion = created.GetProperty("rowVersion").GetString(), receivedQuantity = 10m });
+        Assert.That(receipt.StatusCode, Is.EqualTo(HttpStatusCode.OK), await receipt.Content.ReadAsStringAsync());
+        var received = await receipt.Content.ReadFromJsonAsync<JsonElement>();
+        var safeDelivery = new LegacyDelivery(createdId, received.GetProperty("rowVersion").GetString()!);
         using var lot = await ReadAsync(representative, DeliveryUrl(safeDelivery.Id));
         AssertAssessment(lot.RootElement, "Compliant", safe, safe);
         using var inspected = await InspectAsync(representative, safeDelivery, 8m, 2m);
@@ -569,7 +574,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
             Assert.That(persisted.InspectedBy, Is.EqualTo(inspectorId));
         });
         Assert.That(await db.DeliveryLots.CountAsync(l => l.CropSeasonId == fixture.Harvest.SeasonId), Is.EqualTo(2));
-        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == safeDelivery.Id), Is.EqualTo(2));
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == safeDelivery.Id), Is.EqualTo(3));
         Assert.That(await db.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={safeDelivery.Id}").SingleAsync(),
             Is.EqualTo(1));
     }
@@ -1111,7 +1116,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         return supplementary.Value.Id;
     }
 
-    private async Task<LegacyDelivery> SeedLegacyDeliveryAsync(Fixture fixture, Guid? harvestId)
+    private async Task<LegacyDelivery> SeedLegacyDeliveryAsync(Fixture fixture, Guid? harvestId, bool received = true)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -1130,6 +1135,11 @@ public sealed class PhiHarvestDeliveryIntegrationTests
             season, season.Zone!, contract, supply, supply.ContractItem!, "Historical delivery", allocation,
             harvestRecordId: harvestId, harvestRecord: harvest);
         Assert.That(created.IsSuccess, Is.True, created.Error?.Description);
+        // AMENDMENT-v0.7 §A2: the lot has been weighed, so only the PHI gate decides the inspection.
+        if (received)
+        {
+            Assert.That(created.Value.Receive(10m, null, TimeProvider.System.GetUtcNow(), Guid.NewGuid()).IsSuccess, Is.True);
+        }
         db.DeliveryLots.Add(created.Value);
         await db.SaveChangesAsync();
         return new LegacyDelivery(created.Value.Id, Convert.ToBase64String(created.Value.RowVersion));
@@ -1142,7 +1152,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         var lot = await db.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == delivery.Id);
         Assert.Multiple(() =>
         {
-            Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Delivered));
+            Assert.That(lot.Status, Is.EqualTo(DeliveryLotStatus.Received));
             Assert.That(lot.AcceptedQuantity, Is.Null);
             Assert.That(lot.RejectedQuantity, Is.Null);
             Assert.That(lot.InspectedAt, Is.Null);
@@ -1216,7 +1226,8 @@ public sealed class PhiHarvestDeliveryIntegrationTests
             acceptedQuantity = accepted,
             rejectedQuantity = rejected,
             qualityResult = "Inspection completed",
-            rejectionReason = rejected > 0m ? "Held product" : null
+            rejectionReason = rejected > 0m ? "Held product" : null,
+            returnedQuantity = rejected > 0m ? rejected : (decimal?)null
         });
 
     private sealed record Fixture(HarvestRecordTestData.SeededHarvest Harvest, Guid ContractId, Guid SupplyId, Guid AllocationId);

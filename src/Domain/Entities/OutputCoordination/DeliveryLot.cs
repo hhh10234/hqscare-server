@@ -5,6 +5,9 @@ using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Domain.Entities;
 
+// AMENDMENT-v0.7 §A3 (GBR-139): how the rejected quantity of an inspected lot is handled.
+public sealed record RejectionDisposition(decimal DowngradedQuantity, decimal ReturnedQuantity, decimal DestroyedQuantity, string? DestructionReason);
+
 public sealed class DeliveryLot : BaseAuditableEntity
 {
     private DeliveryLot()
@@ -105,6 +108,37 @@ public sealed class DeliveryLot : BaseAuditableEntity
     public string? CancellationReason { get; private set; }
 
     public DateTimeOffset? CancelledAt { get; private set; }
+
+    // AMENDMENT-v0.7 §A2 (GBR-136): weighing at the cooperative and the owner's response.
+    public const decimal WeighingNoteThresholdPercent = 5m;
+    public const int MaxWeighingNoteLength = 500;
+    public const int MaxReceiptDisputeReasonLength = 500;
+    public const int MaxDestructionReasonLength = 500;
+
+    public decimal? ReceivedQuantity { get; private set; }
+
+    public DateTimeOffset? ReceivedAt { get; private set; }
+
+    public Guid? ReceivedBy { get; private set; }
+
+    public string? WeighingNote { get; private set; }
+
+    public DateTimeOffset? ReceiptAcknowledgedAt { get; private set; }
+
+    public string? ReceiptDisputeReason { get; private set; }
+
+    public DateTimeOffset? ReceiptDisputedAt { get; private set; }
+
+    // AMENDMENT-v0.7 §A3 (GBR-139). Null on lots inspected before v0.7 and on lots without rejected quantity.
+    public decimal? DowngradedQuantity { get; private set; }
+
+    public decimal? ReturnedQuantity { get; private set; }
+
+    public decimal? DestroyedQuantity { get; private set; }
+
+    public string? DestructionReason { get; private set; }
+
+    public decimal? Shrinkage => ReceivedQuantity is null ? null : DeliveredQuantity - ReceivedQuantity.Value;
 
     public MemberOrchard? MemberOrchard { get; private set; }
 
@@ -264,13 +298,135 @@ public sealed class DeliveryLot : BaseAuditableEntity
         return Result.Success(lot);
     }
 
-    // H2: quantity that counts toward an orchard's delivered total — pending lots by delivered, inspected by accepted, cancelled not at all.
-    public static decimal CountedQuantity(DeliveryLotStatus status, decimal deliveredQuantity, decimal? acceptedQuantity) => status switch
+    // H2 + AMENDMENT-v0.7: quantity that counts toward an orchard's delivered total — declared until weighed, weighed until
+    // inspected, accepted once inspected, cancelled not at all.
+    public static decimal CountedQuantity(DeliveryLotStatus status, decimal deliveredQuantity, decimal? receivedQuantity,
+        decimal? acceptedQuantity) => status switch
     {
         DeliveryLotStatus.Delivered => deliveredQuantity,
+        DeliveryLotStatus.Received => receivedQuantity ?? deliveredQuantity,
         DeliveryLotStatus.Inspected => acceptedQuantity ?? 0m,
         _ => 0m
     };
+
+    // GBR-136: the cooperative records the weighed quantity of a lot that arrived.
+    public Result Receive(decimal receivedQuantity, string? weighingNote, DateTimeOffset receivedAt, Guid receivedBy)
+    {
+        if (Status != DeliveryLotStatus.Delivered)
+        {
+            return Result.Failure(DeliveryLotErrors.NotDelivered);
+        }
+
+        var valid = ValidateReceipt(receivedQuantity, weighingNote);
+        if (valid.IsFailure)
+        {
+            return valid;
+        }
+
+        Status = DeliveryLotStatus.Received;
+        ReceivedQuantity = receivedQuantity;
+        WeighingNote = NormalizeText(weighingNote);
+        ReceivedAt = receivedAt;
+        ReceivedBy = receivedBy;
+        return Result.Success();
+    }
+
+    // GBR-136: the cooperative corrects the weighing before inspection; the owner's earlier response no longer applies.
+    public Result<IReadOnlyList<string>> CorrectReceipt(decimal receivedQuantity, string? weighingNote, DateTimeOffset correctedAt,
+        Guid correctedBy)
+    {
+        if (Status != DeliveryLotStatus.Received)
+        {
+            return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NotReceived);
+        }
+
+        var valid = ValidateReceipt(receivedQuantity, weighingNote);
+        if (valid.IsFailure)
+        {
+            return Result.Failure<IReadOnlyList<string>>(valid.Error);
+        }
+
+        var note = NormalizeText(weighingNote);
+        var changed = new List<string>();
+        if (receivedQuantity != ReceivedQuantity)
+        {
+            changed.Add(nameof(ReceivedQuantity));
+        }
+        if (note != WeighingNote)
+        {
+            changed.Add(nameof(WeighingNote));
+        }
+        if (changed.Count == 0)
+        {
+            return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NoChanges);
+        }
+
+        ReceivedQuantity = receivedQuantity;
+        WeighingNote = note;
+        ReceivedAt = correctedAt;
+        ReceivedBy = correctedBy;
+        ReceiptAcknowledgedAt = null;
+        ReceiptDisputeReason = null;
+        ReceiptDisputedAt = null;
+        return Result.Success<IReadOnlyList<string>>(changed);
+    }
+
+    // UC-091 Step 5.1: the owner acknowledges or disputes the weighing; neither is required before inspection.
+    public Result RespondToReceipt(bool acknowledge, string? disputeReason, DateTimeOffset respondedAt)
+    {
+        if (Status != DeliveryLotStatus.Received)
+        {
+            return Result.Failure(DeliveryLotErrors.NotReceived);
+        }
+
+        if (acknowledge)
+        {
+            ReceiptAcknowledgedAt = respondedAt;
+            ReceiptDisputeReason = null;
+            ReceiptDisputedAt = null;
+            return Result.Success();
+        }
+
+        var reason = NormalizeText(disputeReason);
+        if (reason is null)
+        {
+            return Result.Failure(DeliveryLotErrors.ReceiptDisputeReasonRequired);
+        }
+        if (reason.Length > MaxReceiptDisputeReasonLength)
+        {
+            return Result.Failure(DeliveryLotErrors.ReceiptTextTooLong);
+        }
+
+        ReceiptDisputeReason = reason;
+        ReceiptDisputedAt = respondedAt;
+        ReceiptAcknowledgedAt = null;
+        return Result.Success();
+    }
+
+    private Result ValidateReceipt(decimal receivedQuantity, string? weighingNote)
+    {
+        const decimal MaxDecimal184 = 99_999_999_999_999.9999m;
+        if (receivedQuantity <= 0 || receivedQuantity > MaxDecimal184 || decimal.Round(receivedQuantity, 4) != receivedQuantity)
+        {
+            return Result.Failure(DeliveryLotErrors.ReceivedQuantityInvalid);
+        }
+
+        var note = NormalizeText(weighingNote);
+        if (note?.Length > MaxWeighingNoteLength)
+        {
+            return Result.Failure(DeliveryLotErrors.ReceiptTextTooLong);
+        }
+
+        var differencePercent = Math.Abs(DeliveredQuantity - receivedQuantity) * 100m / DeliveredQuantity;
+        if (differencePercent > WeighingNoteThresholdPercent && note is null)
+        {
+            return Result.Failure(DeliveryLotErrors.WeighingNoteRequired);
+        }
+
+        return Result.Success();
+    }
+
+    private static string? NormalizeText(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public Result<IReadOnlyList<string>> Update(decimal deliveredQuantity, DateOnly deliveryDate, string deliveryInformation,
         string? deliveryTripReference)
@@ -364,6 +520,8 @@ public sealed class DeliveryLot : BaseAuditableEntity
     }
 
     // GBR-126: the cooperative corrects an inspection result while the contract is open; the previous result goes to history.
+    // AMENDMENT-v0.7: the mass balance uses the weighed quantity, and a changed rejected quantity needs a disposition. Lots
+    // inspected before v0.7 keep an empty disposition while their rejected quantity is unchanged.
     public Result<IReadOnlyList<string>> CorrectInspection(
         decimal acceptedQuantity,
         decimal rejectedQuantity,
@@ -371,22 +529,32 @@ public sealed class DeliveryLot : BaseAuditableEntity
         DateTimeOffset correctedAt,
         Guid correctedBy,
         string? grade = null,
-        string? rejectionReason = null)
+        string? rejectionReason = null,
+        RejectionDisposition? disposition = null,
+        bool itemHasDowngradedPrice = false,
+        string? contractGrade = null)
     {
         if (Status != DeliveryLotStatus.Inspected)
         {
             return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NotInspected);
         }
 
+        var legacyKept = disposition is null && DowngradedQuantity is null && ReturnedQuantity is null && DestroyedQuantity is null &&
+            rejectedQuantity == RejectedQuantity;
         var valid = ValidateInspectionPayload(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+        if (valid.IsSuccess && !legacyKept)
+        {
+            valid = ValidateDisposition(rejectedQuantity, disposition, itemHasDowngradedPrice);
+        }
         if (valid.IsFailure)
         {
             return Result.Failure<IReadOnlyList<string>>(valid.Error);
         }
 
         var quality = qualityResult.Trim();
-        var newGrade = string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
-        var newReason = string.IsNullOrWhiteSpace(rejectionReason) ? null : rejectionReason.Trim();
+        var newGrade = NormalizeText(grade) ?? NormalizeText(contractGrade) ?? Grade;
+        var newReason = NormalizeText(rejectionReason);
+        var kept = rejectedQuantity > 0m && !legacyKept ? disposition : null;
         var changed = new List<string>();
         if (acceptedQuantity != AcceptedQuantity)
         {
@@ -408,6 +576,11 @@ public sealed class DeliveryLot : BaseAuditableEntity
         {
             changed.Add(nameof(RejectionReason));
         }
+        if (!legacyKept && (kept?.DowngradedQuantity != DowngradedQuantity || kept?.ReturnedQuantity != ReturnedQuantity ||
+            kept?.DestroyedQuantity != DestroyedQuantity || NormalizeText(kept?.DestructionReason) != DestructionReason))
+        {
+            changed.Add("RejectionDisposition");
+        }
         if (changed.Count == 0)
         {
             return Result.Failure<IReadOnlyList<string>>(DeliveryLotErrors.NoChanges);
@@ -418,6 +591,10 @@ public sealed class DeliveryLot : BaseAuditableEntity
         QualityResult = quality;
         Grade = newGrade;
         RejectionReason = newReason;
+        if (!legacyKept)
+        {
+            ApplyDisposition(kept);
+        }
         InspectedAt = correctedAt;
         InspectedBy = correctedBy;
         return Result.Success<IReadOnlyList<string>>(changed);
@@ -444,7 +621,8 @@ public sealed class DeliveryLot : BaseAuditableEntity
             return Result.Failure(DeliveryLotErrors.MassConservationViolation);
         }
 
-        if (acceptedQuantity + rejectedQuantity != DeliveredQuantity)
+        // GBR-137: accepted plus rejected equals the weighed quantity; shrinkage is never recorded as rejected.
+        if (acceptedQuantity + rejectedQuantity != (ReceivedQuantity ?? DeliveredQuantity))
         {
             return Result.Failure(DeliveryLotErrors.MassConservationViolation);
         }
@@ -457,15 +635,59 @@ public sealed class DeliveryLot : BaseAuditableEntity
         return Result.Success();
     }
 
-    public Result ValidateInspection(decimal acceptedQuantity, decimal rejectedQuantity, string qualityResult,
-        string? rejectionReason)
+    // GBR-139: every rejected kilogram is bought at the substandard price, returned to the orchard or destroyed with a reason.
+    private static Result ValidateDisposition(decimal rejectedQuantity, RejectionDisposition? disposition, bool itemHasDowngradedPrice)
     {
-        if (Status != DeliveryLotStatus.Delivered)
+        if (rejectedQuantity == 0m)
+        {
+            return Result.Success();
+        }
+
+        if (disposition is null || disposition.DowngradedQuantity < 0m || disposition.ReturnedQuantity < 0m || disposition.DestroyedQuantity < 0m ||
+            decimal.Round(disposition.DowngradedQuantity, 4) != disposition.DowngradedQuantity ||
+            decimal.Round(disposition.ReturnedQuantity, 4) != disposition.ReturnedQuantity ||
+            decimal.Round(disposition.DestroyedQuantity, 4) != disposition.DestroyedQuantity ||
+            disposition.DowngradedQuantity + disposition.ReturnedQuantity + disposition.DestroyedQuantity != rejectedQuantity)
+        {
+            return Result.Failure(DeliveryLotErrors.RejectionDispositionRequired);
+        }
+
+        if (disposition.DowngradedQuantity > 0m && !itemHasDowngradedPrice)
+        {
+            return Result.Failure(DeliveryLotErrors.DowngradedPriceMissing);
+        }
+
+        var reason = NormalizeText(disposition.DestructionReason);
+        if (disposition.DestroyedQuantity > 0m && reason is null)
+        {
+            return Result.Failure(DeliveryLotErrors.DestructionReasonRequired);
+        }
+        if (reason?.Length > MaxDestructionReasonLength)
+        {
+            return Result.Failure(DeliveryLotErrors.ReceiptTextTooLong);
+        }
+
+        return Result.Success();
+    }
+
+    private void ApplyDisposition(RejectionDisposition? disposition)
+    {
+        DowngradedQuantity = disposition?.DowngradedQuantity;
+        ReturnedQuantity = disposition?.ReturnedQuantity;
+        DestroyedQuantity = disposition?.DestroyedQuantity;
+        DestructionReason = disposition is { DestroyedQuantity: > 0m } ? NormalizeText(disposition.DestructionReason) : null;
+    }
+
+    public Result ValidateInspection(decimal acceptedQuantity, decimal rejectedQuantity, string qualityResult,
+        string? rejectionReason, RejectionDisposition? disposition = null, bool itemHasDowngradedPrice = false)
+    {
+        if (Status != DeliveryLotStatus.Received)
         {
             return Result.Failure(DeliveryLotErrors.InvalidStatusForInspection);
         }
 
-        return ValidateInspectionPayload(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+        var valid = ValidateInspectionPayload(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+        return valid.IsFailure ? valid : ValidateDisposition(rejectedQuantity, disposition, itemHasDowngradedPrice);
     }
 
     private static string? NormalizeTripReference(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -477,9 +699,12 @@ public sealed class DeliveryLot : BaseAuditableEntity
         DateTimeOffset inspectedAt,
         Guid inspectedBy,
         string? grade = null,
-        string? rejectionReason = null)
+        string? rejectionReason = null,
+        RejectionDisposition? disposition = null,
+        bool itemHasDowngradedPrice = false,
+        string? contractGrade = null)
     {
-        var valid = ValidateInspection(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason);
+        var valid = ValidateInspection(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason, disposition, itemHasDowngradedPrice);
         if (valid.IsFailure)
         {
             return valid;
@@ -489,8 +714,10 @@ public sealed class DeliveryLot : BaseAuditableEntity
         AcceptedQuantity = acceptedQuantity;
         RejectedQuantity = rejectedQuantity;
         QualityResult = qualityResult.Trim();
-        Grade = string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
-        RejectionReason = string.IsNullOrWhiteSpace(rejectionReason) ? null : rejectionReason.Trim();
+        // F1 (a): the accepted quantity is the contract item's grade unless the caller names one.
+        Grade = NormalizeText(grade) ?? NormalizeText(contractGrade);
+        RejectionReason = NormalizeText(rejectionReason);
+        ApplyDisposition(rejectedQuantity > 0m ? disposition : null);
         InspectedAt = inspectedAt;
         InspectedBy = inspectedBy;
 

@@ -117,12 +117,12 @@ public static class DeliveryLotErrors
 
     [ErrorMetadata(
         Description = "QC mass conservation violation or scale limit exceeded.",
-        Conditions = "AcceptedQuantity + RejectedQuantity != DeliveredQuantity or scale exceeds 4 decimal places.",
+        Conditions = "AcceptedQuantity + RejectedQuantity != ReceivedQuantity (the weighed quantity, AMENDMENT-v0.7) or scale exceeds 4 decimal places.",
         Distinctions = "Enforces physical mass conservation invariant and scale guard per SPEC FE-02:165.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error MassConservationViolation =
-        Error.Validation(MassConservationViolationCode, "Sum of accepted and rejected quantities must equal delivered quantity, and scale cannot exceed 4 decimal places.");
+        Error.Validation(MassConservationViolationCode, "Sum of accepted and rejected quantities must equal the received quantity, and scale cannot exceed 4 decimal places.");
 
     [ErrorMetadata(
         Description = "Rejection reason is required when rejected quantity is positive.",
@@ -143,8 +143,8 @@ public static class DeliveryLotErrors
         Error.Validation(DeliveredQuantityMustBePositiveCode, "Delivered quantity must be greater than zero.");
 
     [ErrorMetadata(
-        Description = "Delivery lot is not in Delivered status for quality inspection.",
-        Conditions = "DeliveryLot.Status != DeliveryLotStatus.Delivered.",
+        Description = "Delivery lot is not in Received status for quality inspection.",
+        Conditions = "DeliveryLot.Status != DeliveryLotStatus.Received (weigh the lot first, AMENDMENT-v0.7).",
         Distinctions = "Enforces inspection lifecycle guard per SPEC FE-02:154,170, prohibiting repeated inspection.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
@@ -200,6 +200,52 @@ public static class DeliveryLotErrors
 
     public const string ExceedsHarvestRemainingCode = "DeliveryLot.ExceedsHarvestRemaining";
     [ErrorMetadata(Description = "The lot exceeds what is left of its harvest record.", Conditions = "Kilograms of the non-cancelled lots of the harvest record in any contract, plus this lot, exceed the harvested total (MSG-100).",
-        Distinctions = "Inspected lots count their delivered quantity; an edited lot is not counted against itself; cancelling a lot frees its share.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+        Distinctions = "Weighed and inspected lots count their received quantity, others their declared quantity; an edited lot is not counted against itself; cancelling a lot frees its share.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ExceedsHarvestRemaining = Error.Validation(ExceedsHarvestRemainingCode, "The lot exceeds the quantity left on the harvest record.");
+
+    // FE-02 AMENDMENT-v0.7 §A2–A3 (GBR-136, GBR-137, GBR-139).
+    public const string NotDeliveredCode = "DeliveryLot.NotDelivered";
+    [ErrorMetadata(Description = "Only a lot awaiting receipt can be weighed.", Conditions = "Recording a receipt for a lot that is not in Delivered status.",
+        Distinctions = "Corrections of an existing weighing use the receipt-corrections endpoint.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NotDelivered = Error.Conflict(NotDeliveredCode, "Only a delivery lot awaiting receipt can be received.");
+
+    public const string NotReceivedCode = "DeliveryLot.NotReceived";
+    [ErrorMetadata(Description = "The lot is not weighed and awaiting inspection.", Conditions = "Correcting or responding to a weighing of a lot that is not in Received status.",
+        Distinctions = "After inspection the weighing is final; inspection itself returns DeliveryLot.InvalidStatusForInspection.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NotReceived = Error.Conflict(NotReceivedCode, "Only a received delivery lot awaiting inspection allows this action.");
+
+    public const string ReceivedQuantityInvalidCode = "DeliveryLot.ReceivedQuantityInvalid";
+    [ErrorMetadata(Description = "The weighed quantity must be greater than zero with at most 4 decimal places.", Conditions = "ReceivedQuantity <= 0 or has more than 4 decimal places.",
+        Distinctions = "The weighed quantity may exceed the declared quantity.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ReceivedQuantityInvalid = Error.Validation(ReceivedQuantityInvalidCode, "The received quantity must be greater than zero with at most 4 decimal places.");
+
+    public const string WeighingNoteRequiredCode = "DeliveryLot.WeighingNoteRequired";
+    [ErrorMetadata(Description = "A weighing note is required for a difference above 5%.", Conditions = "|declared - weighed| / declared > 5% and the weighing note is empty (MSG-105).",
+        Distinctions = "Exactly 5% needs no note; applies to receipts and their corrections.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error WeighingNoteRequired = Error.Validation(WeighingNoteRequiredCode, "Enter a weighing note for a difference above 5%.");
+
+    public const string ReceiptDisputeReasonRequiredCode = "DeliveryLot.ReceiptDisputeReasonRequired";
+    [ErrorMetadata(Description = "Disputing a weighing requires a reason.", Conditions = "The owner disputes a receipt without a reason.",
+        Distinctions = "Acknowledging needs no reason.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ReceiptDisputeReasonRequired = Error.Validation(ReceiptDisputeReasonRequiredCode, "Enter the reason for disputing the weighing.");
+
+    public const string ReceiptTextTooLongCode = "DeliveryLot.ReceiptTextTooLong";
+    [ErrorMetadata(Description = "A weighing note, dispute reason or destruction reason exceeds 500 characters.", Conditions = "The trimmed text is longer than 500 characters.",
+        Distinctions = "Not returned over HTTP because the validators reject the input first.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ReceiptTextTooLong = Error.Validation(ReceiptTextTooLongCode, "The text must not exceed 500 characters.");
+
+    public const string RejectionDispositionRequiredCode = "DeliveryLot.RejectionDispositionRequired";
+    [ErrorMetadata(Description = "The rejected quantity must be split into substandard purchase, return and destruction.", Conditions = "Rejected quantity > 0 and downgraded + returned + destroyed differs from it, a part is negative or has more than 4 decimal places (MSG-107).",
+        Distinctions = "Lots inspected before AMENDMENT-v0.7 may keep an empty disposition while their rejected quantity is unchanged.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error RejectionDispositionRequired = Error.Validation(RejectionDispositionRequiredCode, "Choose how the rejected quantity is handled.");
+
+    public const string DestructionReasonRequiredCode = "DeliveryLot.DestructionReasonRequired";
+    [ErrorMetadata(Description = "Destroying rejected fruit requires a reason.", Conditions = "Destroyed quantity > 0 and the destruction reason is empty.",
+        Distinctions = "Returned and substandard quantities need no reason.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DestructionReasonRequired = Error.Validation(DestructionReasonRequiredCode, "Enter the reason for destroying the rejected quantity.");
+
+    public const string DowngradedPriceMissingCode = "DeliveryLot.DowngradedPriceMissing";
+    [ErrorMetadata(Description = "The item has no substandard purchase price.", Conditions = "Downgraded quantity > 0 while the supply request item has no DowngradedMemberPrice (MSG-108).",
+        Distinctions = "Return or destroy the quantity instead, or set the price on the supply request first.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DowngradedPriceMissing = Error.Validation(DowngradedPriceMissingCode, "This item has no substandard purchase price.");
 }

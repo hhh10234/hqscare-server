@@ -60,6 +60,7 @@ public sealed class OutputContractAmendmentIntegrationTests
         var allocation = ContractAllocation.Create(orchard.Id, supply.Id, 10m, day).Value;
         var lot = DeliveryLot.Create($"AL-{suffix}", orchard.Id, supply.Id, season.Id, zone.Id, day, 8m, DateTimeOffset.UtcNow,
             season, zone, contract, supply, item, "Collection point", allocation).Value;
+        Assert.That(lot.Receive(8m, null, DateTimeOffset.UtcNow, ownerId).IsSuccess, Is.True);
         Assert.That(lot.Inspect(8m, 0m, "Good", DateTimeOffset.UtcNow, ownerId).IsSuccess, Is.True);
         await db.AddRangeAsync(contract, request, allocation, lot);
         await db.SaveChangesAsync();

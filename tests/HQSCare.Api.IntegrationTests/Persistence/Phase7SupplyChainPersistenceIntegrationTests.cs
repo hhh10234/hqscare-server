@@ -458,7 +458,9 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             "Orchard collection point",
             allocation).Value;
 
-        var inspectResult = deliveryLot.Inspect(180m, 20m, "Dat chuan xuat khau 90%", _now, Guid.NewGuid(), "Loai 1", "Dap nat 20kg");
+        Assert.That(deliveryLot.Receive(200m, "Test weighing", _now, Guid.NewGuid()).IsSuccess, Is.True);
+        var inspectResult = deliveryLot.Inspect(180m, 20m, "Dat chuan xuat khau 90%", _now, Guid.NewGuid(), "Loai 1", "Dap nat 20kg",
+            new RejectionDisposition(0m, 20m, 0m, null));
         Assert.That(inspectResult.IsSuccess, Is.True);
 
         await db.OutputContracts.AddAsync(contract);

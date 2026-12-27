@@ -50,6 +50,12 @@ public static class SupplyRequestChangeMessage
                 ? $"member purchase price changed from {Number(old)} to {Number(after.MemberPurchasePrice!.Value)}"
                 : $"member purchase price set to {Number(after.MemberPurchasePrice!.Value)}");
         }
+        if (after.DowngradedMemberPrice != before.DowngradedMemberPrice)
+        {
+            parts.Add(before.DowngradedMemberPrice is { } oldDowngraded
+                ? $"substandard purchase price changed from {Number(oldDowngraded)} to {Number(after.DowngradedMemberPrice!.Value)}"
+                : $"substandard purchase price set to {Number(after.DowngradedMemberPrice!.Value)}");
+        }
         var name = item.VarietyName is null ? item.FruitTypeName : $"{item.FruitTypeName} {item.VarietyName}";
         return revision.ReconfirmationRequired ? $"{name} (reconfirm): {string.Join(", ", parts)}" : $"{name}: {string.Join(", ", parts)}";
     }

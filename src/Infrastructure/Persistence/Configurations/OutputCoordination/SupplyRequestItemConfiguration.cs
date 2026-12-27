@@ -11,6 +11,9 @@ internal sealed class SupplyRequestItemConfiguration : IEntityTypeConfiguration<
         builder.ToTable("SupplyRequestItems", table =>
         {
             table.HasCheckConstraint("CK_SupplyRequestItems_MemberPurchasePrice", "[MemberPurchasePrice] IS NULL OR [MemberPurchasePrice] >= 0");
+            // AMENDMENT-v0.7 §A4: the substandard price is positive and below the member purchase price.
+            table.HasCheckConstraint("CK_SupplyRequestItems_DowngradedMemberPrice",
+                "[DowngradedMemberPrice] IS NULL OR ([DowngradedMemberPrice] > 0 AND ([MemberPurchasePrice] IS NULL OR [DowngradedMemberPrice] < [MemberPurchasePrice]))");
             table.HasCheckConstraint("CK_SupplyRequestItems_TermsVersion", "[TermsVersion] >= 1");
         });
 
@@ -37,6 +40,9 @@ internal sealed class SupplyRequestItemConfiguration : IEntityTypeConfiguration<
 
         // GBR-124: NULL only for items created before AMENDMENT-v0.5; publishing requires a value.
         builder.Property(x => x.MemberPurchasePrice)
+            .HasPrecision(18, 2);
+
+        builder.Property(x => x.DowngradedMemberPrice)
             .HasPrecision(18, 2);
 
         // AMENDMENT-v0.6 §1: existing rows start at version 1.

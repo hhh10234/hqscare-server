@@ -175,7 +175,9 @@ public class FulfillmentSummaryIntegrationTests
             var pending = DeliveryLot.Create($"PD-{Guid.NewGuid():N}", orchard.Id, supply.Value.Id, season.Id, zone.Id,
                 day, 10m, now, season, zone, contract, supply.Value, first.Value, "Orchard collection point", allocation.Value);
             Assert.That(inspected.IsSuccess && pending.IsSuccess, Is.True);
-            Assert.That(inspected.Value.Inspect(30m, 10m, "Partial acceptance", now, representativeId, rejectionReason: "Bruising").IsSuccess, Is.True);
+            Assert.That(inspected.Value.Receive(40m, null, now, representativeId).IsSuccess, Is.True);
+            Assert.That(inspected.Value.Inspect(30m, 10m, "Partial acceptance", now, representativeId, rejectionReason: "Bruising",
+                disposition: new RejectionDisposition(0m, 10m, 0m, null)).IsSuccess, Is.True);
             await db.AddRangeAsync(inspected.Value, pending.Value);
             await db.SaveChangesAsync();
         }

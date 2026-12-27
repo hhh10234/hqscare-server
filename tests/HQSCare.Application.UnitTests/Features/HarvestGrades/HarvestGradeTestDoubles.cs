@@ -102,6 +102,11 @@ public sealed class FakeHarvestGradeQueries : IHarvestGradeQueries
         return Task.FromResult<IReadOnlyList<HarvestGradeResponse>>(ListResult);
     }
 
+    public List<string> SuggestionResult { get; set; } = [];
+
+    public Task<IReadOnlyList<string>> GetNameSuggestionsAsync(Guid varietyId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<string>>(SuggestionResult);
+
     public Task<HarvestGradeResponse?> GetByIdAsync(
         Guid orchardId,
         Guid varietyId,

@@ -44,7 +44,8 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                 item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
                     .Where(x => x.MemberOrchardId == orchardId && x.Status == DeliveryLotStatus.Inspected).Sum(x => x.RejectedQuantity) ?? 0m,
                 item.SupplyRequestItems.SelectMany(x => x.DeliveryLots)
-                    .Where(x => x.MemberOrchardId == orchardId && x.Status == DeliveryLotStatus.Delivered).Sum(x => (decimal?)x.DeliveredQuantity) ?? 0m,
+                    .Where(x => x.MemberOrchardId == orchardId && (x.Status == DeliveryLotStatus.Delivered || x.Status == DeliveryLotStatus.Received))
+                    .Sum(x => (decimal?)(x.Status == DeliveryLotStatus.Received ? x.ReceivedQuantity ?? x.DeliveredQuantity : x.DeliveredQuantity)) ?? 0m,
                 item.DeliveryDeadline)).ToListAsync(ct);
         // Re-check scope after separate count/page reads; never return a former owner's page after reassignment.
         if (!await owned.AnyAsync(ct))
@@ -100,8 +101,9 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                     .Sum(x => x.AcceptedQuantity) ?? 0m,
                 context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id && x.Status == DeliveryLotStatus.Inspected)
                     .Sum(x => x.RejectedQuantity) ?? 0m,
-                context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id && x.Status == DeliveryLotStatus.Delivered)
-                    .Sum(x => (decimal?)x.DeliveredQuantity) ?? 0m,
+                context.DeliveryLots.Where(x => x.MemberOrchardId == orchard.Id && x.SupplyRequestItem!.ContractItemId == item.Id &&
+                        (x.Status == DeliveryLotStatus.Delivered || x.Status == DeliveryLotStatus.Received))
+                    .Sum(x => (decimal?)(x.Status == DeliveryLotStatus.Received ? x.ReceivedQuantity ?? x.DeliveredQuantity : x.DeliveredQuantity)) ?? 0m,
                 item.DeliveryDeadline))
             .Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new PaginatedList<ContractFulfillmentContributionResponse>(page, count, pageNumber, pageSize);
@@ -137,8 +139,8 @@ internal sealed class FulfillmentQueries(ApplicationDbContext context) : IFulfil
                             .Where(lot => lot.Status == DeliveryLotStatus.Inspected)
                             .Sum(lot => lot.RejectedQuantity) ?? 0m,
                         Pending = item.SupplyRequestItems.SelectMany(request => request.DeliveryLots)
-                            .Where(lot => lot.Status == DeliveryLotStatus.Delivered)
-                            .Sum(lot => (decimal?)lot.DeliveredQuantity) ?? 0m
+                            .Where(lot => lot.Status == DeliveryLotStatus.Delivered || lot.Status == DeliveryLotStatus.Received)
+                            .Sum(lot => (decimal?)(lot.Status == DeliveryLotStatus.Received ? lot.ReceivedQuantity ?? lot.DeliveredQuantity : lot.DeliveredQuantity)) ?? 0m
                     })
                     .Select(item => new FulfillmentItemSummaryResponse(
                         item.Id, item.UnitId, item.RequiredQuantity, item.Committed, item.Allocated,

@@ -93,12 +93,13 @@ internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataPro
         {
             var loweredOrchards = lowered.Select(p => p.MemberOrchardId).Distinct().ToArray();
             var loweredItems = lowered.Select(p => p.SupplyRequestItemId).Distinct().ToArray();
-            // H2: ordinary lots only; pending lots count delivered, inspected lots count accepted, cancelled lots count nothing.
+            // H2 + AMENDMENT-v0.7: ordinary lots only; declared until weighed, weighed until inspected, then accepted; cancelled count nothing.
             var delivered = await db.DeliveryLots.AsNoTracking().Where(l => loweredOrchards.Contains(l.MemberOrchardId) &&
                     loweredItems.Contains(l.SupplyRequestItemId) && l.SupplementaryRequestId == null && l.Status != DeliveryLotStatus.Cancelled)
                 .GroupBy(l => new { l.MemberOrchardId, l.SupplyRequestItemId })
                 .Select(g => new { g.Key.MemberOrchardId, g.Key.SupplyRequestItemId,
-                    Quantity = g.Sum(l => l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m : l.DeliveredQuantity) })
+                    Quantity = g.Sum(l => l.Status == DeliveryLotStatus.Inspected ? l.AcceptedQuantity ?? 0m
+                        : l.Status == DeliveryLotStatus.Received ? l.ReceivedQuantity ?? l.DeliveredQuantity : l.DeliveredQuantity) })
                 .ToListAsync(ct);
             var below = lowered.OrderBy(p => p.SupplyRequestItemId).ThenBy(p => p.MemberOrchardId)
                 .Select(p => (Pair: p, Delivered: delivered.SingleOrDefault(d => d.MemberOrchardId == p.MemberOrchardId &&

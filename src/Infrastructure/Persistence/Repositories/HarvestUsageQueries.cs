@@ -34,7 +34,8 @@ internal sealed class HarvestUsageQueries(ApplicationDbContext db) : IHarvestUsa
         {
             LotId = lot.Id,
             HarvestRecordId = lot.HarvestRecordId!.Value,
-            Kg = lot.DeliveredQuantity * (unit.Code == HarvestMassUnit.TanCode ? HarvestMassUnit.TanConversionFactor
+            // GBR-133: the weighed quantity once the cooperative has weighed the lot, the declared quantity before.
+            Kg = (lot.ReceivedQuantity ?? lot.DeliveredQuantity) * (unit.Code == HarvestMassUnit.TanCode ? HarvestMassUnit.TanConversionFactor
                 : unit.Code == HarvestMassUnit.TaCode ? HarvestMassUnit.TaConversionFactor : HarvestMassUnit.KgConversionFactor)
         };
 

@@ -12,4 +12,4 @@ public sealed record UpdateSupplyRequestCommand(Guid SupplyRequestId, byte[] Row
 
 public sealed record UpdateSupplyRequestItem(Guid? Id, Guid? ContractItemId, decimal? QuantityNeeded,
     string QualityCriteria, DateOnly? ResponseDeadline, DateOnly? DeliveryDeadline,
-    decimal? MemberPurchasePrice = null);
+    decimal? MemberPurchasePrice = null, decimal? DowngradedMemberPrice = null);

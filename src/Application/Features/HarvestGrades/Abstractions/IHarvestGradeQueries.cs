@@ -13,4 +13,7 @@ public interface IHarvestGradeQueries
         CancellationToken ct = default);
 
     Task<HarvestGradeResponse?> GetByIdAsync(Guid orchardId, Guid varietyId, Guid gradeId, CancellationToken ct = default);
+
+    // AMENDMENT-v0.7 F1 (a): distinct active grade names of a variety across orchards, lowest grade order first, for contract forms.
+    Task<IReadOnlyList<string>> GetNameSuggestionsAsync(Guid varietyId, CancellationToken ct = default);
 }

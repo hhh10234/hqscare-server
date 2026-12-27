@@ -96,7 +96,7 @@ public sealed class CareTasksGetPhotoIntegrationTests
                         var inner = new LocalFileStorage(options);
                         return new ObservableFileStorage(inner);
                     });
-                    services.AddScoped<IFileStorage>(sp => sp.GetRequiredService<ObservableFileStorage>());
+                    services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<ObservableFileStorage>());
                 });
             });
 
@@ -429,7 +429,7 @@ public sealed class CareTasksGetPhotoIntegrationTests
             {
                 builder.ConfigureTestServices(services =>
                 {
-                    services.AddScoped<IFileStorage>(_ => new ThrowingFileStorage(new IOException("Hardware storage drive controller failure")));
+                    services.AddSingleton<IFileStorage>(_ => new ThrowingFileStorage(new IOException("Hardware storage drive controller failure")));
                 });
             }).CreateClient();
 

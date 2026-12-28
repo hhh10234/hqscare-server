@@ -62,6 +62,7 @@ public sealed class CatalogCodeDropSchemaGuardTests
         "20261227152659_MergeVietGapDeliveryReceiptModel",
         "20261227163049_MergeVietGapAllocationResponseModel",
         "20261228042143_MergeVietGapSupplyPlanningModel",
+        "20261228175709_AddDeliveryLotAgreedPrices",
     ];
 
     private static readonly string[] ExpectedV1Tables =

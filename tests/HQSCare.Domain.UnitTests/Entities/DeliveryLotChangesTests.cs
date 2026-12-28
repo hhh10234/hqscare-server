@@ -13,7 +13,7 @@ public class DeliveryLotChangesTests
     private static readonly string[] _allFields = ["DeliveredQuantity", "DeliveryDate", "DeliveryInformation", "DeliveryTripReference"];
     private static readonly DateTimeOffset _at = new(2026, 12, 6, 3, 0, 0, TimeSpan.Zero);
 
-    internal static DeliveryLot NewLot(decimal quantity = 10m, string? trip = null)
+    internal static DeliveryLot NewLot(decimal quantity = 10m, string? trip = null, decimal? substandardPrice = null)
     {
         var geom = new GeometryFactory(new PrecisionModel(), 4326).CreatePolygon([
             new Coordinate(106.1, 10.1), new Coordinate(106.2, 10.1), new Coordinate(106.2, 10.2),
@@ -28,10 +28,32 @@ public class DeliveryLotChangesTests
         var contract = OutputContract.Create("HD-LOT-01", "Buyer", new DateOnly(2026, 10, 1), new DateOnly(2026, 12, 31)).Value;
         var item = contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "GlobalGAP", 1000m, 35000m, new DateOnly(2026, 12, 20), varietyId).Value;
         var request = OrchardSupplyRequest.Create(contract.Id, "SR-01").Value;
-        var supply = request.AddItem(item.Id, 1000m, "GlobalGAP", new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 20), 1m).Value;
+        var supply = request.AddItem(item.Id, 1000m, "GlobalGAP", new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 20), 30_000m, substandardPrice, 500m).Value;
         var allocation = ContractAllocation.Create(_orchardId, supply.Id, 500m, new DateOnly(2026, 11, 1)).Value;
         return DeliveryLot.Create("LOT-01", _orchardId, supply.Id, season.Id, zone.Id, new DateOnly(2026, 12, 5), quantity, _at,
             season, zone, contract, supply, item, "Collection point", allocation, deliveryTripReference: trip).Value;
+    }
+
+    // GBR-124: the orchard is paid for a lot at the prices in force when it recorded the lot, whatever changes afterwards.
+    [Test]
+    public void Create_KeepsThePricesInForce()
+    {
+        var lot = NewLot(substandardPrice: 12_000m);
+        Assert.Multiple(() =>
+        {
+            Assert.That(lot.AgreedMemberPurchasePrice, Is.EqualTo(30_000m));
+            Assert.That(lot.AgreedDowngradedPrice, Is.EqualTo(12_000m));
+            Assert.That(lot.AgreedServiceFeePerUnit, Is.EqualTo(500m));
+        });
+    }
+
+    [TestCase(12_000, 12_000)]
+    [TestCase(null, 9_000)]
+    public void AgreeDowngradedPrice_OnlyFillsAMissingPrice(int? atDelivery, int expected)
+    {
+        var lot = NewLot(substandardPrice: atDelivery);
+        lot.AgreeDowngradedPrice(9_000m);
+        Assert.That(lot.AgreedDowngradedPrice, Is.EqualTo((decimal)expected));
     }
 
     [TestCase(null, null)]

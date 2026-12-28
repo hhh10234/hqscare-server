@@ -1220,7 +1220,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_CommitmentAdjustmentRequests_Quantity", "[RequestedQuantity] >= 0 AND [RequestedQuantity] < [PreviousQuantity]");
 
-                            t.HasCheckConstraint("CK_CommitmentAdjustmentRequests_Status", "[Status] IN (1,2,3)");
+                            t.HasCheckConstraint("CK_CommitmentAdjustmentRequests_Status", "[Status] IN (1,2,3,4)");
                         });
                 });
 

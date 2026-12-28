@@ -58,6 +58,9 @@ internal sealed class CommitmentMutationContext(ApplicationDbContext db, ISupply
     public Task<ContractAllocation?> GetTrackedAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) =>
         db.ContractAllocations.SingleOrDefaultAsync(a => a.MemberOrchardId == orchardId && a.SupplyRequestItemId == supplyRequestItemId, ct);
 
+    public Task<CommitmentAdjustmentRequest?> GetPendingAdjustmentAsync(Guid commitmentId, CancellationToken ct) =>
+        db.CommitmentAdjustmentRequests.SingleOrDefaultAsync(r => r.OutputCommitmentId == commitmentId && r.Status == CommitmentAdjustmentStatus.Pending, ct);
+
     public async Task<bool> ExceedsExpectedYieldAsync(Guid orchardId, Guid supplyRequestItemId, decimal quantity, Guid? excludedCommitmentId,
         CancellationToken ct)
     {

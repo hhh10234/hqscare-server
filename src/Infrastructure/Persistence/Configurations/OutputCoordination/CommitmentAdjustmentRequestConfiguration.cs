@@ -10,7 +10,7 @@ internal sealed class CommitmentAdjustmentRequestConfiguration : IEntityTypeConf
     {
         builder.ToTable("CommitmentAdjustmentRequests", t =>
         {
-            t.HasCheckConstraint("CK_CommitmentAdjustmentRequests_Status", "[Status] IN (1,2,3)");
+            t.HasCheckConstraint("CK_CommitmentAdjustmentRequests_Status", "[Status] IN (1,2,3,4)");
             t.HasCheckConstraint("CK_CommitmentAdjustmentRequests_Quantity", "[RequestedQuantity] >= 0 AND [RequestedQuantity] < [PreviousQuantity]");
         });
         builder.HasKey(x => x.Id);

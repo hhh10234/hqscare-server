@@ -3,6 +3,7 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.Commitments.Contracts;
 using HQSCare.Domain.Common;
+using HQSCare.Application.Features.OfferResponses;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -41,6 +42,10 @@ internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard g
         await histories.AddAsync(ChangeHistory.Create("OutputCommitment", commitment.Id, "Delete", "DeletedAt",
             JsonSerializer.Serialize(new { DeletedAt = (DateTimeOffset?)null }), JsonSerializer.Serialize(new { commitment.DeletedAt }), command.Reason,
             actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
+        if (await context.GetPendingAdjustmentAsync(commitment.Id, ct) is { } adjustment && adjustment.Cancel(actor.Id, now).IsSuccess)
+        {
+            await histories.AddAsync(CommitmentAdjustmentHistory.Cancelled(adjustment, command.Reason, actor.Id, ip.ClientIp, now), ct);
+        }
         await guard.NotifyIfAllocatedAsync(commitment, now,
             allocation => CommitmentChangeMessage.Withdrawn(allocation, commitment.CommittedQuantity, command.Reason), ct);
         if (leavingChangedTerms && await context.GetTrackedAllocationAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct) is

@@ -27,7 +27,7 @@ public class ApplyAllocationCommandHandlerTests
         var store = new Store(_first, _supply, _today);
         var patch = AllocationPatchCalculator.Calculate([new AllocationPair(_supply, _first, 60m), new AllocationPair(_supply, _second, 40m)],
             [new AllocationPair(_supply, _first, 70m)], [new AllocationPair(_supply, _first, 50m), new AllocationPair(_supply, _second, 40m)],
-            [new AllocationSupplyItem(_supply, _supply)], [new AllocationItemTarget(_supply, 100m)]);
+            [new AllocationSupplyItem(_supply, _supply)], [new AllocationItemTarget(_supply, 110m)]);
         var histories = new FakeChangeHistoryRepository();
         var handler = new ApplyAllocationCommandHandler(new Preview(patch), store, histories, store, new FakeCurrentUser(Guid.NewGuid()),
             new FakeClientIpProvider("198.51.100.42"), new FixedClock());
@@ -51,6 +51,22 @@ public class ApplyAllocationCommandHandlerTests
             Assert.That(histories.Histories, Is.Empty);
             Assert.That(store.Notices, Is.Empty);
         });
+    }
+
+    // UC-027 Step 6.1: more than the contract needs is only applied after the cooperative confirms it.
+    [TestCase(null, "ContractAllocation.ConfirmationRequired")]
+    [TestCase(true, null)]
+    public async Task Handle_AboveTarget_NeedsItsOwnConfirmation(bool? confirmed, string? expected)
+    {
+        var store = new Store(_first, _supply, _today);
+        var pair = new AllocationPair(_supply, _first, 200m);
+        var patch = AllocationPatchCalculator.Calculate([new AllocationPair(_supply, _first, 60m)], [pair], [pair], [new AllocationSupplyItem(_supply, _supply)],
+            [new AllocationItemTarget(_supply, 100m)]);
+        var result = await new ApplyAllocationCommandHandler(new Preview(patch), store, new FakeChangeHistoryRepository(), store, new FakeCurrentUser(Guid.NewGuid()),
+            new FakeClientIpProvider("198.51.100.42"), new FixedClock()).Handle(new ApplyAllocationCommand(Guid.NewGuid(), [pair], "token", new byte[8], true, true, null, confirmed),
+            CancellationToken.None);
+        Assert.That(result.Error?.Code is { Length: > 0 } code ? code : null, Is.EqualTo(expected));
+        Assert.That(store.Existing.AllocatedQuantity, Is.EqualTo(confirmed == true ? 200m : 60m));
     }
 
     // UC-027 Step 9: applying the same plan again changes nothing.

@@ -1245,7 +1245,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("OutputContract.Id.Required", "validationErrorItem"), ("ContractItem.Id.Required", "validationErrorItem"), ("SupplementaryRequest.Field.Required", "validationErrorItem"), ("SupplementaryRequest.Field.InvalidValue", "validationErrorItem"),
                     ("SupplementaryRequest.QuantityExceedsRemaining", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("OutputContract.NotFound", "errorCode"), ("MemberOrchard.NotFound", "errorCode")],
-                [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+                [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"), ("MemberOrchard.NotAvailableForSupply", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
 

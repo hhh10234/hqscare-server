@@ -93,10 +93,11 @@ public class OpenApiErrorCatalogIntegrityTests
             // and output coordination: reconfirmation (+2 Domain), harvest-bound delivery (+4), receipt and disposition (+10),
             // registration close, offer responses and adjustments (+16 Domain, +2 Application), shipments, returns, member settlement,
             // delivery schedule and supply capacity (+27 Domain: 29 new, 2 buyer delivery codes removed; +5 Application: 7 new, 2 removed).
+            // allocation and supplementary requests to orchards nobody can answer for (+1 Domain),
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1419), "Merged error catalog must contain 1419 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1408), "Non-G6, non-staging error catalog must contain 1408 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(610), "Non-G6, non-staging Domain layer must declare 610 error codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1420), "Merged error catalog must contain 1420 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1409), "Non-G6, non-staging error catalog must contain 1409 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(611), "Non-G6, non-staging Domain layer must declare 611 error codes.");
             Assert.That(appCount, Is.EqualTo(786), "Application layer must declare 786 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
@@ -316,6 +317,7 @@ public class OpenApiErrorCatalogIntegrityTests
             (SupplyRequestItemErrors.DowngradedPriceInvalid, ErrorType.Validation, 400),
             (OfferResponseErrors.RegistrationOpen, ErrorType.Validation, 400),
             (OfferResponseErrors.RegistrationAlreadyClosed, ErrorType.Conflict, 409),
+            (OfferResponseErrors.OrchardNotAvailable, ErrorType.Conflict, 409),
             (OfferResponseErrors.NotPending, ErrorType.Conflict, 409),
             (OfferResponseErrors.ResponsePeriodEnded, ErrorType.Validation, 400),
             (OfferResponseErrors.DeclineReasonRequired, ErrorType.Validation, 400),
@@ -536,6 +538,7 @@ public class OpenApiErrorCatalogIntegrityTests
                 "MemberOrchard.BoundaryRequiresActiveOrchard",
                 "MemberOrchard.OrchardInactive",
                 "MemberOrchard.NotFoundForOwner",
+                "MemberOrchard.NotAvailableForSupply",
                 "MemberOrchard.BoundaryRequiredForRelocation"
             ],
             [("Application", "FruitType")] =

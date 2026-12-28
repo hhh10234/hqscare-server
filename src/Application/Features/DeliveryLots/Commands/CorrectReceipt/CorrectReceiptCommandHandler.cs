@@ -30,6 +30,11 @@ internal sealed class CorrectReceiptCommandHandler(IDeliveryLotRepository lots, 
         {
             return Result.Failure<DeliveryLotMutationResponse>(corrected.Error);
         }
+        var withinHarvest = await context.CheckWeighingAgainstHarvestAsync(lot, before.ReceivedQuantity!.Value, ct);
+        if (withinHarvest.IsFailure)
+        {
+            return Result.Failure<DeliveryLotMutationResponse>(withinHarvest.Error);
+        }
         await histories.AddAsync(ChangeHistory.Create("DeliveryLot", lot.Id, "Update", string.Join(',', corrected.Value),
             JsonSerializer.Serialize(before),
             JsonSerializer.Serialize(new { lot.ReceivedQuantity, lot.WeighingNote, lot.ReceiptAcknowledgedAt, lot.ReceiptDisputeReason }),

@@ -144,7 +144,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired, DeliveryLotValidationCodes.FieldInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.ReceivedQuantityInvalidCode,
-                DeliveryLotErrors.WeighingNoteRequiredCode, DeliveryLotErrors.ReceiptTextTooLongCode);
+                DeliveryLotErrors.WeighingNoteRequiredCode, DeliveryLotErrors.ReceiptTextTooLongCode, DeliveryLotErrors.ExceedsHarvestRemainingCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotDeliveredCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
@@ -157,7 +157,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired,
                 DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NoChangesCode, DeliveryLotErrors.ReceivedQuantityInvalidCode,
-                DeliveryLotErrors.WeighingNoteRequiredCode, DeliveryLotErrors.ReceiptTextTooLongCode);
+                DeliveryLotErrors.WeighingNoteRequiredCode, DeliveryLotErrors.ReceiptTextTooLongCode, DeliveryLotErrors.ExceedsHarvestRemainingCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotReceivedCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);

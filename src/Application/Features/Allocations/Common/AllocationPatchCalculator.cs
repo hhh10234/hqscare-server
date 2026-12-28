@@ -1,7 +1,11 @@
 namespace HQSCare.Application.Features.Allocations.Common;
 
 public sealed record AllocationPair(Guid SupplyRequestItemId, Guid MemberOrchardId, decimal Quantity);
-public sealed record AllocationItemTarget(Guid ContractItemId, decimal RequiredQuantity);
+public sealed record AllocationItemTarget(Guid ContractItemId, decimal RequiredQuantity, decimal TolerancePercent = 0m)
+{
+    // GBR-147: the buyer takes this much without a confirmation; the cooperative still pays for what it allocated above it (GBR-146).
+    public decimal MaximumQuantity => RequiredQuantity * (100m + TolerancePercent) / 100m;
+}
 public sealed record AllocationSupplyItem(Guid SupplyRequestItemId, Guid ContractItemId);
 public sealed record AllocationWarning(string Code, Guid ContractItemId, Guid? SupplyRequestItemId, Guid? MemberOrchardId);
 public sealed record AllocationPatchResult(IReadOnlyList<AllocationPair> FinalPairs, IReadOnlyList<AllocationPair> ChangedPairs,
@@ -10,6 +14,7 @@ public sealed record AllocationPatchResult(IReadOnlyList<AllocationPair> FinalPa
 public static class AllocationPatchCalculator
 {
     public const string TermsNotReconfirmed = "ContractAllocation.TermsNotReconfirmed";
+    public const string AboveTarget = "ContractAllocation.AboveTarget";
 
     // awaitingReconfirmation: (supply item, orchard) pairs whose active commitment still holds older terms (GBR-132). Allocating to them
     // only warns (TermsNotReconfirmed, no confirmation flag); delivery is blocked until the orchard reconfirms (AMENDMENT-v0.6 §3).
@@ -35,9 +40,14 @@ public static class AllocationPatchCalculator
             .ToDictionary(g => g.Key, g => g.Sum(p => p.Quantity));
         foreach (var target in targets)
         {
-            if (totals.GetValueOrDefault(target.ContractItemId) < target.RequiredQuantity)
+            var total = totals.GetValueOrDefault(target.ContractItemId);
+            if (total < target.RequiredQuantity)
             {
                 warnings.Add(new AllocationWarning("ContractAllocation.BelowTarget", target.ContractItemId, null, null));
+            }
+            else if (total > target.MaximumQuantity)
+            {
+                warnings.Add(new AllocationWarning(AboveTarget, target.ContractItemId, null, null));
             }
         }
         foreach (var pair in final.Values)

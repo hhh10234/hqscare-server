@@ -44,14 +44,20 @@ internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataPro
         {
             return Result.Failure<AllocationPatchResult>(ContractAllocationErrors.SnapshotStale);
         }
-        // GBR-141: a quota the orchard left unanswered past its deadline is not settled, so the same quantity is offered again.
+        // GBR-141: a quota the orchard left unanswered past its deadline is not settled, so the same quantity is offered again,
+        // unless nobody is there to answer it.
         var today = clock.GetVietnamToday();
+        var available = Available(db);
         var settled = await db.ContractAllocations.AsNoTracking().Where(a => a.SupplyRequestItem!.ContractItem!.OutputContractId == contractId &&
-                !(a.ResponseStatus == OfferResponseStatus.Pending && a.ResponseDeadline < today))
+                !(a.ResponseStatus == OfferResponseStatus.Pending && a.ResponseDeadline < today && available.Any(o => o.Id == a.MemberOrchardId)))
             .Select(a => new AllocationPair(a.SupplyRequestItemId, a.MemberOrchardId, a.AllocatedQuantity)).ToListAsync(ct);
         var changed = pairs.Where(p => !settled.Any(c => c.SupplyRequestItemId == p.SupplyRequestItemId && c.MemberOrchardId == p.MemberOrchardId && c.Quantity == p.Quantity)).ToArray();
         return Result.Success(new AllocationPatchResult(preview.Value.Pairs, changed, preview.Value.Warnings));
     }
+
+    // The orchard is active and its owner can sign in to answer.
+    internal static IQueryable<MemberOrchard> Available(ApplicationDbContext db) => db.MemberOrchards.AsNoTracking()
+        .Where(o => o.Status == OrchardStatus.Active && db.Users.Any(u => u.Id == o.OwnerId && u.IsActive));
 
     public async Task<Result<AllocationPreviewResponse>> PreviewAsync(Guid contractId, IReadOnlyList<AllocationPair> pairs, CancellationToken ct)
     {
@@ -70,21 +76,27 @@ internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataPro
         var items = await db.SupplyRequestItems.AsNoTracking().Where(i => i.ContractItem!.OutputContractId == contractId)
             .OrderBy(i => i.Id).Select(i => new AllocationSupplyItem(i.Id, i.ContractItemId)).ToListAsync(ct);
         var orchards = pairs.Select(p => p.MemberOrchardId).Distinct().ToArray();
-        var eligible = await db.MemberOrchards.AsNoTracking().Where(o => orchards.Contains(o.Id) && o.Status == OrchardStatus.Active && o.OwnerId != null)
-            .OrderBy(o => o.Id).Select(o => new { o.Id, o.OwnerId }).ToListAsync(ct);
-        if (pairs.Any(p => items.All(i => i.SupplyRequestItemId != p.SupplyRequestItemId)) || eligible.Count != orchards.Length)
+        var eligible = await Available(db).Where(o => orchards.Contains(o.Id)).OrderBy(o => o.Id).Select(o => new { o.Id, o.OwnerId }).ToListAsync(ct);
+        if (pairs.Any(p => items.All(i => i.SupplyRequestItemId != p.SupplyRequestItemId)) ||
+            await db.MemberOrchards.AsNoTracking().CountAsync(o => orchards.Contains(o.Id), ct) != orchards.Length)
         {
             return Result.Failure<AllocationPreviewResponse>(ContractAllocationErrors.NotFound(Guid.Empty));
         }
         var current = await db.ContractAllocations.AsNoTracking().Where(a => a.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
             .OrderBy(a => a.SupplyRequestItemId).ThenBy(a => a.MemberOrchardId)
             .Select(a => new AllocationPair(a.SupplyRequestItemId, a.MemberOrchardId, a.AllocatedQuantity)).ToListAsync(ct);
+        // UC-027: only an orchard whose owner can answer gets more; an unavailable one can still be lowered or left as it is.
+        if (pairs.Any(p => eligible.All(o => o.Id != p.MemberOrchardId) && p.Quantity > (current.SingleOrDefault(c =>
+                c.SupplyRequestItemId == p.SupplyRequestItemId && c.MemberOrchardId == p.MemberOrchardId)?.Quantity ?? 0m)))
+        {
+            return Result.Failure<AllocationPreviewResponse>(OfferResponseErrors.OrchardNotAvailable);
+        }
         var commitments = await db.OutputCommitments.AsNoTracking().Where(c => c.DeletedAt == null &&
             c.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
             .OrderBy(c => c.SupplyRequestItemId).ThenBy(c => c.MemberOrchardId)
             .Select(c => new AllocationPair(c.SupplyRequestItemId, c.MemberOrchardId, c.CommittedQuantity)).ToListAsync(ct);
         var targets = await db.ContractItems.AsNoTracking().Where(i => i.OutputContractId == contractId).OrderBy(i => i.Id)
-            .Select(i => new AllocationItemTarget(i.Id, i.RequiredQuantity)).ToListAsync(ct);
+            .Select(i => new AllocationItemTarget(i.Id, i.RequiredQuantity, i.TolerancePercent)).ToListAsync(ct);
         var allocationVersions = await db.ContractAllocations.AsNoTracking()
             .Where(a => a.SupplyRequestItem!.ContractItem!.OutputContractId == contractId).OrderBy(a => a.Id)
             .Select(a => new { a.Id, a.RowVersion }).ToListAsync(ct);

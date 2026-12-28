@@ -8,6 +8,7 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
 using HQSCare.Application.Features.Allocations.Contracts;
+using HQSCare.Application.Features.Allocations.Common;
 
 namespace HQSCare.Application.Features.Allocations.Commands.ApplyAllocation;
 
@@ -24,7 +25,8 @@ internal sealed class ApplyAllocationCommandHandler(IAllocationPreviewService sn
         }
         var patch = validated.Value;
         if (patch.Warnings.Any(w => w.Code == "ContractAllocation.BelowTarget") && command.ConfirmBelowTarget != true ||
-            patch.Warnings.Any(w => w.Code == "ContractAllocation.AboveCommitment") && command.ConfirmAboveCommitment != true)
+            patch.Warnings.Any(w => w.Code == "ContractAllocation.AboveCommitment") && command.ConfirmAboveCommitment != true ||
+            patch.Warnings.Any(w => w.Code == AllocationPatchCalculator.AboveTarget) && command.ConfirmAboveTarget != true)
         {
             return Result.Failure<AllocationBatchResultResponse>(ContractAllocationErrors.ConfirmationRequired);
         }

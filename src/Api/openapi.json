@@ -1616,7 +1616,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `ContractAllocation.ConfirmationRequired` (location: `errorCode`): Allocation warnings require explicit confirmation. Conditions: Below-target or above-commitment warning is not confirmed.\n- `ContractAllocation.SnapshotStale` (location: `errorCode`): The allocation preview snapshot is stale or invalid. Conditions: Protected snapshot differs from current relevant state or cannot be authenticated.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `ContractAllocation.ConfirmationRequired` (location: `errorCode`): Allocation warnings require explicit confirmation. Conditions: Below-target, above-target or above-commitment warning is not confirmed.\n- `ContractAllocation.SnapshotStale` (location: `errorCode`): The allocation preview snapshot is stale or invalid. Conditions: Protected snapshot differs from current relevant state or cannot be authenticated.\n- `MemberOrchard.NotAvailableForSupply` (location: `errorCode`): The orchard or its owner's account is inactive, so nobody can answer. Conditions: Raising an allocation or sending a supplementary request to an orchard that is inactive, has no owner, or whose owner's account is deactivated.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1635,13 +1635,19 @@
                 "code": "ContractAllocation.ConfirmationRequired",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "Below-target or above-commitment warning is not confirmed."
+                "conditions": "Below-target, above-target or above-commitment warning is not confirmed."
               },
               {
                 "code": "ContractAllocation.SnapshotStale",
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Protected snapshot differs from current relevant state or cannot be authenticated."
+              },
+              {
+                "code": "MemberOrchard.NotAvailableForSupply",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Raising an allocation or sending a supplementary request to an orchard that is inactive, has no owner, or whose owner's account is deactivated."
               },
               {
                 "code": "OutputContract.ContractAlreadyCompleted",
@@ -2013,7 +2019,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotAvailableForSupply` (location: `errorCode`): The orchard or its owner's account is inactive, so nobody can answer. Conditions: Raising an allocation or sending a supplementary request to an orchard that is inactive, has no owner, or whose owner's account is deactivated.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2022,6 +2028,12 @@
               }
             },
             "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotAvailableForSupply",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Raising an allocation or sending a supplementary request to an orchard that is inactive, has no owner, or whose owner's account is deactivated."
+              },
               {
                 "code": "OutputContract.ContractAlreadyCompleted",
                 "location": "errorCode",
@@ -61651,7 +61663,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `MemberOrchard.NotAvailableForSupply` (location: `errorCode`): The orchard or its owner's account is inactive, so nobody can answer. Conditions: Raising an allocation or sending a supplementary request to an orchard that is inactive, has no owner, or whose owner's account is deactivated.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -61665,6 +61677,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "MemberOrchard.NotAvailableForSupply",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Raising an allocation or sending a supplementary request to an orchard that is inactive, has no owner, or whose owner's account is deactivated."
               },
               {
                 "code": "OutputContract.ContractAlreadyCompleted",
@@ -78967,6 +78985,12 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "confirmAboveTarget": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -107926,7 +107950,7 @@
         "defaultHttpStatus": 409,
         "defaultLocation": "errorCode",
         "description": "Allocation warnings require explicit confirmation.",
-        "conditions": "Below-target or above-commitment warning is not confirmed.",
+        "conditions": "Below-target, above-target or above-commitment warning is not confirmed.",
         "distinctions": "No allocation, audit or notification is saved without the required confirmation."
       },
       "ContractAllocation.NegativeAllocatedQuantity": {
@@ -108369,6 +108393,15 @@
         "description": "Registration of the supply request is still open (MSG-109).",
         "conditions": "Previewing or applying an allocation for a supply request item whose response deadline has not passed while the request has not closed registration.",
         "distinctions": "Close registration first or wait until the response deadline has passed."
+      },
+      "MemberOrchard.NotAvailableForSupply": {
+        "code": "MemberOrchard.NotAvailableForSupply",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The orchard or its owner's account is inactive, so nobody can answer.",
+        "conditions": "Raising an allocation or sending a supplementary request to an orchard that is inactive, has no owner, or whose owner's account is deactivated.",
+        "distinctions": "Lowering an allocation of such an orchard is still allowed."
       },
       "OrchardSupplyRequest.RegistrationAlreadyClosed": {
         "code": "OrchardSupplyRequest.RegistrationAlreadyClosed",

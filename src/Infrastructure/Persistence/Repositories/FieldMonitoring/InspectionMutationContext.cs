@@ -12,4 +12,7 @@ internal sealed class InspectionMutationContext(ApplicationDbContext db) : IInsp
 
     public Task<Guid?> GetOwnerAsync(Guid orchardId, CancellationToken ct) =>
         db.MemberOrchards.AsNoTracking().Where(o => o.Id == orchardId).Select(o => o.OwnerId).SingleOrDefaultAsync(ct);
+
+    public async Task<decimal> GetShippedQuantityAsync(Guid deliveryId, CancellationToken ct) =>
+        await db.BuyerShipmentLines.AsNoTracking().Where(l => l.DeliveryLotId == deliveryId).SumAsync(l => (decimal?)l.Quantity, ct) ?? 0m;
 }

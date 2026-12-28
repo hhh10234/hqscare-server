@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.OutputContracts.Common;
 using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -36,7 +37,7 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
             }
         }
         var result = OutputContract.Create(request.ContractCode, request.BuyerName, request.SigningDate!.Value,
-            request.ExpiryDate!.Value, request.Notes);
+            request.ExpiryDate!.Value, request.Notes, penaltyTerms: request.PenaltyTerms);
         if (result.IsFailure)
         {
             return Result.Failure<OutputContractDetailResponse>(result.Error);
@@ -45,7 +46,8 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
         foreach (var input in request.Items)
         {
             var added = contract.AddItem(input.FruitTypeId!.Value, input.UnitId!.Value, input.QualityCriteria,
-                input.RequiredQuantity!.Value, input.AgreedUnitPrice!.Value, input.DeliveryDeadline!.Value, input.VarietyId, input.Grade);
+                input.RequiredQuantity!.Value, input.AgreedUnitPrice!.Value, input.DeliveryDeadline!.Value, input.VarietyId, input.Grade,
+                input.TolerancePercent);
             if (added.IsFailure)
             {
                 return Result.Failure<OutputContractDetailResponse>(added.Error);
@@ -56,18 +58,12 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
         if (claimed.IsFailure) { return Result.Failure<OutputContractDetailResponse>(claimed.Error); }
         await repository.AddAsync(contract, ct);
         var history = ChangeHistory.Create("OutputContract", contract.Id, "Create",
-            "ContractCode,BuyerName,SigningDate,ExpiryDate,Items,Status,Notes", null,
+            "ContractCode,BuyerName,SigningDate,ExpiryDate,Items,Status,Notes,PenaltyTerms", null,
             JsonSerializer.Serialize(new { contract.ContractCode, contract.BuyerName, contract.SigningDate, contract.ExpiryDate,
-                contract.Status, contract.Notes, Items = contract.ContractItems.Select(i => new { i.Id, i.FruitTypeId, i.VarietyId,
-                    i.UnitId, i.QualityCriteria, i.Grade, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline }) }),
+                contract.Status, contract.Notes, contract.PenaltyTerms, Items = contract.ContractItems.Select(i => new { i.Id, i.FruitTypeId, i.VarietyId,
+                    i.UnitId, i.QualityCriteria, i.Grade, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline, i.TolerancePercent }) }),
             null, currentUser.Id, ActorType.User, clock.GetUtcNow(), clientIp: clientIpProvider.ClientIp);
         await historyRepository.AddAsync(history, ct);
-        return Result.Success(new OutputContractDetailResponse(() => Convert.ToBase64String(contract.RowVersion))
-        {
-            Id = contract.Id, ContractCode = contract.ContractCode, BuyerName = contract.BuyerName,
-            SigningDate = contract.SigningDate, ExpiryDate = contract.ExpiryDate, Status = contract.Status, Notes = contract.Notes,
-            Items = contract.ContractItems.Select(i => new OutputContractItemResponse(i.Id, i.FruitTypeId, i.VarietyId, i.UnitId,
-                i.QualityCriteria, i.Grade, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline, i.QuantityDeliveredToBuyer)).ToArray()
-        });
+        return Result.Success(OutputContractClosure.ToDetail(contract, []));
     }
 }

@@ -79,13 +79,14 @@ public class DeliveryLotsIntegrationTests
         var (allocationActorToken, _, _, _, allocationActorId) = await client.CreateAndLoginUserAsync(factory, Roles.CooperativeRepresentative);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", allocationActorToken);
         var pairs = new[] { new AllocationPair(supplyId, orchardId, 5m) };
+        await OfferTestData.CloseRegistrationForItemAsync(factory.Services, supplyId);
         var previewResponse = await client.PostAsJsonAsync($"/api/output-contracts/{contractId}/allocations/preview", new { pairs });
-        Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK), await previewResponse.Content.ReadAsStringAsync());
         var preview = await previewResponse.Content.ReadFromJsonAsync<AllocationPreviewResponse>();
         Assert.That(preview, Is.Not.Null);
         var allocationResponse = await client.PutAsJsonAsync($"/api/output-contracts/{contractId}/allocations",
             new { pairs, preview!.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
-        Assert.That(allocationResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(allocationResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK), await allocationResponse.Content.ReadAsStringAsync());
         await OfferTestData.AcceptPendingAllocationsAsync(factory.Services, orchardId);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-1);
@@ -421,6 +422,7 @@ public class DeliveryLotsIntegrationTests
         using var verification = _factory.Services.CreateScope();
         var verifyDb = verification.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.That(await verifyDb.ChangeHistories.CountAsync(h => h.EntityId == lotId && h.Action == "Create"), Is.EqualTo(1));
+        Assert.That(await verifyDb.HarvestRecords.Where(h => h.Id == harvestId).Select(h => h.TotalHarvestedQuantity).SingleAsync(), Is.EqualTo(100m), "A delivery never changes the harvest.");
         Assert.That(await verifyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM Fe02NotificationJobs WHERE TargetId={lotId} AND EventKind='DeliveryRecorded'").SingleAsync(), Is.EqualTo(1));
         var listResponse = await _client.GetAsync($"/api/delivery-lots?orchardId={orchardId}&pageSize=1");
         Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));

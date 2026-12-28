@@ -81,6 +81,15 @@ internal sealed class UnitOfWorkConflictResolver(ApplicationDbContext context)
         {
             return OutputContractErrors.CodeAlreadyExists;
         }
+        if (sqlException.Message.Contains("'UX_BuyerShipments_Contract_Code'", StringComparison.Ordinal))
+        {
+            return BuyerShipmentErrors.CodeAlreadyExists;
+        }
+        // Two contracts are locked separately, so only this index stops both from deducting the same handover line.
+        if (sqlException.Message.Contains("'UX_SettlementDeductions_ClaimedHandoverLine'", StringComparison.Ordinal))
+        {
+            return SettlementStatementErrors.InputAlreadyDeducted;
+        }
 
 #if !NAME_KEY_DROP
         if (sqlException.Message.Contains("'IX_FruitTypes_Code'", StringComparison.Ordinal))

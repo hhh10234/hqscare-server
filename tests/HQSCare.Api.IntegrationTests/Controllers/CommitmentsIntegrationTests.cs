@@ -440,6 +440,10 @@ public class CommitmentsIntegrationTests
             new { items = new[] { new { supplyRequestItemId = supplyId, quantity = 10m } } });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("OutputCommitment.ResponseDeadlineExpired"));
+        using var after = _factory.Services.CreateScope();
+        var stored = after.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await stored.OutputCommitments.CountAsync(c => c.SupplyRequestItemId == supplyId && c.DeletedAt == null), Is.Zero);
+        Assert.That(await stored.ChangeHistories.AnyAsync(h => h.EntityType == "OutputCommitment" && h.ChangedBy == owner), Is.False);
     }
 
     [Test]

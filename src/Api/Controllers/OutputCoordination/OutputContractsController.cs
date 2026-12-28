@@ -3,6 +3,8 @@ using HQSCare.Application.Features.OutputContracts.Commands.CancelOutputContract
 using HQSCare.Application.Features.OutputContracts.Commands.CloseShortOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
+using HQSCare.Application.Features.OutputContracts.Commands.RemoveContractDocument;
+using HQSCare.Application.Features.OutputContracts.Commands.SetDeliverySchedule;
 using HQSCare.Application.Features.OutputContracts.Commands.UpdateOutputContract;
 using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.Features.OutputContracts.Queries.GetContractAmendments;
@@ -36,6 +38,7 @@ public sealed class OutputContractsController : ApiControllerBase
                 SigningDate = request.SigningDate,
                 ExpiryDate = request.ExpiryDate,
                 Notes = request.Notes,
+                PenaltyTerms = request.PenaltyTerms,
                 Items = request.Items,
                 CommercialUploadIds = request.CommercialUploadIds,
                 UploadRowVersions = request.UploadRowVersions
@@ -61,7 +64,7 @@ public sealed class OutputContractsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CompleteAsync(Guid id, CompleteOutputContractRequest body, CancellationToken ct) =>
-        HandleResult(await Sender.Send(new CompleteOutputContractCommand(id, body.RowVersion, body.HandoverDate, body.BuyerDeliveries,
+        HandleResult(await Sender.Send(new CompleteOutputContractCommand(id, body.RowVersion, body.HandoverDate,
             body.FinalUploadIds, body.PrimaryFinalUploadId, body.UploadRowVersions), ct));
 
     // UC-031 Alt 1.1 (AMENDMENT-v0.5 §1): ends a contract that cannot be fully fulfilled.
@@ -74,7 +77,7 @@ public sealed class OutputContractsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CloseShortAsync(Guid id, CloseShortOutputContractRequest body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new CloseShortOutputContractCommand(id, body.RowVersion, body.Reason, body.HandoverDate,
-            body.BuyerDeliveries, body.FinalUploadIds, body.PrimaryFinalUploadId, body.UploadRowVersions), ct));
+            body.FinalUploadIds, body.PrimaryFinalUploadId, body.UploadRowVersions), ct));
 
     // UC-031 Alt 1.2 (AMENDMENT-v0.5 §1): cancels a contract that has no delivery lot.
     [HttpPost("/api/output-contracts/{id:guid}/cancel")]
@@ -99,9 +102,20 @@ public sealed class OutputContractsController : ApiControllerBase
         HandleResult(await Sender.Send(new UpdateOutputContractCommand
         {
             Id = id, RowVersion = body.RowVersion, Reason = body.Reason, BuyerName = body.BuyerName, SigningDate = body.SigningDate,
-            ExpiryDate = body.ExpiryDate, Notes = body.Notes, Items = body.Items, RemovedItemIds = body.RemovedItemIds,
+            ExpiryDate = body.ExpiryDate, Notes = body.Notes, PenaltyTerms = body.PenaltyTerms, Items = body.Items, RemovedItemIds = body.RemovedItemIds,
             AppendixUploadId = body.AppendixUploadId, UploadRowVersions = body.UploadRowVersions
         }, ct));
+
+    // UC-101 (AMENDMENT-v0.9 §7): replaces the delivery tranches of one item; an empty list removes the schedule.
+    [HttpPut("/api/output-contracts/{id:guid}/items/{itemId:guid}/delivery-schedule")]
+    [ProducesResponseType<OutputContractDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetDeliveryScheduleAsync(Guid id, Guid itemId, DeliveryScheduleRequest body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new SetDeliveryScheduleCommand(id, itemId, body.RowVersion, body.Tranches), ct));
 
     [HttpGet("/api/output-contracts/{id:guid}/amendments")]
     [ProducesResponseType<PaginatedList<ContractAmendmentResponse>>(StatusCodes.Status200OK)]
@@ -143,5 +157,20 @@ public sealed class OutputContractsController : ApiControllerBase
         Response.Headers[HeaderNames.CacheControl] = "no-store, private";
         Response.ContentLength = content.Length;
         return File(content.Content, "application/octet-stream", content.FileName);
+    }
+
+    // GBR-156: a wrongly uploaded document leaves the contract with a reason; the right file may take its place in the same request.
+    [HttpPost("/api/output-contracts/{id:guid}/attachments/{attachmentId:guid}/removal")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RemoveAttachmentAsync(Guid id, Guid attachmentId, RemoveContractDocumentRequest body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new RemoveContractDocumentCommand(id, attachmentId, body.Reason, body.ReplacementUploadId,
+            body.ReplacementUploadRowVersion), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 }

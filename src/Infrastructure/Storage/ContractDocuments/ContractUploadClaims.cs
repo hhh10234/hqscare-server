@@ -17,15 +17,16 @@ internal sealed class ContractUploadClaims(ApplicationDbContext db, ICurrentUser
     TimeProvider clock, IConfiguration configuration) : IContractUploadClaims
 {
     public async Task<Result<IReadOnlyList<ClaimedContractUpload>>> StageClaimsAsync(Guid contractId, ContractDocumentPurpose purpose,
-        IReadOnlyList<Guid> uploadIds, IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct)
+        IReadOnlyList<Guid> uploadIds, IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct,
+        AttachmentOwner? owner = null)
     {
         if (uploadIds.Count == 0) { return Result.Success<IReadOnlyList<ClaimedContractUpload>>([]); }
         if (!actor.IsInRole(Roles.CooperativeRepresentative)) { return Fail(AttachmentErrors.UploadNotFound); }
         var rows = await db.Set<StagedUpload>().Where(r => uploadIds.Contains(r.Id)).ToListAsync(ct);
         if (rows.Count != uploadIds.Count || rows.Any(r => r.UploadedBy != actor.Id))
         { return Fail(AttachmentErrors.UploadNotFound); }
-        // Final receipts and amendment appendices are staged for this contract; commercial uploads are unbound.
-        var final = purpose is ContractDocumentPurpose.FinalDeliveryReceipt or ContractDocumentPurpose.Amendment;
+        // Every document except a commercial one is staged for this contract; commercial uploads are unbound.
+        var final = purpose != ContractDocumentPurpose.Commercial;
         var expected = StagedContractUploads.ToLedger(purpose);
         var options = configuration.GetSection("ContractStorage").Get<ContractStorageOptions>()
             ?? throw new InvalidOperationException("ContractStorage configuration is required.");
@@ -53,11 +54,13 @@ internal sealed class ContractUploadClaims(ApplicationDbContext db, ICurrentUser
         var claimed = new List<ClaimedContractUpload>(rows.Count);
         foreach (var row in rows.OrderBy(r => IndexOf(uploadIds, r.Id)))
         {
-            var attachment = Attachment.Create("OutputContract", contractId, FileType.Document,
+            var attachment = Attachment.Create(owner?.EntityType ?? "OutputContract", owner?.EntityId ?? contractId, FileType.Document,
                 purpose switch
                 {
                     ContractDocumentPurpose.FinalDeliveryReceipt => DocumentKind.FinalDeliveryReceipt,
                     ContractDocumentPurpose.Amendment => DocumentKind.ContractAmendment,
+                    ContractDocumentPurpose.BuyerShipment => DocumentKind.BuyerShipmentDocument,
+                    ContractDocumentPurpose.SettlementPayment => DocumentKind.SettlementPaymentReceipt,
                     _ => DocumentKind.ContractDocument
                 },
                 row.BlobObjectKey, row.OriginalFileName, row.ContentType, row.FileSize, actor.Id, ActorType.User, now);

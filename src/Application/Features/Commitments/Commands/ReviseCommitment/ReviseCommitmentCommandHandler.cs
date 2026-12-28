@@ -27,6 +27,15 @@ internal sealed class ReviseCommitmentCommandHandler(CommitmentMutationGuard gua
         {
             return Result.Failure<CommitmentMutationResponse>(blocked.Error);
         }
+        if (command.Quantity.Value > commitment.CommittedQuantity)
+        {
+            var yield = await guard.CheckExpectedYieldAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, command.Quantity.Value,
+                commitment.Id, command.ConfirmAboveExpectedYield, ct);
+            if (yield.IsFailure)
+            {
+                return Result.Failure<CommitmentMutationResponse>(yield.Error);
+            }
+        }
         var previousQuantity = commitment.CommittedQuantity;
         var previousVersion = commitment.AcceptedTermsVersion;
         var previous = JsonSerializer.Serialize(new { commitment.CommittedQuantity, commitment.Notes, commitment.AcceptedTermsVersion });

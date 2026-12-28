@@ -27,7 +27,7 @@ public sealed class OutputContractClosureIntegrationTests
 {
     private const string Reason = "Buyer reduced the agreement";
     private static readonly string[] _closeShortHistoryTypes =
-        ["OutputContract", "ContractItem", "ContractItem", "OrchardSupplyRequest", "OrchardSupplyRequest", "SupplementaryRequest"];
+        ["OutputContract", "OrchardSupplyRequest", "OrchardSupplyRequest", "SupplementaryRequest"];
     private static readonly OutputContractStatus[] _legacyStatuses = [OutputContractStatus.Open, OutputContractStatus.Completed];
     private MemoryStorage _storage = null!;
     private StorageFactory _factory = null!;
@@ -341,6 +341,8 @@ public sealed class OutputContractClosureIntegrationTests
                 await db.AddAsync(Lot(firstSupply, first, firstAllocation, 5m, inspected: false));
             }
             await db.SaveChangesAsync();
+            await BuyerShipmentTestData.ShipAsync(db, first.Id, 60m);
+            await BuyerShipmentTestData.ShipAsync(db, second.Id, 50m);
             await db.Entry(contract).ReloadAsync();
         }
 
@@ -365,7 +367,6 @@ public sealed class OutputContractClosureIntegrationTests
         rowVersion = rowVersion ?? Convert.ToBase64String(seed.RowVersion),
         reason = Reason,
         handoverDate = seed.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        buyerDeliveries = new[] { new { contractItemId = seed.FirstItemId, quantity = 60m }, new { contractItemId = seed.SecondItemId, quantity = 50m } },
         finalUploadIds = uploads.Select(u => u.Id).ToArray(),
         primaryFinalUploadId = primary,
         uploadRowVersions = uploads.ToDictionary(u => u.Id.ToString("D"), u => u.RowVersion)
@@ -410,7 +411,6 @@ public sealed class OutputContractClosureIntegrationTests
         {
             Assert.That(contract.Status, Is.EqualTo(OutputContractStatus.Open));
             Assert.That(contract.ClosureReason, Is.Null);
-            Assert.That(contract.ContractItems.All(i => i.QuantityDeliveredToBuyer == 0m), Is.True);
             Assert.That(requests.Any(r => r.Status == SupplyRequestStatus.Published), Is.True);
             Assert.That(requests.Any(r => r.Status == SupplyRequestStatus.Closed), Is.False);
             Assert.That(supplementary.Status, Is.EqualTo(SupplementaryRequestStatus.Open));

@@ -6,20 +6,22 @@ namespace HQSCare.Domain.Entities;
 
 public sealed record SupplyRequestDraftItem(Guid? Id, Guid ContractItemId, decimal QuantityNeeded,
     string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice = null,
-    decimal? DowngradedMemberPrice = null);
+    decimal? DowngradedMemberPrice = null, decimal ServiceFeePerUnit = 0m);
 
 // A post-publish change to one item (GBR-123); null fields stay as they are.
 public sealed record SupplyRequestItemChange(Guid ItemId, DateOnly? ResponseDeadline, decimal? QuantityNeeded,
-    string? QualityCriteria, decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null);
+    string? QualityCriteria, decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null, decimal? ServiceFeePerUnit = null);
 
 public sealed record SupplyRequestItemTerms(DateOnly ResponseDeadline, decimal QuantityNeeded, string QualityCriteria,
-    decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null)
+    decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null, decimal ServiceFeePerUnit = 0m)
 {
     // GBR-131: new quality criteria or a lower member purchase price must be accepted again; raising a price, setting it for
     // the first time, changing the quantity or extending a deadline does not. The substandard price never does (AMENDMENT-v0.7 F3).
+    // A higher service fee pays the orchard less, so it counts like a lower price (AMENDMENT-v0.9 D1).
     public static bool RequiresReconfirmation(SupplyRequestItemTerms before, SupplyRequestItemTerms after) =>
         !string.Equals(before.QualityCriteria, after.QualityCriteria, StringComparison.Ordinal) ||
-        before.MemberPurchasePrice is { } oldPrice && after.MemberPurchasePrice is { } newPrice && newPrice < oldPrice;
+        before.MemberPurchasePrice is { } oldPrice && after.MemberPurchasePrice is { } newPrice && newPrice < oldPrice ||
+        after.ServiceFeePerUnit > before.ServiceFeePerUnit;
 }
 
 public sealed record SupplyRequestItemRevision(Guid ItemId, Guid ContractItemId, SupplyRequestItemTerms Before,
@@ -121,7 +123,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         DateOnly responseDeadline,
         DateOnly deliveryDeadline,
         decimal? memberPurchasePrice = null,
-        decimal? downgradedMemberPrice = null)
+        decimal? downgradedMemberPrice = null,
+        decimal serviceFeePerUnit = 0m)
     {
         if (Status != SupplyRequestStatus.Draft)
         {
@@ -136,7 +139,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             responseDeadline,
             deliveryDeadline,
             memberPurchasePrice: memberPurchasePrice,
-            downgradedMemberPrice: downgradedMemberPrice);
+            downgradedMemberPrice: downgradedMemberPrice,
+            serviceFeePerUnit: serviceFeePerUnit);
 
         if (itemResult.IsFailure)
         {
@@ -147,7 +151,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         return itemResult;
     }
 
-    public Result UpdateDraft(string? notes, IReadOnlyList<SupplyRequestDraftItem> items)
+    // B4 (AMENDMENT-v0.9 §8): removed items are listed explicitly, so a client that omits a row never deletes it by accident.
+    public Result UpdateDraft(string? notes, IReadOnlyList<SupplyRequestDraftItem> items, IReadOnlyList<Guid>? removedItemIds = null)
     {
         if (Status != SupplyRequestStatus.Draft)
         {
@@ -155,6 +160,11 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         }
         var suppliedIds = items.Where(i => i.Id.HasValue).Select(i => i.Id!.Value).ToArray();
         if (suppliedIds.Distinct().Count() != suppliedIds.Length || suppliedIds.Any(id => !_requestItems.Any(i => i.Id == id)))
+        {
+            return Result.Failure(OrchardSupplyRequestErrors.NotFound(Id));
+        }
+        var removed = (removedItemIds ?? []).ToHashSet();
+        if (removed.Any(id => suppliedIds.Contains(id) || !_requestItems.Any(i => i.Id == id)))
         {
             return Result.Failure(OrchardSupplyRequestErrors.NotFound(Id));
         }
@@ -168,19 +178,21 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             }
             var created = SupplyRequestItem.Create(Id, input.ContractItemId, input.QuantityNeeded, input.QualityCriteria,
                 input.ResponseDeadline, input.DeliveryDeadline, memberPurchasePrice: input.MemberPurchasePrice,
-                downgradedMemberPrice: input.DowngradedMemberPrice);
+                downgradedMemberPrice: input.DowngradedMemberPrice, serviceFeePerUnit: input.ServiceFeePerUnit);
             if (created.IsFailure)
             {
                 return Result.Failure(created.Error);
             }
             validated.Add((input.Id, created.Value));
         }
+        _requestItems.RemoveAll(i => removed.Contains(i.Id));
         foreach (var (existingId, item) in validated)
         {
             if (existingId.HasValue)
             {
                 _requestItems.Single(i => i.Id == existingId.Value).ApplyDraftUpdate(item.ContractItemId, item.QuantityNeeded,
-                    item.QualityCriteria, item.ResponseDeadline, item.DeliveryDeadline, item.MemberPurchasePrice, item.DowngradedMemberPrice);
+                    item.QualityCriteria, item.ResponseDeadline, item.DeliveryDeadline, item.MemberPurchasePrice, item.DowngradedMemberPrice,
+                    item.ServiceFeePerUnit);
             }
             else
             {
@@ -240,7 +252,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             var before = item.Terms;
             var after = new SupplyRequestItemTerms(change.ResponseDeadline ?? before.ResponseDeadline,
                 change.QuantityNeeded ?? before.QuantityNeeded, change.QualityCriteria?.Trim() ?? before.QualityCriteria,
-                change.MemberPurchasePrice ?? before.MemberPurchasePrice, change.DowngradedMemberPrice ?? before.DowngradedMemberPrice);
+                change.MemberPurchasePrice ?? before.MemberPurchasePrice, change.DowngradedMemberPrice ?? before.DowngradedMemberPrice,
+                change.ServiceFeePerUnit ?? before.ServiceFeePerUnit);
             var checkedChange = Check(item, before, after, today);
             if (checkedChange.IsFailure)
             {
@@ -304,8 +317,12 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         {
             return Result.Failure(SupplyRequestItemErrors.MemberPurchasePriceInvalid);
         }
-        return SupplyRequestItem.IsValidDowngradedPrice(after.DowngradedMemberPrice, after.MemberPurchasePrice)
+        if (!SupplyRequestItem.IsValidDowngradedPrice(after.DowngradedMemberPrice, after.MemberPurchasePrice))
+        {
+            return Result.Failure(SupplyRequestItemErrors.DowngradedPriceInvalid);
+        }
+        return SupplyRequestItem.IsValidServiceFee(after.ServiceFeePerUnit, after.MemberPurchasePrice)
             ? Result.Success()
-            : Result.Failure(SupplyRequestItemErrors.DowngradedPriceInvalid);
+            : Result.Failure(SupplyRequestItemErrors.ServiceFeeInvalid);
     }
 }

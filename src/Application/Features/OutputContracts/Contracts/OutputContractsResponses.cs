@@ -3,11 +3,21 @@ using HQSCare.Domain.Enums;
 namespace HQSCare.Application.Features.OutputContracts.Contracts;
 
 public sealed record AttachmentMetadataResponse(Guid Id, string DocumentKind, string FileName, string ContentType, long FileSize,
-    DateTimeOffset UploadedAt, bool IsPrimary);
+    DateTimeOffset UploadedAt, bool IsPrimary)
+{
+    // GBR-156: a removed document stays in the list with its reason but can no longer be read.
+    public DateTimeOffset? RemovedAt { get; init; }
+    public string? RemovedByName { get; init; }
+    public string? RemovalReason { get; init; }
+}
 
 // PreviousValues/NewValues are JSON snapshots of the contract header and items.
 public sealed record ContractAmendmentResponse(Guid Id, Guid ActorId, string? ActorName, DateTimeOffset OccurredAt, string Reason,
-    string PreviousValues, string NewValues, Guid? AppendixAttachmentId);
+    string PreviousValues, string NewValues, Guid? AppendixAttachmentId)
+{
+    // GBR-156: the appendix was removed and nothing replaced it. A replaced appendix is reported through AppendixAttachmentId.
+    public bool AppendixRemoved { get; init; }
+}
 
 public sealed record OutputContractDetailResponse
 {
@@ -28,6 +38,7 @@ public sealed record OutputContractDetailResponse
     public Guid? PrimaryAttachmentId { get; init; }
     public IReadOnlyList<Guid> FinalAttachmentIds { get; init; } = [];
     public string? Notes { get; init; }
+    public string? PenaltyTerms { get; init; }
     public IReadOnlyList<OutputContractItemResponse> Items { get; init; } = [];
     public string RowVersion
     {
@@ -42,4 +53,8 @@ public sealed record OutputContractDetailResponse
 
 public sealed record OutputContractItemResponse(Guid Id, Guid FruitTypeId, Guid? VarietyId, Guid UnitId,
     string QualityCriteria, string? Grade, decimal RequiredQuantity, decimal AgreedUnitPrice,
-    DateOnly DeliveryDeadline, decimal QuantityDeliveredToBuyer);
+    DateOnly DeliveryDeadline, decimal QuantityDeliveredToBuyer, decimal TolerancePercent,
+    IReadOnlyList<DeliveryTrancheResponse> DeliveryTranches);
+
+// UC-101: ShippedQuantity is the part of the net shipped quantity that falls into this tranche, filled from the first one.
+public sealed record DeliveryTrancheResponse(int Sequence, decimal Quantity, DateOnly Deadline, decimal ShippedQuantity);

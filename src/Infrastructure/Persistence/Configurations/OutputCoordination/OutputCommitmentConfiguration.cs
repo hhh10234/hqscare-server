@@ -43,6 +43,13 @@ internal sealed class OutputCommitmentConfiguration : IEntityTypeConfiguration<O
         builder.Property(x => x.AcceptedMemberPurchasePrice)
             .HasPrecision(18, 2);
 
+        builder.Property(x => x.AcceptedServiceFeePerUnit)
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
+
+        builder.Property(x => x.ReconfirmationReminderCount)
+            .HasDefaultValue(0);
+
         builder.HasOne(x => x.MemberOrchard)
             .WithMany()
             .HasForeignKey(x => x.MemberOrchardId)

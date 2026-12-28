@@ -4,7 +4,6 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.Commands.CancelOutputContract;
 using HQSCare.Application.Features.OutputContracts.Commands.CloseShortOutputContract;
-using HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Common;
@@ -27,7 +26,7 @@ public sealed class CloseOutputContractCommandTests
     private static readonly Guid _upload = Guid.NewGuid();
     private const string Reason = "Buyer reduced the agreement";
     private static readonly string[] _closeShortHistoryTypes =
-        ["OutputContract", "ContractItem", "ContractItem", "OrchardSupplyRequest", "OrchardSupplyRequest", "SupplementaryRequest"];
+        ["OutputContract", "OrchardSupplyRequest", "OrchardSupplyRequest", "SupplementaryRequest"];
 
     private OutputContract _contract = null!;
     private ContractItem _first = null!;
@@ -67,7 +66,7 @@ public sealed class CloseOutputContractCommandTests
     }
 
     private CloseShortOutputContractCommand CloseShort() => new(_contract.Id, _version, Reason, _todayVietnam,
-        [new BuyerDeliveryInput(_first.Id, 60m), new BuyerDeliveryInput(_second.Id, 50m)], [_upload], _upload,
+        [_upload], _upload,
         new Dictionary<string, string> { [_upload.ToString("D")] = "AAAAAAAAB9E=" });
 
     private CancelOutputContractCommand Cancel() => new(_contract.Id, _version, Reason);
@@ -115,17 +114,13 @@ public sealed class CloseOutputContractCommandTests
     {
         var result = CloseShortValidator().TestValidate(CloseShort() with
         {
-            RowVersion = [], HandoverDate = _todayVietnam.AddDays(1),
-            BuyerDeliveries = [new BuyerDeliveryInput(_first.Id, -1m), new BuyerDeliveryInput(_first.Id, 1.00001m)]
+            RowVersion = [], HandoverDate = _todayVietnam.AddDays(1)
         });
 
         result.ShouldHaveValidationErrorFor(x => x.RowVersion).WithErrorCode(OutputContractValidationCodes.RowVersionRequired);
         result.ShouldHaveValidationErrorFor(x => x.HandoverDate).WithErrorCode(OutputContractValidationCodes.HandoverDateInFuture);
-        result.ShouldHaveValidationErrorFor(x => x.BuyerDeliveries).WithErrorCode(OutputContractValidationCodes.BuyerDeliveriesInvalidValue);
         CloseShortValidator().TestValidate(CloseShort() with { HandoverDate = null })
             .ShouldHaveValidationErrorFor(x => x.HandoverDate).WithErrorCode(OutputContractValidationCodes.HandoverDateRequired);
-        CloseShortValidator().TestValidate(CloseShort() with { BuyerDeliveries = [] })
-            .ShouldHaveValidationErrorFor(x => x.BuyerDeliveries).WithErrorCode(OutputContractValidationCodes.BuyerDeliveriesRequired);
         CloseShortValidator().TestValidate(CloseShort() with { PrimaryFinalUploadId = Guid.NewGuid() })
             .ShouldHaveValidationErrorFor(x => x.PrimaryFinalUploadId).WithErrorCode(OutputContractValidationCodes.PrimaryFinalUploadIdNotInFinalUploads);
         CloseShortValidator().TestValidate(CloseShort() with { FinalUploadIds = [], UploadRowVersions = new Dictionary<string, string>() })
@@ -205,8 +200,9 @@ public sealed class CloseOutputContractCommandTests
         }
         else if (variant == "completed")
         {
-            var accepted = new Dictionary<Guid, decimal> { [_first.Id] = 100m, [_second.Id] = 50m };
-            Assert.That(_contract.Complete(_todayVietnam, "ref", accepted, accepted, false, Guid.NewGuid(), _now).IsSuccess, Is.True);
+            _first.RecordShipment(100m);
+            _second.RecordShipment(50m);
+            Assert.That(_contract.Complete(_todayVietnam, "ref", false, Guid.NewGuid(), _now).IsSuccess, Is.True);
         }
         else if (variant == "cancelled")
         {
@@ -317,7 +313,8 @@ public sealed class CloseOutputContractCommandTests
         public List<ClaimedContractUpload> Claimed { get; } = [];
 
         public Task<Result<IReadOnlyList<ClaimedContractUpload>>> StageClaimsAsync(Guid contractId, ContractDocumentPurpose purpose,
-            IReadOnlyList<Guid> uploadIds, IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct)
+            IReadOnlyList<Guid> uploadIds, IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct,
+            AttachmentOwner? owner = null)
         {
             Calls++;
             LastPurpose = purpose;

@@ -11,7 +11,7 @@ using HQSCare.Application.Features.Commitments.Common;
 
 namespace HQSCare.Application.Features.Commitments.Commands.WithdrawCommitment;
 
-internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard guard, IChangeHistoryRepository histories,
+internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard guard, ICommitmentMutationContext context, IChangeHistoryRepository histories,
     ICurrentUser actor, IClientIpProvider ip, TimeProvider clock) : IRequestHandler<WithdrawCommitmentCommand, Result<CommitmentMutationResponse>>
 {
     public async Task<Result<CommitmentMutationResponse>> Handle(WithdrawCommitmentCommand command, CancellationToken ct)
@@ -22,16 +22,16 @@ internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard g
             return Result.Failure<CommitmentMutationResponse>(loaded.Error);
         }
         var commitment = loaded.Value;
-        var blocked = await guard.CheckQuantityChangeAsync(commitment, true, ct,
-            commitment.NeedsReconfirmation(commitment.SupplyRequestItem!.TermsVersion));
-        if (blocked.IsFailure)
-        {
-            return Result.Failure<CommitmentMutationResponse>(blocked.Error);
-        }
         var item = commitment.SupplyRequestItem!;
         var now = clock.GetUtcNow();
         // GBR-132 / D3: an orchard that has not delivered may leave terms it no longer accepts, even past the deadline.
         var hasActiveLots = commitment.NeedsReconfirmation(item.TermsVersion) && await guard.HasActiveLotsAsync(commitment, ct);
+        var leavingChangedTerms = commitment.NeedsReconfirmation(item.TermsVersion) && !hasActiveLots;
+        var blocked = await guard.CheckQuantityChangeAsync(commitment, true, ct, leavingChangedTerms);
+        if (blocked.IsFailure)
+        {
+            return Result.Failure<CommitmentMutationResponse>(blocked.Error);
+        }
         var result = commitment.Withdraw(clock.GetVietnamToday(), now, item.ResponseDeadline, item.TermsVersion,
             item.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed, hasActiveLots);
         if (result.IsFailure)
@@ -43,6 +43,16 @@ internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard g
             actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         await guard.NotifyIfAllocatedAsync(commitment, now,
             allocation => CommitmentChangeMessage.Withdrawn(allocation, commitment.CommittedQuantity, command.Reason), ct);
+        if (leavingChangedTerms && await context.GetTrackedAllocationAsync(commitment.MemberOrchardId, commitment.SupplyRequestItemId, ct) is
+            { AllocatedQuantity: > 0m } allocated)
+        {
+            // C1: otherwise the orchard could still deliver against terms it has just left.
+            var before = JsonSerializer.Serialize(new { allocated.AllocatedQuantity, allocated.AcceptedQuantity });
+            allocated.ReduceTo(0m);
+            await histories.AddAsync(ChangeHistory.Create("ContractAllocation", allocated.Id, "Update", "AllocatedQuantity,AcceptedQuantity", before,
+                JsonSerializer.Serialize(new { allocated.AllocatedQuantity, allocated.AcceptedQuantity }), command.Reason, actor.Id, ActorType.User,
+                now, clientIp: ip.ClientIp), ct);
+        }
         return Result.Success(CommitmentMutationResponse.From(commitment));
     }
 }

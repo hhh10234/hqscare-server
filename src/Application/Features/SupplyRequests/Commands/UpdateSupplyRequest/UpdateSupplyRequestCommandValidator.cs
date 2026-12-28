@@ -15,6 +15,9 @@ public sealed class UpdateSupplyRequestCommandValidator : AbstractValidator<Upda
         RuleFor(x => x.Items).NotEmpty().WithErrorCode(SupplyRequestValidationCodes.ItemsRequired);
         RuleFor(x => x.Items).Must(items => items is null || items.Where(i => i is not null && i.Id.HasValue).Select(i => i.Id).Distinct().Count() ==
             items.Count(i => i is not null && i.Id.HasValue)).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
+        RuleFor(x => x.RemovedItemIds).Must((x, removed) => removed is null || removed.All(id => id != Guid.Empty) && removed.Distinct().Count() == removed.Count &&
+                !(x.Items ?? []).Any(i => i?.Id is { } id && removed.Contains(id)))
+            .WithMessage("Removed item identifiers must be distinct and not also be updated.").WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
         RuleForEach(x => x.Items).NotNull().WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
         RuleForEach(x => x.Items).ChildRules(item =>
         {
@@ -29,6 +32,8 @@ public sealed class UpdateSupplyRequestCommandValidator : AbstractValidator<Upda
             item.RuleFor(x => x.MemberPurchasePrice).Must(p => p.HasValue && SupplyRequestItem.IsValidMemberPurchasePrice(p.Value))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.DowngradedMemberPrice).Must((x, p) => SupplyRequestItem.IsValidDowngradedPrice(p, x.MemberPurchasePrice))
+                .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
+            item.RuleFor(x => x.ServiceFeePerUnit).Must((x, fee) => SupplyRequestItem.IsValidServiceFee(fee, x.MemberPurchasePrice))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.ResponseDeadline).Must((x, date) => date is null || x.DeliveryDeadline is null || date <= x.DeliveryDeadline)
                 .WithErrorCode(SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);

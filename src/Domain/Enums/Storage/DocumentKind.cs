@@ -8,5 +8,7 @@ public enum DocumentKind
     CompletionPhoto = 4,
     FindingPhoto = 5,
     RevenueBill = 6,
-    ContractAmendment = 7
+    ContractAmendment = 7,
+    BuyerShipmentDocument = 8,
+    SettlementPaymentReceipt = 9
 }

@@ -248,4 +248,10 @@ public static class DeliveryLotErrors
     [ErrorMetadata(Description = "The item has no substandard purchase price.", Conditions = "Downgraded quantity > 0 while the supply request item has no DowngradedMemberPrice (MSG-108).",
         Distinctions = "Return or destroy the quantity instead, or set the price on the supply request first.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error DowngradedPriceMissing = Error.Validation(DowngradedPriceMissingCode, "This item has no substandard purchase price.");
+
+    public const string AcceptedBelowShippedCode = "DeliveryLot.AcceptedBelowShipped";
+    [ErrorMetadata(AcceptedBelowShippedCode, Description = "The accepted quantity cannot fall below what was already shipped.",
+        Conditions = "Correcting an inspection to an accepted quantity below the quantity shipped to the buyer from this lot.",
+        Distinctions = "Record a buyer return when shipped goods come back.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AcceptedBelowShipped = Error.Conflict(AcceptedBelowShippedCode, "The accepted quantity cannot be lower than the quantity already shipped from this lot.");
 }

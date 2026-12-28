@@ -17,11 +17,9 @@ public static class OutputContractErrors
     public const string ContractAlreadyCompletedCode = "OutputContract.ContractAlreadyCompleted";
     public const string ContractCompletionConditionsNotMetCode = "OutputContract.ContractCompletionConditionsNotMet";
     public const string FinalHandoverDocumentRequiredCode = "OutputContract.FinalHandoverDocumentRequired";
-    public const string BuyerDeliveryExceedsAcceptedQuantityCode = "OutputContract.BuyerDeliveryExceedsAcceptedQuantity";
     public const string ContractNotOpenCode = "OutputContract.ContractNotOpen";
     public const string DeliveryLotAwaitingInspectionCode = "OutputContract.DeliveryLotAwaitingInspection";
     public const string ContractHasDeliveryLotsCode = "OutputContract.ContractHasDeliveryLots";
-    public const string BuyerDeliveriesMismatchCode = "OutputContract.BuyerDeliveriesMismatch";
 
     [ErrorMetadata(
         Description = "The output contract has been closed short or cancelled.",
@@ -49,15 +47,6 @@ public static class OutputContractErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ContractHasDeliveryLots =
         Error.Conflict(ContractHasDeliveryLotsCode, "The contract already has delivery lots and cannot be cancelled.");
-
-    [ErrorMetadata(
-        Description = "Buyer delivery lines must cover every contract item exactly once.",
-        Conditions = "Closing short with a missing contract item or a line for an item of another contract.",
-        Distinctions = "Quantity limits are reported by OutputContract.BuyerDeliveryExceedsAcceptedQuantity.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error BuyerDeliveriesMismatch =
-        Error.Validation(BuyerDeliveriesMismatchCode, "Buyer delivery lines must cover every contract item exactly once.");
 
     [ErrorMetadata(NotFoundCode,
         Description = "The output contract was not found.",
@@ -96,22 +85,13 @@ public static class OutputContractErrors
         Error.Validation(FinalHandoverDocumentRequiredCode, "A final handover document is required.");
 
     [ErrorMetadata(
-        Description = "Buyer delivery quantity cannot exceed the accepted quantity.",
-        Conditions = "A buyer delivery quantity is greater than the QC accepted total of its contract item.",
-        Distinctions = "Checks each item independently without offsetting a shortage against another item.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error BuyerDeliveryExceedsAcceptedQuantity =
-        Error.Validation(BuyerDeliveryExceedsAcceptedQuantityCode, "Buyer delivery quantity cannot exceed the accepted quantity.");
-
-    [ErrorMetadata(
         Description = "Contract completion conditions have not been met.",
-        Conditions = "Attempting to complete contract when accepted quantity is insufficient, lots remain pending QC, or final handover details are missing.",
+        Conditions = "The net shipped quantity of an item is below its required quantity minus tolerance, or a lot still awaits receipt or inspection.",
         Distinctions = "Enforces completion prerequisite invariants per SPEC FE-02:167.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ContractCompletionConditionsNotMet =
-        Error.Validation(ContractCompletionConditionsNotMetCode, "Contract completion conditions not met: ensure sufficient QC accepted volume, zero pending lots, and final handover details.");
+        Error.Validation(ContractCompletionConditionsNotMetCode, "The contract cannot be completed yet: ship every item within tolerance and finish inspecting all lots.");
 
     public const string NoChangesCode = "OutputContract.NoChanges";
 

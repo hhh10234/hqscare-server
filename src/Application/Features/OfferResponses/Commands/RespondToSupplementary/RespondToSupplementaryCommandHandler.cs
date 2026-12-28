@@ -27,6 +27,11 @@ internal sealed class RespondToSupplementaryCommandHandler(IOfferResponseContext
             return Result.Failure<OfferResultResponse>(OutputContract.NotOpenError(loaded.ContractStatus));
         }
         var request = loaded.Entity;
+        // The cooperative may have corrected the quantity or the deadline since the orchard read them.
+        if (!request.RowVersion.SequenceEqual(command.RowVersion))
+        {
+            return Result.Failure<OfferResultResponse>(CommonErrors.ConcurrencyConflict);
+        }
         var accept = command.Action == RespondToAllocationCommand.AcceptAction;
         var now = clock.GetUtcNow();
         var today = clock.GetVietnamToday();

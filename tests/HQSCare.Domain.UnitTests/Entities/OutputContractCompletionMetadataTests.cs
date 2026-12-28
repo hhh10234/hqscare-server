@@ -17,17 +17,17 @@ public sealed class OutputContractCompletionMetadataTests
         var contract = OutputContract.Create("META-TEST", "Test Buyer", _signing, _signing.AddMonths(1)).Value;
         var first = contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "Grade A", 100m, 10m, _signing.AddDays(5)).Value;
         var second = contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "Grade B", 50m, 10m, _signing.AddDays(5)).Value;
+        first.RecordShipment(100m);
+        second.RecordShipment(50m);
         return (contract, first, second);
     }
 
     [Test]
-    public void Complete_Valid_RecordsCompletionInstantPrimaryAttachmentAndBuyerQuantities()
+    public void Complete_Valid_RecordsCompletionInstantAndPrimaryAttachment()
     {
         var (contract, first, second) = CreateContract();
 
-        var result = contract.Complete(_signing.AddDays(-1), _primary.ToString("D"),
-            new Dictionary<Guid, decimal> { [first.Id] = 90m, [second.Id] = 50m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, _primary, _completedAt);
+        var result = contract.Complete(_signing.AddDays(-1), _primary.ToString("D"), false, _primary, _completedAt);
 
         Assert.Multiple(() =>
         {
@@ -37,7 +37,7 @@ public sealed class OutputContractCompletionMetadataTests
             Assert.That(contract.PrimaryFinalAttachmentId, Is.EqualTo(_primary));
             Assert.That(contract.FinalHandoverDocumentRef, Is.EqualTo(_primary.ToString("D")));
             Assert.That(contract.HandoverDate, Is.EqualTo(_signing.AddDays(-1)), "A handover before signing is not blocked (A36).");
-            Assert.That(first.QuantityDeliveredToBuyer, Is.EqualTo(90m));
+            Assert.That(first.QuantityDeliveredToBuyer, Is.EqualTo(100m));
             Assert.That(second.QuantityDeliveredToBuyer, Is.EqualTo(50m));
         });
     }
@@ -45,11 +45,9 @@ public sealed class OutputContractCompletionMetadataTests
     [Test]
     public void Complete_EmptyPrimaryAttachment_FailsWithFinalHandoverDocumentRequired()
     {
-        var (contract, first, second) = CreateContract();
+        var (contract, _, _) = CreateContract();
 
-        var result = contract.Complete(_signing, "receipt-1",
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.Empty, _completedAt);
+        var result = contract.Complete(_signing, "receipt-1", false, Guid.Empty, _completedAt);
 
         Assert.Multiple(() =>
         {
@@ -62,35 +60,32 @@ public sealed class OutputContractCompletionMetadataTests
 
     [TestCase("short")]
     [TestCase("pending")]
-    [TestCase("over")]
     public void Complete_WhenConditionsFail_LeavesCompletionMetadataEmpty(string variant)
     {
-        var (contract, first, second) = CreateContract();
-        var accepted = new Dictionary<Guid, decimal> { [first.Id] = variant == "short" ? 99m : 120m, [second.Id] = 50m };
-        var buyer = new Dictionary<Guid, decimal> { [first.Id] = variant == "over" ? 121m : 100m, [second.Id] = 50m };
+        var (contract, first, _) = CreateContract();
+        if (variant == "short")
+        {
+            first.RecordReturn(1m);
+        }
 
-        var result = contract.Complete(_signing, _primary.ToString("D"), buyer, accepted, variant == "pending", _primary, _completedAt);
+        var result = contract.Complete(_signing, _primary.ToString("D"), variant == "pending", _primary, _completedAt);
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Error, Is.EqualTo(variant == "over"
-                ? OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity
-                : OutputContractErrors.ContractCompletionConditionsNotMet));
+            Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
             Assert.That(contract.Status, Is.EqualTo(OutputContractStatus.Open));
             Assert.That(contract.CompletedAt, Is.Null);
             Assert.That(contract.PrimaryFinalAttachmentId, Is.Null);
-            Assert.That(first.QuantityDeliveredToBuyer, Is.Zero);
         });
     }
 
     [Test]
     public void Complete_Twice_SecondFailsAndKeepsFirstCompletion()
     {
-        var (contract, first, second) = CreateContract();
-        var accepted = new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m };
-        Assert.That(contract.Complete(_signing, _primary.ToString("D"), accepted, accepted, false, _primary, _completedAt).IsSuccess, Is.True);
+        var (contract, _, _) = CreateContract();
+        Assert.That(contract.Complete(_signing, _primary.ToString("D"), false, _primary, _completedAt).IsSuccess, Is.True);
 
-        var repeated = contract.Complete(_signing, Guid.NewGuid().ToString("D"), accepted, accepted, false, Guid.NewGuid(), _completedAt.AddDays(1));
+        var repeated = contract.Complete(_signing, Guid.NewGuid().ToString("D"), false, Guid.NewGuid(), _completedAt.AddDays(1));
 
         Assert.Multiple(() =>
         {

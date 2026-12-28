@@ -29,7 +29,8 @@ public class FulfillmentContributionsIntegrationTests
     private static readonly string[] _ownerFields =
     [
         "contractId", "contractItemId", "unitId", "totalCommitted", "totalAllocated", "totalDelivered",
-        "totalAccepted", "totalRejected", "pendingInspectionQuantity", "deliveryDeadline"
+        "totalReceived", "totalShrinkage", "totalAccepted", "totalRejected", "totalShipped", "totalReturned",
+        "pendingInspectionQuantity", "deliveryDeadline"
     ];
     private static readonly DateOnly _day = new(2026, 11, 16);
     private static readonly DateTimeOffset _now = new(2026, 11, 16, 8, 0, 0, TimeSpan.Zero);
@@ -200,6 +201,31 @@ public class FulfillmentContributionsIntegrationTests
         Assert.That(json.RootElement.EnumerateObject().Select(x => x.Name), Is.EquivalentTo(_envelopeFields));
         var properties = json.RootElement.GetProperty("items")[0].EnumerateObject().Select(x => x.Name).ToList();
         Assert.That(properties, Is.EquivalentTo(_ownerFields));
+    }
+
+    // The orchard agreed to the deadline of its supply request; the contract with the buyer may allow more time after an amendment.
+    [Test]
+    public async Task OwnerPage_ShowsTheSupplyRequestDeadline_WhenTheContractDeadlineIsLater()
+    {
+        var owner = await LoginAsync(Roles.OrchardOwner);
+        var seed = await SeedAsync(owner);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var item = await db.ContractItems.SingleAsync(i => i.Id == seed.ItemId);
+            db.Entry(item).Property(i => i.DeliveryDeadline).CurrentValue = _day.AddDays(20);
+            await db.SaveChangesAsync();
+        }
+
+        var own = await _client.GetFromJsonAsync<PaginatedList<OrchardSupplyContributionResponse>>($"/api/orchards/{seed.OrchardA}/supply-contributions", _json);
+        await LoginAsync();
+        var cooperative = await _client.GetFromJsonAsync<PaginatedList<ContractFulfillmentContributionResponse>>($"/api/output-contracts/{seed.ContractId}/fulfillment", _json);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(own!.Items.Single().DeliveryDeadline, Is.EqualTo(_day.AddDays(5)));
+            Assert.That(cooperative!.Items.Select(i => i.DeliveryDeadline), Is.All.EqualTo(_day.AddDays(20)));
+        });
     }
 
     [Test]

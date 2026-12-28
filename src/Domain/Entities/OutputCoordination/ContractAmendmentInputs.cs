@@ -2,7 +2,7 @@ namespace HQSCare.Domain.Entities;
 
 // UC-088 input: an item with Id edits an existing contract item, an item without Id adds one.
 public sealed record ContractItemAmendment(Guid? Id, Guid FruitTypeId, Guid? VarietyId, Guid UnitId, string QualityCriteria,
-    string? Grade, decimal RequiredQuantity, decimal AgreedUnitPrice, DateOnly DeliveryDeadline);
+    string? Grade, decimal RequiredQuantity, decimal AgreedUnitPrice, DateOnly DeliveryDeadline, decimal TolerancePercent = 0m);
 
 // Facts about an existing contract item that limit how it may change (H6, MSG-14, MSG-96).
 // InUse: the item already has supply request items or supplementary requests.

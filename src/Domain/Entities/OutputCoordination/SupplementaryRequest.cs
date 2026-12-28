@@ -141,11 +141,14 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
         return Result.Success(request);
     }
 
-    // B3: a request created by the cooperative waits for the orchard's answer.
+    // B3: a request created or corrected by the cooperative waits for the orchard's answer.
     public void AwaitResponse(DateOnly today)
     {
         ResponseStatus = OfferResponseStatus.Pending;
         ResponseDeadline = today.AddDays(ContractAllocation.ResponseDays);
+        RespondedAt = null;
+        DeclineReason = null;
+        ReminderCount = 0;
     }
 
     public Result Accept(DateOnly today, DateTimeOffset now)
@@ -174,6 +177,9 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
         ResponseStatus = OfferResponseStatus.Declined;
         DeclineReason = reason.Trim();
         RespondedAt = now;
+        // B5 (AMENDMENT-v0.9 §8, GBR-143): a declined request is finished; its quantity can be requested from another orchard.
+        Status = SupplementaryRequestStatus.Closed;
+        ClosedAt = now;
         return Result.Success();
     }
 

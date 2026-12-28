@@ -31,6 +31,8 @@ internal sealed class SupplementaryRequestContext(ApplicationDbContext db) : ISu
     public Task<SupplementaryRequest?> GetForChangeAsync(Guid contractId, Guid id, CancellationToken ct) =>
         db.SupplementaryRequests.AsTracking()
             .Include(request => request.ContractItem).ThenInclude(item => item!.OutputContract)
+            .Include(request => request.ContractItem).ThenInclude(item => item!.Unit)
+            .Include(request => request.MemberOrchard)
             .Include(request => request.DeliveryLots)
             .SingleOrDefaultAsync(request => request.Id == id && request.ContractItem!.OutputContractId == contractId, ct);
     public Task AddRangeAsync(IReadOnlyList<SupplementaryRequest> requests, CancellationToken ct) => db.SupplementaryRequests.AddRangeAsync(requests, ct);

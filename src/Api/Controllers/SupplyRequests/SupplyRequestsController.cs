@@ -75,7 +75,7 @@ public sealed class SupplyRequestsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UpdateAsync(Guid id, UpdateSupplyRequestBody body, CancellationToken ct) =>
-        HandleResult(await Sender.Send(new UpdateSupplyRequestCommand(id, body.RowVersion, body.Notes, body.Items), ct));
+        HandleResult(await Sender.Send(new UpdateSupplyRequestCommand(id, body.RowVersion, body.Notes, body.Items, body.RemovedItemIds), ct));
 
     [HttpGet("/api/supply-requests/{id:guid}")]
     [ProducesResponseType<SupplyRequestDetailResponse>(StatusCodes.Status200OK)]

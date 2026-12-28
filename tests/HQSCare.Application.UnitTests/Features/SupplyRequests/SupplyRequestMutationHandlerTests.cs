@@ -106,6 +106,22 @@ public class SupplyRequestMutationHandlerTests
         });
     }
 
+    // GBR-121: an ended contract takes no new supply request.
+    [Test]
+    public async Task Create_EndedContract_DoesNotStageWrites()
+    {
+        Assert.That(_contracts.Contract!.CloseShort(_day, "The buyer stopped", false, null, DateTimeOffset.UtcNow).IsSuccess, Is.True);
+        var result = await new CreateSupplyRequestCommandHandler(_contracts, _requests, _histories, _actor,
+            new FakeClientIpProvider("198.51.100.42"), new Clock(), _catalog).Handle(new CreateSupplyRequestCommand(_contracts.Contract.Id, "DRAFT", null,
+            [new CreateSupplyRequestItem(_itemId, 10m, "Grade A", _day, _day.AddDays(1), 9_000m)]), CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error?.Code, Is.EqualTo("OutputContract.ContractNotOpen"));
+            Assert.That(_requests.Added, Is.Empty);
+            Assert.That(_histories.Histories, Is.Empty);
+        });
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task Create_MissingContractOrForeignItem_DoesNotStageWrites(bool foreignItem)
@@ -223,6 +239,8 @@ public class SupplyRequestMutationHandlerTests
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
+            Assert.That(request.Status, Is.EqualTo(HQSCare.Domain.Enums.SupplyRequestStatus.Published));
+            Assert.That(request.PublishedDate, Is.EqualTo(_day));
             Assert.That(_store.Snapshots, Is.EqualTo(1));
             Assert.That(_histories.Histories.Single().Action, Is.EqualTo("StatusChange"));
         });

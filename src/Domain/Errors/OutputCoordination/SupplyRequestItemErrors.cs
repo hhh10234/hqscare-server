@@ -96,4 +96,10 @@ public static class SupplyRequestItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error DowngradedPriceInvalid =
         Error.Validation(DowngradedPriceInvalidCode, "The substandard purchase price must be positive and lower than the member purchase price.");
+
+    public const string ServiceFeeInvalidCode = "SupplyRequestItem.ServiceFeeInvalid";
+    [ErrorMetadata(ServiceFeeInvalidCode, Description = "The service fee per unit is invalid.",
+        Conditions = "The fee is negative, has more than two decimals or is above the member purchase price.",
+        Distinctions = "Zero means no service fee.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ServiceFeeInvalid = Error.Validation(ServiceFeeInvalidCode, "The service fee must be between zero and the member purchase price, with at most two decimals.");
 }

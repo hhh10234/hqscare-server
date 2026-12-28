@@ -37,10 +37,6 @@ public static class OutputContractValidationCodes
     public const string HandoverDateRequired = "OutputContract.HandoverDate.Required";
     [ValidationCodeMetadata(Description = "Handover date must not be in the future.", Conditions = "Handover date is after the current Vietnam business date.", Distinctions = "Today is allowed; a date before signing is not blocked.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string HandoverDateInFuture = "OutputContract.HandoverDate.InFuture";
-    [ValidationCodeMetadata(Description = "Buyer deliveries are required.", Conditions = "The buyer delivery list is missing or empty.", Distinctions = "Coverage of every contract item is checked by the domain.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
-    public const string BuyerDeliveriesRequired = "OutputContract.BuyerDeliveries.Required";
-    [ValidationCodeMetadata(Description = "Buyer delivery lines are invalid.", Conditions = "A line has an empty or duplicate item, or a missing, negative, out-of-range or over-precise quantity.", Distinctions = "Quantity above accepted is a domain error.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
-    public const string BuyerDeliveriesInvalidValue = "OutputContract.BuyerDeliveries.InvalidValue";
     [ValidationCodeMetadata(Description = "At least one final delivery receipt upload is required.", Conditions = "The final upload list is missing or empty.", Distinctions = "Pinned by amendment v0.3; the domain still requires a final reference.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string FinalUploadIdsRequired = "OutputContract.FinalUploadIds.Required";
     [ValidationCodeMetadata(Description = "Final upload identifiers are invalid.", Conditions = "An identifier is empty or duplicated.", Distinctions = "Ownership and purpose are checked when claiming.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
@@ -51,4 +47,8 @@ public static class OutputContractValidationCodes
     public const string ReasonRequired = "OutputContract.Reason.Required";
     [ValidationCodeMetadata(Description = "The closure reason must not exceed 500 characters.", Conditions = "Reason exceeds 500 characters.", Distinctions = "SQL storage boundary; 500 characters are allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ReasonTooLong = "OutputContract.Reason.TooLong";
+    [ValidationCodeMetadata(Description = "Penalty terms must not exceed 2000 characters.", Conditions = "Penalty terms exceed 2000 characters.", Distinctions = "Optional text; no penalty is calculated.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PenaltyTermsTooLong = "OutputContract.PenaltyTerms.TooLong";
+    [ValidationCodeMetadata(Description = "The delivery schedule input is invalid.", Conditions = "The tranche list is missing, has more than 50 rows, or a row has no deadline or a quantity that is not positive with at most four decimals.", Distinctions = "Totals and deadline order use the ContractItem schedule errors.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ScheduleInvalidValue = "OutputContract.DeliverySchedule.InvalidValue";
 }

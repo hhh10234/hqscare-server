@@ -346,7 +346,7 @@ public sealed class SupplyRequestChangesIntegrationTests
             Assert.That(stored.AcceptedTermsVersion, Is.EqualTo(2));
             Assert.That(stored.AcceptedQualityCriteria, Is.EqualTo("Grade B, Brix >= 11"));
             Assert.That(stored.CommittedQuantity, Is.EqualTo(10m));
-            Assert.That(history.ChangedFields, Is.EqualTo("AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice"));
+            Assert.That(history.ChangedFields, Is.EqualTo("AcceptedTermsVersion,AcceptedQualityCriteria,AcceptedMemberPurchasePrice,AcceptedServiceFeePerUnit"));
             Assert.That(history.ChangedBy, Is.EqualTo(_ownerId));
             Assert.That(job, Does.Contain("must reconfirm their commitment").And.Contain("(reconfirm)"));
             Assert.That(commitmentJobs, Is.Zero);
@@ -385,6 +385,23 @@ public sealed class SupplyRequestChangesIntegrationTests
         using var withdraw = await _owner.PostAsJsonAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{seed.CommitmentId}/withdraw",
             new { reason = (string?)null, rowVersion = await CommitmentRowVersionAsync(seed.CommitmentId!.Value) });
         Assert.That(withdraw.StatusCode, Is.EqualTo(HttpStatusCode.OK), await withdraw.Content.ReadAsStringAsync());
+    }
+
+    // UC-024 Step 8.2 (MSG-13), GBR-121: ending the contract closes its drafts too, and they can no longer be published.
+    [Test]
+    public async Task Publish_AfterTheContractEnded_IsBlocked()
+    {
+        var seed = await SeedAsync(publish: false);
+        using (var cancel = await _client.PostAsJsonAsync($"/api/output-contracts/{seed.ContractId}/cancel",
+            new { rowVersion = await ContractRowVersionAsync(seed.ContractId), reason = Reason }))
+        {
+            Assert.That(cancel.StatusCode, Is.EqualTo(HttpStatusCode.OK), await cancel.Content.ReadAsStringAsync());
+        }
+        using var publish = await _client.PostAsJsonAsync($"/api/supply-requests/{seed.RequestId}/publish", new { rowVersion = await RowVersionAsync(seed.RequestId) });
+        await AssertProblemAsync(publish, HttpStatusCode.Conflict, "OutputContract.ContractNotOpen");
+        using var scope = _factory.Services.CreateScope();
+        Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OrchardSupplyRequests.AsNoTracking()
+            .Where(r => r.Id == seed.RequestId).Select(r => r.Status).SingleAsync(), Is.EqualTo(SupplyRequestStatus.Closed));
     }
 
     private async Task ChangeTermsAndCloseAsync(Seed seed)

@@ -83,7 +83,8 @@ public class CreateOutputContractCommandHandlerTests
 
         public Task<HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Features.OutputContracts.ClaimedContractUpload>>> StageClaimsAsync(
             Guid contractId, HQSCare.Application.Features.OutputContracts.ContractDocumentPurpose purpose, IReadOnlyList<Guid> uploadIds,
-            IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct)
+            IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct,
+            HQSCare.Application.Features.OutputContracts.AttachmentOwner? owner = null)
         {
             LastPurpose = purpose;
             return Task.FromResult(uploadIds.Count == 0
@@ -100,6 +101,7 @@ public class CreateOutputContractCommandHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(_repository.Added, Has.Count.EqualTo(1));
+            Assert.That(_repository.Added[0].Status, Is.EqualTo(HQSCare.Domain.Enums.OutputContractStatus.Open));
             Assert.That(_repository.Added[0].ContractItems, Has.Count.EqualTo(2));
             Assert.That(result.Value.Items, Has.Count.EqualTo(2));
             Assert.That(_history.Histories, Has.Count.EqualTo(1));

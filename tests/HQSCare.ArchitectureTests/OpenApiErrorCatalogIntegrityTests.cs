@@ -91,12 +91,13 @@ public class OpenApiErrorCatalogIntegrityTests
             // InputCoordination flat query pagination normalization (-4 redundant pagination validation codes),
             // four calendar boundary Domain codes from RF-26–31 and four catalog validation codes.
             // and output coordination: reconfirmation (+2 Domain), harvest-bound delivery (+4), receipt and disposition (+10),
-            // registration close, offer responses and adjustments (+16 Domain, +2 Application).
+            // registration close, offer responses and adjustments (+16 Domain, +2 Application), shipments, returns, member settlement,
+            // delivery schedule and supply capacity (+27 Domain: 29 new, 2 buyer delivery codes removed; +5 Application: 7 new, 2 removed).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1385), "Merged error catalog must contain 1385 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1374), "Non-G6, non-staging error catalog must contain 1374 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(581), "Non-G6, non-staging Domain layer must declare 581 error codes.");
-            Assert.That(appCount, Is.EqualTo(781), "Application layer must declare 781 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1419), "Merged error catalog must contain 1419 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1408), "Non-G6, non-staging error catalog must contain 1408 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(610), "Non-G6, non-staging Domain layer must declare 610 error codes.");
+            Assert.That(appCount, Is.EqualTo(786), "Application layer must declare 786 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             Assert.That(fullCatalog.Values.Where(entry => entry.Code.StartsWith("SeasonOperation.", StringComparison.Ordinal))
@@ -228,7 +229,6 @@ public class OpenApiErrorCatalogIntegrityTests
             (OutputContractErrors.ContractNotOpen, ErrorType.Conflict, 409),
             (OutputContractErrors.ContractHasDeliveryLots, ErrorType.Conflict, 409),
             (OutputContractErrors.DeliveryLotAwaitingInspection, ErrorType.Validation, 400),
-            (OutputContractErrors.BuyerDeliveriesMismatch, ErrorType.Validation, 400),
             (SupplementaryRequestErrors.AlreadyClosed, ErrorType.Conflict, 409)
         ];
         foreach (var item in expected)
@@ -328,7 +328,33 @@ public class OpenApiErrorCatalogIntegrityTests
             (CommitmentAdjustmentErrors.BelowDelivered, ErrorType.Validation, 400),
             (CommitmentAdjustmentErrors.PendingExists, ErrorType.Conflict, 409),
             (CommitmentAdjustmentErrors.NotPending, ErrorType.Conflict, 409),
-            (CommitmentAdjustmentErrors.TextRequired, ErrorType.Validation, 400)
+            (CommitmentAdjustmentErrors.TextRequired, ErrorType.Validation, 400),
+            (BuyerShipmentErrors.CodeAlreadyExists, ErrorType.Conflict, 409),
+            (BuyerShipmentErrors.LinesInvalid, ErrorType.Validation, 400),
+            (BuyerShipmentErrors.AboveTolerance, ErrorType.Conflict, 409),
+            (BuyerShipmentErrors.DateInvalid, ErrorType.Validation, 400),
+            (BuyerShipmentErrors.ReturnExceedsShipped, ErrorType.Validation, 400),
+            (BuyerShipmentErrors.ReturnPeriodEnded, ErrorType.Validation, 400),
+            (SettlementStatementErrors.ContractNotEnded, ErrorType.Conflict, 409),
+            (SettlementStatementErrors.LotsPending, ErrorType.Conflict, 409),
+            (SettlementStatementErrors.ShipmentsMissing, ErrorType.Conflict, 409),
+            (SettlementStatementErrors.PriceMissing, ErrorType.Conflict, 409),
+            (SettlementStatementErrors.NothingToSettle, ErrorType.Validation, 400),
+            (SettlementStatementErrors.InvalidStatus, ErrorType.Conflict, 409),
+            (SettlementStatementErrors.DraftOutdated, ErrorType.Conflict, 409),
+            (SettlementStatementErrors.DeductionInvalid, ErrorType.Validation, 400),
+            (SettlementStatementErrors.InputAlreadyDeducted, ErrorType.Conflict, 409),
+            (SettlementStatementErrors.ReasonRequired, ErrorType.Validation, 400),
+            (SettlementStatementErrors.NotConfirmed, ErrorType.Conflict, 409),
+            (SettlementStatementErrors.PaymentInvalid, ErrorType.Validation, 400),
+            (SettlementStatementErrors.ReturnNotSettled, ErrorType.Conflict, 409),
+            (ContractItemErrors.ScheduleQuantityMismatch, ErrorType.Validation, 400),
+            (ContractItemErrors.ScheduleDeadlineInvalid, ErrorType.Validation, 400),
+            (ContractItemErrors.TrancheLocked, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.AcceptedBelowShipped, ErrorType.Conflict, 409),
+            (OutputCommitmentErrors.AboveExpectedYield, ErrorType.Conflict, 409),
+            (SupplyRequestItemErrors.ServiceFeeInvalid, ErrorType.Validation, 400),
+            (CropSeasonErrors.ExpectedYieldInvalid, ErrorType.Validation, 400)
         ];
         foreach (var item in expected)
         {
@@ -357,16 +383,15 @@ public class OpenApiErrorCatalogIntegrityTests
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
         (string Code, Error Error)[] expected =
         [
-            ("OutputContract.FinalHandoverDocumentRequired", OutputContractErrors.FinalHandoverDocumentRequired),
-            ("OutputContract.BuyerDeliveryExceedsAcceptedQuantity", OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity)
+            ("OutputContract.FinalHandoverDocumentRequired", OutputContractErrors.FinalHandoverDocumentRequired)
         ];
         string[] expectedContractCodes =
         [
             "OutputContract.CodeAlreadyExists", "OutputContract.NotFound", "OutputContract.ExpiryDatePrecedesSigning",
             "OutputContract.ContractAlreadyCompleted", "OutputContract.ContractCompletionConditionsNotMet",
-            "OutputContract.FinalHandoverDocumentRequired", "OutputContract.BuyerDeliveryExceedsAcceptedQuantity",
+            "OutputContract.FinalHandoverDocumentRequired",
             "OutputContract.ContractNotOpen", "OutputContract.DeliveryLotAwaitingInspection", "OutputContract.ContractHasDeliveryLots",
-            "OutputContract.BuyerDeliveriesMismatch", "OutputContract.NoChanges"
+            "OutputContract.NoChanges"
         ];
         var actualContractCodes = catalog.Values
             .Where(entry => entry.Layer == "Domain" && entry.Code.StartsWith("OutputContract.", StringComparison.Ordinal))

@@ -1296,7 +1296,6 @@ public class DashboardsIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        Guid campaignId;
         Guid item1Id;
         Guid item2Id;
         var seededItemIds = new List<Guid>();
@@ -1347,7 +1346,6 @@ public class DashboardsIntegrationTests
             campaign.Publish(today);
             await db.SaveChangesAsync();
 
-            campaignId = campaign.Id;
             item1Id = ci1.Id;
             item2Id = ci2.Id;
             seededItemIds.AddRange([ci1.Id, ci2.Id, ci3.Id, ci4.Id, ci5.Id, ci6.Id]);
@@ -1414,21 +1412,25 @@ public class DashboardsIntegrationTests
         Assert.That(page1!.Metadata.TotalCount, Is.GreaterThanOrEqualTo(6), "Total count across pages must be at least 6.");
         Assert.That(page1.Items.Count, Is.EqualTo(5), "Page 1 must return exactly 5 items when bounded by pageSize = 5.");
 
-        // 3. Page 2 read: request page 2 with pageSize = 5
-        var page2Response = await _client.GetAsync("/api/dashboards/cooperative-coordination/indicators/ItemDemands?pageNumber=2&pageSize=5");
-        Assert.That(page2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2 = await page2Response.Content.ReadFromJsonAsync<PaginatedList<CooperativeIndicatorItemResponse>>(TestJsonOptions.CaseInsensitive);
-        Assert.That(page2, Is.Not.Null);
-        Assert.That(page2!.Items.Count, Is.GreaterThanOrEqualTo(1), "Page 2 must return the remaining item(s).");
+        // 3. Other active campaigns can push seeded items beyond the second page.
+        var allRetrieved = page1.Items.ToList();
+        for (var pageNumber = 2; pageNumber <= page1.Metadata.TotalPages; pageNumber++)
+        {
+            using var response = await _client.GetAsync($"/api/dashboards/cooperative-coordination/indicators/ItemDemands?pageNumber={pageNumber}&pageSize=5");
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var page = await response.Content.ReadFromJsonAsync<PaginatedList<CooperativeIndicatorItemResponse>>(TestJsonOptions.CaseInsensitive);
+            Assert.That(page, Is.Not.Null);
+            Assert.That(page!.Metadata.PageNumber, Is.EqualTo(pageNumber));
+            Assert.That(page.Items.Count, Is.InRange(1, 5));
+            allRetrieved.AddRange(page.Items);
+        }
 
-        // Verify stable pagination without duplicates across page boundaries
-        var page1Ids = page1.Items.Select(x => x.Id).ToHashSet();
-        var page2Ids = page2.Items.Select(x => x.Id).ToHashSet();
-        Assert.That(page1Ids.Overlaps(page2Ids), Is.False, "Page 1 and Page 2 must have zero duplicate item IDs.");
+        Assert.That(allRetrieved.Count, Is.EqualTo(page1.Metadata.TotalCount));
+        var retrievedIds = allRetrieved.Select(x => x.Id).ToList();
+        Assert.That(retrievedIds, Is.Unique, "Items must not repeat across pages.");
+        Assert.That(retrievedIds, Is.SupersetOf(seededItemIds), "All six seeded items must be retrievable.");
 
         // 4. Verify all 6 logistics streams and unit precision on seeded items
-        var allRetrieved = page1.Items.Concat(page2.Items).ToList();
-
         var item1Dto = allRetrieved.FirstOrDefault(x => x.Id == item1Id);
         Assert.That(item1Dto, Is.Not.Null, "Seeded Item 1 must be retrievable across pages.");
         Assert.That(item1Dto!.Indicator, Is.EqualTo(CooperativeDashboardIndicators.ItemDemands));

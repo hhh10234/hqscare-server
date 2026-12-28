@@ -41,10 +41,11 @@ internal sealed class CorrectInspectionCommandHandler(IDeliveryLotRepository lot
         var before = new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade, lot.RejectionReason,
             lot.DowngradedQuantity, lot.ReturnedQuantity, lot.DestroyedQuantity, lot.DestructionReason, lot.InspectedAt, lot.InspectedBy };
         var now = clock.GetUtcNow();
+        lot.AgreeDowngradedPrice(lot.SupplyRequestItem.DowngradedMemberPrice);
         var corrected = lot.CorrectInspection(command.AcceptedQuantity!.Value, command.RejectedQuantity!.Value, command.QualityResult,
             now, actor.Id, command.Grade, command.RejectionReason,
             InspectDeliveryLotCommand.Disposition(command.DowngradedQuantity, command.ReturnedQuantity, command.DestroyedQuantity, command.DestructionReason),
-            lot.SupplyRequestItem.DowngradedMemberPrice.HasValue, lot.SupplyRequestItem.ContractItem.Grade,
+            lot.AgreedDowngradedPrice.HasValue, lot.SupplyRequestItem.ContractItem.Grade,
             await context.GetShippedQuantityAsync(lot.Id, ct));
         if (corrected.IsFailure)
         {

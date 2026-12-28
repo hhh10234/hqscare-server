@@ -28,11 +28,7 @@ internal sealed class SettlementContext(ApplicationDbContext db) : ISettlementCo
         {
             l.Id, l.LotCode, l.MemberOrchardId, l.DeliveryDate, l.SupplyRequestItem!.ContractItemId, l.AcceptedQuantity, l.DowngradedQuantity,
             Fruit = l.SupplyRequestItem.ContractItem!.FruitType!.Name, Variety = l.SupplyRequestItem.ContractItem.Variety!.Name,
-            l.SupplyRequestItem.ContractItem.Grade, l.SupplyRequestItem.MemberPurchasePrice, l.SupplyRequestItem.DowngradedMemberPrice,
-            l.SupplyRequestItem.ServiceFeePerUnit,
-            // D2: the terms the orchard agreed to; an allocation without a commitment falls back to the published terms.
-            Agreed = db.OutputCommitments.Where(c => c.DeletedAt == null && c.MemberOrchardId == l.MemberOrchardId && c.SupplyRequestItemId == l.SupplyRequestItemId)
-                .Select(c => new { c.AcceptedMemberPurchasePrice, c.AcceptedServiceFeePerUnit }).FirstOrDefault(),
+            l.SupplyRequestItem.ContractItem.Grade, l.AgreedMemberPurchasePrice, l.AgreedDowngradedPrice, l.AgreedServiceFeePerUnit,
             Shipped = db.BuyerShipmentLines.Where(s => s.DeliveryLotId == l.Id).Sum(s => (decimal?)s.Quantity) ?? 0m,
             Returned = db.BuyerReturnLines.Where(r => r.BuyerShipmentLine!.DeliveryLotId == l.Id).Sum(r => (decimal?)r.Quantity) ?? 0m,
             Unsettled = db.BuyerReturnLines.Where(r => r.BuyerShipmentLine!.DeliveryLotId == l.Id && r.SettlementStatementId == null)
@@ -52,8 +48,7 @@ internal sealed class SettlementContext(ApplicationDbContext db) : ISettlementCo
             orchardIds.OrderBy(id => id).Select(orchard => new SettlementOrchardFacts(orchard,
                 lots.Where(l => l.MemberOrchardId == orchard).Select(l => new SettlementLot(l.Id, l.LotCode, l.DeliveryDate, l.ContractItemId,
                     ItemName(l.Fruit, l.Variety, l.Grade), l.AcceptedQuantity ?? 0m, l.DowngradedQuantity ?? 0m, l.Shipped, l.Returned, l.Unsettled,
-                    l.Agreed?.AcceptedMemberPurchasePrice ?? l.MemberPurchasePrice, l.DowngradedMemberPrice,
-                    l.Agreed?.AcceptedServiceFeePerUnit ?? l.ServiceFeePerUnit)).ToArray(),
+                    l.AgreedMemberPurchasePrice, l.AgreedDowngradedPrice, l.AgreedServiceFeePerUnit)).ToArray(),
                 quotas.Where(q => q.Key.OrchardId == orchard).ToDictionary(q => q.Key.ContractItemId, q => q.Value.Total),
                 advances.Where(a => a.MemberOrchardId == orchard)
                     .Select(a => new InputAdvanceInput(a.Id, $"{a.Product} - {a.CampaignName}", a.Quantity, a.Price)).ToArray())).ToArray());

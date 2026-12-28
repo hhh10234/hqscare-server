@@ -109,6 +109,16 @@ public sealed class DeliveryLot : BaseAuditableEntity
 
     public DateTimeOffset? CancelledAt { get; private set; }
 
+    // AMENDMENT-v0.10 §1 (GBR-124): the prices in force when the orchard recorded the lot; the settlement pays this lot at them.
+    public decimal? AgreedMemberPurchasePrice { get; private set; }
+
+    public decimal? AgreedDowngradedPrice { get; private set; }
+
+    public decimal AgreedServiceFeePerUnit { get; private set; }
+
+    // A substandard price set after the delivery counts for a lot that had none when it was inspected.
+    public void AgreeDowngradedPrice(decimal? current) => AgreedDowngradedPrice ??= current;
+
     // AMENDMENT-v0.7 §A2 (GBR-136): weighing at the cooperative and the owner's response.
     public const decimal WeighingNoteThresholdPercent = 5m;
     public const int MaxWeighingNoteLength = 500;
@@ -303,7 +313,10 @@ public sealed class DeliveryLot : BaseAuditableEntity
             null,
             null)
         {
-            DeliveryTripReference = NormalizeTripReference(deliveryTripReference)
+            DeliveryTripReference = NormalizeTripReference(deliveryTripReference),
+            AgreedMemberPurchasePrice = supplyRequestItem.MemberPurchasePrice,
+            AgreedDowngradedPrice = supplyRequestItem.DowngradedMemberPrice,
+            AgreedServiceFeePerUnit = supplyRequestItem.ServiceFeePerUnit
         };
 
         return Result.Success(lot);

@@ -53,7 +53,7 @@ public sealed class OutputCommitment : BaseAuditableEntity
 
     public decimal? AcceptedMemberPurchasePrice { get; private set; }
 
-    // AMENDMENT-v0.9 D2: the settlement uses the price and fee the orchard agreed to.
+    // AMENDMENT-v0.9 D2: shown as the previous terms when the item changes; each lot keeps its own prices (AMENDMENT-v0.10 §1).
     public decimal AcceptedServiceFeePerUnit { get; private set; }
 
     // B7: reminders sent while the commitment awaits reconfirmation (JOB-06, at most 3 until the orchard answers).
@@ -168,6 +168,15 @@ public sealed class OutputCommitment : BaseAuditableEntity
         }
         Accept(current);
         return Result.Success();
+    }
+
+    // GBR-131: terms that only become better for the orchard keep their version and apply without asking again.
+    public void TakeBetterTerms(CommitmentTerms current)
+    {
+        if (!DeletedAt.HasValue && AcceptedTermsVersion == current.Version)
+        {
+            Accept(current);
+        }
     }
 
     private void Accept(CommitmentTerms terms)

@@ -295,6 +295,50 @@ public class OfferResponseIntegrationTests
         Assert.That(await db.Notifications.AsNoTracking().CountAsync(n => n.EventType == "CommitmentReconfirmationReminder" && n.UserId == s.Owner), Is.EqualTo(3));
     }
 
+    // GBR-142: a pending adjustment ends with the commitment or the contract it belongs to, so the cooperative has nothing left to decide.
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task PendingAdjustment_EndsWithTheCommitmentOrTheContract(bool withdraw)
+    {
+        var s = await SeedAsync("OFFER-ADJ-END", 20_000m);
+        var commitmentId = await CommitAsync(s, 20m);
+        await CloseAndAllocateAsync(s, 20m);
+        await OfferTestData.AcceptPendingAllocationsAsync(_factory.Services, s.OrchardId);
+        UseToken(s.OwnerToken);
+        var commitmentPath = $"/api/orchards/{s.OrchardId}/output-commitments/{commitmentId}";
+        var asked = await _client.PostAsJsonAsync(commitmentPath + "/adjustment-requests",
+            new { requestedQuantity = 10m, reason = "Storm", rowVersion = await CommitmentRowVersionAsync(commitmentId) });
+        Assert.That(asked.StatusCode, Is.EqualTo(HttpStatusCode.OK), await asked.Content.ReadAsStringAsync());
+        UseToken(s.RepresentativeToken);
+        HttpResponseMessage ended;
+        if (withdraw)
+        {
+            var change = await _client.PostAsJsonAsync($"/api/supply-requests/{s.RequestId}/changes", new
+            {
+                rowVersion = await RequestRowVersionAsync(s.RequestId), reason = "Market price fell", items = new[] { new { id = s.SupplyItemId, memberPurchasePrice = 15_000m } }
+            });
+            Assert.That(change.StatusCode, Is.EqualTo(HttpStatusCode.OK), await change.Content.ReadAsStringAsync());
+            UseToken(s.OwnerToken);
+            ended = await _client.PostAsJsonAsync(commitmentPath + "/withdraw", new { reason = "Price too low", rowVersion = await CommitmentRowVersionAsync(commitmentId) });
+            UseToken(s.RepresentativeToken);
+        }
+        else
+        {
+            ended = await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/cancel", new { rowVersion = await ContractRowVersionAsync(s.ContractId), reason = "Buyer left" });
+        }
+        Assert.That(ended.StatusCode, Is.EqualTo(HttpStatusCode.OK), await ended.Content.ReadAsStringAsync());
+
+        using var list = JsonDocument.Parse(await _client.GetStringAsync($"/api/output-contracts/{s.ContractId}/adjustment-requests"));
+        var adjustment = list.RootElement.EnumerateArray().Single();
+        Assert.That(adjustment.GetProperty("status").GetString(), Is.EqualTo("Cancelled"));
+        await AssertErrorAsync(await _client.PostAsJsonAsync($"/api/commitment-adjustments/{adjustment.GetProperty("id").GetGuid()}/decision",
+            new { decision = "Approve", rowVersion = adjustment.GetProperty("rowVersion").GetString() }), HttpStatusCode.Conflict,
+            withdraw ? "CommitmentAdjustment.NotPending" : "OutputContract.ContractNotOpen");
+        using var scope = _factory.Services.CreateScope();
+        var id = adjustment.GetProperty("id").GetGuid();
+        Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ChangeHistories.CountAsync(h => h.EntityId == id && h.Action == "StatusChange"), Is.EqualTo(1));
+    }
+
     // B5: declining finishes a supplementary request; correcting an open one asks the orchard again.
     [Test]
     public async Task SupplementaryRequest_CorrectionAsksAgain_AndDeclineCloses()

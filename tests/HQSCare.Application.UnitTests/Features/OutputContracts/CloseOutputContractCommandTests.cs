@@ -299,6 +299,11 @@ public sealed class CloseOutputContractCommandTests
         public Task<IReadOnlyList<SupplementaryRequest>> GetOpenSupplementaryRequestsAsync(Guid contractId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<SupplementaryRequest>>(Open.ToArray());
 
+        public List<CommitmentAdjustmentRequest> PendingAdjustments { get; } = [];
+
+        public Task<IReadOnlyList<CommitmentAdjustmentRequest>> GetPendingAdjustmentsAsync(Guid contractId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CommitmentAdjustmentRequest>>(PendingAdjustments);
+
         public Task StageContractEndedRecipientsAsync(Guid contractId, Guid actorId, DateTimeOffset occurredAt, CancellationToken ct)
         {
             StagedFor.Add((contractId, actorId, occurredAt));

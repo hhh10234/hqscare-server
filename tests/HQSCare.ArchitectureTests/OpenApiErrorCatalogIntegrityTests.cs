@@ -94,11 +94,12 @@ public class OpenApiErrorCatalogIntegrityTests
             // registration close, offer responses and adjustments (+16 Domain, +2 Application), shipments, returns, member settlement,
             // delivery schedule and supply capacity (+27 Domain: 29 new, 2 buyer delivery codes removed; +5 Application: 7 new, 2 removed).
             // allocation and supplementary requests to orchards nobody can answer for (+1 Domain),
+            // mass units and dates of a contract, its supply requests and lots (+2 Domain, +6 Application),
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1420), "Merged error catalog must contain 1420 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1409), "Non-G6, non-staging error catalog must contain 1409 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(611), "Non-G6, non-staging Domain layer must declare 611 error codes.");
-            Assert.That(appCount, Is.EqualTo(786), "Application layer must declare 786 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1428), "Merged error catalog must contain 1428 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1417), "Non-G6, non-staging error catalog must contain 1417 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(613), "Non-G6, non-staging Domain layer must declare 613 error codes.");
+            Assert.That(appCount, Is.EqualTo(792), "Application layer must declare 792 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             Assert.That(fullCatalog.Values.Where(entry => entry.Code.StartsWith("SeasonOperation.", StringComparison.Ordinal))
@@ -200,7 +201,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "SupplementaryRequest.AdditionalQuantityMustBePositive", "SupplementaryRequest.ResponseInformationRequired",
             "SupplementaryRequest.ResponseInformationTooLong", "SupplementaryRequest.QuantityExceedsRemaining",
             "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue", "SupplementaryRequest.AlreadyClosed",
-            "SupplementaryRequest.EditHasDeliveries"
+            "SupplementaryRequest.EditHasDeliveries", "SupplementaryRequest.DeliveryDeadline.ExceedsExpiry"
         ];
         Assert.That(catalog.Values.Where(entry => entry.Code.StartsWith("SupplementaryRequest.", StringComparison.Ordinal))
             .Select(entry => entry.Code), Is.EquivalentTo(expectedCodes));
@@ -300,6 +301,8 @@ public class OpenApiErrorCatalogIntegrityTests
             (ContractAllocationErrors.BelowDeliveredQuantity(Guid.Empty, Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.RequiredBelowAccepted(Guid.Empty, 0m), ErrorType.Validation, 400),
             (ContractItemErrors.InUse, ErrorType.Conflict, 409),
+            (ContractItemErrors.ScheduleDeadlineInPast, ErrorType.Validation, 400),
+            (SupplyRequestItemErrors.DeliveryDeadlineExceedsContract, ErrorType.Validation, 400),
             (OutputContractErrors.NoChanges, ErrorType.Validation, 400),
             (DeliveryLotErrors.TermsReconfirmationRequired, ErrorType.Conflict, 409),
             (DeliveryLotErrors.HarvestUnitMismatch, ErrorType.Validation, 400),

@@ -179,6 +179,9 @@ public class OutputContractsIntegrationTests
     [TestCase("empty-items")]
     [TestCase("expiry")]
     [TestCase("past-deadline")]
+    [TestCase("future-signing")]
+    [TestCase("deadline-after-expiry")]
+    [TestCase("unit-of-count")]
     public async Task Create_InvalidRequest_Return400AndNoRows(string variant)
     {
         await LoginAsync(Roles.CooperativeRepresentative);
@@ -187,6 +190,9 @@ public class OutputContractsIntegrationTests
         {
             "empty-items" => command with { Items = [] },
             "expiry" => command with { ExpiryDate = command.SigningDate!.Value.AddDays(-1) },
+            "future-signing" => command with { SigningDate = command.SigningDate!.Value.AddDays(1) },
+            "deadline-after-expiry" => command with { Items = [command.Items[0] with { DeliveryDeadline = command.ExpiryDate!.Value.AddDays(1) }] },
+            "unit-of-count" => command with { Items = [command.Items[0] with { UnitId = await CountUnitAsync() }] },
             _ => command with { Items = [command.Items[0] with { DeliveryDeadline = command.SigningDate!.Value.AddDays(-1) }] }
         };
         var response = await _client.PostAsJsonAsync("/api/output-contracts", command);
@@ -197,6 +203,9 @@ public class OutputContractsIntegrationTests
             {
                 "empty-items" => ("items", "OutputContract.Items.Required"),
                 "expiry" => ("expiryDate", "OutputContract.ExpiryDate.PrecedesSigning"),
+                "future-signing" => ("signingDate", "OutputContract.SigningDate.InFuture"),
+                "deadline-after-expiry" => ("items[0].deliveryDeadline", "OutputContract.DeliveryDeadline.ExceedsExpiry"),
+                "unit-of-count" => ("items[0].unitId", "OutputContract.Items.UnitNotMass"),
                 _ => ("items[0].deliveryDeadline", "OutputContract.DeliveryDeadline.InPast")
             };
             Assert.That(problem.RootElement.GetProperty("validationErrors").EnumerateArray()
@@ -362,14 +371,24 @@ public class OutputContractsIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
+    private async Task<Guid> CountUnitAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var unit = Unit.Create($"BOX-{Guid.NewGuid():N}", $"Box {Guid.NewGuid():N}");
+        await db.AddAsync(unit);
+        await db.SaveChangesAsync();
+        return unit.Id;
+    }
+
     private async Task<CreateOutputContractCommand> CommandAsync()
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N");
         var fruit = FruitType.Create($"Contract fruit {suffix}");
-        var unit = Unit.Create($"CU-{suffix}", $"Contract unit {suffix}");
-        await db.AddRangeAsync(fruit, unit);
+        var unit = await db.Units.SingleOrDefaultAsync(u => u.Code == "KG") ?? db.Units.Add(Unit.Create("KG", "Kilogram")).Entity;
+        await db.AddAsync(fruit);
 #if !NAME_KEY_DROP
         db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"CF-{suffix}");
 #endif

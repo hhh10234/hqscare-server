@@ -92,6 +92,9 @@ public class SupplementaryRequestsIntegrationTests
         Assert.That(mixed.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         var foreignItem = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/items/{Guid.NewGuid()}/supplementary-requests", body);
         Assert.That(foreignItem.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        var afterContract = await _client.PostAsJsonAsync(path, body with { deliveryDeadline = TimeProvider.System.GetVietnamToday().AddMonths(1).AddDays(1) });
+        Assert.That(afterContract.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await afterContract.Content.ReadAsStringAsync(), Does.Contain("SupplementaryRequest.DeliveryDeadline.ExceedsExpiry"));
         _factory.Faults.FailSupplementaryBeforeCommit = true;
         try
         {

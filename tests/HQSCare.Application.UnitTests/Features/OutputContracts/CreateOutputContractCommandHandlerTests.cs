@@ -93,6 +93,22 @@ public class CreateOutputContractCommandHandlerTests
         }
     }
 
+    // GBR-133: a unit that cannot be turned into kilograms could never be delivered; GBR-158: no item is due after the contract expires.
+    [TestCase(true, "items[1].unitId", "OutputContract.Items.UnitNotMass")]
+    [TestCase(false, "items[1].deliveryDeadline", "OutputContract.DeliveryDeadline.ExceedsExpiry")]
+    public async Task Create_ItemThatCannotBeDelivered_IsRefusedWithItsField(bool wrongUnit, string field, string code)
+    {
+        var box = Guid.NewGuid();
+        var references = _queries.References;
+        _queries.References = references with { UnitIds = [.. references.UnitIds, box], NonMassUnitIds = [box] };
+        var item = _command.Items[0];
+        var second = wrongUnit ? item with { UnitId = box } : item with { DeliveryDeadline = _command.ExpiryDate!.Value.AddDays(1) };
+        var result = await Handler().Handle(_command with { Items = [item, second] }, CancellationToken.None);
+        var failure = ((HQSCare.Application.Common.Validation.ValidationError)result.Error).ValidationErrors.Single();
+        Assert.That((failure.Field, failure.Code), Is.EqualTo((field, code)));
+        Assert.That(_repository.Added, Is.Empty);
+    }
+
     [Test]
     public async Task Create_ValidDuplicateVarietyItems_StagesAtomicAggregateAndTrustedAudit()
     {

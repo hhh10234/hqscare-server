@@ -12,7 +12,7 @@ public class CreateDeliveryLotCommandValidatorTests
     [Test]
     public void Validate_ValidRequest_Accepts()
     {
-        Assert.That(new CreateDeliveryLotCommandValidator().Validate(Valid()).IsValid, Is.True);
+        Assert.That(new CreateDeliveryLotCommandValidator(TimeProvider.System).Validate(Valid()).IsValid, Is.True);
     }
 
     [TestCase("quantity-zero")]
@@ -49,16 +49,24 @@ public class CreateDeliveryLotCommandValidatorTests
             "harvest-empty" => request with { HarvestRecordId = Guid.Empty },
             _ => request with { DeliveryDate = null }
         };
-        var result = new CreateDeliveryLotCommandValidator().Validate(request);
+        var result = new CreateDeliveryLotCommandValidator(TimeProvider.System).Validate(request);
         Assert.That(result.IsValid, Is.False);
         Assert.That(result.Errors.All(e => e.ErrorCode.StartsWith("DeliveryLot.Field.", StringComparison.Ordinal)), Is.True);
+    }
+
+    [Test]
+    public void Validate_DeliveryDateTomorrow_IsRefused()
+    {
+        var tomorrow = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System).AddDays(1);
+        var result = new CreateDeliveryLotCommandValidator(TimeProvider.System).Validate(Valid() with { DeliveryDate = tomorrow });
+        Assert.That(result.Errors.Select(e => e.ErrorCode), Is.EqualTo(["DeliveryLot.DeliveryDate.InFuture"]));
     }
 
     // AMENDMENT-v0.6 D6: a new lot always names its harvest record.
     [Test]
     public void Validate_MissingHarvestRecord_ReturnsFieldRequired()
     {
-        var result = new CreateDeliveryLotCommandValidator().Validate(Valid() with { HarvestRecordId = null });
+        var result = new CreateDeliveryLotCommandValidator(TimeProvider.System).Validate(Valid() with { HarvestRecordId = null });
         Assert.That(result.Errors.Select(e => (e.PropertyName, e.ErrorCode)),
             Is.EquivalentTo(((string, string)[])[("HarvestRecordId", "DeliveryLot.Field.Required")]));
     }

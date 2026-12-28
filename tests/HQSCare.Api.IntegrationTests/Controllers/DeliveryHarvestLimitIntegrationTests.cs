@@ -173,6 +173,32 @@ public class DeliveryHarvestLimitIntegrationTests
         }
     }
 
+    // GBR-133, GBR-136: the weighed quantity counts against the harvest, so neither a weighing nor its correction may go above it.
+    [Test]
+    public async Task Weighing_AboveTheHarvest_IsRefusedUntilTheOwnerCorrectsTheHarvest()
+    {
+        var contract = await SeedContractAsync(MassUnit.Kg, allocated: 1_000m);
+        var harvestId = await SeedHarvestAsync(400m);
+        await ReadLotAsync(await CreateLotAsync(contract, harvestId, 200m), HttpStatusCode.Created);
+        var (lotId, version) = await ReadLotAsync(await CreateLotAsync(contract, harvestId, 180m), HttpStatusCode.Created);
+
+        await AssertProblemAsync(await WeighAsync(lotId, "receipt", version, 200.0001m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
+        (_, version) = await ReadLotAsync(await WeighAsync(lotId, "receipt", version, 200m), HttpStatusCode.OK);
+        await AssertProblemAsync(await WeighAsync(lotId, "receipt-corrections", version, 201m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
+
+        using var detail = JsonDocument.Parse(await _owner.GetStringAsync(HarvestRecordTestData.HarvestUrl(_hierarchy.SeasonId, harvestId)));
+        using (var corrected = await CorrectHarvestAsync(harvestId, detail.RootElement.GetProperty("measurementUnitId").GetGuid(), 420m,
+            detail.RootElement.GetProperty("rowVersion").GetString()))
+        {
+            Assert.That(corrected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await corrected.Content.ReadAsStringAsync());
+        }
+        await ReadLotAsync(await WeighAsync(lotId, "receipt-corrections", version, 201m), HttpStatusCode.OK);
+    }
+
+    private Task<HttpResponseMessage> WeighAsync(Guid lotId, string action, string rowVersion, decimal quantity) =>
+        _representative.PostAsJsonAsync($"/api/delivery-lots/{lotId}/{action}",
+            new { rowVersion, receivedQuantity = quantity, weighingNote = "Weighed twice", reason = "Weighed again" });
+
     // AC-W1-11 (F1): a harvest entered as 1 tonne is 1,000 kg; items in KG or TA are converted; items in other units are refused.
     [Test]
     public async Task MassUnits_ConvertToKilograms_AndOtherUnitsAreRefused()

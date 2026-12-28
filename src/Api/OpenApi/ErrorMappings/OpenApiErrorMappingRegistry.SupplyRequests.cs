@@ -28,6 +28,19 @@ public sealed partial class OpenApiErrorMappingRegistry
                 CommonErrors.ConcurrencyConflict.Code);
         });
 
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.DeleteAsync), "SupplyRequests_Delete", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
+                SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+
         ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.PublishAsync), "SupplyRequests_Publish", mapping =>
         {
             mapping.ApplyProfile("common-content-negotiation");
@@ -95,7 +108,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, SupplyRequestItemErrors.DeliveryDeadlineExceedsContractCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
-                CommonErrors.ConcurrencyConflict.Code, CommonErrors.UniqueConstraintViolation.Code);
+                CommonErrors.ConcurrencyConflict.Code, OrchardSupplyRequestErrors.CodeAlreadyExistsCode);
         });
 
         ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.GetByIdAsync), "SupplyRequests_GetById", mapping =>

@@ -81,6 +81,14 @@ internal sealed class UnitOfWorkConflictResolver(ApplicationDbContext context)
         {
             return OutputContractErrors.CodeAlreadyExists;
         }
+        if (sqlException.Message.Contains("'UX_OrchardSupplyRequests_RequestCode'", StringComparison.Ordinal))
+        {
+            return OrchardSupplyRequestErrors.CodeAlreadyExists;
+        }
+        if (sqlException.Message.Contains("'UX_DeliveryLots_LotCode'", StringComparison.Ordinal))
+        {
+            return DeliveryLotErrors.CodeAlreadyExists;
+        }
         if (sqlException.Message.Contains("'UX_BuyerShipments_Contract_Code'", StringComparison.Ordinal))
         {
             return BuyerShipmentErrors.CodeAlreadyExists;

@@ -18252,7 +18252,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryHold.Active` (location: `errorCode`): An active safety hold prevents delivery. Conditions: A safety hold still applies to the source season.\n- `DeliveryLot.AllocationNotAccepted` (location: `errorCode`): The orchard has not accepted an allocation for this item. Conditions: Creating a lot outside a supplementary request while the orchard's accepted allocation quantity is zero.\n- `DeliveryLot.PhiEvidenceInsufficient` (location: `errorCode`): The lot lacks sufficient preharvest interval evidence. Conditions: The actual harvest date, applicable applications, verified coverage, or historical label basis cannot be established.\n- `DeliveryLot.PhiViolation` (location: `errorCode`): The lot was harvested before satisfying its preharvest interval. Conditions: At least one applicable actual application requires a later harvest date.\n- `DeliveryLot.SupplementaryNotAccepted` (location: `errorCode`): The orchard has not accepted this supplementary request. Conditions: Creating a lot for a supplementary request that is pending or declined.\n- `DeliveryLot.TermsReconfirmationRequired` (location: `errorCode`): The orchard must reconfirm its commitment before delivering. Conditions: Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryHold.Active` (location: `errorCode`): An active safety hold prevents delivery. Conditions: A safety hold still applies to the source season.\n- `DeliveryLot.AllocationNotAccepted` (location: `errorCode`): The orchard has not accepted an allocation for this item. Conditions: Creating a lot outside a supplementary request while the orchard's accepted allocation quantity is zero.\n- `DeliveryLot.CodeAlreadyExists` (location: `errorCode`): The lot code is already used. Conditions: Another delivery lot, of any orchard, has the same lot code (not case-sensitive).\n- `DeliveryLot.PhiEvidenceInsufficient` (location: `errorCode`): The lot lacks sufficient preharvest interval evidence. Conditions: The actual harvest date, applicable applications, verified coverage, or historical label basis cannot be established.\n- `DeliveryLot.PhiViolation` (location: `errorCode`): The lot was harvested before satisfying its preharvest interval. Conditions: At least one applicable actual application requires a later harvest date.\n- `DeliveryLot.SupplementaryNotAccepted` (location: `errorCode`): The orchard has not accepted this supplementary request. Conditions: Creating a lot for a supplementary request that is pending or declined.\n- `DeliveryLot.TermsReconfirmationRequired` (location: `errorCode`): The orchard must reconfirm its commitment before delivering. Conditions: Creating a lot, or raising a lot's quantity, while the orchard's commitment for the item awaits reconfirmation of changed terms (MSG-98).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18278,6 +18278,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Creating a lot outside a supplementary request while the orchard's accepted allocation quantity is zero."
+              },
+              {
+                "code": "DeliveryLot.CodeAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Another delivery lot, of any orchard, has the same lot code (not case-sensitive)."
               },
               {
                 "code": "DeliveryLot.PhiEvidenceInsufficient",
@@ -63598,7 +63604,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OrchardSupplyRequest.CodeAlreadyExists` (location: `errorCode`): The request code is already used. Conditions: Another supply request, of any contract, has the same request code (not case-sensitive).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -63614,10 +63620,10 @@
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
               },
               {
-                "code": "Common.UniqueConstraintViolation",
+                "code": "OrchardSupplyRequest.CodeAlreadyExists",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+                "conditions": "Another supply request, of any contract, has the same request code (not case-sensitive)."
               },
               {
                 "code": "OutputContract.ContractAlreadyCompleted",
@@ -64459,6 +64465,184 @@
       }
     },
     "/api/supply-requests/{id}": {
+      "delete": {
+        "tags": [
+          "SupplyRequests"
+        ],
+        "operationId": "SupplyRequests_Delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowVersion",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OrchardSupplyRequest.Id.Required` (location: `validationErrorItem`): Supply request identifier is required. Conditions: Request identifier is empty.\n- `OrchardSupplyRequest.InvalidStatusTransition` (location: `errorCode`): Invalid status transition for orchard supply request. Conditions: Attempting an invalid status transition (e.g. publishing an already published request).\n- `OrchardSupplyRequest.RowVersion.InvalidValue` (location: `validationErrorItem`): Row version must contain eight bytes. Conditions: Token length differs from SQL rowversion.\n- `OrchardSupplyRequest.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Token is null or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OrchardSupplyRequest.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Request identifier is empty."
+              },
+              {
+                "code": "OrchardSupplyRequest.InvalidStatusTransition",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting an invalid status transition (e.g. publishing an already published request)."
+              },
+              {
+                "code": "OrchardSupplyRequest.RowVersion.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Token length differs from SQL rowversion."
+              },
+              {
+                "code": "OrchardSupplyRequest.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Token is null or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `OrchardSupplyRequest.NotFound` (location: `errorCode`): The orchard supply request was not found. Conditions: The specified supply request identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "OrchardSupplyRequest.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified supply request identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
       "put": {
         "tags": [
           "SupplyRequests"
@@ -108494,6 +108678,15 @@
         "conditions": "Correcting an inspection to an accepted quantity below the quantity shipped to the buyer from this lot.",
         "distinctions": "Record a buyer return when shipped goods come back."
       },
+      "DeliveryLot.CodeAlreadyExists": {
+        "code": "DeliveryLot.CodeAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The lot code is already used.",
+        "conditions": "Another delivery lot, of any orchard, has the same lot code (not case-sensitive).",
+        "distinctions": "Distinct from Common.UniqueConstraintViolation, so the form can point at the code."
+      },
       "DeliveryLot.NotFound": {
         "code": "DeliveryLot.NotFound",
         "layer": "Domain",
@@ -108610,6 +108803,15 @@
         "description": "Invalid status transition for orchard supply request.",
         "conditions": "Attempting an invalid status transition (e.g. publishing an already published request).",
         "distinctions": "Enforces supply request lifecycle state machine."
+      },
+      "OrchardSupplyRequest.CodeAlreadyExists": {
+        "code": "OrchardSupplyRequest.CodeAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The request code is already used.",
+        "conditions": "Another supply request, of any contract, has the same request code (not case-sensitive).",
+        "distinctions": "Distinct from Common.UniqueConstraintViolation, so the form can point at the code."
       },
       "OrchardSupplyRequest.AlreadyClosed": {
         "code": "OrchardSupplyRequest.AlreadyClosed",
@@ -109076,8 +109278,8 @@
         "defaultHttpStatus": 400,
         "defaultLocation": "errorCode",
         "description": "The member purchase price is invalid.",
-        "conditions": "Price is negative, has more than two decimals or exceeds decimal(18,2).",
-        "distinctions": "GBR-124; zero is allowed."
+        "conditions": "Price is zero or negative, has more than two decimals or exceeds decimal(18,2).",
+        "distinctions": "GBR-124; an orchard never commits at a price of zero."
       },
       "SupplyRequestItem.MemberPurchasePriceRequired": {
         "code": "SupplyRequestItem.MemberPurchasePriceRequired",

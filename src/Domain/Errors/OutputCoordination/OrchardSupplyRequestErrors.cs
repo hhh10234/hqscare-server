@@ -29,6 +29,12 @@ public static class OrchardSupplyRequestErrors
     public static readonly Error InvalidStatusTransition =
         Error.Validation(InvalidStatusTransitionCode, "Invalid status transition for the orchard supply request.");
 
+    public const string CodeAlreadyExistsCode = "OrchardSupplyRequest.CodeAlreadyExists";
+    [ErrorMetadata(CodeAlreadyExistsCode, Description = "The request code is already used.",
+        Conditions = "Another supply request, of any contract, has the same request code (not case-sensitive).",
+        Distinctions = "Distinct from Common.UniqueConstraintViolation, so the form can point at the code.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CodeAlreadyExists = Error.Conflict(CodeAlreadyExistsCode, "The request code is already used.");
+
     public const string AlreadyClosedCode = "OrchardSupplyRequest.AlreadyClosed";
     public const string NoChangesCode = "OrchardSupplyRequest.NoChanges";
 

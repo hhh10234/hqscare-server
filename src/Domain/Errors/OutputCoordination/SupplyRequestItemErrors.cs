@@ -77,12 +77,12 @@ public static class SupplyRequestItemErrors
 
     [ErrorMetadata(
         Description = "The member purchase price is invalid.",
-        Conditions = "Price is negative, has more than two decimals or exceeds decimal(18,2).",
-        Distinctions = "GBR-124; zero is allowed.",
+        Conditions = "Price is zero or negative, has more than two decimals or exceeds decimal(18,2).",
+        Distinctions = "GBR-124; an orchard never commits at a price of zero.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error MemberPurchasePriceInvalid =
-        Error.Validation(MemberPurchasePriceInvalidCode, "The member purchase price must be zero or positive with at most two decimals.");
+        Error.Validation(MemberPurchasePriceInvalidCode, "The member purchase price must be greater than zero with at most two decimals.");
 
     [ErrorMetadata(
         Description = "Every item needs a member purchase price before publishing.",

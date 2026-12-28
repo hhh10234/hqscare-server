@@ -2,6 +2,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.SupplyRequests.Commands.ChangeSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.CloseSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.CreateSupplyRequest;
+using HQSCare.Application.Features.SupplyRequests.Commands.DeleteSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.PublishSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.UpdateSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Contracts;
@@ -65,6 +66,21 @@ public sealed class SupplyRequestsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CloseAsync(Guid id, CloseSupplyRequestBody body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new CloseSupplyRequestCommand(id, body.RowVersion, body.Reason), ct));
+
+    // UC-024 4.2: remove a draft; a published request is closed instead.
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpDelete("/api/supply-requests/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken ct)
+    {
+        var result = await Sender.Send(new DeleteSupplyRequestCommand(id, rowVersion), ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
 
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPut("/api/supply-requests/{id:guid}")]

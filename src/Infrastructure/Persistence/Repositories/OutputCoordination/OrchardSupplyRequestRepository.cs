@@ -25,6 +25,12 @@ internal sealed class OrchardSupplyRequestRepository(ApplicationDbContext contex
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
+    public void Remove(OrchardSupplyRequest request)
+    {
+        context.RemoveRange(request.SupplyRequestItems);
+        context.OrchardSupplyRequests.Remove(request);
+    }
+
     public void MarkUpdated(OrchardSupplyRequest request) =>
         context.Entry(request).Property(x => x.Notes).IsModified = true;
 

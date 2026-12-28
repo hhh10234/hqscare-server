@@ -199,7 +199,7 @@ public class Fe02NegativePathIntegrationTests
         var second = await _client.PostAsJsonAsync($"/api/orchards/{s.OrchardId}/delivery-lots", LotBody(s, code, 2m, harvestId: harvestId));
         var body = await second.Content.ReadAsStringAsync();
         Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Conflict), body);
-        Assert.That(body, Does.Contain("Common.UniqueConstraintViolation"));
+        Assert.That(body, Does.Contain("DeliveryLot.CodeAlreadyExists"));
         Assert.That(second.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
         Assert.That(await CountLotsAsync(s.OrchardId), Is.EqualTo(1));
     }

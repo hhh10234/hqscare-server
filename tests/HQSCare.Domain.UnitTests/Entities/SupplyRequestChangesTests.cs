@@ -19,7 +19,7 @@ public class SupplyRequestChangesTests
         return (request, item);
     }
 
-    [TestCase("0")]
+    [TestCase("0.01")]
     [TestCase("12345.50")]
     [TestCase("9999999999999999.99")]
     public void AddItem_ValidMemberPurchasePrice_IsStored(string price)
@@ -30,6 +30,7 @@ public class SupplyRequestChangesTests
         Assert.That(result.Value.MemberPurchasePrice, Is.EqualTo(decimal.Parse(price, System.Globalization.CultureInfo.InvariantCulture)));
     }
 
+    [TestCase("0")]
     [TestCase("-0.01")]
     [TestCase("1.005")]
     [TestCase("10000000000000000")]
@@ -203,13 +204,13 @@ public class SupplyRequestChangesTests
     public void ApplyChanges_NoActiveCommitments_AllFieldsChange()
     {
         var (request, item) = Published();
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, 5m, "  Grade B  ", 0m)], _today);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, 5m, "  Grade B  ", 0.01m)], _today);
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
             Assert.That(item.QuantityNeeded, Is.EqualTo(5m));
             Assert.That(item.QualityCriteria, Is.EqualTo("Grade B"));
-            Assert.That(item.MemberPurchasePrice, Is.EqualTo(0m));
+            Assert.That(item.MemberPurchasePrice, Is.EqualTo(0.01m));
         });
     }
 
@@ -226,7 +227,7 @@ public class SupplyRequestChangesTests
     public void ApplyChanges_InvalidPrice_Fails()
     {
         var (request, item) = Published();
-        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, null, -1m)], _today);
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, null, 0m)], _today);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("SupplyRequestItem.MemberPurchasePriceInvalid"));
     }

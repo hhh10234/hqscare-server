@@ -349,6 +349,7 @@ public class SupplyRequestsIntegrationTests
     }
 
     [TestCase("empty")]
+    [TestCase("price")]
     [TestCase("quantity")]
     [TestCase("deadline")]
     public async Task CreateDraft_InvalidInput_Returns400WithoutNewRequest(string variant)
@@ -367,7 +368,7 @@ public class SupplyRequestsIntegrationTests
         var code = $"INVALID-{Guid.NewGuid():N}";
         var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(new FixtureClock());
         var items = new[] { new HQSCare.Application.Features.SupplyRequests.Commands.CreateSupplyRequest.CreateSupplyRequestItem(
-            itemId, variant == "quantity" ? 0m : 10m, "Grade A", day.AddDays(2), variant == "deadline" ? day : day.AddDays(3), 9_000m) };
+            itemId, variant == "quantity" ? 0m : 10m, "Grade A", day.AddDays(2), variant == "deadline" ? day : day.AddDays(3), variant == "price" ? 0m : 9_000m) };
         var response = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/supply-requests",
             new { requestCode = code, items = variant == "empty" ? [] : items });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -375,6 +376,63 @@ public class SupplyRequestsIntegrationTests
         using var verify = _factory.Services.CreateScope();
         Assert.That(await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().OrchardSupplyRequests
             .AnyAsync(r => r.RequestCode == code), Is.False);
+    }
+
+    // UC-024 Step 4.2: a draft can be removed, with its history; a published request is closed instead.
+    [Test]
+    public async Task Delete_OnlyRemovesADraft_AndKeepsTheHistory()
+    {
+        var id = await SeedAsync(false);
+        await LoginAsync(Roles.OrchardOwner);
+        Assert.That((await _client.DeleteAsync($"/api/supply-requests/{id}?rowVersion=AAAAAAAAAAE%3D")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        var representative = await LoginAsync(Roles.CooperativeRepresentative);
+        Assert.That((await _client.DeleteAsync($"/api/supply-requests/{id}")).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That((await _client.DeleteAsync($"/api/supply-requests/{id}?rowVersion=AAAAAAAAAAE%3D")).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var published = await SeedAsync(true);
+        var refused = await _client.DeleteAsync(await DeletePathAsync(published));
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await refused.Content.ReadAsStringAsync(), Does.Contain("OrchardSupplyRequest.InvalidStatusTransition"));
+
+        var path = await DeletePathAsync(id);
+        Assert.That((await _client.DeleteAsync(path)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await _client.DeleteAsync(path)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var history = await db.ChangeHistories.AsNoTracking().SingleAsync(h => h.EntityId == id && h.Action == "Delete");
+        Assert.Multiple(() =>
+        {
+            Assert.That(db.OrchardSupplyRequests.Any(r => r.Id == id), Is.False);
+            Assert.That(db.SupplyRequestItems.Any(i => i.OrchardSupplyRequestId == id), Is.False);
+            Assert.That(db.OrchardSupplyRequests.Any(r => r.Id == published), Is.True);
+            Assert.That(history.ChangedBy, Is.EqualTo((Guid?)representative));
+            Assert.That(history.OldValues, Does.Contain("Grade A"));
+        });
+    }
+
+    private async Task<string> DeletePathAsync(Guid id)
+    {
+        using var detail = JsonDocument.Parse(await _client.GetStringAsync($"/api/supply-requests/{id}"));
+        return $"/api/supply-requests/{id}?rowVersion={Uri.EscapeDataString(detail.RootElement.GetProperty("rowVersion").GetString()!)}";
+    }
+
+    // UC-024 Step 5.1 (MSG-08): the form can point at the code because the answer names it.
+    [Test]
+    public async Task CreateDraft_UsedCode_NamesTheCode()
+    {
+        await LoginAsync(Roles.CooperativeRepresentative);
+        var id = await SeedAsync(false);
+        using var detail = JsonDocument.Parse(await _client.GetStringAsync($"/api/supply-requests/{id}"));
+        using var scope = _factory.Services.CreateScope();
+        var request = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OrchardSupplyRequests.AsNoTracking().SingleAsync(r => r.Id == id);
+        var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(new FixtureClock());
+        var response = await _client.PostAsJsonAsync($"/api/output-contracts/{request.OutputContractId}/supply-requests", new
+        {
+            requestCode = request.RequestCode.ToLowerInvariant(),
+            items = new[] { new { contractItemId = detail.RootElement.GetProperty("items")[0].GetProperty("contractItemId").GetGuid(), quantityNeeded = 10m,
+                qualityCriteria = "Grade A", responseDeadline = day.AddDays(2), deliveryDeadline = day.AddDays(3), memberPurchasePrice = 9_000m } }
+        });
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("OrchardSupplyRequest.CodeAlreadyExists"));
     }
 
     // GBR-122: the orchards never get a deadline that is later than the one the cooperative owes the buyer.

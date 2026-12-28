@@ -33,6 +33,7 @@ public class SupplyRequestMutationHandlerTests
             Added.Add(request);
             return Task.CompletedTask;
         }
+        public void Remove(OrchardSupplyRequest request) => Request = null;
         public void MarkUpdated(OrchardSupplyRequest request) { }
     }
     private sealed class Store : ISupplyRequestMutationStore

@@ -33,6 +33,7 @@ public class SupplyRequestChangeHandlerTests
         public Task<OrchardSupplyRequest?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Request);
         public Task<OrchardSupplyRequest?> GetWithDetailsByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Request);
         public Task AddAsync(OrchardSupplyRequest request, CancellationToken ct = default) => Task.CompletedTask;
+        public void Remove(OrchardSupplyRequest request) => Request = null;
         public void MarkUpdated(OrchardSupplyRequest request) => Updated++;
     }
 
@@ -248,7 +249,7 @@ public class SupplyRequestChangeHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(validator.Validate(new ChangeSupplyRequestCommand(id, new byte[8], new string('r', 500),
-                [new ChangeSupplyRequestItem(Guid.NewGuid(), null, 1.0001m, null, 0m)])).IsValid, Is.True);
+                [new ChangeSupplyRequestItem(Guid.NewGuid(), null, 1.0001m, null, 0.01m)])).IsValid, Is.True);
             Assert.That(Codes(validator.Validate(new ChangeSupplyRequestCommand(id, [], " ", []))), Is.SupersetOf((string[])
                 ["OrchardSupplyRequest.RowVersion.Required", "OrchardSupplyRequest.Reason.Required", "OrchardSupplyRequest.Items.Required"]));
             Assert.That(Codes(validator.Validate(new ChangeSupplyRequestCommand(id, new byte[8], new string('r', 501),
@@ -311,7 +312,8 @@ public class SupplyRequestChangeHandlerTests
     [TestCase(null, false)]
     [TestCase("-1", false)]
     [TestCase("1.001", false)]
-    [TestCase("0", true)]
+    [TestCase("0", false)]
+    [TestCase("0.01", true)]
     [TestCase("12000.5", true)]
     public void DraftValidators_RequireValidMemberPurchasePrice(string? price, bool valid)
     {

@@ -176,7 +176,7 @@ public sealed class ContractItem : BaseAuditableEntity
     }
 
     // UC-101, GBR-155: replaces the whole schedule; the net shipped quantity fills the tranches in order.
-    public Result ReplaceSchedule(IReadOnlyList<DeliveryTrancheInput> tranches)
+    public Result ReplaceSchedule(IReadOnlyList<DeliveryTrancheInput> tranches, DateOnly today)
     {
         var current = _deliveryTranches.OrderBy(t => t.Sequence).ToArray();
         var cumulative = 0m;
@@ -209,6 +209,11 @@ public sealed class ContractItem : BaseAuditableEntity
             if (tranches[^1].Deadline > DeliveryDeadline)
             {
                 return Result.Failure(ContractItemErrors.ScheduleDeadlineInvalid);
+            }
+            // A tranche that is already late stays as it is; a new or moved one must still be reachable.
+            if (tranches.Where((t, i) => t.Deadline < today && (i >= current.Length || t.Deadline != current[i].Deadline)).Any())
+            {
+                return Result.Failure(ContractItemErrors.ScheduleDeadlineInPast);
             }
         }
 

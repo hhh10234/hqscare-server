@@ -19,7 +19,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
-                mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplementaryRequestValidationCodes.FieldInvalidValue);
+                mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplementaryRequestValidationCodes.FieldInvalidValue,
+                    SupplementaryRequestValidationCodes.DeliveryDeadlineExceedsExpiry);
                 mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, SupplementaryRequestErrors.QuantityExceedsRemainingCode);
                 mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, SupplementaryRequestErrors.NotFoundCode);
                 mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode,
@@ -48,7 +49,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body"); mapping.ApplyProfile("common-validation-behaviour");
             mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
-                FulfillmentValidationCodes.ItemIdRequired, SupplementaryRequestValidationCodes.FieldRequired, SupplementaryRequestValidationCodes.FieldInvalidValue);
+                FulfillmentValidationCodes.ItemIdRequired, SupplementaryRequestValidationCodes.FieldRequired, SupplementaryRequestValidationCodes.FieldInvalidValue,
+                SupplementaryRequestValidationCodes.DeliveryDeadlineExceedsExpiry);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, SupplementaryRequestErrors.QuantityExceedsRemainingCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, MemberOrchardErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,

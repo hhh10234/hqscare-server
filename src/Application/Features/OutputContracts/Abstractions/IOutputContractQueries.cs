@@ -19,7 +19,7 @@ public interface IOutputContractQueries
 }
 
 public sealed record OutputContractReferences(IReadOnlyList<Guid> FruitIds, IReadOnlyList<Guid> UnitIds,
-    IReadOnlyDictionary<Guid, Guid> VarietyFruitIds);
+    IReadOnlyDictionary<Guid, Guid> VarietyFruitIds, IReadOnlyList<Guid>? NonMassUnitIds = null);
 
 // HasDeliveryLots counts every lot of the contract except cancelled ones (GBR-121); it decides whether the contract can be cancelled.
 public sealed record OutputContractCompletionState(IReadOnlyDictionary<Guid, decimal> AcceptedByItem, bool HasPendingLots,

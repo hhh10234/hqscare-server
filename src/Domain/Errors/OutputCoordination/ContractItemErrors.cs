@@ -58,6 +58,12 @@ public static class ContractItemErrors
         Distinctions = "Quantities are reported by ContractItem.ScheduleQuantityMismatch.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ScheduleDeadlineInvalid = Error.Validation(ScheduleDeadlineInvalidCode, "Tranche deadlines must increase and not pass the delivery deadline of the item.");
 
+    public const string ScheduleDeadlineInPastCode = "ContractItem.ScheduleDeadlineInPast";
+    [ErrorMetadata(ScheduleDeadlineInPastCode, Description = "A new tranche deadline is in the past.",
+        Conditions = "A new tranche, or a tranche whose deadline changes, is due before today in Vietnam.",
+        Distinctions = "A tranche that is already late can stay unchanged.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ScheduleDeadlineInPast = Error.Validation(ScheduleDeadlineInPastCode, "A new tranche deadline must not be in the past.");
+
     public const string TrancheLockedCode = "ContractItem.TrancheLocked";
     [ErrorMetadata(TrancheLockedCode, Description = "A tranche that is already shipped in full cannot be changed (MSG-135).",
         Conditions = "The new schedule changes or removes a tranche covered by the net shipped quantity.",

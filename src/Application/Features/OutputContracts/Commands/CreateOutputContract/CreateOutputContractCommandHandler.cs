@@ -8,6 +8,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Features.OutputContracts.Validation;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
 
@@ -21,8 +22,9 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
         var references = await queries.GetReferencesAsync(request.Items.Select(i => i.FruitTypeId!.Value).Distinct().ToArray(),
             request.Items.Select(i => i.UnitId!.Value).Distinct().ToArray(),
             request.Items.Where(i => i.VarietyId.HasValue).Select(i => i.VarietyId!.Value).Distinct().ToArray(), ct);
-        foreach (var item in request.Items)
+        for (var index = 0; index < request.Items.Count; index++)
         {
+            var item = request.Items[index];
             if (!references.FruitIds.Contains(item.FruitTypeId!.Value))
             {
                 return Result.Failure<OutputContractDetailResponse>(FruitTypeErrors.NotFound(item.FruitTypeId.Value));
@@ -34,6 +36,10 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
             if (item.VarietyId.HasValue && (!references.VarietyFruitIds.TryGetValue(item.VarietyId.Value, out var fruitId) || fruitId != item.FruitTypeId))
             {
                 return Result.Failure<OutputContractDetailResponse>(VarietyErrors.NotFound(item.VarietyId.Value));
+            }
+            if (OutputContractItemRules.CheckUnitAndExpiry(index, item.UnitId.Value, item.DeliveryDeadline!.Value, request.ExpiryDate!.Value, references) is { } invalid)
+            {
+                return Result.Failure<OutputContractDetailResponse>(invalid);
             }
         }
         var result = OutputContract.Create(request.ContractCode, request.BuyerName, request.SigningDate!.Value,

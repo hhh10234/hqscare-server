@@ -1,12 +1,13 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.DeliveryLots.Validation;
+using HQSCare.Application.Common.Time;
 
 namespace HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
 
 public sealed class CreateDeliveryLotCommandValidator : AbstractValidator<CreateDeliveryLotCommand>
 {
-    public CreateDeliveryLotCommandValidator()
+    public CreateDeliveryLotCommandValidator(TimeProvider clock)
     {
         RuleFor(x => x.OrchardId).NotEmpty().WithErrorCode(MemberOrchardValidationCodes.OrchardIdRequired);
         RuleFor(x => x.LotCode).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
@@ -19,6 +20,8 @@ public sealed class CreateDeliveryLotCommandValidator : AbstractValidator<Create
         RuleFor(x => x.HarvestRecordId).Must(id => id is null || id != Guid.Empty).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.SupplementaryRequestId).Must(id => id is null || id != Guid.Empty).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.DeliveryDate).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.DeliveryDate).Must(d => d is null || d <= clock.GetVietnamToday()).WithMessage("The delivery date must not be after today in Vietnam.")
+            .WithErrorCode(DeliveryLotValidationCodes.DeliveryDateInFuture);
         RuleFor(x => x.DeliveredQuantity).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
         RuleFor(x => x.DeliveredQuantity).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
             .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);

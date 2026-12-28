@@ -14,6 +14,8 @@ public sealed class CreateOutputContractCommandValidator : AbstractValidator<Cre
         RuleFor(x => x.BuyerName).NotEmpty().WithErrorCode(OutputContractValidationCodes.BuyerNameRequired);
         RuleFor(x => x.BuyerName).MaximumLength(200).WithErrorCode(OutputContractValidationCodes.BuyerNameTooLong);
         RuleFor(x => x.SigningDate).NotNull().WithErrorCode(OutputContractValidationCodes.SigningDateRequired);
+        RuleFor(x => x.SigningDate).Must(date => date is null || date <= clock.GetVietnamToday())
+            .WithMessage("Signing date must not be after today in Vietnam.").WithErrorCode(OutputContractValidationCodes.SigningDateInFuture);
         RuleFor(x => x.ExpiryDate).NotNull().WithErrorCode(OutputContractValidationCodes.ExpiryDateRequired);
         RuleFor(x => x.ExpiryDate).Must((x, expiry) => expiry is null || x.SigningDate is null || expiry >= x.SigningDate)
             .WithMessage("Expiry date must not precede signing date.").WithErrorCode(OutputContractValidationCodes.ExpiryDatePrecedesSigning);

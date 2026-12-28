@@ -8,6 +8,8 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.OutputContracts.Validation;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 
@@ -30,6 +32,11 @@ internal sealed class CompleteOutputContractCommandHandler(IOutputContractReposi
         if (!contract.RowVersion.SequenceEqual(command.RowVersion))
         {
             return Result.Failure<OutputContractDetailResponse>(CommonErrors.ConcurrencyConflict);
+        }
+        if (command.HandoverDate < contract.SigningDate)
+        {
+            return Result.Failure<OutputContractDetailResponse>(ValidationError.FromItems([new ValidationErrorItem(
+                "handoverDate", OutputContractValidationCodes.HandoverDateBeforeSigning, "Handover date must not be before the contract was signed.")]));
         }
 
         var claimed = await claims.StageClaimsAsync(contract.Id, ContractDocumentPurpose.FinalDeliveryReceipt, command.FinalUploadIds,

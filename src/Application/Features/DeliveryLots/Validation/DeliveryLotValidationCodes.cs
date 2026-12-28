@@ -15,4 +15,6 @@ public static class DeliveryLotValidationCodes
     [ValidationCodeMetadata(Description = "The delivery lot change reason must not exceed 500 characters.", Conditions = "Reason exceeds 500 characters.",
         Distinctions = "SQL storage boundary; 500 characters are allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ReasonTooLong = "DeliveryLot.Reason.TooLong";
+    [ValidationCodeMetadata(Description = "The delivery date must not be in the future.", Conditions = "Delivery date is after the current Vietnam business date when recording or editing a lot.", Distinctions = "A lot is recorded once it left the orchard; today is allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string DeliveryDateInFuture = "DeliveryLot.DeliveryDate.InFuture";
 }

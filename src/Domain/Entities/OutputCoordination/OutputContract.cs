@@ -244,7 +244,8 @@ public sealed class OutputContract : BaseAuditableEntity
             }
 
             var facts = usage.TryGetValue(id, out var found) ? found : new ContractItemUsage(false, 0m, null);
-            if (facts.InUse && (item.ChangesIdentity(input) ||
+            // GBR-122: only a changed deadline is compared, so an older request that asks for delivery later never locks the whole item.
+            if (facts.InUse && (item.ChangesIdentity(input) || input.DeliveryDeadline != item.DeliveryDeadline &&
                 facts.LatestSupplyDeliveryDeadline is { } latest && input.DeliveryDeadline < latest))
             {
                 return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.InUse);

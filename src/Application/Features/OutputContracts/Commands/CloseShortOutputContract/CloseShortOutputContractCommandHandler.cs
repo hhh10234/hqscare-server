@@ -8,6 +8,8 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
 using HQSCare.Application.Features.OutputContracts.Common;
+using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.OutputContracts.Validation;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.CloseShortOutputContract;
 
@@ -31,6 +33,11 @@ internal sealed class CloseShortOutputContractCommandHandler(IOutputContractRepo
         if (!contract.RowVersion.SequenceEqual(command.RowVersion))
         {
             return Result.Failure<OutputContractDetailResponse>(CommonErrors.ConcurrencyConflict);
+        }
+        if (command.HandoverDate < contract.SigningDate)
+        {
+            return Result.Failure<OutputContractDetailResponse>(ValidationError.FromItems([new ValidationErrorItem(
+                "handoverDate", OutputContractValidationCodes.HandoverDateBeforeSigning, "Handover date must not be before the contract was signed.")]));
         }
 
         // Checked before claiming so a blocked closure never stages upload claims.

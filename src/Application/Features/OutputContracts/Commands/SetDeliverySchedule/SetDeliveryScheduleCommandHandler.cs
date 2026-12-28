@@ -8,6 +8,7 @@ using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
+using HQSCare.Application.Common.Time;
 
 namespace HQSCare.Application.Features.OutputContracts.Commands.SetDeliverySchedule;
 
@@ -38,7 +39,8 @@ internal sealed class SetDeliveryScheduleCommandHandler(IOutputContractRepositor
         }
 
         var before = Snapshot(item);
-        var replaced = item.ReplaceSchedule(command.Tranches.Select(t => new DeliveryTrancheInput(t.Quantity!.Value, t.Deadline!.Value)).ToArray());
+        var replaced = item.ReplaceSchedule(command.Tranches.Select(t => new DeliveryTrancheInput(t.Quantity!.Value, t.Deadline!.Value)).ToArray(),
+            clock.GetVietnamToday());
         if (replaced.IsFailure)
         {
             return Result.Failure<OutputContractDetailResponse>(replaced.Error);

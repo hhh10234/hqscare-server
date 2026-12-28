@@ -510,8 +510,9 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
         }
 
         clock.Advance(TimeSpan.FromDays(1));
-        using (var scope = factory.Services.CreateScope())
+        for (var attempt = 0; attempt < 2; attempt++)
         {
+            using var scope = factory.Services.CreateScope();
             await scope.ServiceProvider.GetRequiredService<ISeasonalCarePlanAdjustmentCycleExecutor>()
                 .ExecuteCycleAsync(Guid.Empty, CancellationToken.None);
         }

@@ -65,6 +65,7 @@ public class OpenApiErrorCatalogIntegrityTests
             ("CropSeason.CarePlanDateOutOfRange", 400, "errorCode"),
             ("CropSeason.CarePlanOccurrenceDateOutOfRange", 409, "errorCode")
         ];
+        string[] protocolEligibilityCodes = ["CropSeason.ProtocolNotEffective", "VarietyLifecycle.ScopeConflict"];
         string[] phiApplicationCodes =
         [
             "PhiEvidence.Content.Invalid",
@@ -93,12 +94,28 @@ public class OpenApiErrorCatalogIntegrityTests
             // registration close, offer responses and adjustments (+16 Domain, +2 Application), shipments, returns, member settlement,
             // delivery schedule and supply capacity (+27 Domain: 29 new, 2 buyer delivery codes removed; +5 Application: 7 new, 2 removed).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1405), "Merged error catalog must contain 1405 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1394), "Non-G6, non-staging error catalog must contain 1394 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(601), "Non-G6, non-staging Domain layer must declare 601 error codes.");
-            Assert.That(appCount, Is.EqualTo(781), "Application layer must declare 781 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1419), "Merged error catalog must contain 1419 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1408), "Non-G6, non-staging error catalog must contain 1408 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(610), "Non-G6, non-staging Domain layer must declare 610 error codes.");
+            Assert.That(appCount, Is.EqualTo(786), "Application layer must declare 786 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
+            Assert.That(fullCatalog.Values.Where(entry => entry.Code.StartsWith("SeasonOperation.", StringComparison.Ordinal))
+                .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
+                Is.EquivalentTo([
+                    ("SeasonOperation.Conflict", "Domain", 409, "errorCode"),
+                    ("SeasonOperation.Missing", "Domain", 404, "errorCode"),
+                    ("SeasonOperation.Input.Invalid", "Application", 400, "validationErrorItem")
+                ]));
+            Assert.That(fullCatalog.Values.Where(entry => entry.Code.StartsWith("DeliveryHold.", StringComparison.Ordinal))
+                .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
+                Is.EquivalentTo([
+                    ("DeliveryHold.Active", "Domain", 409, "errorCode"),
+                    ("DeliveryHold.Conflict", "Domain", 409, "errorCode"),
+                    ("DeliveryHold.NotFound", "Domain", 404, "errorCode"),
+                    ("DeliveryHold.Field.Required", "Application", 400, "validationErrorItem"),
+                    ("DeliveryHold.Decision.Invalid", "Application", 400, "validationErrorItem")
+                ]));
             var duplicateCareTask = fullCatalog[CareTaskErrors.ExpectedCareTaskAlreadyExists.Code];
             Assert.That((duplicateCareTask.Layer, duplicateCareTask.DefaultHttpStatus, duplicateCareTask.DefaultLocation),
                 Is.EqualTo(("Domain", 409, "errorCode")));
@@ -108,6 +125,9 @@ public class OpenApiErrorCatalogIntegrityTests
             Assert.That(catalog.Where(entry => calendarDomainCodes.Any(expected => expected.Code == entry.Code))
                 .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
                 Is.EquivalentTo(calendarDomainCodes.Select(expected => (expected.Code, "Domain", expected.Status, expected.Location))));
+            Assert.That(catalog.Where(entry => protocolEligibilityCodes.Contains(entry.Code))
+                .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
+                Is.EquivalentTo(protocolEligibilityCodes.Select(code => (code, "Domain", 409, "errorCode"))));
             Assert.That(catalog.Where(entry => phiApplicationCodes.Contains(entry.Code))
                 .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
                 Is.EquivalentTo(phiApplicationCodes.Select(code => (code, "Application", 400, "validationErrorItem"))));

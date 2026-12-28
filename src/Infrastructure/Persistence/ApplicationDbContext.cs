@@ -74,6 +74,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<ProtocolAdoption> ProtocolAdoptions => Set<ProtocolAdoption>();
 
+    public DbSet<ProtocolOrchardScope> ProtocolOrchardScopes => Set<ProtocolOrchardScope>();
+
     public DbSet<LifecycleStage> LifecycleStages => Set<LifecycleStage>();
 
     public DbSet<SeasonalStage> SeasonalStages => Set<SeasonalStage>();
@@ -134,6 +136,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<PhiEvidenceRevision> PhiEvidenceRevisions => Set<PhiEvidenceRevision>();
 
     internal HashSet<HarvestRecord> PendingHarvestCorrections { get; } = new(ReferenceEqualityComparer.Instance);
+    internal Guid? CarePlanTransactionId { get; set; }
 
     public DbSet<HarvestGradeQuantity> HarvestGradeQuantities => Set<HarvestGradeQuantity>();
 

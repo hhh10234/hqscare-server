@@ -269,6 +269,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             var season = await db.CropSeasons.Include(s => s.Zone).Include(s => s.Stages).SingleAsync(s => s.Id == env.CropSeasonId);
             var stage = season.Stages.Single(s => s.Id == env.CropSeasonStageId);
             var expectedCare = await db.ExpectedCares.SingleAsync(ec => ec.Id == env.RecurringExpectedCareId);
+            expectedCare.UpdateDate(tomorrow);
             var tool = await db.InventoryItems.SingleAsync(i => i.Id == env.ToolItemId);
             var material = await db.InventoryItems.SingleAsync(i => i.Id == env.MaterialItemId);
 

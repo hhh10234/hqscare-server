@@ -80,6 +80,7 @@ internal static class ExecutedCareTaskTestData
             db.CropSeasons.Add(season);
         }
 
+        var historicalAssignments = new List<LegacyWorkerAssignment>();
         var taskIds = new List<Guid>(specs.Length);
 
         foreach (var spec in specs)
@@ -155,7 +156,14 @@ internal static class ExecutedCareTaskTestData
                     var worker = workerRes.Value;
                     await db.Workers.AddAsync(worker);
 
-                    var joinRes = careTask.JoinWorker(worker, spec.CompletedAt.AddHours(-2).AddMinutes(i));
+                    var joinedAt = spec.CompletedAt.AddHours(-2).AddMinutes(i);
+                    if (i > 0)
+                    {
+                        historicalAssignments.Add(new LegacyWorkerAssignment(careTask.Id, worker.Id, joinedAt));
+                        continue;
+                    }
+
+                    var joinRes = careTask.JoinWorker(worker, joinedAt);
                     Assert.That(joinRes.IsSuccess, Is.True, $"JoinWorker must succeed: {joinRes.Error?.Description}");
                 }
             }
@@ -202,6 +210,10 @@ internal static class ExecutedCareTaskTestData
         }
 
         await db.SaveChangesAsync();
+        foreach (var assignment in historicalAssignments)
+        {
+            await assignment.InsertAsync(db, TestContext.CurrentContext.CancellationToken);
+        }
         return taskIds;
     }
 

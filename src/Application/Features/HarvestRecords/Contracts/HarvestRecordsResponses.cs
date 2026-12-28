@@ -43,7 +43,10 @@ public sealed record PhiAssessmentResponse(
     DateOnly? EarliestSafeHarvestDate,
     IReadOnlyList<PhiApplicationResponse> Applications,
     bool PermitsDelivery,
-    bool PermitsAcceptance);
+    bool PermitsAcceptance)
+{
+    public bool HasActiveSafetyHold { get; init; }
+}
 
 public sealed record PhiApplicationResponse(
     Guid? EvidenceId,

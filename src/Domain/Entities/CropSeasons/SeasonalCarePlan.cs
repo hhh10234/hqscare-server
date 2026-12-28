@@ -45,6 +45,15 @@ public sealed class SeasonalCarePlan : BaseEntity
 
     public IReadOnlyCollection<CarePlanAdjustment> Adjustments => _adjustments.AsReadOnly();
 
+    internal void ChangeProtocol(VarietyLifecycle target, ProtocolAdoption adoption)
+    {
+        VarietyLifecycleId = target.Id;
+        VarietyLifecycle = target;
+        AppliedLifecycleVersion = target.Version;
+        ProtocolAdoptionId = adoption.Id;
+        ProtocolAdoption = adoption;
+    }
+
     internal static SeasonalCarePlan Create(
         Guid cropSeasonId,
         Guid varietyLifecycleId,

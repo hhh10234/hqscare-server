@@ -2,12 +2,14 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Dashboards;
 using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Dashboards.Contracts;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) : ICooperativeDashboardQueries
+internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, OrchardProtocolRollout? protocolRollout = null)
+    : ICooperativeDashboardQueries
 {
     public async Task<CooperativeCoordinationDashboardResponse> GetDashboardAsync(
         DateOnly asOfDate,
@@ -171,11 +173,18 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) 
 
         var lookaheadEnd = asOfDate.AddDays(7);
 
-        var publishedProtocolsCount = await context.VarietyLifecycles.AsNoTracking()
-            .CountAsync(v => v.Status == ProtocolLifecycleStatus.Published && v.IsCurrent, ct);
+        var enabled = protocolRollout?.Enabled == true;
+        var published = EffectiveProtocolQuery.Published(context, enabled, asOfDate, null);
+        var publishedProtocolsCount = await published.AsNoTracking().CountAsync(ct);
 
-        var pendingAdoptionAcknowledgmentsCount = await context.ProtocolAdoptions.AsNoTracking()
-            .CountAsync(a => a.AdoptionStatus == ProtocolAdoptionStatus.PendingAcknowledgment, ct);
+        var grants = EffectiveProtocolQuery.UniqueCurrentGrants(context, asOfDate, null);
+        var transitioned = EffectiveProtocolQuery.FinalVarieties(context);
+        var pendingAcknowledgments = context.ProtocolAdoptions.AsNoTracking()
+            .Where(a => a.AdoptionStatus == ProtocolAdoptionStatus.PendingAcknowledgment)
+            .Where(a => (!enabled && !transitioned.Contains(a.VarietyLifecycle!.VarietyId)) ||
+                grants.Any(grant => grant.VarietyLifecycleId == a.VarietyLifecycleId && grant.MemberOrchardId == a.MemberOrchardId));
+
+        var pendingAdoptionAcknowledgmentsCount = await pendingAcknowledgments.CountAsync(ct);
 
         var upcomingMandatoryCareCount = await context.ExpectedCares.AsNoTracking()
             .CountAsync(e => e.EnforcementLevel == CareEnforcementLevel.Mandatory

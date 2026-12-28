@@ -77,6 +77,12 @@ public sealed class VarietyLifecycle : BaseEntity
 
     public DateOnly EffectiveDate { get; private set; }
 
+    public DateOnly? EffectiveTo { get; private set; }
+
+    public DateOnly? ReviewOn { get; private set; }
+
+    public Guid? BaseLifecycleId { get; private set; }
+
     public bool IsCurrent { get; private set; }
 
     public ProtocolLifecycleStatus Status { get; private set; } = ProtocolLifecycleStatus.Draft;
@@ -120,7 +126,9 @@ public sealed class VarietyLifecycle : BaseEntity
         string standardVersion = DefaultStandardVersion,
         string? technicalReference = null,
         ProtocolScopeType scopeType = ProtocolScopeType.AllVarietyOrchards,
-        string? changeSummary = null)
+        string? changeSummary = null,
+        int version = 1,
+        Guid? baseLifecycleId = null)
     {
         var baseValidation = ValidateMetadata(varietyId, protocolCode, protocolName, standardCode, standardVersion);
         if (baseValidation.IsFailure)
@@ -128,12 +136,17 @@ public sealed class VarietyLifecycle : BaseEntity
             return Result.Failure<VarietyLifecycle>(baseValidation.Error);
         }
 
+        if (version < 1)
+        {
+            return Result.Failure<VarietyLifecycle>(VarietyLifecycleErrors.InvalidVersion);
+        }
+
         return Result.Success(new VarietyLifecycle(
             Guid.NewGuid(),
             varietyId,
             protocolCode,
             protocolName,
-            version: 1,
+            version,
             effectiveDate,
             isCurrent: false,
             ProtocolLifecycleStatus.Draft,
@@ -146,7 +159,10 @@ public sealed class VarietyLifecycle : BaseEntity
             approverTechnicalTitle: null,
             approverCredentialRef: null,
             approvedAt: null,
-            changeSummary));
+            changeSummary)
+        {
+            BaseLifecycleId = baseLifecycleId
+        });
     }
 
     public static Result<VarietyLifecycle> CreatePublished(
@@ -322,7 +338,8 @@ public sealed class VarietyLifecycle : BaseEntity
         string approverFullName,
         string approverTechnicalTitle,
         string approverCredentialRef,
-        DateTimeOffset approvedAt)
+        DateTimeOffset approvedAt,
+        bool orchardScoped = false)
     {
         if (Status != ProtocolLifecycleStatus.Draft)
         {
@@ -349,7 +366,24 @@ public sealed class VarietyLifecycle : BaseEntity
         ApproverTechnicalTitle = approverTechnicalTitle.Trim();
         ApproverCredentialRef = approverCredentialRef.Trim();
         ApprovedAt = approvedAt.ToUniversalTime();
-        IsCurrent = EffectiveDate <= todayInVietnam;
+        IsCurrent = !orchardScoped && EffectiveDate <= todayInVietnam;
+        return Result.Success();
+    }
+
+    public Result SetDraftValidity(DateOnly? effectiveTo, DateOnly? reviewOn)
+    {
+        if (Status != ProtocolLifecycleStatus.Draft)
+        {
+            return Result.Failure(VarietyLifecycleErrors.CannotUpdateHistoricalVersion);
+        }
+
+        if (effectiveTo.HasValue && effectiveTo.Value < EffectiveDate)
+        {
+            return Result.Failure(VarietyLifecycleErrors.InvalidEffectiveRange);
+        }
+
+        EffectiveTo = effectiveTo;
+        ReviewOn = reviewOn;
         return Result.Success();
     }
 
@@ -383,7 +417,7 @@ public sealed class VarietyLifecycle : BaseEntity
         string? technicalReference = null,
         ProtocolScopeType scopeType = ProtocolScopeType.AllVarietyOrchards)
     {
-        if (Status != ProtocolLifecycleStatus.Published || !IsCurrent)
+        if (Status != ProtocolLifecycleStatus.Published || EffectiveDate > todayInVietnam)
         {
             return Result.Failure<VarietyLifecycle>(VarietyLifecycleErrors.CannotUpdateHistoricalVersion);
         }

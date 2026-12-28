@@ -35,6 +35,7 @@ using HQSCare.Application.Features.Units;
 using HQSCare.Application.Features.Users;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.VarietyLifecycles;
+using HQSCare.Application.Features.VarietyLifecycles.Queries.PreviewProtocol;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Application.Features.BuyerShipments;
@@ -162,7 +163,9 @@ public static partial class DependencyInjection
         services.AddScoped<IOperationalCostSummaryQueries, OperationalCostSummaryQueries>();
         services.AddScoped<IMaterialConsumptionQueries, MaterialConsumptionQueries>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
+        services.AddScoped<IProtocolOrchardScopeRepository, ProtocolOrchardScopeRepository>();
         services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
+        services.AddScoped<IProtocolImpactQueries, ProtocolImpactQueries>();
         services.AddScoped<IProtocolAdoptionRepository, ProtocolAdoptionRepository>();
         services.AddScoped<IPhiComplianceQueries, PhiComplianceQueries>();
         services.AddScoped<IPhiDecisionAudit, PhiDecisionAudit>();
@@ -170,6 +173,9 @@ public static partial class DependencyInjection
         services.AddScoped<IPhiEvidenceRepository, PhiEvidenceRepository>();
         services.AddScoped<HQSCare.Application.Features.PhiEvidence.IPhiEvidenceQueries, PhiEvidenceReadService>();
         services.AddScoped<IProtocolComplianceQueries, ProtocolComplianceQueries>();
+        services.AddScoped<HQSCare.Application.Features.Operations.ISeasonOperations, SeasonOperations>();
+        services.AddScoped<IDeliveryHoldRepository, DeliveryHoldRepository>();
+        services.AddScoped<IDeliveryHoldQueries, DeliveryHoldQueries>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
         services.AddScoped<ICropSeasonCloseRepository, CropSeasonRepository>();
         services.AddScoped<ICropSeasonQueries, CropSeasonQueries>();

@@ -1,6 +1,7 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Domain.Enums;
+using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.VarietyLifecycles;
 
@@ -13,26 +14,28 @@ public interface IVarietyLifecycleQueries
         Guid? orchardId = null,
         CancellationToken ct = default);
 
-    Task<VarietyLifecycleDetailResponse?> GetCurrentByVarietyAsync(
+    Task<Result<VarietyLifecycleDetailResponse>> GetCurrentByVarietyAsync(
         Guid actorUserId,
         bool isCooperativeRepresentative,
         Guid varietyId,
         Guid? orchardId = null,
         CancellationToken ct = default);
 
-    Task<PaginatedList<VarietyLifecycleSummaryResponse>> GetPagedSummaryAsync(
+    Task<Result<PaginatedList<VarietyLifecycleSummaryResponse>>> GetPagedSummaryAsync(
         Guid actorUserId,
         bool isCooperativeRepresentative,
         Guid? varietyId,
         ProtocolLifecycleStatus? status,
         int pageNumber,
         int pageSize,
+        Guid? orchardId = null,
         CancellationToken ct = default);
 
     Task<IReadOnlyList<VarietyLifecycleVersionResponse>?> GetVersionsByLifecycleIdAsync(
         Guid actorUserId,
         bool isCooperativeRepresentative,
         Guid id,
+        Guid? orchardId = null,
         CancellationToken ct = default);
 
     Task<PaginatedList<ProtocolExceptionItemResponse>> GetProtocolExceptionsPagedAsync(

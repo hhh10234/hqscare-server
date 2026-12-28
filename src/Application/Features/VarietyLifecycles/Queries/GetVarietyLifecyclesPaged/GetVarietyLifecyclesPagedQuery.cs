@@ -10,4 +10,5 @@ public sealed record GetVarietyLifecyclesPagedQuery(
     Guid? VarietyId,
     int PageNumber = 1,
     int PageSize = 20,
-    ProtocolLifecycleStatus? Status = null) : IQuery<Result<PaginatedList<VarietyLifecycleSummaryResponse>>>, IPaginatedQuery;
+    ProtocolLifecycleStatus? Status = null,
+    Guid? OrchardId = null) : IQuery<Result<PaginatedList<VarietyLifecycleSummaryResponse>>>, IPaginatedQuery;

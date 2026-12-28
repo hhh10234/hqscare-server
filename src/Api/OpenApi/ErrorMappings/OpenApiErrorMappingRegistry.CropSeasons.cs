@@ -58,7 +58,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CropSeasonErrors.EditFieldsLocked.Code,
                     CropSeasonErrors.ActiveSeasonAlreadyExists.Code,
                     CropSeasonErrors.ProtocolNotPublished.Code,
-                    CropSeasonErrors.ProtocolScopeExcluded.Code);
+                    CropSeasonErrors.ProtocolNotEffective.Code,
+                    CropSeasonErrors.ProtocolScopeExcluded.Code,
+                    VarietyLifecycleErrors.ScopeConflict.Code);
             });
 
         ForAction<CropSeasonsController>(
@@ -273,7 +275,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     CropSeasonErrors.ActiveSeasonAlreadyExists.Code,
                     CropSeasonErrors.ProtocolNotPublished.Code,
-                    CropSeasonErrors.ProtocolScopeExcluded.Code);
+                    CropSeasonErrors.ProtocolNotEffective.Code,
+                    CropSeasonErrors.ProtocolScopeExcluded.Code,
+                    VarietyLifecycleErrors.ScopeConflict.Code);
             });
 
         ForAction<CropSeasonsController>(
@@ -337,6 +341,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CropSeasonErrors.OneTimeExpectedDateRequired.Code,
                     CropSeasonErrors.InvalidDates.Code,
                     CropSeasonErrors.CarePlanDateOutOfRange.Code,
+                    CropSeasonErrors.NoActivePlantsInZone.Code,
                     CropSeasonErrors.InvalidCareActionInOneTimeDates.Code,
                     CropSeasonErrors.InvalidSeasonalStageInExpectedReviewDates.Code);
                 mapping.AddOperationError(
@@ -354,7 +359,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     CropSeasonErrors.CarePlanAlreadyApplied.Code,
                     CropSeasonErrors.ProtocolNotPublished.Code,
-                    CropSeasonErrors.ProtocolScopeExcluded.Code);
+                    CropSeasonErrors.ProtocolNotEffective.Code,
+                    CropSeasonErrors.ProtocolScopeExcluded.Code,
+                    VarietyLifecycleErrors.ScopeConflict.Code);
             });
 
         // CropSeasons_ReviewStage (UC-050)

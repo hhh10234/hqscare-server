@@ -19,7 +19,9 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
-    IProtocolAdoptionRepository? protocolAdoptionRepository = null,
+    IProtocolAdoptionRepository protocolAdoptionRepository,
+    IVarietyLifecycleRepository varietyLifecycleRepository,
+    ICropSeasonQueries cropSeasonQueries,
     PendingCareTaskMaterializer? pendingCareTaskMaterializer = null)
     : IRequestHandler<ApplySeasonalCarePlanCommand, Result<ApplySeasonalCarePlanResponse>>
 {
@@ -63,9 +65,12 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
                 VarietyLifecycleErrors.NotFound(season.BaselineLifecycleId));
         }
 
-        if (season.BaselineLifecycle.Status != ProtocolLifecycleStatus.Published)
+        var nowUtc = timeProvider.GetUtcNow();
+        var createdDate = nowUtc.ToVietnamDate();
+        var eligibility = ProtocolEligibility.CheckEffectiveDate(season.BaselineLifecycle, createdDate);
+        if (eligibility.IsFailure)
         {
-            return Result.Failure<ApplySeasonalCarePlanResponse>(CropSeasonErrors.ProtocolNotPublished);
+            return Result.Failure<ApplySeasonalCarePlanResponse>(eligibility.Error);
         }
 
         var currentLifecycleStage = season.BaselineLifecycle.Stages.FirstOrDefault(s => s.Id == season.CurrentLifecycleStageId);
@@ -127,38 +132,32 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
             }
         }
 
-        var nowUtc = timeProvider.GetUtcNow();
-        var createdDate = timeProvider.GetVietnamToday();
-        var existingStageIds = season.Stages.Select(s => s.Id).ToHashSet();
-
-        ProtocolAdoption? adoption = null;
-        if (protocolAdoptionRepository is not null)
+        var adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(
+            season.BaselineLifecycleId, season.Zone.MemberOrchardId, cancellationToken);
+        if (season.Zone.MemberOrchard.Status != OrchardStatus.Active || !ProtocolEligibility.IsDelivered(season.BaselineLifecycle, adoption))
         {
-            adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(
-                season.BaselineLifecycleId,
-                season.Zone.MemberOrchardId,
-                cancellationToken);
-
-            if (adoption is null)
-            {
-                if (season.BaselineLifecycle.ScopeType == ProtocolScopeType.DesignatedOrchards)
-                {
-                    return Result.Failure<ApplySeasonalCarePlanResponse>(CropSeasonErrors.ProtocolScopeExcluded);
-                }
-
-                adoption = ProtocolAdoption.Create(season.BaselineLifecycleId, season.Zone.MemberOrchardId, nowUtc);
-                await protocolAdoptionRepository.AddAsync(adoption, cancellationToken);
-            }
-
-            adoption.MarkSeasonApplied(currentUser.Id, season.Id, nowUtc);
+            return Result.Failure<ApplySeasonalCarePlanResponse>(CropSeasonErrors.ProtocolScopeExcluded);
         }
 
+        var current = await varietyLifecycleRepository.CheckCurrentForOrchardAsync(
+            season.BaselineLifecycle, season.Zone.MemberOrchardId, createdDate, cancellationToken);
+        if (current.IsFailure)
+        {
+            return Result.Failure<ApplySeasonalCarePlanResponse>(current.Error);
+        }
+
+        if (!await cropSeasonQueries.HasActivePlantsInZoneAsync(season.ZoneId, season.VarietyId, cancellationToken))
+        {
+            return Result.Failure<ApplySeasonalCarePlanResponse>(CropSeasonErrors.NoActivePlantsInZone);
+        }
+
+        var existingStageIds = season.Stages.Select(s => s.Id).ToHashSet();
         var applyResult = season.ApplyCarePlan(
             season.BaselineLifecycle,
             createdDate,
             oneTimeDates,
             request.ExpectedReviewDates,
-            adoption?.Id,
+            adoption!.Id,
             season.Zone.MemberOrchard.OwnerId ?? currentUser.Id);
 
         if (applyResult.IsFailure)
@@ -167,6 +166,7 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
         }
 
         var plan = applyResult.Value;
+        adoption.MarkSeasonApplied(currentUser.Id, season.Id, nowUtc);
         var newStages = season.Stages.Where(s => !existingStageIds.Contains(s.Id)).ToList();
         cropSeasonRepository.TrackNewCarePlan(season, plan, newStages);
 

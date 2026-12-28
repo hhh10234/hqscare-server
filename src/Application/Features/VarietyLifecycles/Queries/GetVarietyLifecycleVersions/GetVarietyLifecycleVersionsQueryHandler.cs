@@ -21,6 +21,7 @@ internal sealed class GetVarietyLifecycleVersionsQueryHandler(
             currentUser.Id,
             isCoopRep,
             request.Id,
+            request.OrchardId,
             cancellationToken);
 
         if (versions is null)

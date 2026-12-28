@@ -1,5 +1,6 @@
 using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Application.Features.HarvestRecords.Contracts;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Services;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,11 @@ internal sealed class PhiComplianceQueries(ApplicationDbContext dbContext) : IPh
             await PhiEvidenceRegionLock.AcquireIfInTransactionAsync(dbContext, zoneId, ct);
         }
 
+        var heldSeasons = await dbContext.Set<DeliveryHold>().AsNoTracking()
+            .Where(h => seasonIds.Contains(h.CropSeasonId) && h.ReleasedAt == null)
+            .Select(h => h.CropSeasonId).Distinct().ToHashSetAsync(ct);
+        heldSeasons.UnionWith(await SeasonOperations.HeldAsync(dbContext, seasonIds, ct));
+        var heldLots = await SeasonOperations.HeldLotsAsync(dbContext, lotIds, ct);
         var evidence = await LoadEvidenceAsync(zoneIds, ct);
 
         var orchardIds = scopes.Values.Select(scope => scope.OrchardId).Distinct().ToArray();
@@ -78,6 +84,17 @@ internal sealed class PhiComplianceQueries(ApplicationDbContext dbContext) : IPh
                 .Select(row => new PhiCoverageInterval(row.Date, row.EndDate!.Value, row.Kind == PhiEvidenceKind.NonUse))
                 .ToArray();
             result.Add(target, Evaluate(scope.StartDate, harvest, applications, coverage, issues));
+        }
+
+        foreach (var target in targets.Distinct().Where(t => heldSeasons.Contains(t.CropSeasonId) ||
+            (t.DeliveryLotId is Guid lot && heldLots.Contains(lot))))
+        {
+            result[target] = result[target] with
+            {
+                HasActiveSafetyHold = true,
+                PermitsDelivery = false,
+                PermitsAcceptance = false
+            };
         }
 
         return result;

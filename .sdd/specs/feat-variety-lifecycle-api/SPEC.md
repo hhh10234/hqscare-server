@@ -1,5 +1,52 @@
 # SPEC — API quy trình chuẩn theo giống (UC-045/046)
 
+## VietGAP #99 · D-01 · 23/12/2026
+
+Người dùng duyệt công bố chế độ ghi HTX trong Shadow Plan tổng. GET `/api/variety-lifecycles/write-mode?varietyId={uuid}` chỉ dành cho CooperativeRepresentative, không cache. Trả `orchardScopesEnabled` theo cấu hình ghi và `legacyPublicationLocked` khi tắt mà giống đã có phạm vi chốt. Kiểm quyền và trạng thái lại khi ghi. ID giống rỗng trả 400, chưa xác thực 401, sai vai trò 403. Không trả dữ liệu vườn.
+
+POST và PUT có thể gửi `expectedOrchardScopesEnabled`. Sai chế độ trả 409 ScopeConflict, không tự gửi lại hoặc thay lựa chọn. Client cũ bỏ trường này tiếp tục qua các guard hiện hành. Khi tắt, màn tạo ẩn trường 1B và bỏ preview. Khi bật, giữ kiểm token phát hành. Không dùng tín hiệu ghi để thay đổi cách đọc lịch sử.
+
+## VietGAP #99 · Bổ sung 1B · VG-01
+
+**Status:** APPROVED · Phạm vi thiết kế và triển khai BE 1B. Người dùng chốt D1–D3 trong Session 3, sau đó chốt phụ lục 1B và giao cập nhật ba SPEC backend. Phê duyệt này không phải kết quả nghiệm thu implementation hay quyền triển khai production. Nội dung 1B dưới đây ưu tiên ở những điểm thay đổi so với 1A.
+
+- Giữ một HTX trên mỗi database và tối đa một vườn mỗi chủ theo GBR-12. Đại diện HTX tạo/sửa nháp, xem trước và phát hành. Owner đọc và tiếp nhận trong vườn thuộc quyền. Actor lấy từ ICurrentUser, target ngoài quyền trả 404 trước khi kiểm trạng thái hoặc token.
+- Mỗi vườn, giống và ngày Việt Nam có tối đa một bản áp mới. EffectiveDate và EffectiveTo tính cả hai đầu, null ở EffectiveTo là chưa có hạn, ReviewOn chỉ để rà soát. Phạm vi cấp quyền thuộc phiên bản và vườn, độc lập với adoption. Khi V2 chỉ thay A từ D, đóng khoảng V1 của A trước D và giữ V1 của B trong khoảng còn quyền/hạn. Loại vườn phải có quyết định rõ và lý do. Vườn mới chờ rà soát, vườn ngừng không được áp mới. Không tự dùng bản cũ khi đã bị loại, đình chỉ hoặc hết hạn. Bản tương lai hiển thị nếu được giao nhưng không được áp trước ngày. Lịch chồng trong cùng vườn và giống phải được xử lý trước phát hành.
+- Cây phiên bản đã phát hành bất biến. Tạo nháp sửa đổi bằng ID, version và cây riêng liên kết bản gốc. Cấp version dưới khóa giống, kiểm rowVersion khi sửa, lưu audit. Nháp không gửi thông báo, cấp grant, đổi kế hoạch hoặc sửa bản đã phát hành. Publish giữ kiểm vật tư, PHI và chứng cứ phê duyệt hiện có.
+- Thêm `POST /api/variety-lifecycles/preview` cho HTX. Request là đề xuất phát hành đầy đủ, gồm target và rowVersion khi cập nhật. Response 200 có impactToken, quyết định giữ/đổi/loại/chuẩn bị theo vườn, bản trước/sau, vụ hoạt động liên quan và xung đột. Chỉ trả số liệu tổng hợp về vụ khi cần, không trả chi phí hoặc tồn kho hộ. Khi publish 1B, tính lại input và ảnh hưởng trong giao dịch khóa theo giống. Preview cũ hoặc thiếu token trả 409 `VarietyLifecycle.ImpactChanged`, chồng phạm vi không giải quyết được trả 409 `VarietyLifecycle.ScopeConflict`, rowVersion cũ trả 409 `Common.ConcurrencyConflict`. Lỗi validation dùng 400 theo field. Phạm vi, audit và thông báo ghi nguyên tử.
+- Giữ POST 201 và PUT 200. Bổ sung effectiveTo, reviewOn, excludedOrchardIds và impactToken theo thao tác. Các operation đọc hiện có bổ sung hạn, nguồn bản nháp và thông tin theo ngữ cảnh. HTX xem phạm vi từng vườn, owner chỉ thấy dữ liệu trong quyền. Current không có bản trả 404, danh sách hợp lệ rỗng trả 200. Khi thiếu orchardId và có nhiều kết quả hiện hành theo vườn, HTX nhận xung đột để chọn vườn. Giữ tương thích khi đưa BE lên trước FE, chỉ bắt buộc token khi bật publish 1B. Ghi breaking change và sinh OpenAPI để FE đồng bộ trước cutover.
+- Giữ `POST /{id}/acknowledge-adoption?memberOrchardId`, kiểm ownership, vườn đang hoạt động, grant và hiệu lực. Lặp xác nhận giữ mốc và actor. Phân biệt Explicit, ViaApply và UnknownLegacy. Chỉ thông báo cấp mới một lần theo phiên bản/vườn. Dữ liệu cũ chưa đủ chứng cứ được giữ để đối soát, không cấp quyền từ adoption hoặc pin.
+
+## VietGAP #99 · Bổ sung ngày 21/12/2026 · VG-01
+
+**Phạm vi được người dùng duyệt** — Thiết kế UC045–048 và hợp đồng 1A theo hồ sơ Navigator 20261221-r1, mục A–E. Người dùng chốt “chốt, thực hiện đi” trong phiên 21/12/2026, ghi nhận lúc 20:37 +07:00. Mô hình áp dụng là một HTX trên một database, mỗi chủ tối đa một vườn theo GBR-12. Không mở quyền xuyên HTX.
+
+### UC045–046 · Quyền ban hành
+
+Phần này thay các điều khoản xung đột tại §1–7, gồm quyền owner ghi, HTX nhận 403, quyền dựa vào một MemberOrchardId trên lifecycle, vật tư kho hộ, danh sách trường cũ và current theo cờ vật lý.
+
+| Thao tác | Đại diện HTX | Chủ vườn |
+|---|---|---|
+| POST tạo, PUT sửa/ban hành, DELETE nháp đủ điều kiện | Được phép trong HTX | 403 |
+| Đọc danh sách, current, chi tiết, versions | Trong HTX, gồm nháp theo bộ lọc | Chỉ phạm vi được giao hoặc lịch sử riêng đã ghim, không thấy nháp |
+| POST acknowledge-adoption | 403 | Đúng vườn do mình sở hữu, đang hoạt động và có quyền nhận |
+| Mở, sửa vụ, áp kế hoạch | 403 | Theo SPEC UC047–048 |
+
+Actor lấy từ ICurrentUser. JWT thiếu hoặc không hợp lệ trả 401, worker và vai trò không được phép trả 403. Tài nguyên riêng ngoài quyền trả 404 trước kiểm token hoặc trạng thái. Kiểm quyền theo từng target kể cả khi client gửi orchardId hoặc memberOrchardId. Không trả danh sách vườn khác cho chủ vườn. Không tạo quyền từ thao tác xác nhận.
+
+Bản phát hành có ID riêng, phiên bản duy nhất theo giống trong HTX. Giữ nguyên cây lịch sử, lý do, người duyệt, chức danh, chứng cứ, chuẩn, tham chiếu kỹ thuật và thời điểm. Dùng defaultInputProductId từ danh mục chuẩn theo #99. Phát hành mới dùng chuẩn 2026, giữ căn cứ cũ khi đọc. Bảo toàn rowVersion, kiểm đồng thời tại DB, audit và rollback nguyên tử.
+
+### Hợp đồng 1A và tiêu chí kiểm tra
+
+- Giữ /api/variety-lifecycles và các route #99. GET danh sách và GET /{id}/versions nhận thêm orchardId UUID tùy chọn như GET /current?varietyId và GET /{id}. Khi thiếu, chỉ suy ra vườn owner nếu duy nhất. HTX không nêu vườn chỉ nhận current khi có kết quả duy nhất. Không cho client đặt ngày quyết định.
+- Summary và detail thêm canSelectForNewSeason kiểu boolean do BE tính, false cho lịch sử, bản tương lai hoặc thiếu ngữ cảnh áp. isCurrent phản ánh ngữ cảnh. Danh sách owner lọc bản hiện hành trước đếm và phân trang. Detail và versions lọc từng bản, bao gồm lịch sử ghim được phép đọc. Không có current trả 404 VarietyLifecycle.NotFound, danh sách hợp lệ không có dòng trả 200 rỗng.
+- Xét Published, phạm vi và EffectiveDate theo ngày VN. Không dùng IsCurrent lưu sẵn hoặc Version lớn nhất làm bằng chứng. 1A chỉ xử lý thay thế cùng phạm vi có căn cứ. Khi không phân giải được lịch hoặc thay một phần chưa biểu diễn an toàn, chặn phát hành với 409 VarietyLifecycle.ScopeConflict. Không làm mất V1 của B. Đọc lặp và worker trễ không được thay đổi lựa chọn hay nhân đôi thông báo.
+- Giữ OpenAPI do BE sinh làm hợp đồng wire. Thay đổi trên chỉ có thể dùng ở FE sau công bố OpenAPI và changelog mới. Nháp sửa đổi độc lập, khoảng hiệu lực theo vườn và preview tác động thuộc thiết kế 1B, chưa triển khai trong 1A.
+
+**Hiệu lực tài liệu** — Bổ sung này ưu tiên trong phạm vi nêu trên. Giữ nguyên các điều khoản khác và lịch sử duyệt bên dưới. Các dấu kiểm cũ không nghiệm thu thay đổi mới. 1B chỉ chốt hướng thiết kế, chưa cho phép migration hoặc triển khai. Các đợt sau chỉ nêu ranh giới nghiệp vụ.
+
+---
+
 > Version: 1.0.1 | Owner: Navigator | Ngày: 2026-11-07
 > Status: APPROVED — phê duyệt thiết kế cấp API; chưa nghiệm thu triển khai.
 > Issue: [#34](https://github.com/hhh10234/hqscare-server/issues/34)

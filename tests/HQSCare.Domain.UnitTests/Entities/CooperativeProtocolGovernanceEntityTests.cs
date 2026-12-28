@@ -123,6 +123,7 @@ public class CooperativeProtocolGovernanceEntityTests
         {
             Assert.That(appliedResult.IsSuccess, Is.True);
             Assert.That(adoption.FirstAppliedCropSeasonId, Is.EqualTo(seasonId));
+            Assert.That(adoption.AcknowledgmentSource, Is.EqualTo(ProtocolAcknowledgmentSource.Explicit));
         });
 
         var pendingAdoption = ProtocolAdoption.Create(Guid.NewGuid(), Guid.NewGuid(), _nowUtc);
@@ -133,6 +134,25 @@ public class CooperativeProtocolGovernanceEntityTests
             Assert.That(pendingAdoption.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.Superseded));
             Assert.That(blockedAck.IsFailure, Is.True);
             Assert.That(blockedAck.Error.Code, Is.EqualTo(VarietyLifecycleErrors.AdoptionSupersededCode));
+        });
+    }
+
+    [Test]
+    public void ProtocolAdoption_ApplyBeforeAcknowledging_PreservesFirstSourceAndSeason()
+    {
+        var adoption = ProtocolAdoption.Create(Guid.NewGuid(), Guid.NewGuid(), _nowUtc);
+        var ownerId = Guid.NewGuid();
+        var firstSeasonId = Guid.NewGuid();
+
+        Assert.That(adoption.MarkSeasonApplied(ownerId, firstSeasonId, _nowUtc).IsSuccess, Is.True);
+        Assert.That(adoption.Acknowledge(ownerId, _nowUtc.AddDays(1)).IsSuccess, Is.True);
+        Assert.That(adoption.MarkSeasonApplied(ownerId, Guid.NewGuid(), _nowUtc.AddDays(2)).IsSuccess, Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(adoption.AcknowledgmentSource, Is.EqualTo(ProtocolAcknowledgmentSource.ViaApply));
+            Assert.That(adoption.AcknowledgedAt, Is.EqualTo(_nowUtc));
+            Assert.That(adoption.FirstAppliedCropSeasonId, Is.EqualTo(firstSeasonId));
         });
     }
 

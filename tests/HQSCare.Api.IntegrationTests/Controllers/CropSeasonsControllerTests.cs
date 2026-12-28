@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;
@@ -47,6 +48,7 @@ public sealed class CropSeasonsControllerTests
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
+    private Guid? _protocolApproverId;
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
@@ -208,17 +210,17 @@ public sealed class CropSeasonsControllerTests
         var cmd2 = cmd1 with { SeasonName = "Vụ Tranh Chấp 2" };
 
         var capturedSeasonIds = new ConcurrentBag<Guid>();
-        using var barrier = new Barrier(2);
         using var barrierFactory = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
+                services.AddSingleton<IStartupFilter>(new ConcurrentWriteStartupFilter("/api/crop-seasons"));
                 services.RemoveAll<IUnitOfWork>();
                 services.AddScoped<IUnitOfWork>(sp =>
                 {
                     var context = sp.GetRequiredService<ApplicationDbContext>();
                     var inner = new UnitOfWork(context);
-                    return new ConcurrencyBarrierUnitOfWork(inner, context, barrier, TimeSpan.FromSeconds(10), capturedSeasonIds);
+                    return new ObservedUnitOfWork(inner, context, capturedSeasonIds);
                 });
             });
         });
@@ -249,9 +251,8 @@ public sealed class CropSeasonsControllerTests
         var successDto = (await successResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
         var winnerId = successDto.Id;
 
-        Assert.That(capturedSeasonIds.Count, Is.EqualTo(2), "Both concurrent requests must have reached SaveChangesAsync.");
-        Assert.That(capturedSeasonIds.Contains(winnerId), Is.True);
-        var loserId = capturedSeasonIds.Single(id => id != winnerId);
+        Assert.That(capturedSeasonIds, Has.Count.EqualTo(1), "Only the winning request can enter SaveChangesAsync after the variety lock.");
+        Assert.That(capturedSeasonIds.Single(), Is.EqualTo(winnerId));
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -376,7 +377,7 @@ public sealed class CropSeasonsControllerTests
     }
 
     [Test]
-    public async Task Create_DraftCooperativeProtocol_Returns409AndWritesNothing()
+    public async Task Create_DraftCooperativeProtocol_Returns404AndWritesNothing()
     {
         var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -393,9 +394,9 @@ public sealed class CropSeasonsControllerTests
             EndDate: null);
 
         using var response = await _client.PostAsJsonAsync("/api/crop-seasons", command);
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo(CropSeasonErrors.ProtocolNotPublishedCode));
+        Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -669,19 +670,19 @@ public sealed class CropSeasonsControllerTests
             }
         };
 
-        using var barrier = new Barrier(2);
         var diagnosticInterceptor = new DiagnosticDmlInterceptor();
         using var barrierFactory = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
+                services.AddSingleton<IStartupFilter>(new ConcurrentWriteStartupFilter("/api/crop-seasons"));
                 services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(diagnosticInterceptor);
                 services.RemoveAll<IUnitOfWork>();
                 services.AddScoped<IUnitOfWork>(sp =>
                 {
                     var context = sp.GetRequiredService<ApplicationDbContext>();
                     var inner = new UnitOfWork(context);
-                    return new ConcurrencyBarrierUnitOfWork(inner, context, barrier, TimeSpan.FromSeconds(10), diagnosticInterceptor: diagnosticInterceptor);
+                    return new ObservedUnitOfWork(inner, context, diagnosticInterceptor: diagnosticInterceptor);
                 });
             });
         });
@@ -2552,7 +2553,7 @@ public sealed class CropSeasonsControllerTests
         var lifecycle = draftProtocol
             ? VarietyLifecycle.CreateDraft(
                 seededPlant.VarietyId, $"VG-{seededPlant.VarietyId:N}", "Draft cooperative protocol", effectiveDate).Value
-            : VarietyLifecycle.Create(seededPlant.OrchardId, seededPlant.VarietyId, effectiveDate, 1).Value;
+            : await SeedProtocolDeliveryAsync(db, seededPlant.OrchardId, seededPlant.VarietyId, effectiveDate);
         var stage = lifecycle.AddLifecycleStage(1, "Kiến thiết cơ bản", "Hướng dẫn kỹ thuật").Value;
         var seasonalStage = stage.AddSeasonalStage(1, "Mùa thuận").Value;
         var seasonalStage2 = stage.AddSeasonalStage(2, "Mùa nghịch").Value;
@@ -2593,7 +2594,7 @@ public sealed class CropSeasonsControllerTests
         var position = PlantPosition.Create(row.Id, 1, new GeometryFactory(new PrecisionModel(), 4326).CreatePoint(new Coordinate(106.16, 10.16)));
         var plant = Plant.Create(position.Id, variety.Id, today.AddDays(-30), today).Value;
 
-        var lifecycle = VarietyLifecycle.Create(orchardId, variety.Id, new DateOnly(2026, 1, 1), 1).Value;
+        var lifecycle = await SeedProtocolDeliveryAsync(db, orchardId, variety.Id, new DateOnly(2026, 1, 1));
         var stage = lifecycle.AddLifecycleStage(1, "Kiến thiết cơ bản V2", "Hướng dẫn kỹ thuật").Value;
         var seasonalStage = stage.AddSeasonalStage(1, "Mùa thuận V2").Value;
 
@@ -2663,7 +2664,7 @@ public sealed class CropSeasonsControllerTests
         var position = PlantPosition.Create(row.Id, 1, gf.CreatePoint(new Coordinate(106.16, 10.16)));
         var plant = Plant.Create(position.Id, variety.Id, today.AddDays(-30), today).Value;
 
-        var lifecycle = VarietyLifecycle.Create(orchardId, variety.Id, new DateOnly(2026, 1, 1), 1).Value;
+        var lifecycle = await SeedProtocolDeliveryAsync(db, orchardId, variety.Id, new DateOnly(2026, 1, 1));
         var stage = lifecycle.AddLifecycleStage(1, $"{namePrefix} Stage", "Technical guidance").Value;
         var seasonalStage = stage.AddSeasonalStage(1, $"{namePrefix} Seasonal Stage").Value;
 
@@ -2696,11 +2697,27 @@ public sealed class CropSeasonsControllerTests
         Guid zoneId) =>
         SeedDistinctVarietyInZoneWithLifecycleAsync(orchardId, zoneId, "Empty Actions");
 
-    private sealed class ConcurrencyBarrierUnitOfWork(
+    private async Task<VarietyLifecycle> SeedProtocolDeliveryAsync(
+        ApplicationDbContext db, Guid orchardId, Guid varietyId, DateOnly effectiveDate)
+    {
+        if (_protocolApproverId is null)
+        {
+            using var cooperative = _factory.CreateClient();
+            var (_, _, _, _, approverId) = await cooperative.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+            _protocolApproverId = approverId;
+        }
+
+        var now = TimeProvider.System.GetUtcNow();
+        var protocol = VarietyLifecycle.CreatePublished(varietyId, $"VG-{varietyId:N}", "Crop season protocol",
+            effectiveDate, now.ToVietnamDate(), _protocolApproverId.Value, "Cooperative Representative",
+            "Agronomist", "VG-CERT-001", now).Value;
+        db.ProtocolAdoptions.Add(ProtocolAdoption.Create(protocol.Id, orchardId, now));
+        return protocol;
+    }
+
+    private sealed class ObservedUnitOfWork(
         IUnitOfWork inner,
         ApplicationDbContext dbContext,
-        Barrier barrier,
-        TimeSpan timeout,
         ConcurrentBag<Guid>? capturedSeasonIds = null,
         DiagnosticDmlInterceptor? diagnosticInterceptor = null) : IUnitOfWork
     {
@@ -2736,10 +2753,6 @@ public sealed class CropSeasonsControllerTests
                     }
                 }
             }
-
-            using var cts = new CancellationTokenSource(timeout);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, cts.Token);
-            barrier.SignalAndWait(linked.Token);
 
             var saveResult = await inner.SaveChangesAsync(ct);
             if (diagnosticInterceptor != null && saveResult.IsFailure)

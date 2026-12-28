@@ -182,6 +182,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         var envA = await SeedEnvironmentAsync(ownerAId, toolStock: 5, materialStock: 20m, seedSeason: true, applyCarePlan: true);
         var envB = await SeedEnvironmentAsync(ownerBId, seedSeason: true, applyCarePlan: true);
         var today = TimeProvider.System.GetVietnamToday();
+        await SetRecurringOccurrenceWindowAsync(envA, today.AddDays(2), toleranceDays: 6);
 
         await _factory.Services.OpenDueWindowAsync(envA.RecurringExpectedCareId!.Value, today, today.AddDays(8));
         var inProgId = await SeedRoutineTaskAsync(envA, CareTaskTargetScope.Zone, today.AddDays(2), CareTaskStatus.InProgress);

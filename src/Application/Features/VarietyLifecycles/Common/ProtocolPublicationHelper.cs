@@ -260,13 +260,29 @@ internal static class ProtocolPublicationHelper
         return Result.Success(allWithVariety);
     }
 
+    public static bool HasSameDeliveredScope(
+        VarietyLifecycle previous,
+        ProtocolScopeType scopeType,
+        IReadOnlyList<MemberOrchard> orchards)
+    {
+        if (previous.ScopeType != scopeType || previous.ApprovedAt is null)
+        {
+            return false;
+        }
+
+        var delivered = previous.Adoptions.Where(adoption => ProtocolEligibility.IsDelivered(previous, adoption))
+            .Select(adoption => adoption.MemberOrchardId).ToHashSet();
+        return delivered.Count == previous.Adoptions.Count && delivered.SetEquals(orchards.Select(orchard => orchard.Id));
+    }
+
     public static async Task IssueAdoptionsAndNotificationsAsync(
         VarietyLifecycle lifecycle,
         IReadOnlyList<MemberOrchard> targetOrchards,
         IProtocolAdoptionRepository adoptionRepository,
         INotificationRepository notificationRepository,
         DateTimeOffset nowUtc,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool scopedPublication = false)
     {
         if (lifecycle.Status != ProtocolLifecycleStatus.Published || targetOrchards.Count == 0)
         {
@@ -286,9 +302,12 @@ internal static class ProtocolPublicationHelper
                 newAdoptions.Add(ProtocolAdoption.Create(lifecycle.Id, orchard.Id, nowUtc));
             }
 
-            if (lifecycle.IsCurrent && orchard.OwnerId.HasValue && orchard.OwnerId.Value != Guid.Empty)
+            var shouldNotify = lifecycle.IsCurrent || (scopedPublication && !existingOrchardIds.Contains(orchard.Id));
+            if (shouldNotify && orchard.OwnerId.HasValue && orchard.OwnerId.Value != Guid.Empty)
             {
-                var content = $"Cooperative VietGAP protocol '{lifecycle.ProtocolCode} - {lifecycle.ProtocolName}' (v{lifecycle.Version}, standard {lifecycle.StandardCode}) is active from {lifecycle.EffectiveDate:yyyy-MM-dd}. Please review and acknowledge.";
+                var content = scopedPublication
+                    ? $"Cooperative VietGAP protocol '{lifecycle.ProtocolCode} - {lifecycle.ProtocolName}' (v{lifecycle.Version}, standard {lifecycle.StandardCode}) is assigned to your orchard from {lifecycle.EffectiveDate:yyyy-MM-dd}. Please review and acknowledge when effective."
+                    : $"Cooperative VietGAP protocol '{lifecycle.ProtocolCode} - {lifecycle.ProtocolName}' (v{lifecycle.Version}, standard {lifecycle.StandardCode}) is active from {lifecycle.EffectiveDate:yyyy-MM-dd}. Please review and acknowledge.";
                 var dedupKey = $"protocol-published:{lifecycle.Id}:{orchard.OwnerId.Value}";
                 notifications.Add(Notification.Create(
                     orchard.OwnerId.Value,
@@ -377,6 +396,7 @@ internal static class ProtocolPublicationHelper
                     ? name
                     : a.MemberOrchard?.OrchardName ?? string.Empty,
                 AdoptionStatus = a.AdoptionStatus,
+                AcknowledgmentSource = a.AcknowledgmentSource,
                 AssignedAt = a.AssignedAt,
                 AcknowledgedAt = a.AcknowledgedAt,
                 FirstAppliedCropSeasonId = a.FirstAppliedCropSeasonId
@@ -393,6 +413,9 @@ internal static class ProtocolPublicationHelper
             ProtocolName = lifecycle.ProtocolName,
             Version = lifecycle.Version,
             EffectiveDate = lifecycle.EffectiveDate,
+            EffectiveTo = lifecycle.EffectiveTo,
+            ReviewOn = lifecycle.ReviewOn,
+            BaseLifecycleId = lifecycle.BaseLifecycleId,
             IsCurrent = lifecycle.IsCurrent,
             Status = lifecycle.Status,
             StandardCode = lifecycle.StandardCode,

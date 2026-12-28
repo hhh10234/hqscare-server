@@ -52,7 +52,7 @@ internal sealed class AdjustCarePlanCommandHandler(
         // Use one instant for the Vietnam business date, audit and receipt, including near midnight.
         var nowUtc = timeProvider.GetUtcNow();
         var todayVn = VietnamTime.ToVietnamDate(nowUtc);
-        var effectiveDate = todayVn;
+        var effectiveDate = request.EffectiveDate ?? todayVn;
         var loadResult = await contextLoader.LoadForAdjustmentAsync(
             request.CropSeasonId,
             currentUser.Id,

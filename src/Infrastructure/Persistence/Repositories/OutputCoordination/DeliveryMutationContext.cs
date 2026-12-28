@@ -68,6 +68,10 @@ internal sealed class DeliveryMutationContext(ApplicationDbContext db, IHarvestU
         {
             return Result.Failure<DeliveryLotEditContext>(DeliveryLotErrors.NotFound(deliveryLotId));
         }
+        if (await SeasonOperations.HasTraceAsync(db, deliveryLotId, lot.CropSeasonId, ct))
+        {
+            return Result.Failure<DeliveryLotEditContext>(DeliveryLotErrors.NotEditable);
+        }
         var allocation = await db.ContractAllocations.SingleOrDefaultAsync(a => a.MemberOrchardId == lot.MemberOrchardId &&
             a.SupplyRequestItemId == lot.SupplyRequestItemId, ct);
         var supplementary = lot.SupplementaryRequestId is null ? null

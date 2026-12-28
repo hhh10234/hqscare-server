@@ -42,6 +42,10 @@ internal sealed class VarietyLifecycleConfiguration : IEntityTypeConfiguration<V
             .HasColumnType("date")
             .IsRequired();
 
+        builder.Property(x => x.EffectiveTo).HasColumnType("date");
+
+        builder.Property(x => x.ReviewOn).HasColumnType("date");
+
         builder.Property(x => x.IsCurrent)
             .HasDefaultValue(false)
             .IsRequired();
@@ -117,6 +121,12 @@ internal sealed class VarietyLifecycleConfiguration : IEntityTypeConfiguration<V
             .WithMany()
             .HasForeignKey(x => x.ApprovedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<VarietyLifecycle>()
+            .WithMany()
+            .HasForeignKey(x => new { x.BaseLifecycleId, x.VarietyId })
+            .HasPrincipalKey(x => new { x.Id, x.VarietyId })
+            .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasMany(x => x.Stages)
             .WithOne(x => x.VarietyLifecycle)

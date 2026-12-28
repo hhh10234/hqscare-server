@@ -557,11 +557,13 @@ public sealed class AdjustCarePlanCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_LegacyFutureDateUsesServerDateAndAppliesToday()
+    public async Task Handle_FutureDateRemainsPendingUntilDue()
     {
         var (season, activeStage, recAction, _) = CreateOwnedSeason(_ownerId);
+        var expectedCare = activeStage.ExpectedCares.Single(e => e.CareActionId == recAction.Id);
+        var before = expectedCare.ExpectedDate;
         _contextLoader.NextResult = Result.Success(BuildContext(
-            season, _ownerId, activeStage.Id, recAction.Id, _todayVn,
+            season, _ownerId, activeStage.Id, recAction.Id, _todayVn.AddDays(10),
             observedOriginalRule: "Water every 5 days"));
         var command = new AdjustCarePlanCommand(
             season.Id, recAction.Id, "Water every 3 days", "Dry weather",
@@ -572,12 +574,32 @@ public sealed class AdjustCarePlanCommandHandlerTests
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value.Status, Is.EqualTo("Applied"));
-            Assert.That(result.Value.EffectiveDate, Is.EqualTo(_todayVn));
+            Assert.That(result.Value.Status, Is.EqualTo("Pending"));
+            Assert.That(result.Value.EffectiveDate, Is.EqualTo(_todayVn.AddDays(10)));
             Assert.That(result.Value.OriginalRule, Is.EqualTo("Water every 5 days"));
-            Assert.That(result.Value.AppliedAt, Is.EqualTo(_nowUtc));
+            Assert.That(result.Value.AppliedAt, Is.Null);
+            Assert.That(expectedCare.ExpectedDate, Is.EqualTo(before));
             Assert.That(_historyRepo.Histories, Has.Count.EqualTo(1));
         });
+    }
+
+    [TestCase(-1)]
+    [TestCase(1)]
+    public async Task Handle_EffectiveDateOutsideSeason_DoesNotWrite(int offset)
+    {
+        var (season, stage, action, _) = CreateOwnedSeason(_ownerId);
+        var date = (offset < 0 ? _seasonStart : _seasonEnd).AddDays(offset);
+        _contextLoader.NextResult = Result.Success(BuildContext(season, _ownerId, stage.Id, action.Id, date));
+        var command = new AdjustCarePlanCommand(
+            season.Id, action.Id, "Water every 3 days", "Dry weather",
+            date, 3, null, Convert.ToBase64String(_initialRowVersion));
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.InvalidDates));
+        Assert.That(season.CarePlan!.Adjustments, Is.Empty);
+        Assert.That(_historyRepo.Histories, Is.Empty);
     }
 
     [Test]

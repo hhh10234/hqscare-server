@@ -4,6 +4,31 @@ namespace HQSCare.Domain.Errors;
 
 public static class VarietyLifecycleErrors
 {
+    [ErrorMetadata(Description = "The proposed publication dates are invalid.",
+        Conditions = "The effective end date precedes the start date or publication would be retroactive.",
+        Distinctions = "Applies to the proposed publication calendar before evaluating orchard conflicts.",
+        DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidEffectiveRange =
+        Error.Validation("VarietyLifecycle.InvalidEffectiveRange", "The proposed publication dates are invalid.");
+
+    [ErrorMetadata(Description = "The publication impact must be reviewed again.",
+        Conditions = "The preview is missing or its inputs, relevant records or effective day changed.",
+        Distinctions = "A new preview is required. A conflicting orchard range is reported separately.",
+        DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ImpactChanged =
+        Error.Conflict("VarietyLifecycle.ImpactChanged", "Review the current publication impact before publishing.");
+
+    public const string ScopeConflictCode = "VarietyLifecycle.ScopeConflict";
+
+    [ErrorMetadata(ScopeConflictCode,
+        Description = "Cooperative VietGAP protocol scopes or effective dates conflict.",
+        Conditions = "There is no unique effective protocol, or publication would replace a different orchard scope.",
+        Distinctions = "An orchard scope conflict requires reconciliation before a protocol can be selected or published.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ScopeConflict =
+        Error.Conflict(ScopeConflictCode, "The effective dates or orchard scopes of the cooperative VietGAP protocols conflict.");
+
     [ErrorMetadata(
         Description = "The protocol draft cannot be deleted.",
         Conditions = "The protocol is not a draft or another record references its definition.",

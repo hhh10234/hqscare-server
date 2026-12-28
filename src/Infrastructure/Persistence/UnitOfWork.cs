@@ -62,6 +62,7 @@ internal sealed class UnitOfWork(
             .FirstOrDefault(e => e.State == EntityState.Modified);
 
         if (seasonEntry is not null
+            && !IsProtocolTransfer(seasonEntry)
             && context.ChangeTracker.Entries<SeasonalCarePlan>().Any(p => p.State == EntityState.Added && p.Entity.CropSeasonId == seasonEntry.Entity.Id)
             && context.ChangeTracker.Entries<CropSeasonStage>().Any(s => s.State == EntityState.Added && s.Entity.CropSeasonId == seasonEntry.Entity.Id))
         {
@@ -137,6 +138,19 @@ internal sealed class UnitOfWork(
         }
     }
 
+    // A transfer updates the baseline itself under the season publication lock. Save the new plan,
+    // stages and decision with that update instead of running the isolated name-only touch.
+    private bool IsProtocolTransfer(EntityEntry<CropSeason> season)
+    {
+        var baseline = season.Property(s => s.BaselineLifecycleId);
+        return baseline.IsModified && baseline.OriginalValue != baseline.CurrentValue
+            && context.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel == IsolationLevel.Serializable
+            && context.ChangeTracker.Entries<SeasonOperation>().Any(e => e.State == EntityState.Added
+                && e.Entity.CropSeasonId == season.Entity.Id && e.Entity.Kind == "execute")
+            && context.ChangeTracker.Entries<SeasonalCarePlan>().Any(e => e.State == EntityState.Added
+                && e.Entity.CropSeasonId == season.Entity.Id && e.Entity.VarietyLifecycleId == baseline.CurrentValue);
+    }
+
     private Guid[] GetPendingHarvestCorrectionSeasonIds() => context.PendingHarvestCorrections.Count == 0
         ? []
         : context.ChangeTracker.Entries<HarvestRecord>()
@@ -150,8 +164,9 @@ internal sealed class UnitOfWork(
         EntityEntry<CropSeason> seasonEntry,
         CancellationToken ct)
     {
-        // 1. Pre-DML rejection of external or ambient transactions
-        if (context.Database.CurrentTransaction is not null)
+        // The care-plan pipeline owns the locks acquired before validation and the final commit.
+        var existingTx = context.Database.CurrentTransaction;
+        if (existingTx is not null && context.CarePlanTransactionId != existingTx.TransactionId)
         {
             throw new InvalidOperationException(
                 "ApplyCarePlan root-touch requires an isolated transaction, but an existing transaction was detected.");
@@ -185,8 +200,8 @@ internal sealed class UnitOfWork(
         var seasonId = seasonEntry.Entity.Id;
         var seasonName = seasonEntry.Entity.SeasonName;
 
-        // 4. Begin owned atomic transaction
-        await using var tx = await context.Database.BeginTransactionAsync(ct);
+        await using var ownedTx = existingTx is null ? await context.Database.BeginTransactionAsync(ct) : null;
+        var tx = existingTx ?? ownedTx!;
 
         try
         {
@@ -229,7 +244,10 @@ internal sealed class UnitOfWork(
             if (scalar is null or DBNull)
             {
                 // Concurrency conflict: another transaction committed first and incremented RowVersion
-                await tx.RollbackAsync(CancellationToken.None);
+                if (ownedTx is not null)
+                {
+                    await ownedTx.RollbackAsync(CancellationToken.None);
+                }
                 RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
                 return Result.Failure(CommonErrors.ConcurrencyConflict);
             }
@@ -245,25 +263,37 @@ internal sealed class UnitOfWork(
             await context.SaveChangesAsync(ct);
 
             // 8. Commit atomic transaction
-            await tx.CommitAsync(ct);
+            if (ownedTx is not null)
+            {
+                await ownedTx.CommitAsync(ct);
+            }
 
             return Result.Success();
         }
         catch (DbUpdateConcurrencyException)
         {
-            await UnitOfWorkTransactionCleanup.TryRollbackAsync(tx);
+            if (ownedTx is not null)
+            {
+                await UnitOfWorkTransactionCleanup.TryRollbackAsync(ownedTx);
+            }
             RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
         catch (DbUpdateException ex) when (UnitOfWorkConflictResolver.IsUniqueConstraintViolation(ex))
         {
-            await UnitOfWorkTransactionCleanup.TryRollbackAsync(tx);
+            if (ownedTx is not null)
+            {
+                await UnitOfWorkTransactionCleanup.TryRollbackAsync(ownedTx);
+            }
             RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
             return Result.Failure(await _conflicts.ResolveUniqueConflictAsync(ex, ct));
         }
         catch (Exception)
         {
-            await UnitOfWorkTransactionCleanup.TryRollbackAsync(tx);
+            if (ownedTx is not null)
+            {
+                await UnitOfWorkTransactionCleanup.TryRollbackAsync(ownedTx);
+            }
             RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
             throw;
         }

@@ -536,14 +536,15 @@ public sealed class CareScheduleIntegrationTests
             season.ApplyCarePlan(lifecycle, new DateOnly(2026, 11, 1));
             var stage = season.Stages.Single(s => s.Status == CropSeasonStageStatus.Active);
             var exp10 = stage.ExpectedCares.Single(e => e.CareActionId == action.Id);
-            SetExpectedDate(exp10, new DateOnly(2026, 11, 28));
+            var taskDate = new DateOnly(2026, 11, 10);
+            SetExpectedDate(exp10, taskDate);
 
             var openTask = exp10.WithDueWindowOn(new DateOnly(2026, 11, 10), () => CareTask.CreateRoutine(
                 seeded.OrchardId,
                 season.Id,
                 stage.Id,
                 CareTaskTargetScope.Zone,
-                new DateOnly(2026, 11, 10),
+                taskDate,
                 cropSeason: season,
                 cropSeasonStage: stage,
                 expectedCareId: exp10.Id,
@@ -553,6 +554,7 @@ public sealed class CareScheduleIntegrationTests
 
             db.VarietyLifecycles.Add(lifecycle);
             db.CropSeasons.Add(season);
+            SetExpectedDate(exp10, new DateOnly(2026, 11, 28));
             db.CareTasks.Add(openTask);
             await db.SaveChangesAsync();
 
@@ -1837,6 +1839,7 @@ public sealed class CareScheduleIntegrationTests
         seasonB.ApplyCarePlan(lifecycle, new DateOnly(2026, 10, 1));
         var stageB1 = seasonB.Stages.Single(s => s.Status == CropSeasonStageStatus.Active);
         var expB1 = stageB1.ExpectedCares.First(e => e.CareActionId == actA1.Id);
+        SetExpectedDate(expB1, new DateOnly(2026, 11, 1));
 
         var tskB1 = expB1.WithDueWindowOn(new DateOnly(2026, 11, 1), () => CareTask.CreateRoutine(
             seeded.OrchardId,

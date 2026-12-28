@@ -1,11 +1,12 @@
 using System.Data;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.VarietyLifecycles.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace HQSCare.Infrastructure.Persistence.Services;
 
-internal sealed class PublicationTransactionManager(ApplicationDbContext context) : IPublicationTransactionManager
+internal sealed class PublicationTransactionManager(ApplicationDbContext context, OrchardProtocolRollout? protocolRollout = null) : IPublicationTransactionManager
 {
     public Task<IPublicationTransactionScope> BeginPublicationScopeAsync(Guid cropSeasonId, CancellationToken ct = default)
         => BeginSeasonWriteScopeAsync(context, [cropSeasonId], IsolationLevel.Serializable, ct);
@@ -13,9 +14,22 @@ internal sealed class PublicationTransactionManager(ApplicationDbContext context
     public Task<IPublicationTransactionScope> BeginPhiScopeAsync(Guid cropSeasonId, CancellationToken ct = default)
         => BeginSeasonWriteScopeAsync(context, [cropSeasonId], IsolationLevel.ReadCommitted, ct);
 
+    public async Task<IPublicationTransactionScope> BeginCarePlanScopeAsync(Guid cropSeasonId, CancellationToken ct)
+    {
+        if (context.Database.CurrentTransaction is not null)
+        {
+            throw new InvalidOperationException("Care plan application requires an owned transaction.");
+        }
+
+        var scope = await BeginPhiScopeAsync(cropSeasonId, ct);
+        context.CarePlanTransactionId = context.Database.CurrentTransaction!.TransactionId;
+        return scope;
+    }
+
     public async Task<IPublicationTransactionScope> BeginProtocolProductsScopeAsync(IReadOnlyList<Guid> inputProductIds, CancellationToken ct)
     {
-        var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        var isolation = protocolRollout?.Enabled == true ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted;
+        var transaction = await context.Database.BeginTransactionAsync(isolation, ct);
         var scope = new PublicationTransactionScope(transaction, null);
         try
         {
@@ -31,6 +45,33 @@ internal sealed class PublicationTransactionManager(ApplicationDbContext context
         {
             await scope.DisposeAsync();
             throw;
+        }
+    }
+
+    public async Task LockProtocolVarietyAsync(Guid? varietyId, Guid? lifecycleId, CancellationToken ct)
+    {
+        if (context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("A transaction is required to lock the protocol variety.");
+        }
+
+        if (varietyId is { } id)
+        {
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM Varieties WITH (UPDLOCK, HOLDLOCK) WHERE Id = {id}", ct);
+        }
+        else if (lifecycleId is { } protocolId)
+        {
+            // Resolve the immutable variety before taking its lock without holding a shared lock on
+            // the protocol row. Otherwise a second publisher can block the first one's draft update.
+            var protocolVarietyId = await context.Database.SqlQuery<Guid?>(
+                $"SELECT [VarietyId] AS [Value] FROM [dbo].[VarietyLifecycles] WITH (READCOMMITTED) WHERE [Id] = {protocolId}")
+                .SingleOrDefaultAsync(ct);
+            if (protocolVarietyId is { } resolvedId)
+            {
+                await context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM Varieties WITH (UPDLOCK, HOLDLOCK) WHERE Id = {resolvedId}", ct);
+            }
         }
     }
 

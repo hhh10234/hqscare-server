@@ -11,6 +11,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
+using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -49,8 +50,8 @@ public sealed class CreateCropSeasonCommandHandlerTests
         _orchardRepo = new FakeMemberOrchardRepository();
         _zoneRepo = new FakeZoneRepository();
         _varietyQueries = new FakeVarietyQueries();
-        _lifecycleRepo = new FakeVarietyLifecycleRepository();
         _adoptionRepo = new FakeProtocolAdoptionRepository();
+        _lifecycleRepo = new FakeVarietyLifecycleRepository(_adoptionRepo);
         _historyRepo = new FakeChangeHistoryRepository();
 
         _targetOrchard = MemberOrchard.Create("Target Orchard", "123 Farm Rd", ownerId: _ownerId);
@@ -71,7 +72,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
             [1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
-    private CreateCropSeasonCommandHandler CreateHandler()
+    private CreateCropSeasonCommandHandler CreateHandler(TimeProvider? clock = null)
     {
         return new CreateCropSeasonCommandHandler(
             _cropSeasonRepo,
@@ -82,7 +83,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
             _lifecycleRepo,
             _historyRepo,
             new FakeCurrentUser(_ownerId),
-            TimeProvider.System,
+            clock ?? TimeProvider.System,
             new FakeClientIpProvider("127.0.0.1"),
             _adoptionRepo);
     }
@@ -154,7 +155,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_DesignatedProtocolExcludesTargetOrchard_ReturnsProtocolScopeExcludedWithoutWrites()
+    public async Task Handle_DesignatedProtocolExcludesTargetOrchard_ReturnsNotFoundWithoutWrites()
     {
         var zoneInTargetOrchard = CreateZone(_targetOrchard.Id);
         _zoneRepo.Zones.Add(zoneInTargetOrchard);
@@ -194,14 +195,14 @@ public sealed class CreateCropSeasonCommandHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.ProtocolScopeExcluded));
+            Assert.That(result.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
             Assert.That(_cropSeasonRepo.CropSeasons, Is.Empty);
             Assert.That(_historyRepo.Entries, Is.Empty);
         });
     }
 
     [Test]
-    public async Task Handle_DraftProtocol_ReturnsProtocolNotPublishedWithoutWrites()
+    public async Task Handle_DraftProtocol_ReturnsNotFoundWithoutWrites()
     {
         var zoneInTargetOrchard = CreateZone(_targetOrchard.Id);
         _zoneRepo.Zones.Add(zoneInTargetOrchard);
@@ -231,10 +232,65 @@ public sealed class CreateCropSeasonCommandHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.ProtocolNotPublished));
+            Assert.That(result.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
             Assert.That(_cropSeasonRepo.CropSeasons, Is.Empty);
             Assert.That(_historyRepo.Entries, Is.Empty);
         });
+    }
+
+    [TestCase(-1, false, "CropSeason.ProtocolNotEffective")]
+    [TestCase(0, false, null)]
+    [TestCase(1, false, null)]
+    [TestCase(0, true, "VarietyLifecycle.NotFound")]
+    public async Task Handle_ScheduledProtocol_UsesVietnamMidnightAndRequiresDelivery(
+        long ticksFromEffectiveTime, bool legacyAdoption, string? expectedErrorCode)
+    {
+        var zone = CreateZone(_targetOrchard.Id);
+        _zoneRepo.Zones.Add(zone);
+        var effectiveDate = new DateOnly(2026, 12, 22);
+        var effectiveTime = new DateTimeOffset(2026, 12, 21, 17, 0, 0, TimeSpan.Zero);
+        var approvedAt = effectiveTime.AddHours(-1);
+        var protocol = VarietyLifecycle.CreatePublished(
+            _varietyId, "VG-MANGO", "Mango VietGAP Protocol",
+            effectiveDate, effectiveDate.AddDays(-1), Guid.NewGuid(),
+            "Cooperative Representative", "Chief Agronomist", "VG-CERT-001", approvedAt,
+            scopeType: ProtocolScopeType.DesignatedOrchards).Value;
+        var stage = protocol.AddLifecycleStage(1, "Productive tree").Value;
+        var seasonalStage = stage.AddSeasonalStage(1, "Flowering").Value;
+        Assert.That(protocol.IsCurrent, Is.False);
+        _lifecycleRepo.Lifecycles.Add(protocol);
+        var assignmentDate = legacyAdoption ? approvedAt.AddMinutes(15) : approvedAt;
+        var adoption = ProtocolAdoption.Create(protocol.Id, _targetOrchard.Id, assignmentDate);
+        if (legacyAdoption)
+        {
+            // Migration #99 inferred adoption from a season pin without an acknowledging user.
+            adoption.MarkSeasonApplied(Guid.Empty, Guid.NewGuid(), assignmentDate);
+        }
+        _adoptionRepo.Adoptions.Add(adoption);
+        var handler = CreateHandler(new FakeTimeProvider(effectiveTime.AddTicks(ticksFromEffectiveTime)));
+        var command = new CreateCropSeasonCommand(
+            MemberOrchardId: _targetOrchard.Id,
+            ZoneId: zone.Id,
+            VarietyId: _varietyId,
+            CurrentLifecycleStageId: stage.Id,
+            BaselineLifecycleId: protocol.Id,
+            InitialSeasonalStageId: seasonalStage.Id,
+            SeasonName: "Winter Season 2026",
+            StartDate: effectiveDate);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.EqualTo(expectedErrorCode is null));
+        if (expectedErrorCode is null)
+        {
+            Assert.That(result.Value.BaselineLifecycleId, Is.EqualTo(protocol.Id));
+        }
+        else
+        {
+            Assert.That(result.Error.Code, Is.EqualTo(expectedErrorCode));
+            Assert.That(_cropSeasonRepo.CropSeasons, Is.Empty);
+            Assert.That(_historyRepo.Entries, Is.Empty);
+        }
     }
 
     private sealed class FakeCropSeasonRepository : ICropSeasonRepository

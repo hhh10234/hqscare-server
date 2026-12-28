@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Domain.Common;
@@ -22,7 +23,7 @@ internal sealed class CreateCropSeasonCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
-    IProtocolAdoptionRepository? protocolAdoptionRepository = null)
+    IProtocolAdoptionRepository protocolAdoptionRepository)
     : IRequestHandler<CreateCropSeasonCommand, Result<CreateCropSeasonResponse>>
 {
     public async Task<Result<CreateCropSeasonResponse>> Handle(
@@ -62,27 +63,35 @@ internal sealed class CreateCropSeasonCommandHandler(
         }
 
         var baselineLifecycleId = request.BaselineLifecycleId!.Value;
+        if (!await varietyLifecycleRepository.IsVisibleToOrchardAsync(baselineLifecycleId, orchard.Id, cancellationToken))
+        {
+            return Result.Failure<CreateCropSeasonResponse>(VarietyLifecycleErrors.NotFound(baselineLifecycleId));
+        }
+
         var baselineLifecycle = await varietyLifecycleRepository.GetWithStagesByIdAsync(baselineLifecycleId, cancellationToken);
         if (baselineLifecycle is null)
         {
             return Result.Failure<CreateCropSeasonResponse>(VarietyLifecycleErrors.NotFound(baselineLifecycleId));
         }
 
-        if (baselineLifecycle.Status != ProtocolLifecycleStatus.Published)
+        var today = timeProvider.GetVietnamToday();
+        var eligibility = ProtocolEligibility.CheckEffectiveDate(baselineLifecycle, today);
+        if (eligibility.IsFailure)
         {
-            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.ProtocolNotPublished);
+            return Result.Failure<CreateCropSeasonResponse>(eligibility.Error);
         }
 
-        if (baselineLifecycle.ScopeType == ProtocolScopeType.DesignatedOrchards && protocolAdoptionRepository is not null)
+        var adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(
+            baselineLifecycle.Id, orchard.Id, cancellationToken);
+        if (orchard.Status != OrchardStatus.Active || !ProtocolEligibility.IsDelivered(baselineLifecycle, adoption))
         {
-            var adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(
-                baselineLifecycle.Id,
-                orchard.Id,
-                cancellationToken);
-            if (adoption is null)
-            {
-                return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.ProtocolScopeExcluded);
-            }
+            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.ProtocolScopeExcluded);
+        }
+
+        var current = await varietyLifecycleRepository.CheckCurrentForOrchardAsync(baselineLifecycle, orchard.Id, today, cancellationToken);
+        if (current.IsFailure)
+        {
+            return Result.Failure<CreateCropSeasonResponse>(current.Error);
         }
 
         var hasActiveSeason = await cropSeasonRepository.HasActiveSeasonAsync(zoneId, varietyId, cancellationToken);

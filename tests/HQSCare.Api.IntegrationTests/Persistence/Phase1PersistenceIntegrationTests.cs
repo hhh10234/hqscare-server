@@ -756,6 +756,13 @@ public class Phase1PersistenceIntegrationTests
         ("FK_ProtocolAdoptions_VarietyLifecycles_VarietyLifecycleId", "ProtocolAdoptions", "VarietyLifecycleId", "VarietyLifecycles", "Id", "NO_ACTION"),
         ("FK_SeasonalCarePlans_ProtocolAdoptions_ProtocolAdoptionId", "SeasonalCarePlans", "ProtocolAdoptionId", "ProtocolAdoptions", "Id", "NO_ACTION"),
         ("FK_SeasonalCarePlans_VarietyLifecycles_VarietyLifecycleId", "SeasonalCarePlans", "VarietyLifecycleId", "VarietyLifecycles", "Id", "NO_ACTION"),
+        ("FK_DeliveryHolds_CropSeasons_CropSeasonId", "DeliveryHolds", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
+        ("FK_DeliveryHolds_Users_HandlerId", "DeliveryHolds", "HandlerId", "Users", "Id", "NO_ACTION"),
+        ("FK_DeliveryHolds_Users_AssignedVerifierId", "DeliveryHolds", "AssignedVerifierId", "Users", "Id", "NO_ACTION"),
+        ("FK_ProtocolOrchardScopes_MemberOrchards_MemberOrchardId", "ProtocolOrchardScopes", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
+        ("FK_ProtocolOrchardScopes_ProtocolOrchardScopes_ReplacesScopeId", "ProtocolOrchardScopes", "ReplacesScopeId", "ProtocolOrchardScopes", "Id", "NO_ACTION"),
+        ("FK_ProtocolOrchardScopes_VarietyLifecycles_VarietyLifecycleId_VarietyId", "ProtocolOrchardScopes", "VarietyLifecycleId,VarietyId", "VarietyLifecycles", "Id,VarietyId", "NO_ACTION"),
+        ("FK_VarietyLifecycles_VarietyLifecycles_BaseLifecycleId_VarietyId", "VarietyLifecycles", "BaseLifecycleId,VarietyId", "VarietyLifecycles", "Id,VarietyId", "NO_ACTION"),
         ("FK_VarietyLifecycles_Users_ApprovedByUserId", "VarietyLifecycles", "ApprovedByUserId", "Users", "Id", "NO_ACTION")
     ];
 
@@ -778,6 +785,9 @@ public class Phase1PersistenceIntegrationTests
     // FE-05 structured purchase package (SPEC inventory-costing §22.5): optional package-unit FKs, Restrict.
     private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedFe05PurchasePackageForeignKeys =
     [
+        ("FK_CampaignItems_Units_StockUnitIdSnapshot", "CampaignItems", "StockUnitIdSnapshot", "Units", "Id", "NO_ACTION"),
+        ("FK_InputProductUnits_InputProducts_InputProductId", "InputProductUnits", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
+        ("FK_InputProductUnits_Units_UnitId", "InputProductUnits", "UnitId", "Units", "Id", "NO_ACTION"),
         ("FK_InventoryItems_Units_PurchasePackageUnitId", "InventoryItems", "PurchasePackageUnitId", "Units", "Id", "NO_ACTION"),
         ("FK_InventoryMovements_Units_PackageUnitId", "InventoryMovements", "PackageUnitId", "Units", "Id", "NO_ACTION")
     ];
@@ -800,6 +810,12 @@ public class Phase1PersistenceIntegrationTests
     private static bool IsOrchardLayoutVersionForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
         => _expectedOrchardLayoutVersionForeignKeys.Contains(definition);
+
+    // SQL Server reports one row per column pair. EF reports the ordered columns of a key together.
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _protocolSqlColumns =
+        _expectedCooperativeProtocolForeignKeys.SelectMany(key => key.ChildColumn.Split(',')
+            .Zip(key.PrincipalColumn.Split(','), (child, principal) =>
+                (key.Name, key.ChildTable, child, key.PrincipalTable, principal, key.Action))).ToArray();
 
     private static bool IsCooperativeProtocolForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
@@ -1041,6 +1057,8 @@ public class Phase1PersistenceIntegrationTests
             ("FK_RevenueTransactions_CropSeasons_CropSeasonId", "RevenueTransactions", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
             ("FK_RevenueTransactions_HarvestGrades_HarvestGradeId", "RevenueTransactions", "HarvestGradeId", "HarvestGrades", "Id", "NO_ACTION"),
             ("FK_RevenueTransactions_Zones_ZoneId", "RevenueTransactions", "ZoneId", "Zones", "Id", "NO_ACTION"),
+            ("FK_SeasonOperations_CropSeasons_CropSeasonId", "SeasonOperations", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
+            ("FK_SeasonOperations_Users_RecordedBy", "SeasonOperations", "RecordedBy", "Users", "Id", "NO_ACTION"),
             ("FK_SeasonProductionSummaries_CropSeasons_CropSeasonId", "SeasonProductionSummaries", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
             ("FK_SeasonProductionSummaries_Users_PublishedByUserId", "SeasonProductionSummaries", "PublishedByUserId", "Users", "Id", "NO_ACTION"),
             ("FK_SeasonProductionSummaryGrades_HarvestGrades_HarvestGradeId", "SeasonProductionSummaryGrades", "HarvestGradeId", "HarvestGrades", "Id", "NO_ACTION"),
@@ -1076,7 +1094,7 @@ public class Phase1PersistenceIntegrationTests
             && !IsFe02ForeignKey(fk)
             && !IsWorkerPortalSqlForeignKey(fk)
             && !IsOrchardLayoutVersionForeignKey(fk)
-            && !IsCooperativeProtocolForeignKey(fk)
+            && !_protocolSqlColumns.Contains(fk)
             && !IsPhiEvidenceReleaseForeignKey(fk)
             && !IsFe05PurchasePackageForeignKey(fk)
             && !IsProductUnitForeignKey(fk)).ToList();
@@ -1084,12 +1102,12 @@ public class Phase1PersistenceIntegrationTests
         Assert.Multiple(() =>
         {
             // The historical contract stays fixed; independently approved deltas are checked in full, not ignored.
-            Assert.That(expectedForeignKeys, Has.Count.EqualTo(113));
+            Assert.That(expectedForeignKeys, Has.Count.EqualTo(115));
             Assert.That(foreignKeys.Where(IsOrchardLayoutVersionForeignKey), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));
             var orchardLayoutModelForeignKeys = allModelForeignKeys.Where(fk => IsOrchardLayoutVersionForeignKey(GetForeignKeyDefinition(fk))).ToList();
             Assert.That(orchardLayoutModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));
 
-            Assert.That(foreignKeys.Where(IsCooperativeProtocolForeignKey), Is.EquivalentTo(_expectedCooperativeProtocolForeignKeys));
+            Assert.That(foreignKeys.Where(fk => _protocolSqlColumns.Contains(fk)), Is.EquivalentTo(_protocolSqlColumns));
             var cooperativeProtocolModelForeignKeys = allModelForeignKeys.Where(fk => IsCooperativeProtocolForeignKey(GetForeignKeyDefinition(fk))).ToList();
             Assert.That(cooperativeProtocolModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedCooperativeProtocolForeignKeys));
 
@@ -1138,7 +1156,7 @@ public class Phase1PersistenceIntegrationTests
             foreach (var foreignKey in fe05ModelForeignKeys)
             {
                 Assert.That(foreignKey.DeleteBehavior, Is.EqualTo(DeleteBehavior.Restrict));
-                Assert.That(foreignKey.IsRequired, Is.False);
+                Assert.That(foreignKey.IsRequired, Is.EqualTo(GetForeignKeyDefinition(foreignKey).ChildTable == "InputProductUnits"), foreignKey.GetConstraintName());
                 Assert.That(foreignKey.DeclaringEntityType.GetIndexes().Any(index =>
                     index.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties)), Is.True,
                     $"FE-05 purchase package foreign key '{foreignKey.GetConstraintName()}' must have a leading index.");

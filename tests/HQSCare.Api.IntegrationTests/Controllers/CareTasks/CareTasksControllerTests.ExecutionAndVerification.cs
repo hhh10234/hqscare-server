@@ -1008,12 +1008,13 @@ public sealed partial class CareTasksControllerTests
             oneTimeEcId = oneTimeEc.Id;
             initialOneTimeDate = oneTimeEc.ExpectedDate;
 
-            var recurringTask = recurringEc.WithDueWindowOn(today.AddDays(3), () => CareTask.CreateRoutine(
+            var scheduledRecurringDate = today.AddDays(3);
+            var recurringTask = recurringEc.WithDueWindowOn(scheduledRecurringDate, () => CareTask.CreateRoutine(
                 env.OrchardId,
                 env.CropSeasonId,
                 env.CropSeasonStageId,
                 CareTaskTargetScope.Zone,
-                today.AddDays(3),
+                scheduledRecurringDate,
                 CareTaskExecutionMethod.Personal,
                 cropSeason: season,
                 cropSeasonStage: stage,
@@ -1026,12 +1027,12 @@ public sealed partial class CareTasksControllerTests
             Assert.That(recurringTask.Start(now.AddHours(-2)).IsSuccess, Is.True);
             Assert.That(recurringTask.ReportCompletion(now.AddHours(-1), [Guid.NewGuid()], "Recurring done early").IsSuccess, Is.True);
 
-            var oneTimeTask = oneTimeEc.WithDueWindowOn(today.AddDays(3), () => CareTask.CreateRoutine(
+            var oneTimeResult = oneTimeEc.WithDueWindowOn(initialOneTimeDate, () => CareTask.CreateRoutine(
                 env.OrchardId,
                 env.CropSeasonId,
                 env.CropSeasonStageId,
                 CareTaskTargetScope.Zone,
-                today.AddDays(3),
+                initialOneTimeDate,
                 CareTaskExecutionMethod.Personal,
                 cropSeason: season,
                 cropSeasonStage: stage,
@@ -1039,7 +1040,9 @@ public sealed partial class CareTasksControllerTests
                 expectedCare: oneTimeEc,
                 targetZoneId: zone.Id,
                 targetZone: zone,
-                cycleIntervalDays: null)).Value;
+                cycleIntervalDays: null));
+            Assert.That(oneTimeResult.IsSuccess, Is.True, () => oneTimeResult.Error.Code);
+            var oneTimeTask = oneTimeResult.Value;
 
             Assert.That(oneTimeTask.Start(now.AddHours(-2)).IsSuccess, Is.True);
             Assert.That(oneTimeTask.ReportCompletion(now.AddHours(-1), [Guid.NewGuid()], "OneTime done").IsSuccess, Is.True);

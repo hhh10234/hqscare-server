@@ -4,6 +4,7 @@ using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
@@ -14,11 +15,21 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 public class ExecutedCareTasksIntegrationTests
 {
     private readonly List<HttpClient> _disposables = [];
-    private CustomWebApplicationFactory _factory = null!;
+    private ObservedFactory _factory = null!;
     private HttpClient _client = null!;
 
     [OneTimeSetUp]
-    public void OneTimeSetUp() => _factory = new CustomWebApplicationFactory();
+    public void OneTimeSetUp() => _factory = new ObservedFactory();
+
+    private sealed class ObservedFactory : CustomWebApplicationFactory
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services => RequestFailureDiagnostics.Register(services, static context =>
+                context.Request.Path.Value?.EndsWith("/care-tasks/executed", StringComparison.Ordinal) == true));
+        }
+    }
 
     [SetUp]
     public void SetUp()
@@ -458,7 +469,9 @@ public class ExecutedCareTasksIntegrationTests
         var correctiveTaskId = taskIds[1];
 
         using var httpResponse = await client.GetAsync(ExecutedCareTaskTestData.ExecutedUrl(seeded.OrchardId));
-        Assert.That(httpResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(httpResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),
+            httpResponse.StatusCode == HttpStatusCode.OK ? null :
+                await _factory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(httpResponse));
         var rawJson = await httpResponse.Content.ReadAsStringAsync();
 
         var response = JsonSerializer.Deserialize<ExecutedCareTaskTestData.PaginatedResponse>(rawJson, TaskLaborCostTestData.JsonOptions)!;

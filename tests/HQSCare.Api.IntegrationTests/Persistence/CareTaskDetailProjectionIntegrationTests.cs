@@ -241,7 +241,8 @@ public class CareTaskDetailProjectionIntegrationTests
         TestTaskEnvironment env,
         DateOnly executionDate,
         TaskCompletionPayload? completionPayload = null,
-        CareTaskStatus status = CareTaskStatus.Scheduled)
+        CareTaskStatus status = CareTaskStatus.Scheduled,
+        Worker? worker = null)
     {
         using var scope = _testFactory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -252,6 +253,7 @@ public class CareTaskDetailProjectionIntegrationTests
             env.CropSeasonStageId,
             CareTaskTargetScope.Zone,
             executionDate,
+            worker is null ? CareTaskExecutionMethod.Personal : CareTaskExecutionMethod.Worker,
             cropSeason: env.Season,
             cropSeasonStage: env.Stage,
             targetZoneId: env.ZoneId,
@@ -259,6 +261,13 @@ public class CareTaskDetailProjectionIntegrationTests
 
         Assert.That(taskResult.IsSuccess, Is.True, $"CreateRoutine CareTask failed: {taskResult.Error?.Code}");
         var task = taskResult.Value;
+
+        if (worker is not null)
+        {
+            db.Workers.Add(worker);
+            Assert.That(task.ActivateInvitation($"hash-{Guid.NewGuid():N}", "protected").IsSuccess, Is.True);
+            Assert.That(task.JoinWorker(worker, TimeProvider.System.GetUtcNow().AddHours(-6)).IsSuccess, Is.True);
+        }
 
         if (status != CareTaskStatus.Scheduled)
         {
@@ -273,6 +282,34 @@ public class CareTaskDetailProjectionIntegrationTests
         db.CareTasks.Add(task);
         await db.SaveChangesAsync();
         return task;
+    }
+
+    private async Task<Attachment> SeedWorkerPhotoAsync(
+        CareTask task, Guid workerId, string fileName, long fileSize, DateTimeOffset uploadedAt)
+    {
+        using var scope = _testFactory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var session = await db.WorkerPortalSessions.SingleOrDefaultAsync(s => s.CareTaskId == task.Id);
+        if (session is null)
+        {
+            session = WorkerPortalSession.CreateWorkerTask(Guid.NewGuid(), task.Id, workerId,
+                task.AssignedWorkers.Single().Id, 1, "fixture", "fixture", Guid.NewGuid(),
+                uploadedAt.AddMinutes(-5), uploadedAt.AddHours(6));
+            db.WorkerPortalSessions.Add(session);
+        }
+
+        var key = $"care-tasks/{task.Id}/{Guid.NewGuid():N}.jpg";
+        var attachment = Attachment.Create("CareTask", task.Id, FileType.Photo, DocumentKind.CompletionPhoto,
+            key, fileName, "image/jpeg", fileSize, null, ActorType.WorkerToken, uploadedAt);
+        var reservation = TaskPhotoUploadReservation.CreateReserved(task.Id, workerId, null, key, fileSize,
+            Guid.NewGuid(), Guid.NewGuid(), uploadedAt, uploadedAt.AddHours(1), ActorType.WorkerToken, session.Id, 1);
+        reservation.MarkCommitted(attachment.Id, new string('a', 64), fileSize);
+        reservation.MarkReferenced(uploadedAt);
+        db.Attachments.Add(attachment);
+        db.WorkerPhotoBindings.Add(WorkerPhotoBinding.Create(attachment.Id, task.Id, workerId, session.Id, 1, uploadedAt));
+        db.TaskPhotoUploadReservations.Add(reservation);
+        await db.SaveChangesAsync();
+        return attachment;
     }
 
     private async Task<Attachment> SeedAttachmentAsync(
@@ -928,15 +965,17 @@ public class CareTaskDetailProjectionIntegrationTests
         var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var env = await SeedEnvironmentAsync(ownerId);
         var today = PlantSpatialSeeder.VietnamToday();
-        var task = await SeedCareTaskAsync(env, today, status: CareTaskStatus.Completed);
+        var created = Worker.Create(env.OrchardId, "Fixture worker", "0912345678", TimeProvider.System.GetUtcNow().AddHours(-7));
+        Assert.That(created.IsSuccess, Is.True);
+        var workerId = created.Value.Id;
+        var task = await SeedCareTaskAsync(env, today, status: CareTaskStatus.Completed, worker: created.Value);
 
-        var uploadTimeA = DateTimeOffset.UtcNow.AddMinutes(-20);
-        var uploadTimeB = DateTimeOffset.UtcNow.AddMinutes(-10);
-        var photoA = await SeedAttachmentAsync(task.Id, ownerId, fileName: "complete-a.jpg", fileSize: 2048, uploadedAt: uploadTimeA);
-        var photoB = await SeedAttachmentAsync(task.Id, ownerId, fileName: "complete-b.jpg", fileSize: 4096, uploadedAt: uploadTimeB);
+        var uploadTimeA = TimeProvider.System.GetUtcNow().AddMinutes(-20);
+        var uploadTimeB = TimeProvider.System.GetUtcNow().AddMinutes(-10);
+        var photoA = await SeedWorkerPhotoAsync(task, workerId, fileName: "complete-a.jpg", fileSize: 2048, uploadedAt: uploadTimeA);
+        var photoB = await SeedWorkerPhotoAsync(task, workerId, fileName: "complete-b.jpg", fileSize: 4096, uploadedAt: uploadTimeB);
 
-        var completedAt = DateTimeOffset.UtcNow.AddMinutes(-5);
-        Guid? workerId = null; // The owner uploaded these photos and reported the completion.
+        var completedAt = TimeProvider.System.GetUtcNow().AddMinutes(-5);
         var curRecord = TaskCompletionRecord.Restore(
             completedAt, workerId, "Complete note", [photoA.Id, photoB.Id]);
         var payload = new TaskCompletionPayload(curRecord, history: null);
@@ -983,15 +1022,17 @@ public class CareTaskDetailProjectionIntegrationTests
         var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var env = await SeedEnvironmentAsync(ownerId);
         var today = PlantSpatialSeeder.VietnamToday();
-        var task = await SeedCareTaskAsync(env, today, status: CareTaskStatus.InProgress);
+        var created = Worker.Create(env.OrchardId, "Fixture worker", "0912345678", TimeProvider.System.GetUtcNow().AddHours(-7));
+        Assert.That(created.IsSuccess, Is.True);
+        var workerId = created.Value.Id;
+        var task = await SeedCareTaskAsync(env, today, status: CareTaskStatus.InProgress, worker: created.Value);
 
-        var upload1 = DateTimeOffset.UtcNow.AddHours(-5);
-        var upload2 = DateTimeOffset.UtcNow.AddHours(-4);
-        var photo1 = await SeedAttachmentAsync(task.Id, ownerId, fileName: "rework-1.jpg", fileSize: 1024, uploadedAt: upload1);
-        var photo2 = await SeedAttachmentAsync(task.Id, ownerId, fileName: "rework-2.jpg", fileSize: 2048, uploadedAt: upload2);
+        var upload1 = TimeProvider.System.GetUtcNow().AddHours(-5);
+        var upload2 = TimeProvider.System.GetUtcNow().AddHours(-4);
+        var photo1 = await SeedWorkerPhotoAsync(task, workerId, fileName: "rework-1.jpg", fileSize: 1024, uploadedAt: upload1);
+        var photo2 = await SeedWorkerPhotoAsync(task, workerId, fileName: "rework-2.jpg", fileSize: 2048, uploadedAt: upload2);
 
-        var completedAt = DateTimeOffset.UtcNow.AddHours(-4);
-        Guid? workerId = null; // The owner uploaded these photos and reported the completion.
+        var completedAt = TimeProvider.System.GetUtcNow().AddHours(-4);
         var reworkDate = DateTimeOffset.UtcNow.AddHours(-2);
         var histRecord = TaskCompletionRecord.Restore(
             completedAt,

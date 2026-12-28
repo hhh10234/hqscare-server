@@ -206,7 +206,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var (tokRace, _, envRace) = await CreateOwnedEnvironmentAsync(seedSeason: false);
         var barrier = new RequestRaceBarrier();
-        using var raceFactory = CreateBarrierFactory(barrier);
+        using var raceFactory = CreateBarrierFactory(barrier, beforeTransaction: true);
         using var client1 = CreateRaceClient(raceFactory, tokRace);
         using var client2 = CreateRaceClient(raceFactory, tokRace);
 
@@ -254,7 +254,8 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var pomeloLc = VarietyLifecycle.Create(env.OrchardId, env.SecondaryVarietyId, new DateOnly(2026, 1, 1)).Value;
+            var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+            var pomeloLc = await BuildDeliveredProtocolAsync(db, _factory, env.SecondaryVarietyId, env.OrchardId, now);
             var pStage = pomeloLc.AddLifecycleStage(1, "Pomelo Stage").Value;
             var pSeasonal = pStage.AddSeasonalStage(1, "Pomelo Bloom").Value;
             db.VarietyLifecycles.Add(pomeloLc);
@@ -368,7 +369,7 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         var respExcludedProtocol = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
             envA.OrchardId, envA.ZoneId, envA.VarietyId, stageId, protocolId, seasonalStageId,
             "Orchard Outside Protocol Scope", new DateOnly(2026, 11, 15)));
-        await AssertProblemDetailsAsync(respExcludedProtocol, HttpStatusCode.Conflict, "CropSeason.ProtocolScopeExcluded");
+        await AssertProblemDetailsAsync(respExcludedProtocol, HttpStatusCode.NotFound, "VarietyLifecycle.NotFound");
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

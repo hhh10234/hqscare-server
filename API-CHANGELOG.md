@@ -1,5 +1,33 @@
 # API-CHANGELOG
 
+## 2026-12-24 · Season operations safety
+
+GET operations adds trace[].phiStatus (PhiAssessmentStatus) independently of held. Only eligible
+external sources are selectable. History keeps the original outcome and adds certificateStatus
+and currentMayClaim. Use currentMayClaim for current eligibility, never a historical receipt.
+POST move checks the full source and destination lineage. Ambiguous duplicate certificate evidence
+and stale positive assessments return 409 SeasonOperation.Conflict. No new request fields.
+
+## 2026-12-23 · Season operations
+
+GET and POST /api/crop-seasons/{cropSeasonId}/operations. The workspace is role-specific. POST requires a requestId, kind and evidence reference. Use the current revision for transition requests. Repeated identical requests return the original receipt. Conflicting evidence or a stale snapshot returns 409. Owner-only revenue is excluded from cooperative history.
+Operation reconcile requires an open legacy alert without a delivery list, its parentId and a reference. The verifier cannot reconstruct the list. Investigate every linked delivery before independent release. Cooperative responses omit harvest details and grade lists.
+Role violations return 403. The workspace includes trace balances, investigation status, obligations and coverage.
+Optional dates, handlerId, severity, groupCode, clauses and sourceId bind transition dates, findings and verified sources.
+A recall uses the affected branch quantity. A lot alert requires an investigation before independent release.
+
+## 2026-12-23 · VietGAP #99 D-03
+
+GET và POST `/api/crop-seasons/{cropSeasonId}/delivery-holds` đọc và quyết định giữ theo vụ. HTX đặt với requestId, assignedVerifierId và reason. Chỉ người được phân công khác người đặt được gỡ bằng requestId và releaseReference. Gửi lại cùng quyết định không nhân đôi audit. Chủ chỉ đọc vụ của mình. Không tìm thấy hoặc ngoài phạm vi trả 404. Xung đột nội dung trả 409. PhiAssessmentResponse thêm hasActiveSafetyHold. Còn lệnh giữ chặn giao và nhận lượng dương với 409 DeliveryHold.Active khi PHI đạt. Lỗi PHI tiếp tục ưu tiên.
+
+## 2026-12-23 · VietGAP #99 D-01
+
+Thêm GET `/api/variety-lifecycles/write-mode?varietyId={uuid}` cho HTX, trả `orchardScopesEnabled` và `legacyPublicationLocked`. POST/PUT quy trình nhận thêm `expectedOrchardScopesEnabled` tùy chọn, trả 409 ScopeConflict khi chế độ đã đổi. Đồng bộ client trước khi bật 1B.
+
+## 2026-12-23 · VietGAP #99 D-09
+
+POST `/api/crop-seasons/{id}/care-plan/adjustments` dùng hôm nay giờ VN khi thiếu hoặc null `effectiveDate`. Ngày gửi lên được tôn trọng. Ngày tương lai hợp lệ tạo Pending chờ JOB-04, ngoài vụ trả 400. Giữ duyệt ngoại lệ, Pending cũ và cập nhật cùng ngày sau Applied với rowVersion mới.
+
 > Nhật ký thay đổi hợp đồng API. Đây là kênh liên lạc giữa repo BE và repo FE —
 > hai repo không có commit chung nào, nên **file này là nơi duy nhất** để bên kia biết có gì đổi.
 >
@@ -12,6 +40,22 @@
 
 ---
 
+## 2026-12-23 · VietGAP VG-01 / 1B
+
+- OpenAPI sinh từ backend có SHA-256 `9381BC04837F6EA1027C356851B22CA691ADB7F7327AE265309EDC0C89E93FD2` và 303 thao tác.
+- ➕ **ADDED** — `POST /api/variety-lifecycles/preview` cho đại diện HTX. Trả tác động theo vườn, phiên bản trước và dự kiến, số vụ hoạt động, xung đột và `impactToken` khi chế độ phạm vi 1B được bật.
+- ➕ **ADDED** — `POST` và `PUT` quy trình nhận `effectiveTo`, `reviewOn`, `excludedOrchardIds` và `impactToken`. DTO đọc bổ sung hạn, nguồn phiên bản và xác nhận, quyền sửa và danh sách phạm vi phù hợp với vai trò.
+- 💥 **BREAKING** — Khi bật `VietGap:UseOrchardScopes`, lệnh phát hành cần preview khớp dữ liệu hiện tại; thiếu hoặc cũ trả 409 `VarietyLifecycle.ImpactChanged`. Lưu sửa phiên bản đã phát hành với `publishImmediately=false` tạo bản nháp riêng. Đọc current và chọn áp mới theo quyền từng vườn và ngày Việt Nam. Sau khi đã ghi phạm vi phân kỳ, giữ chế độ đọc theo grant khi xử lý rollback.
+- Migration Expand bổ sung schema. Chỉ bật chế độ 1B sau khi BE/FE đã đồng bộ và dữ liệu phạm vi được đối soát. Chưa có thao tác chuyển dữ liệu production trong Session 3.
+
+## 2026-12-21 · VietGAP VG-01 / 1A
+
+- OpenAPI sinh từ backend HQSCare hiện tại có SHA-256 `5137AA4E776551AE5E2130CF509D84B621509914AF36DCF12150D32C63F9E6A8`. Giữ 302 thao tác.
+- **ADDED** `GET /api/variety-lifecycles` và `GET /api/variety-lifecycles/{id}/versions` nhận query UUID tùy chọn `orchardId`. Summary và detail thêm boolean `canSelectForNewSeason`.
+- **BREAKING** Quy trình hiện hành xét ngày Việt Nam và phạm vi vườn. `isCurrent` trong detail và versions phản ánh kết quả theo ngữ cảnh. Detail vẫn cho đọc bản ghim của vườn, và có thể hiện bản đã giao trước ngày hiệu lực.
+- **BREAKING** Nhánh 409 bổ sung `CropSeason.ProtocolNotEffective` và `VarietyLifecycle.ScopeConflict` theo thao tác. Áp kế hoạch kiểm lại cây hoạt động theo mã 400 `CropSeason.NoActivePlantsInZone`. Xác nhận dùng `memberOrchardId` như trước và cần bản giao có căn cứ.
+- **BREAKING** Mở vụ, đổi thiết lập và xác nhận quy trình trả 404 `VarietyLifecycle.NotFound` khi quy trình nằm ngoài quyền xem của vườn. Các mã 409 hiện có tiếp tục áp dụng khi chủ vườn được xem nhưng quy trình không đủ điều kiện cho thao tác.
+- Không có thay đổi schema cơ sở dữ liệu.
 ## 2026-12-21 · Ảnh công việc và đồng bộ API với web
 
 - Hợp đồng BE tại [src/Api/openapi.json](src/Api/openapi.json) có SHA-256 `4639D0C49BEF6E8F12EDEF7D1F711D3234DA3AC9448100181156D8ED6A02376D`. Bản FE tương thích có SHA-256 `05BDE79BE4F47F0E85B5A5F8C4CCE192F1183F17ECE0A02CE440D40E593C8411`. Tổng cộng 302 thao tác.

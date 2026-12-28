@@ -18,6 +18,11 @@ internal static class PhiAssessmentPresentation
             return null;
         }
 
+        if (assessment.Status == PhiAssessmentStatus.Compliant && assessment.HasActiveSafetyHold)
+        {
+            return "An active safety hold prevents delivery.";
+        }
+
         if (assessment.Status == PhiAssessmentStatus.Violation)
         {
             var safeDate = assessment.EarliestSafeHarvestDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

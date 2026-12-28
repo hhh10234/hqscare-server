@@ -48,22 +48,59 @@ public class MigrationIntegrationTests
     }
 
     [TearDown]
-    public async Task TearDownAsync()
-    {
+    public async Task TearDownAsync() => await _factory.DisposeAsync();
+
 #if !NAME_KEY_DROP && !NAME_KEY_ENFORCE
-        // Legacy fixtures share the runtime schema and restore the admin for later tests.
-        using (var scope = _factory.Services.CreateScope())
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task HistoricalMigration_WhenResetSucceedsOrFails_PreservesRuntimeSchema(bool invalidMigration)
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var runtimeOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(CustomWebApplicationFactory.GetIntegrationConnectionString(), sql => sql.UseNetTopologySuite())
+            .Options;
+        await using var runtime = new ApplicationDbContext(runtimeOptions);
+        var before = await ReadRuntimeSchemaAsync(runtime, ct);
+        await using var historical = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        var database = historical.Database.GetDbConnection().Database;
+        Assert.That(database, Is.Not.EqualTo(runtime.Database.GetDbConnection().Database));
+
+        if (invalidMigration)
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
-
-            var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
-            await initialiser.SeedAsync();
+            Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            {
+                await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(historical, "20990101000000_MigrationDoesNotExist");
+            });
         }
-#endif
+        else
+        {
+            await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(historical, _priorMigration);
+            Assert.That((await historical.Database.GetAppliedMigrationsAsync(ct)).Last(), Is.EqualTo(_priorMigration));
+            Assert.That(await ReadRuntimeSchemaAsync(runtime, ct), Is.EqualTo(before));
+        }
 
-        await _factory.DisposeAsync();
+        var remaining = await runtime.Database.SqlQuery<int>($"""
+            SELECT CASE WHEN DB_ID({database}) IS NULL THEN 0 ELSE 1 END AS [Value]
+            """).SingleAsync(ct);
+        Assert.Multiple(() =>
+        {
+            Assert.That(remaining, Is.Zero, "The historical database must be removed even after a failed migration.");
+            Assert.That(before, Does.EndWith("|1|1"), "The runtime must have MemberOrchards and the NameKey bridge.");
+        });
+        Assert.That(await ReadRuntimeSchemaAsync(runtime, ct), Is.EqualTo(before));
     }
+
+    private static Task<string> ReadRuntimeSchemaAsync(ApplicationDbContext db, CancellationToken ct) =>
+        db.Database.SqlQueryRaw<string>("""
+            SELECT CONCAT(
+                DB_NAME(), N'|',
+                (SELECT MAX(MigrationId) FROM dbo.__EFMigrationsHistory), N'|',
+                CASE WHEN OBJECT_ID(N'dbo.MemberOrchards', N'U') IS NULL THEN 0 ELSE 1 END, N'|',
+                CASE WHEN COL_LENGTH(N'dbo.MemberOrchards', N'OrchardCode') IS NOT NULL
+                      AND COL_LENGTH(N'dbo.MemberOrchards', N'NormalizedNameKey') IS NOT NULL THEN 1 ELSE 0 END
+            ) AS [Value]
+            """).SingleAsync(ct);
+#endif
 
     [Test]
     public async Task FreshMigration_CreatesSchemaWithUsernameAndFilteredUniqueIndex()
@@ -401,11 +438,7 @@ public class MigrationIntegrationTests
     public async Task TokenTransition_OptionA_PreMigrationTokens_RemainValidAndProvideNewRole()
     {
         using var scope = _factory.Services.CreateScope();
-#if NAME_KEY_DROP || NAME_KEY_ENFORCE
         await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions(authContinuity: true));
-#else
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-#endif
         var ct = TestContext.CurrentContext.CancellationToken;
         var connStr = db.Database.GetConnectionString()!;
         var migrator = db.Database.GetService<IMigrator>();
@@ -484,12 +517,8 @@ public class MigrationIntegrationTests
         await lease.VerifyAsync(ct);
 
         // Step 4: Act & Assert — Call refresh token endpoint with pre-migration raw refresh token
-#if NAME_KEY_DROP || NAME_KEY_ENFORCE
         await using var authHost = await lease.BindAuthHostAsync(_factory, ct);
         using var client = authHost.CreateClient();
-#else
-        using var client = _factory.CreateClient();
-#endif
 
         var refreshResponse = await client.PostAsJsonAsync("/api/auth/refresh-token", new { RefreshToken = rawRefreshToken });
         Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),
@@ -519,11 +548,7 @@ public class MigrationIntegrationTests
     public async Task TokenTransition_OptionA_PreMigrationTokens_RemainValidAfterUpgradeToLatestMigration()
     {
         using var scope = _factory.Services.CreateScope();
-#if NAME_KEY_DROP || NAME_KEY_ENFORCE
         await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions(authContinuity: true));
-#else
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-#endif
         var ct = TestContext.CurrentContext.CancellationToken;
         var connStr = db.Database.GetConnectionString()!;
         var migrator = db.Database.GetService<IMigrator>();
@@ -600,12 +625,8 @@ public class MigrationIntegrationTests
         db.Database.SetCommandTimeout(null);
 
         // Step 4: Act & Assert — Call refresh token endpoint with pre-migration raw refresh token on latest schema
-#if NAME_KEY_DROP || NAME_KEY_ENFORCE
         await using var authHost = await lease.BindAuthHostAsync(_factory, ct);
         using var client = authHost.CreateClient();
-#else
-        using var client = _factory.CreateClient();
-#endif
 
         var refreshResponse = await client.PostAsJsonAsync("/api/auth/refresh-token", new { RefreshToken = rawRefreshToken });
         Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),

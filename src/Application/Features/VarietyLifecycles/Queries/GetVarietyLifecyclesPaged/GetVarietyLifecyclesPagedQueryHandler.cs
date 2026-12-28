@@ -17,15 +17,14 @@ internal sealed class GetVarietyLifecyclesPagedQueryHandler(
         CancellationToken cancellationToken)
     {
         var isCoopRep = currentUser.IsInRole(Roles.CooperativeRepresentative);
-        var result = await queries.GetPagedSummaryAsync(
+        return await queries.GetPagedSummaryAsync(
             currentUser.Id,
             isCoopRep,
             request.VarietyId,
             request.Status,
             request.PageNumber,
             request.PageSize,
+            request.OrchardId,
             cancellationToken);
-
-        return Result.Success(result);
     }
 }

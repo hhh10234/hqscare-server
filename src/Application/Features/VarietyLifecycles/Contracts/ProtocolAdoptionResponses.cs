@@ -8,6 +8,7 @@ public sealed record ProtocolAdoptionSummaryResponse
     public Guid MemberOrchardId { get; init; }
     public string OrchardName { get; init; } = string.Empty;
     public ProtocolAdoptionStatus AdoptionStatus { get; init; }
+    public ProtocolAcknowledgmentSource? AcknowledgmentSource { get; init; }
     public DateTimeOffset AssignedAt { get; init; }
     public DateTimeOffset? AcknowledgedAt { get; init; }
     public Guid? FirstAppliedCropSeasonId { get; init; }
@@ -23,6 +24,7 @@ public sealed record ProtocolAdoptionResponse
     public Guid MemberOrchardId { get; init; }
     public string OrchardName { get; init; } = string.Empty;
     public ProtocolAdoptionStatus AdoptionStatus { get; init; }
+    public ProtocolAcknowledgmentSource? AcknowledgmentSource { get; init; }
     public DateTimeOffset AssignedAt { get; init; }
     public DateTimeOffset? AcknowledgedAt { get; init; }
     public Guid? FirstAppliedCropSeasonId { get; init; }

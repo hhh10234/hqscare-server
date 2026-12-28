@@ -378,12 +378,16 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         var (token, _, _, _, ownerId) = await owner.CreateAndLoginUserAsync(testFactory);
         owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var planted = await PlantSpatialSeeder.SeedPlantAsync(testFactory.Services, ownerId);
+        using var cooperative = testFactory.CreateClient();
+        var (_, _, _, _, approverId) = await cooperative.CreateAndLoginUserAsync(testFactory, Roles.CooperativeRepresentative);
 
         using var scope = testFactory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var zone = await db.Zones.SingleAsync(z => z.Id == planted.ZoneId);
-        var today = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetVietnamToday();
-        var lifecycle = VarietyLifecycle.Create(planted.OrchardId, planted.VarietyId, today.AddDays(-30)).Value;
+        var approvedAt = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+        var today = approvedAt.ToVietnamDate();
+        var lifecycle = VarietyLifecycle.CreatePublished(planted.VarietyId, "VG-CALENDAR", "Calendar boundary protocol",
+            today.AddDays(-30), today, approverId, "Cooperative Representative", "Agronomist", "VG-CERT-001", approvedAt).Value;
         var lifecycleStage = lifecycle.AddLifecycleStage(1, "Productive").Value;
         var stage = lifecycleStage.AddSeasonalStage(1, "Rainy season").Value;
         var recurring = stage.AddCareAction("Irrigation", CareActionRecurrence.Recurring, StandardCycle, null,
@@ -398,6 +402,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
                 enforcementLevel: CareEnforcementLevel.Advisory, allowedToleranceDays: Tolerance).Value.Id;
         }
         db.VarietyLifecycles.Add(lifecycle);
+        db.ProtocolAdoptions.Add(ProtocolAdoption.Create(lifecycle.Id, planted.OrchardId, approvedAt));
         var season = CropSeason.Create(zone.Id, planted.VarietyId, lifecycleStage.Id, lifecycle.Id, stage.Id,
             "Calendar boundary fixture", startDate, baselineLifecycle: lifecycle, zone: zone).Value;
         db.CropSeasons.Add(season);
@@ -539,7 +544,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         var hasCare = await db.ExpectedCares.AsNoTracking().AnyAsync(care => stages.Any(s => s.Id == care.CropSeasonStageId));
         var hasPlan = await db.SeasonalCarePlans.AsNoTracking().AnyAsync(plan => plan.CropSeasonId == fixture.SeasonId);
         var hasTask = await db.CareTasks.AsNoTracking().AnyAsync(task => task.CropSeasonId == fixture.SeasonId);
-        var hasAdoption = await db.ProtocolAdoptions.AsNoTracking().AnyAsync(adoption =>
+        var adoption = await db.ProtocolAdoptions.AsNoTracking().SingleAsync(adoption =>
             adoption.VarietyLifecycleId == fixture.LifecycleId && adoption.MemberOrchardId == fixture.OrchardId);
         var auditCount = await CountChangesAsync(db, nameof(CropSeason), fixture.SeasonId);
         Assert.Multiple(() =>
@@ -549,7 +554,9 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
             Assert.That(hasCare, Is.False);
             Assert.That(hasPlan, Is.False);
             Assert.That(hasTask, Is.False);
-            Assert.That(hasAdoption, Is.False);
+            Assert.That(adoption.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.PendingAcknowledgment));
+            Assert.That(adoption.FirstAppliedCropSeasonId, Is.Null);
+            Assert.That(adoption.AcknowledgedAt, Is.Null);
             Assert.That(auditCount, Is.Zero);
         });
     }

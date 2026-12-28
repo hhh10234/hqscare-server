@@ -9,7 +9,64 @@ namespace HQSCare.ArchitectureTests;
 
 public partial class OpenApiErrorMappingIntegrityTests
 {
-    private static Dictionary<string, ExpectedOperationSpec> CreateCropSeasonsAndProtocolsOracle() => new()
+    private static Dictionary<string, ExpectedOperationSpec> CreateCropSeasonsAndProtocolsOracle()
+    {
+        var expected = CreateCropSeasonsAndProtocolsBaseline();
+        var create = expected["VarietyLifecycles_Create"].StatusErrors;
+        var update = expected["VarietyLifecycles_Update"].StatusErrors;
+        create[400].AddRange(
+        [
+            (VarietyLifecycleValidationCodes.ExcludedOrchardsInvalid, "validationErrorItem"),
+            (VarietyLifecycleErrors.InvalidEffectiveRange.Code, "errorCode"),
+            (VarietyLifecycleErrors.ChangeSummaryRequiredCode, "errorCode"),
+        ]);
+        create[409].AddRange(
+        [
+            (VarietyLifecycleErrors.ImpactChanged.Code, "errorCode"),
+            (VarietyLifecycleErrors.ScopeConflict.Code, "errorCode"),
+        ]);
+        update[400].AddRange(
+        [
+            (VarietyLifecycleValidationCodes.ExcludedOrchardsInvalid, "validationErrorItem"),
+            (VarietyLifecycleErrors.InvalidEffectiveRange.Code, "errorCode"),
+        ]);
+        update[404].Add((VarietyErrors.NotFoundCode, "errorCode"));
+        update[409].AddRange(
+        [
+            (VarietyLifecycleErrors.ImpactChanged.Code, "errorCode"),
+            (VarietyLifecycleErrors.ActiveLifecycleAlreadyExistsCode, "errorCode"),
+        ]);
+        expected["VarietyLifecycles_AcknowledgeAdoption"].StatusErrors[409]
+            .Add((CropSeasonErrors.ProtocolScopeExcluded.Code, "errorCode"));
+
+        expected.Add("VarietyLifecycles_Preview", new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.PreviewAsync),
+            OperationId = "VarietyLifecycles_Preview",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] = [.. create[400].Union(update[400]), (VarietyLifecycleValidationCodes.PreviewProposalRequired, "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [.. create[404].Union(update[404])],
+                [409] =
+                [
+                    (MemberOrchardErrors.OrchardInactive.Code, "errorCode"),
+                    (VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode, "errorCode"),
+                    (CropSeasonErrors.PhiShorteningForbidden.Code, "errorCode"),
+                    (CropSeasonErrors.PhiEvidenceInsufficient.Code, "errorCode"),
+                    (CommonErrors.ConcurrencyConflict.Code, "errorCode"),
+                ],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+            }
+        });
+        return expected;
+    }
+
+    private static Dictionary<string, ExpectedOperationSpec> CreateCropSeasonsAndProtocolsBaseline() => new()
     {
         ["CropSeasons_Update"] = new ExpectedOperationSpec
         {
@@ -65,7 +122,9 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("CropSeason.ActiveSeasonAlreadyExists", "errorCode"),
                     ("CropSeason.EditFieldsLocked", "errorCode"),
                     ("CropSeason.ProtocolNotPublished", "errorCode"),
-                    ("CropSeason.ProtocolScopeExcluded", "errorCode")
+                    ("CropSeason.ProtocolScopeExcluded", "errorCode"),
+                    (CropSeasonErrors.ProtocolNotEffective.Code, "errorCode"),
+                    (VarietyLifecycleErrors.ScopeConflict.Code, "errorCode")
                 ],
                 [415] =
                 [
@@ -404,6 +463,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.UniqueConstraintViolation", "errorCode"),
                     (CropSeasonErrors.ActiveSeasonAlreadyExists.Code, "errorCode"),
                     (CropSeasonErrors.ProtocolNotPublished.Code, "errorCode"),
+                    (CropSeasonErrors.ProtocolNotEffective.Code, "errorCode"),
+                    (VarietyLifecycleErrors.ScopeConflict.Code, "errorCode"),
                     (CropSeasonErrors.ProtocolScopeExcluded.Code, "errorCode")
                 ],
                 [415] =
@@ -439,6 +500,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     (CropSeasonErrors.OneTimeExpectedDateRequired.Code, "errorCode"),
                     (CropSeasonErrors.InvalidDates.Code, "errorCode"),
                     (CropSeasonErrors.CarePlanDateOutOfRange.Code, "errorCode"),
+                    (CropSeasonErrors.NoActivePlantsInZone.Code, "errorCode"),
                     (CropSeasonErrors.InvalidCareActionInOneTimeDates.Code, "errorCode"),
                     (CropSeasonErrors.InvalidSeasonalStageInExpectedReviewDates.Code, "errorCode")
                 ],
@@ -461,6 +523,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.UniqueConstraintViolation", "errorCode"),
                     (CropSeasonErrors.CarePlanAlreadyApplied.Code, "errorCode"),
                     (CropSeasonErrors.ProtocolNotPublished.Code, "errorCode"),
+                    (CropSeasonErrors.ProtocolNotEffective.Code, "errorCode"),
+                    (VarietyLifecycleErrors.ScopeConflict.Code, "errorCode"),
                     (CropSeasonErrors.ProtocolScopeExcluded.Code, "errorCode")
                 ],
                 [415] =
@@ -924,6 +988,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.ConcurrencyConflict", "errorCode"),
                     (MemberOrchardErrors.OrchardInactive.Code, "errorCode"),
                     (VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode, "errorCode"),
+                    (VarietyLifecycleErrors.ScopeConflict.Code, "errorCode"),
                     (CropSeasonErrors.PhiShorteningForbidden.Code, "errorCode"),
                     (CropSeasonErrors.PhiEvidenceInsufficient.Code, "errorCode")
                 ],
@@ -994,6 +1059,10 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [404] =
                 [
                     (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    (VarietyLifecycleErrors.ScopeConflict.Code, "errorCode")
                 ]
             }
         },
@@ -1014,7 +1083,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
                     (CommonValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
-                    (CommonValidationCodes.PageSizeOutOfRange, "validationErrorItem")
+                    (CommonValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid, "validationErrorItem")
                 ],
                 [401] =
                 [
@@ -1023,7 +1093,31 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [403] =
                 [
                     ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    (VarietyLifecycleErrors.ScopeConflict.Code, "errorCode")
                 ]
+            }
+        },
+
+        ["VarietyLifecycles_GetWriteMode"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.GetWriteModeAsync),
+            OperationId = "VarietyLifecycles_GetWriteMode",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("VarietyLifecycle.VarietyId.Required", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
             }
         },
 
@@ -1033,14 +1127,17 @@ public partial class OpenApiErrorMappingIntegrityTests
             ActionMethodName = nameof(VarietyLifecyclesController.GetVersionsAsync),
             OperationId = "VarietyLifecycles_GetVersions",
             HasRequestBody = false,
-            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
             StatusErrors = new()
             {
                 [400] =
                 [
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.Validation", "validationErrorItem"),
-                    (VarietyLifecycleValidationCodes.IdRequired, "validationErrorItem")
+                    (VarietyLifecycleValidationCodes.IdRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid, "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem")
                 ],
                 [401] =
                 [
@@ -1196,7 +1293,9 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [409] =
                 [
                     (MemberOrchardErrors.OrchardInactive.Code, "errorCode"),
-                    (VarietyLifecycleErrors.AdoptionSupersededCode, "errorCode")
+                    (VarietyLifecycleErrors.AdoptionSupersededCode, "errorCode"),
+                    (CropSeasonErrors.ProtocolNotEffective.Code, "errorCode"),
+                    (VarietyLifecycleErrors.ScopeConflict.Code, "errorCode")
                 ]
             }
         },

@@ -51,7 +51,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict,
                     ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.OrchardInactive.Code,
-                    VarietyLifecycleErrors.AdoptionSupersededCode);
+                    VarietyLifecycleErrors.AdoptionSupersededCode,
+                    CropSeasonErrors.ProtocolScopeExcluded.Code,
+                    CropSeasonErrors.ProtocolNotEffective.Code,
+                    VarietyLifecycleErrors.ScopeConflict.Code);
             });
 
         // VarietyLifecycles_GetExceptions (UC-088 list)
@@ -130,6 +133,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     VarietyLifecycleValidationCodes.VarietyIdRequired,
+                    VarietyLifecycleValidationCodes.ExcludedOrchardsInvalid,
                     VarietyLifecycleValidationCodes.EffectiveDateRequired,
                     VarietyLifecycleValidationCodes.ProtocolCodeRequired,
                     VarietyLifecycleValidationCodes.ProtocolCodeTooLong,
@@ -183,6 +187,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ErrorCode,
                     VarietyLifecycleErrors.ProhibitedInputProductCode,
+                    VarietyLifecycleErrors.InvalidEffectiveRange.Code,
+                    VarietyLifecycleErrors.ChangeSummaryRequiredCode,
                     VarietyLifecycleErrors.ApproverCredentialsRequiredCode,
                     VarietyLifecycleErrors.DesignatedOrchardsRequiredCode,
                     VarietyLifecycleErrors.InvalidExpectedDurationDaysCode,
@@ -197,6 +203,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.OrchardInactive.Code,
                     VarietyLifecycleErrors.ActiveLifecycleAlreadyExistsCode,
+                    VarietyLifecycleErrors.ImpactChanged.Code,
+                    VarietyLifecycleErrors.ScopeConflict.Code,
                     CropSeasonErrors.PhiShorteningForbidden.Code,
                     CommonErrors.ConcurrencyConflict.Code);
             });
@@ -216,6 +224,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     VarietyLifecycleValidationCodes.IdRequired,
+                    VarietyLifecycleValidationCodes.ExcludedOrchardsInvalid,
                     VarietyLifecycleValidationCodes.EffectiveDateRequired,
                     VarietyLifecycleValidationCodes.RowVersionRequired,
                     VarietyLifecycleValidationCodes.RowVersionInvalid,
@@ -270,6 +279,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ErrorCode,
                     VarietyLifecycleErrors.EffectiveDatePrecedesCurrentCode,
+                    VarietyLifecycleErrors.InvalidEffectiveRange.Code,
                     VarietyLifecycleErrors.ProhibitedInputProductCode,
                     VarietyLifecycleErrors.ApproverCredentialsRequiredCode,
                     VarietyLifecycleErrors.ChangeSummaryRequiredCode,
@@ -281,13 +291,38 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.NotFoundCode,
                     VarietyLifecycleErrors.NotFoundCode,
+                    VarietyErrors.NotFoundCode,
                     InputProductErrors.NotFoundCode);
                 mapping.AddOperationErrors(
                     StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.OrchardInactive.Code,
                     VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode,
+                    VarietyLifecycleErrors.ActiveLifecycleAlreadyExistsCode,
+                    VarietyLifecycleErrors.ImpactChanged.Code,
+                    VarietyLifecycleErrors.ScopeConflict.Code,
                     CropSeasonErrors.PhiShorteningForbidden.Code,
                     CropSeasonErrors.PhiEvidenceInsufficient.Code,
+                    CommonErrors.ConcurrencyConflict.Code);
+            });
+
+        ForAction<VarietyLifecyclesController>(nameof(VarietyLifecyclesController.PreviewAsync),
+            expectedOperationId: "VarietyLifecycles_Preview", configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                var create = FindMapping(typeof(VarietyLifecyclesController), nameof(VarietyLifecyclesController.CreateAsync))!;
+                var update = FindMapping(typeof(VarietyLifecyclesController), nameof(VarietyLifecyclesController.UpdateAsync))!;
+                mapping.ExplicitErrors.AddRange(create.ExplicitErrors.Concat(update.ExplicitErrors)
+                    .Where(error => error.StatusCode is StatusCodes.Status400BadRequest or StatusCodes.Status404NotFound)
+                    .Distinct());
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.PreviewProposalRequired);
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.OrchardInactive.Code, VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode,
+                    CropSeasonErrors.PhiShorteningForbidden.Code, CropSeasonErrors.PhiEvidenceInsufficient.Code,
                     CommonErrors.ConcurrencyConflict.Code);
             });
 
@@ -332,6 +367,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyLifecycleErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The current cooperative variety lifecycle protocol was not found for the specified variety.");
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    VarietyLifecycleErrors.ScopeConflict.Code);
             });
 
         // VarietyLifecycles_GetPaged
@@ -347,7 +384,27 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     CommonValidationCodes.PageNumberOutOfRange,
-                    CommonValidationCodes.PageSizeOutOfRange);
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid);
+                mapping.AddOperationErrors(StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    VarietyLifecycleErrors.NotFoundCode);
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    VarietyLifecycleErrors.ScopeConflict.Code);
+            });
+
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetWriteModeAsync),
+            expectedOperationId: "VarietyLifecycles_GetWriteMode",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.VarietyIdRequired);
             });
 
         // VarietyLifecycles_GetVersions
@@ -356,13 +413,15 @@ public sealed partial class OpenApiErrorMappingRegistry
             expectedOperationId: "VarietyLifecycles_GetVersions",
             configure: mapping =>
             {
+                mapping.ApplyProfile("common-model-binding-query");
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
-                    VarietyLifecycleValidationCodes.IdRequired);
+                    VarietyLifecycleValidationCodes.IdRequired,
+                    VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     VarietyLifecycleErrors.NotFoundCode,

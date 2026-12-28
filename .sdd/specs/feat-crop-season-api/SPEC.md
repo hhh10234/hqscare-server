@@ -1,5 +1,30 @@
 # SPEC — API mùa vụ: mở, áp kế hoạch và rà soát giai đoạn (UC-047/048/050)
 
+## VietGAP #99 · Bổ sung 1B · VG-01
+
+**Status:** APPROVED · Người dùng chốt D1–D3 trong Session 3, chốt phụ lục 1B và giao cập nhật ba SPEC backend. Nội dung dưới đây mở triển khai BE 1B, chưa xác nhận nghiệm thu.
+
+- Tạo vụ, cập nhật thiết lập và áp kế hoạch kiểm Actor qua ICurrentUser, quyền vườn qua Zone, đúng giống và cây hoạt động, rồi xét grant, trạng thái và khoảng ngày Việt Nam tương đương truy vấn đọc. ID từ client không cấp quyền. Giữ thứ tự 404 cho tài nguyên riêng ngoài quyền và các ProblemDetails đã duyệt cho bản chưa phát hành, chưa tới hoặc đã hết hiệu lực và ngoài phạm vi áp.
+- Giữ khóa giao dịch 1A giữa publish và tạo/sửa vụ hoặc áp kế hoạch. Kết quả phải phù hợp một thứ tự commit và không sinh kế hoạch trùng. Vụ đã áp giữ BaselineLifecycleId, stage và lịch sử, chi tiết đọc theo pin. Vụ chưa áp có chi phí giữ nguyên và trả lỗi khi pin không còn quyền áp mới. Cơ chế chuyển phiên bản có duyệt dành cho đợt 2, UC049 ngoài phạm vi.
+
+## VietGAP #99 · Bổ sung ngày 21/12/2026 · VG-01
+
+**Phạm vi được người dùng duyệt** — Thiết kế UC045–048 và hợp đồng 1A theo hồ sơ Navigator 20261221-r1, mục A–E. Người dùng chốt “chốt, thực hiện đi” trong phiên 21/12/2026, ghi nhận lúc 20:37 +07:00. Mô hình áp dụng là một HTX trên một database, mỗi chủ tối đa một vườn theo GBR-12. Không mở quyền xuyên HTX.
+
+### UC047–048 · Chọn, sửa và áp
+
+Thay nội dung mâu thuẫn tại §1–7 về ownership của baseline, so detail.MemberOrchardId, lựa chọn current và kiểm hiệu lực. Phạm vi này bao gồm PUT thay thiết lập hiện có. Giữ nguyên §9 UC050, validator giai đoạn, OneTime, coverage, khóa sửa và giao dịch lịch sử.
+
+1. Chỉ OrchardOwner. Lấy actor từ ICurrentUser. Kiểm vườn đích thuộc actor, zone thuộc vườn. Với vụ có sẵn truy từ ID thật qua Zone.MemberOrchard. 401 thiếu JWT, 403 sai role, 404 tài nguyên riêng ngoài quyền trước stale token hay trạng thái. Không dùng ID người dùng làm ID vườn.
+2. POST /api/crop-seasons, PUT /api/crop-seasons/{id} khi đổi setup và POST /api/crop-seasons/{id}/care-plan phải kiểm lại phạm vi, trạng thái, ngày VN và phiên bản theo [UC045–046](../feat-variety-lifecycle-api/SPEC.md). Kiểm cây hoạt động đúng giống trong khu, stage và initialSeasonalStageId thuộc đúng cây. Kiểm lại dưới khóa khi có ghi cạnh tranh. Không tự cấp quyền cho AllVarietyOrchards. Chỉ đổi tên theo rule cũ không bắt chọn lại.
+3. Không tin StartDate, cờ UI hoặc ID gửi trực tiếp. Trước 17:00 UTC ngày 21/12/2026 không được dùng bản hiệu lực 22/12 VN. Từ đúng mốc này dùng được nếu đủ quyền, kể cả khi worker chưa chạy. Kết quả phải khớp list/current và detail cùng ngữ cảnh. Không ghi dở adoption, kế hoạch, nghĩa vụ hoặc audit khi lỗi.
+4. Với đối tượng được xem, trả 409 CropSeason.ProtocolNotEffective khi chưa đến ngày hoặc không còn là bản được chọn mới, CropSeason.ProtocolNotPublished khi trạng thái không cho phép, CropSeason.ProtocolScopeExcluded khi bị loại. Giữ 400 CropSeason.NoActivePlantsInZone, 409 CropSeason.EditFieldsLocked và ProblemDetails. Apply lại với token cũ trả 409 Common.ConcurrencyConflict, token mới trả 409 CropSeason.CarePlanAlreadyApplied trước kiểm chọn mới.
+5. Sau khi mở, đọc đúng baselineLifecycleId theo ngữ cảnh vườn, giữ phiên bản và lịch sử dù current đã đổi. Không áp sang ID khác. Chưa áp và V1 không còn hợp lệ thì chặn, giữ chi phí và hồ sơ để giải quyết chuyển tiếp đợt 2. Không dùng FirstAppliedCropSeasonId hoặc Adopted do chuyển đổi làm bằng chứng duy nhất của việc đã áp.
+
+**Hiệu lực tài liệu** — Bổ sung này ưu tiên trong phạm vi nêu trên. Giữ nguyên các điều khoản khác và lịch sử duyệt bên dưới. Các dấu kiểm cũ không nghiệm thu thay đổi mới. 1B chỉ chốt hướng thiết kế, chưa cho phép migration hoặc triển khai. Các đợt sau chỉ nêu ranh giới nghiệp vụ.
+
+---
+
 > Version: 1.1.0 | Owner: Navigator | Ngày: 2026-11-22
 > Status: UC-047/048 giữ nghiệm thu kỹ thuật 2026-11-08 và các gate delivery riêng; UC-050 §9 APPROVED DESIGN ONLY 2026-11-22, implementation/runtime/test execution UNVERIFIED, không DONE.
 > Issue: [#37](https://github.com/hhh10234/hqscare-server/issues/37)

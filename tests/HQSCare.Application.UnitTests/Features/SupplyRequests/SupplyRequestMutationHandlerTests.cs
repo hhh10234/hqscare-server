@@ -83,7 +83,7 @@ public class SupplyRequestMutationHandlerTests
         _histories = new FakeChangeHistoryRepository();
         _actor = new FakeCurrentUser(Guid.NewGuid());
         _catalog = new Catalog();
-        _catalog.Entries[_itemId] = new SupplyRequestItemCatalogResponse(Guid.NewGuid(), "Pomelo", null, null, Guid.NewGuid(), "Kilogram", "KG", "A");
+        _catalog.Entries[_itemId] = new SupplyRequestItemCatalogResponse(Guid.NewGuid(), "Pomelo", null, null, Guid.NewGuid(), "Kilogram", "KG");
     }
 
     [Test]
@@ -103,7 +103,6 @@ public class SupplyRequestMutationHandlerTests
             Assert.That(item.VarietyName, Is.Null);
             Assert.That(item.UnitName, Is.EqualTo("Kilogram"));
             Assert.That(item.UnitCode, Is.EqualTo("KG"));
-            Assert.That(item.Grade, Is.EqualTo("A"));
         });
     }
 

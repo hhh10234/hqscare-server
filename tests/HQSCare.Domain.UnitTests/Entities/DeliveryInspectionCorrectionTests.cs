@@ -16,7 +16,7 @@ public class DeliveryInspectionCorrectionTests
     {
         var lot = DeliveryLotChangesTests.NewLot(10m);
         Assert.That(lot.Receive(10m, null, _first, Guid.NewGuid()).IsSuccess, Is.True);
-        Assert.That(lot.Inspect(10m, 0m, "Good", _first, Guid.NewGuid(), "A").IsSuccess, Is.True);
+        Assert.That(lot.Inspect(10m, 0m, "Good", _first, Guid.NewGuid()).IsSuccess, Is.True);
         return lot;
     }
 
@@ -25,7 +25,7 @@ public class DeliveryInspectionCorrectionTests
     {
         var lot = InspectedLot();
         var corrector = Guid.NewGuid();
-        var result = lot.CorrectInspection(7m, 3m, " Good ", _later, corrector, " A ", " Bruised ",
+        var result = lot.CorrectInspection(7m, 3m, " Good ", _later, corrector, " Bruised ",
             new RejectionDisposition(0m, 3m, 0m, null));
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
@@ -45,7 +45,7 @@ public class DeliveryInspectionCorrectionTests
     public void Correct_SameResult_FailsNoChanges()
     {
         var lot = InspectedLot();
-        Assert.That(lot.CorrectInspection(10m, 0m, "Good", _later, Guid.NewGuid(), "A").Error.Code, Is.EqualTo("DeliveryLot.NoChanges"));
+        Assert.That(lot.CorrectInspection(10m, 0m, "Good", _later, Guid.NewGuid()).Error.Code, Is.EqualTo("DeliveryLot.NoChanges"));
         Assert.That(lot.InspectedAt, Is.EqualTo(_first));
     }
 

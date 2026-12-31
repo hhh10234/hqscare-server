@@ -564,13 +564,13 @@ public class SupplyRequestsIntegrationTests
     public async Task Representative_DetailAndPage_ReturnCurrentCatalogFieldsWithoutCommercialData()
     {
         await LoginAsync(Roles.CooperativeRepresentative);
-        var seeded = await SeedWithCatalogAsync(published: false, withVariety: true, grade: "A");
+        var seeded = await SeedWithCatalogAsync(published: false, withVariety: true);
 
         var (detailItem, pageItem, body) = await ReadItemAsync(seeded.RequestId);
 
         foreach (var item in new[] { detailItem, pageItem })
         {
-            AssertCatalog(item, seeded, expectVariety: true, expectedGrade: "A");
+            AssertCatalog(item, seeded, expectVariety: true);
         }
 
         Assert.That(body, Does.Not.Contain("agreedUnitPrice").And.Not.Contain("requiredQuantity").And.Not.Contain("buyerName").And.Not.Contain("Private Buyer"));
@@ -592,34 +592,34 @@ public class SupplyRequestsIntegrationTests
             await db.SaveChangesAsync();
         }
 
-        var seeded = await SeedWithCatalogAsync(published: true, withVariety: true, grade: "A");
+        var seeded = await SeedWithCatalogAsync(published: true, withVariety: true);
 
         var (detailItem, pageItem, body) = await ReadItemAsync(seeded.RequestId);
 
         foreach (var item in new[] { detailItem, pageItem })
         {
-            AssertCatalog(item, seeded, expectVariety: true, expectedGrade: "A");
+            AssertCatalog(item, seeded, expectVariety: true);
         }
 
         Assert.That(body, Does.Not.Contain("agreedUnitPrice").And.Not.Contain("requiredQuantity").And.Not.Contain("buyerName").And.Not.Contain("Private Buyer"));
     }
 
     [Test]
-    public async Task Item_WithoutVarietyOrGrade_ReturnsNullsForOptionalCatalogFields()
+    public async Task Item_WithoutVariety_ReturnsNullsForOptionalCatalogFields()
     {
         await LoginAsync(Roles.CooperativeRepresentative);
-        var seeded = await SeedWithCatalogAsync(published: false, withVariety: false, grade: null);
+        var seeded = await SeedWithCatalogAsync(published: false, withVariety: false);
 
         var (detailItem, _, _) = await ReadItemAsync(seeded.RequestId);
 
-        AssertCatalog(detailItem, seeded, expectVariety: false, expectedGrade: null);
+        AssertCatalog(detailItem, seeded, expectVariety: false);
     }
 
     [Test]
     public async Task Item_AfterCatalogRename_ReturnsCurrentNames()
     {
         await LoginAsync(Roles.CooperativeRepresentative);
-        var seeded = await SeedWithCatalogAsync(published: false, withVariety: true, grade: "B");
+        var seeded = await SeedWithCatalogAsync(published: false, withVariety: true);
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -663,14 +663,14 @@ public class SupplyRequestsIntegrationTests
         });
     }
 
-    private static readonly string[] _nullableCatalogFields = ["varietyId", "varietyName", "grade"];
+    private static readonly string[] _nullableCatalogFields = ["varietyId", "varietyName"];
     private static readonly string[] _requiredCatalogFields = ["fruitTypeId", "fruitTypeName", "unitId", "unitName", "unitCode"];
     private static readonly string[] _catalogFields =
-        ["fruitTypeId", "fruitTypeName", "varietyId", "varietyName", "unitId", "unitName", "unitCode", "grade"];
+        ["fruitTypeId", "fruitTypeName", "varietyId", "varietyName", "unitId", "unitName", "unitCode"];
 
     private sealed record SeededCatalog(Guid RequestId, Guid FruitTypeId, Guid? VarietyId, Guid UnitId, string Suffix);
 
-    private async Task<SeededCatalog> SeedWithCatalogAsync(bool published, bool withVariety, string? grade)
+    private async Task<SeededCatalog> SeedWithCatalogAsync(bool published, bool withVariety)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -680,7 +680,7 @@ public class SupplyRequestsIntegrationTests
         var unit = Unit.Create($"CU-{suffix}", $"Catalog Unit {suffix}");
         var variety = withVariety ? Variety.Create(fruit.Id, $"Catalog Variety {suffix}") : null;
         var contract = OutputContract.Create($"CC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
-        var item = contract.AddItem(fruit.Id, unit.Id, "Grade criteria", 100m, 1000m, day.AddDays(10), variety?.Id, grade).Value;
+        var item = contract.AddItem(fruit.Id, unit.Id, "Grade criteria", 100m, 1000m, day.AddDays(10), variety?.Id).Value;
         var request = OrchardSupplyRequest.Create(contract.Id, $"CR-{suffix}").Value;
         request.AddItem(item.Id, 100m, "Grade criteria", day.AddDays(2), day.AddDays(10), 9_000m);
         if (published)
@@ -724,7 +724,7 @@ public class SupplyRequestsIntegrationTests
         }
     }
 
-    private static void AssertCatalog(JsonElement item, SeededCatalog seeded, bool expectVariety, string? expectedGrade)
+    private static void AssertCatalog(JsonElement item, SeededCatalog seeded, bool expectVariety)
     {
         Assert.Multiple(() =>
         {
@@ -733,7 +733,7 @@ public class SupplyRequestsIntegrationTests
             Assert.That(item.GetProperty("unitId").GetGuid(), Is.EqualTo(seeded.UnitId));
             Assert.That(item.GetProperty("unitName").GetString(), Is.EqualTo($"Catalog Unit {seeded.Suffix}"));
             Assert.That(item.GetProperty("unitCode").GetString(), Is.EqualTo(Unit.NormalizeCode($"CU-{seeded.Suffix}")));
-            Assert.That(item.GetProperty("grade").ValueKind == JsonValueKind.Null ? null : item.GetProperty("grade").GetString(), Is.EqualTo(expectedGrade));
+            Assert.That(item.TryGetProperty("grade", out _), Is.False);
             if (expectVariety)
             {
                 Assert.That(item.GetProperty("varietyId").GetGuid(), Is.EqualTo(seeded.VarietyId));

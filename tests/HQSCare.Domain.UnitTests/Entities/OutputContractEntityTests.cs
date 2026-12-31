@@ -316,7 +316,6 @@ public class OutputContractEntityTests
             acceptedQuantity: 80m,
             rejectedQuantity: 15m,
             qualityResult: "Không đạt toàn bộ",
-            grade: "Loại 1",
             rejectionReason: "Dập nát 15kg",
             disposition: new RejectionDisposition(0m, 15m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
@@ -390,7 +389,6 @@ public class OutputContractEntityTests
             acceptedQuantity: 90m,
             rejectedQuantity: 10m,
             qualityResult: "Đạt chuẩn xuất khẩu 90%",
-            grade: "Loại 1",
             rejectionReason: "Dập vỏ nhẹ 10kg",
             disposition: new RejectionDisposition(0m, 10m, 0m, null),
             inspectedAt: inspectTime,
@@ -436,7 +434,6 @@ public class OutputContractEntityTests
             acceptedQuantity: 90m,
             rejectedQuantity: 10m,
             qualityResult: "Dat chuan 90%",
-            grade: "Loai 1",
             rejectionReason: "Dap vo 10kg",
             disposition: new RejectionDisposition(0m, 10m, 0m, null),
             inspectedAt: firstInspectTime,
@@ -450,7 +447,6 @@ public class OutputContractEntityTests
             acceptedQuantity: 80m,
             rejectedQuantity: 20m,
             qualityResult: "Danh gia lai lan 2",
-            grade: "Loai 2",
             rejectionReason: "Dap vo 20kg",
             disposition: new RejectionDisposition(0m, 20m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
@@ -464,7 +460,6 @@ public class OutputContractEntityTests
             Assert.That(lot.AcceptedQuantity, Is.EqualTo(90m), "Accepted quantity must remain unchanged.");
             Assert.That(lot.RejectedQuantity, Is.EqualTo(10m), "Rejected quantity must remain unchanged.");
             Assert.That(lot.QualityResult, Is.EqualTo("Dat chuan 90%"), "Quality result must remain unchanged.");
-            Assert.That(lot.Grade, Is.EqualTo("Loai 1"), "Grade must remain unchanged.");
             Assert.That(lot.RejectionReason, Is.EqualTo("Dap vo 10kg"), "Rejection reason must remain unchanged.");
             Assert.That(lot.InspectedBy, Is.EqualTo(firstInspectorId), "Inspector must remain unchanged.");
             Assert.That(lot.InspectedAt, Is.EqualTo(firstInspectTime), "Inspect timestamp must remain unchanged.");

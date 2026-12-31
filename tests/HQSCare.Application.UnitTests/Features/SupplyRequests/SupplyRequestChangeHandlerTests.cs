@@ -83,7 +83,7 @@ public class SupplyRequestChangeHandlerTests
         _requests = new Requests();
         _store = new Store();
         _catalog = new Catalog();
-        _catalog.Entries[_contractItemId] = new SupplyRequestItemCatalogResponse(Guid.NewGuid(), "Pomelo", null, null, Guid.NewGuid(), "Kilogram", "KG", "A");
+        _catalog.Entries[_contractItemId] = new SupplyRequestItemCatalogResponse(Guid.NewGuid(), "Pomelo", null, null, Guid.NewGuid(), "Kilogram", "KG");
         _histories = new FakeChangeHistoryRepository();
         _actor = new FakeCurrentUser(Guid.NewGuid());
     }

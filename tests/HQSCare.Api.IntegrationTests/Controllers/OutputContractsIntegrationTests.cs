@@ -69,7 +69,7 @@ public class OutputContractsIntegrationTests
     {
         await LoginAsync(Roles.CooperativeRepresentative);
         var command = await CommandAsync();
-        command = command with { Items = [command.Items[0] with { Grade = "A" }, command.Items[0] with { Grade = "B" }] };
+        command = command with { Items = [command.Items[0], command.Items[0] with { QualityCriteria = "Grade B" }] };
         var response = await _client.PostAsJsonAsync("/api/output-contracts", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var created = await response.Content.ReadFromJsonAsync<OutputContractDetailResponse>(_json);
@@ -82,7 +82,7 @@ public class OutputContractsIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(detail!.BuyerName, Is.EqualTo(command.BuyerName));
-            Assert.That(detail.Items.Select(i => i.Grade), Is.EquivalentTo(["A", "B"]));
+            Assert.That(detail.Items.Select(i => i.QualityCriteria), Is.EquivalentTo(["Grade A", "Grade B"]));
             Assert.That(detail.Status, Is.EqualTo(HQSCare.Domain.Enums.OutputContractStatus.Open));
             Assert.That(detail.RowVersion, Is.EqualTo(created.RowVersion));
         });
@@ -400,7 +400,7 @@ public class OutputContractsIntegrationTests
             BuyerName = "Private Buyer",
             SigningDate = today,
             ExpiryDate = today.AddMonths(1),
-            Items = [new CreateOutputContractItem(fruit.Id, null, unit.Id, "Grade A", null, 100m, 1000m, today)]
+            Items = [new CreateOutputContractItem(fruit.Id, null, unit.Id, "Grade A", 100m, 1000m, today)]
         };
     }
 

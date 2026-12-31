@@ -227,14 +227,6 @@ public class DeliveryLotReceiptTests
     }
 
     [Test]
-    public void Inspect_NullGrade_UsesContractGrade()
-    {
-        var lot = ReceivedLot();
-        Assert.That(lot.Inspect(970m, 0m, "Good", _at, _coop, contractGrade: "Loai 1").IsSuccess, Is.True);
-        Assert.That(lot.Grade, Is.EqualTo("Loai 1"));
-    }
-
-    [Test]
     public void CorrectInspection_RequiresDispositionWhenRejectedChanges()
     {
         var lot = ReceivedLot();

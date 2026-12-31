@@ -15,12 +15,12 @@ public class OutputContractAmendmentTests
     private static (OutputContract Contract, ContractItem Item) NewContract()
     {
         var contract = OutputContract.Create("HD-AMEND", "Buyer", _day, _day.AddMonths(2), "Notes").Value;
-        var item = contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "Grade A", 100m, 30000m, _day.AddDays(20), null, "A").Value;
+        var item = contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "Grade A", 100m, 30000m, _day.AddDays(20)).Value;
         return (contract, item);
     }
 
     private static ContractItemAmendment Same(ContractItem i) => new(i.Id, i.FruitTypeId, i.VarietyId, i.UnitId, i.QualityCriteria,
-        i.Grade, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline);
+        i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline);
 
     private static Result<ContractAmendmentChanges> Amend(OutputContract c, IReadOnlyList<ContractItemAmendment> items,
         IReadOnlyList<Guid>? removed = null, IReadOnlyDictionary<Guid, ContractItemUsage>? usage = null, string buyer = "Buyer",
@@ -31,7 +31,7 @@ public class OutputContractAmendmentTests
     public void Amend_HeaderAndItems_AppliesAndReportsChanges()
     {
         var (contract, item) = NewContract();
-        var newItem = new ContractItemAmendment(null, Guid.NewGuid(), null, Guid.NewGuid(), "Grade B", null, 50m, 20000m, _day.AddDays(30));
+        var newItem = new ContractItemAmendment(null, Guid.NewGuid(), null, Guid.NewGuid(), "Grade B", 50m, 20000m, _day.AddDays(30));
         var result = Amend(contract, [Same(item) with { RequiredQuantity = 120m, QualityCriteria = " Grade A+ " }, newItem], buyer: " New Buyer ");
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
@@ -53,7 +53,7 @@ public class OutputContractAmendmentTests
     public void Amend_WhenAnyAdditionIsInvalid_LeavesAggregateUnchanged(bool invalidPrice, bool invalidFirst)
     {
         var (contract, item) = NewContract();
-        var valid = Same(item) with { Id = null, Grade = "  New grade  " };
+        var valid = Same(item) with { Id = null, QualityCriteria = "  New criteria  " };
         var invalid = invalidPrice
             ? valid with { AgreedUnitPrice = -1m }
             : valid with { RequiredQuantity = 0m };
@@ -102,7 +102,7 @@ public class OutputContractAmendmentTests
         var usage = new Dictionary<Guid, ContractItemUsage> { [item.Id] = new(true, 0m, _day.AddDays(15)) };
         Assert.Multiple(() =>
         {
-            Assert.That(Amend(contract, [new ContractItemAmendment(null, Guid.NewGuid(), null, Guid.NewGuid(), "X", null, 1m, 1m, _day)], [item.Id], usage).Error.Code,
+            Assert.That(Amend(contract, [new ContractItemAmendment(null, Guid.NewGuid(), null, Guid.NewGuid(), "X", 1m, 1m, _day)], [item.Id], usage).Error.Code,
                 Is.EqualTo("ContractItem.InUse"));
             Assert.That(Amend(contract, [Same(item) with { UnitId = Guid.NewGuid() }], usage: usage).Error.Code, Is.EqualTo("ContractItem.InUse"));
             Assert.That(Amend(contract, [Same(item) with { DeliveryDeadline = _day.AddDays(14) }], usage: usage).Error.Code, Is.EqualTo("ContractItem.InUse"));

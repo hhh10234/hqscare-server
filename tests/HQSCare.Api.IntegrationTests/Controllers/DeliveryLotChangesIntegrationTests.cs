@@ -18,7 +18,6 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [NonParallelizable]
 public class DeliveryLotChangesIntegrationTests
 {
-    private static readonly string[] _expectedGradeNames = ["Loáº¡i 1", "Loáº¡i 2"];
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
 
@@ -51,7 +50,7 @@ public class DeliveryLotChangesIntegrationTests
             var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(TimeProvider.System);
             var suffix = Guid.NewGuid().ToString("N");
             var contract = OutputContract.Create($"LC-{suffix}", "Buyer", day, day.AddMonths(1)).Value;
-            var item = contract.AddItem(variety.FruitTypeId, (await PhiHarvestTestData.KgUnitAsync(db)).Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id, "Loại 1").Value;
+            var item = contract.AddItem(variety.FruitTypeId, (await PhiHarvestTestData.KgUnitAsync(db)).Id, "Grade A", 100m, 1000m, day.AddDays(10), variety.Id).Value;
             var request = OrchardSupplyRequest.Create(contract.Id, $"LR-{suffix}").Value;
             var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10), 5000m, downgradedPrice).Value;
             request.Publish(day);
@@ -828,7 +827,7 @@ public class DeliveryLotChangesIntegrationTests
             Assert.That(detail.RootElement.GetProperty("returnedQuantity").GetDecimal(), Is.EqualTo(2m));
             Assert.That(detail.RootElement.GetProperty("destroyedQuantity").GetDecimal(), Is.EqualTo(1m));
             Assert.That(detail.RootElement.GetProperty("downgradedQuantity").GetDecimal(), Is.Zero);
-            Assert.That(detail.RootElement.GetProperty("grade").GetString(), Is.EqualTo("Loại 1"), "F1 (a): the accepted part defaults to the contract grade.");
+            Assert.That(detail.RootElement.TryGetProperty("grade", out _), Is.False, "A lot is judged by accepted, substandard and returned quantity only.");
         });
         await AssertProblemAsync(await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/receipt-corrections",
                 new { rowVersion = detail.RootElement.GetProperty("rowVersion").GetString(), reason = "Late", receivedQuantity = 9m, weighingNote = "Scale" }),
@@ -864,26 +863,5 @@ public class DeliveryLotChangesIntegrationTests
             Assert.That(lot.DowngradedQuantity, Is.EqualTo(4m));
             Assert.That(supply.DowngradedMemberPrice, Is.EqualTo(3000m));
         });
-    }
-
-    // AMENDMENT-v0.7 F1 (a): grade names are suggested per variety, for representatives only.
-    [Test]
-    public async Task GradeSuggestions_ListActiveNamesOfTheVariety()
-    {
-        var s = await SeedAsync();
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.HarvestGrades.AddRangeAsync(HarvestGrade.Create(s.OrchardId, s.VarietyId, "Loáº¡i 2", 2).Value,
-                HarvestGrade.Create(s.OrchardId, s.VarietyId, "Loáº¡i 1", 1).Value);
-            await db.SaveChangesAsync();
-        }
-        As(s.OwnerToken);
-        Assert.That((await _client.GetAsync($"/api/grade-suggestions?varietyId={s.VarietyId}")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
-        As(htxToken);
-        await AssertProblemAsync(await _client.GetAsync($"/api/grade-suggestions?varietyId={Guid.NewGuid()}"), HttpStatusCode.NotFound, "Variety.NotFound");
-        var names = await _client.GetFromJsonAsync<string[]>($"/api/grade-suggestions?varietyId={s.VarietyId}");
-        Assert.That(names, Is.EqualTo(_expectedGradeNames));
     }
 }

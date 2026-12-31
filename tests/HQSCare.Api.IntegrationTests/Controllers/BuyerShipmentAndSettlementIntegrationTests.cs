@@ -386,7 +386,7 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE DeliveryLots SET Status={(int)DeliveryLotStatus.Received}, AcceptedQuantity=NULL, RejectedQuantity=NULL, QualityResult=NULL, Grade=NULL, RejectionReason=NULL, DowngradedQuantity=NULL, ReturnedQuantity=NULL, DestroyedQuantity=NULL, InspectedAt=NULL, InspectedBy=NULL WHERE Id={seed.B.LotId}");
+                $"UPDATE DeliveryLots SET Status={(int)DeliveryLotStatus.Received}, AcceptedQuantity=NULL, RejectedQuantity=NULL, QualityResult=NULL, RejectionReason=NULL, DowngradedQuantity=NULL, ReturnedQuantity=NULL, DestroyedQuantity=NULL, InspectedAt=NULL, InspectedBy=NULL WHERE Id={seed.B.LotId}");
         }
         await AssertErrorAsync(await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null), HttpStatusCode.Conflict, "SettlementStatement.LotsPending");
     }

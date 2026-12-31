@@ -135,11 +135,11 @@ public class CompareCropSeasonsTests
 
         var season1Dto = new CropSeasonComparisonItemResponse(
             id1, "Season 1", new DateOnly(2026, 1, 1), null, "Active", "Cat Hoa Loc",
-            new CropSeasonYieldComparisonResponse(5000m, []),
+            new CropSeasonYieldComparisonResponse(5000m),
             new CropSeasonFinancialComparisonResponse(10000000m, 3000000m, false, 2000000m, 0, false, 1000000m, 6000000m, 4000000m));
         var season2Dto = new CropSeasonComparisonItemResponse(
             id2, "Season 2", new DateOnly(2026, 6, 1), null, "Active", "Cat Hoa Loc",
-            new CropSeasonYieldComparisonResponse(7000m, []),
+            new CropSeasonYieldComparisonResponse(7000m),
             new CropSeasonFinancialComparisonResponse(14000000m, 4000000m, false, 3000000m, 0, false, 1000000m, 8000000m, 6000000m));
 
         _queries.ComparisonResultToReturn = new CropSeasonComparisonResponse(_zoneId, "Zone 1", Guid.NewGuid(), "Orchard 1", [season1Dto, season2Dto]);

@@ -51,7 +51,7 @@ public class GetCropSeasonResultsQueryHandlerTests
             new DateOnly(2026, 11, 28),
             IsProvisional: true,
             HasHarvest: false,
-            new CropSeasonYieldResultsResponse(0, 0m, 0m, 0m, 0m, []),
+            new CropSeasonYieldResultsResponse(0, 0m, 0m),
             new CropSeasonFinancialResultsResponse(0m, 0, 0m, false, 0m, 0, false, 0m, false, 0m, 0m),
             new ToolPurchaseSpendingResponse(new DateOnly(2026, 1, 1), new DateOnly(2026, 11, 28), 0, 0m, false));
 

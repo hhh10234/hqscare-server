@@ -2084,7 +2084,6 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         Guid phiProductId;
         Guid materialItemId;
         Guid kgUnitId;
-        Guid gradeAId;
         Guid supplyId;
         Guid contractId;
 
@@ -2111,7 +2110,6 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
                 orchard.OrchardId, $"Abamectin Stock {suffix}", kgUnit.Id, inputProductId: phiProduct.Id).Value;
             materialItem.RecordStockReceipt(20m, 120000m, nowUtc);
 
-            var gradeA = HarvestGrade.Create(orchard.OrchardId, varietyId, "Grade A", 1).Value;
 
             var contract = OutputContract.Create($"CT-PHI-{suffix}", "Private Export Buyer", today, today.AddMonths(1)).Value;
             var variety = await db.Varieties.SingleAsync(v => v.Id == varietyId);
@@ -2120,13 +2118,12 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             var sItem = supplyReq.AddItem(cItem.Id, 100m, "Grade A", today, today.AddDays(10)).Value;
             supplyReq.Publish(today);
 
-            await db.AddRangeAsync(phiProduct, materialItem, gradeA, contract, supplyReq);
+            await db.AddRangeAsync(phiProduct, materialItem, contract, supplyReq);
             await db.SaveChangesAsync();
 
             phiProductId = phiProduct.Id;
             materialItemId = materialItem.Id;
             kgUnitId = kgUnit.Id;
-            gradeAId = gradeA.Id;
             supplyId = sItem.Id;
             contractId = contract.Id;
         }
@@ -2203,8 +2200,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             harvestDate = actualHarvestDate,
             measurementUnitId = kgUnitId,
             enteredQuantity = 50m,
-            estimatedDiscardedQuantityKg = 0m,
-            gradeQuantities = new[] { new { harvestGradeId = gradeAId, quantityKg = 50m } }
+            estimatedDiscardedQuantityKg = 0m
         }, JsonOptions);
         Assert.That(harvestResp.StatusCode, Is.EqualTo(HttpStatusCode.Created), await harvestResp.Content.ReadAsStringAsync());
         var harvestResponse = (await harvestResp.Content.ReadFromJsonAsync<RecordHarvestResponse>(JsonOptions))!;

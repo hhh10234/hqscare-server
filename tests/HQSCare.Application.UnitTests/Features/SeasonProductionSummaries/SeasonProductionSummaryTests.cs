@@ -105,7 +105,7 @@ public class SeasonProductionSummaryTests
         _queries.OwnerIdToReturn = _userId;
         _queries.IsPublishedToReturn = false;
         _queries.PreviewDtoToReturn = new SeasonProductionSummaryPreviewResponse(
-            _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 0m, 0, []);
+            _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 0m, 0);
 
         var handler = new GetSeasonProductionSummaryPreviewQueryHandler(_queries, _ownerUser);
         var result = await handler.Handle(
@@ -122,8 +122,7 @@ public class SeasonProductionSummaryTests
         _queries.OwnerIdToReturn = _userId;
         _queries.IsPublishedToReturn = false;
         _queries.PreviewDtoToReturn = new SeasonProductionSummaryPreviewResponse(
-            _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 12500.5m, 8,
-            [new SeasonProductionSummaryPreviewGradeResponse(Guid.NewGuid(), "Grade A", 10000m, 80m)]);
+            _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 12500.5m, 8);
 
         var handler = new GetSeasonProductionSummaryPreviewQueryHandler(_queries, _ownerUser);
         var result = await handler.Handle(
@@ -140,7 +139,7 @@ public class SeasonProductionSummaryTests
     {
         var expectedDto = new SeasonProductionSummaryResponse(
             Guid.NewGuid(), _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 12500.5m,
-            new DateOnly(2026, 11, 5), DateTimeOffset.UtcNow, _userId, true, []);
+            new DateOnly(2026, 11, 5), DateTimeOffset.UtcNow, _userId, true);
 
         _publisher.ResultToReturn = Result.Success(expectedDto);
 
@@ -189,7 +188,7 @@ public class SeasonProductionSummaryTests
     {
         var expectedDto = new SeasonProductionSummaryResponse(
             Guid.NewGuid(), _cropSeasonId, "Season 2026", Guid.NewGuid(), "Zone 1", Guid.NewGuid(), "Orchard 1", 12500.5m,
-            new DateOnly(2026, 11, 5), DateTimeOffset.UtcNow, _userId, true, []);
+            new DateOnly(2026, 11, 5), DateTimeOffset.UtcNow, _userId, true);
 
         _queries.PublishedSummaryToReturn = expectedDto;
         var handler = new GetPublishedSeasonProductionSummaryQueryHandler(_queries, _htxUser);

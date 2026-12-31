@@ -43,7 +43,7 @@ public class MergedContractRegressionTests
         string[] expectedPaths =
         [
             "/api/auth/login", "/api/output-contracts/{id}/allocations",
-            "/api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades", "/api/crop-seasons/{cropSeasonId}/harvests",
+            "/api/crop-seasons/{cropSeasonId}/harvests",
             "/api/input-campaigns/{campaignId}/demand-summary/export",
             "/api/input-documents/{targetType}/{targetId}", "/api/input-documents/{targetType}/{targetId}/{id}"
         ];

@@ -249,269 +249,6 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
-        ["HarvestGrades_GetList"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(HarvestGradesController),
-            ActionMethodName = nameof(HarvestGradesController.GetListAsync),
-            OperationId = "HarvestGrades_GetList",
-            HasRequestBody = false,
-            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("HarvestGrade.OrchardId.Required", "validationErrorItem"),
-                    ("HarvestGrade.VarietyId.Required", "validationErrorItem"),
-                    ("HarvestGrade.Status.InvalidValue", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("MemberOrchard.NotFound", "errorCode"),
-                    ("Variety.NotFound", "errorCode")
-                ]
-            }
-        },
-
-        ["HarvestGrades_GetById"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(HarvestGradesController),
-            ActionMethodName = nameof(HarvestGradesController.GetByIdAsync),
-            OperationId = "HarvestGrades_GetById",
-            HasRequestBody = false,
-            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("HarvestGrade.OrchardId.Required", "validationErrorItem"),
-                    ("HarvestGrade.VarietyId.Required", "validationErrorItem"),
-                    ("HarvestGrade.Id.Required", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("MemberOrchard.NotFound", "errorCode"),
-                    ("Variety.NotFound", "errorCode"),
-                    ("HarvestGrade.NotFound", "errorCode")
-                ]
-            }
-        },
-
-        ["HarvestGrades_Create"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(HarvestGradesController),
-            ActionMethodName = nameof(HarvestGradesController.CreateAsync),
-            OperationId = "HarvestGrades_Create",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("HarvestGrade.OrchardId.Required", "validationErrorItem"),
-                    ("HarvestGrade.VarietyId.Required", "validationErrorItem"),
-                    ("HarvestGrade.GradeName.Required", "validationErrorItem"),
-                    ("HarvestGrade.GradeName.TooLong", "validationErrorItem"),
-                    ("HarvestGrade.GradeOrder.Required", "validationErrorItem"),
-                    ("HarvestGrade.GradeOrder.OutOfRange", "validationErrorItem"),
-                    ("HarvestGrade.Description.TooLong", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("MemberOrchard.NotFound", "errorCode"),
-                    ("Variety.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Variety.Inactive", "errorCode"),
-                    ("HarvestGrade.LimitExceeded", "errorCode"),
-                    ("HarvestGrade.DuplicateName", "errorCode")
-                ],
-                [415] =
-                [
-                    ("Common.UnsupportedMediaType", "errorCode")
-                ]
-            }
-        },
-
-        ["HarvestGrades_Update"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(HarvestGradesController),
-            ActionMethodName = nameof(HarvestGradesController.UpdateAsync),
-            OperationId = "HarvestGrades_Update",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("HarvestGrade.OrchardId.Required", "validationErrorItem"),
-                    ("HarvestGrade.VarietyId.Required", "validationErrorItem"),
-                    ("HarvestGrade.Id.Required", "validationErrorItem"),
-                    ("HarvestGrade.GradeName.Required", "validationErrorItem"),
-                    ("HarvestGrade.GradeName.TooLong", "validationErrorItem"),
-                    ("HarvestGrade.GradeOrder.Required", "validationErrorItem"),
-                    ("HarvestGrade.GradeOrder.OutOfRange", "validationErrorItem"),
-                    ("HarvestGrade.Description.TooLong", "validationErrorItem"),
-                    ("HarvestGrade.RowVersion.Required", "validationErrorItem"),
-                    ("HarvestGrade.RowVersion.InvalidFormat", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("MemberOrchard.NotFound", "errorCode"),
-                    ("Variety.NotFound", "errorCode"),
-                    ("HarvestGrade.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("HarvestGrade.DuplicateName", "errorCode")
-                ],
-                [415] =
-                [
-                    ("Common.UnsupportedMediaType", "errorCode")
-                ]
-            }
-        },
-
-        ["HarvestGrades_Retire"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(HarvestGradesController),
-            ActionMethodName = nameof(HarvestGradesController.RetireAsync),
-            OperationId = "HarvestGrades_Retire",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("HarvestGrade.OrchardId.Required", "validationErrorItem"),
-                    ("HarvestGrade.VarietyId.Required", "validationErrorItem"),
-                    ("HarvestGrade.Id.Required", "validationErrorItem"),
-                    ("HarvestGrade.RowVersion.Required", "validationErrorItem"),
-                    ("HarvestGrade.RowVersion.InvalidFormat", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("MemberOrchard.NotFound", "errorCode"),
-                    ("Variety.NotFound", "errorCode"),
-                    ("HarvestGrade.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("HarvestGrade.AlreadyRetired", "errorCode")
-                ],
-                [415] =
-                [
-                    ("Common.UnsupportedMediaType", "errorCode")
-                ]
-            }
-        },
-
-        ["HarvestGrades_Delete"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(HarvestGradesController),
-            ActionMethodName = nameof(HarvestGradesController.DeleteAsync),
-            OperationId = "HarvestGrades_Delete",
-            HasRequestBody = false,
-            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("HarvestGrade.OrchardId.Required", "validationErrorItem"),
-                    ("HarvestGrade.VarietyId.Required", "validationErrorItem"),
-                    ("HarvestGrade.Id.Required", "validationErrorItem"),
-                    ("HarvestGrade.RowVersion.Required", "validationErrorItem"),
-                    ("HarvestGrade.RowVersion.InvalidFormat", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("MemberOrchard.NotFound", "errorCode"),
-                    ("Variety.NotFound", "errorCode"),
-                    ("HarvestGrade.NotFound", "errorCode")
-                ],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("HarvestGrade.CannotDeleteReferenced", "errorCode")
-                ]
-            }
-        },
-
         ["HarvestRecords_GetList"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(HarvestRecordsController),
@@ -599,26 +336,16 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("HarvestRecord.HarvestDate.InFuture", "validationErrorItem"),
                     ("HarvestRecord.MeasurementUnitId.Required", "validationErrorItem"),
                     ("HarvestRecord.EnteredQuantity.Required", "validationErrorItem"),
-                    ("HarvestRecord.GradeQuantities.TooMany", "validationErrorItem"),
-                    ("HarvestRecord.GradeQuantitiesHarvestGradeId.Required", "validationErrorItem"),
-                    ("HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate", "validationErrorItem"),
-                    ("HarvestRecord.GradeQuantitiesQuantityKg.Required", "validationErrorItem"),
                     ("HarvestRecord.HarvestDateBeforeSeasonStart", "errorCode"),
                     ("HarvestRecord.InvalidMassUnit", "errorCode"),
                     ("HarvestRecord.EnteredQuantityMustBePositive", "errorCode"),
                     ("HarvestRecord.EnteredQuantityScaleExceeded", "errorCode"),
                     ("HarvestRecord.EnteredQuantityExceedsAllowedRange", "errorCode"),
                     ("HarvestRecord.NormalizedQuantityOverflow", "errorCode"),
-                    ("HarvestRecord.GradeQuantityMustBePositive", "errorCode"),
-                    ("HarvestRecord.GradeQuantityScaleExceeded", "errorCode"),
-                    ("HarvestRecord.GradeQuantityExceedsAllowedRange", "errorCode"),
                     ("HarvestRecord.DiscardedQuantityMustBeNonNegative", "errorCode"),
                     ("HarvestRecord.DiscardedQuantityScaleExceeded", "errorCode"),
                     ("HarvestRecord.DiscardedQuantityExceedsAllowedRange", "errorCode"),
-                    ("HarvestRecord.AccumulationOverflow", "errorCode"),
-                    ("HarvestRecord.ExceedsTotalHarvested", "errorCode"),
-                    ("HarvestRecord.GradeVarietyMismatch", "errorCode"),
-                    ("HarvestRecord.RetiredGradeNotAllowedForNewSelection", "errorCode")
+                    ("HarvestRecord.ExceedsTotalHarvested", "errorCode")
                 ],
                 [401] =
                 [
@@ -631,8 +358,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [404] =
                 [
                     ("CropSeason.NotFound", "errorCode"),
-                    ("Unit.NotFound", "errorCode"),
-                    ("HarvestGrade.NotFound", "errorCode")
+                    ("Unit.NotFound", "errorCode")
                 ],
                 [409] =
                 [
@@ -666,10 +392,6 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("HarvestRecord.Id.Required", "validationErrorItem"),
                     ("HarvestRecord.MeasurementUnitId.Required", "validationErrorItem"),
                     ("HarvestRecord.EnteredQuantity.Required", "validationErrorItem"),
-                    ("HarvestRecord.GradeQuantities.TooMany", "validationErrorItem"),
-                    ("HarvestRecord.GradeQuantitiesHarvestGradeId.Required", "validationErrorItem"),
-                    ("HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate", "validationErrorItem"),
-                    ("HarvestRecord.GradeQuantitiesQuantityKg.Required", "validationErrorItem"),
                     ("HarvestRecord.CorrectionReason.Required", "validationErrorItem"),
                     ("HarvestRecord.CorrectionReason.TooLong", "validationErrorItem"),
                     ("HarvestRecord.RowVersion.Required", "validationErrorItem"),
@@ -679,16 +401,10 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("HarvestRecord.EnteredQuantityScaleExceeded", "errorCode"),
                     ("HarvestRecord.EnteredQuantityExceedsAllowedRange", "errorCode"),
                     ("HarvestRecord.NormalizedQuantityOverflow", "errorCode"),
-                    ("HarvestRecord.GradeQuantityMustBePositive", "errorCode"),
-                    ("HarvestRecord.GradeQuantityScaleExceeded", "errorCode"),
-                    ("HarvestRecord.GradeQuantityExceedsAllowedRange", "errorCode"),
                     ("HarvestRecord.DiscardedQuantityMustBeNonNegative", "errorCode"),
                     ("HarvestRecord.DiscardedQuantityScaleExceeded", "errorCode"),
                     ("HarvestRecord.DiscardedQuantityExceedsAllowedRange", "errorCode"),
-                    ("HarvestRecord.AccumulationOverflow", "errorCode"),
-                    ("HarvestRecord.ExceedsTotalHarvested", "errorCode"),
-                    ("HarvestRecord.GradeVarietyMismatch", "errorCode"),
-                    ("HarvestRecord.RetiredGradeNotAllowedForNewSelection", "errorCode")
+                    ("HarvestRecord.ExceedsTotalHarvested", "errorCode")
                 ],
                 [401] =
                 [
@@ -702,8 +418,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [
                     ("CropSeason.NotFound", "errorCode"),
                     ("HarvestRecord.NotFound", "errorCode"),
-                    ("Unit.NotFound", "errorCode"),
-                    ("HarvestGrade.NotFound", "errorCode")
+                    ("Unit.NotFound", "errorCode")
                 ],
                 [409] =
                 [

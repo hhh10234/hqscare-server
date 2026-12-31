@@ -1005,9 +1005,6 @@ public class DashboardsIntegrationTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var (orchard, _, variety, season, _, _) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "REC_SUM");
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loại 1", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
 
             var summary = SeasonProductionSummary.Create(
                 season.Id,
@@ -1015,7 +1012,6 @@ public class DashboardsIntegrationTests
                 publicationDate: today,
                 publishedAt: DateTimeOffset.UtcNow,
                 publishedByUserId: ownerId,
-                summaryGrades: [(grade.Id, "Loại 1", 5000m)],
                 hasHarvestRecords: true).Value;
             db.SeasonProductionSummaries.Add(summary);
             await db.SaveChangesAsync();
@@ -1095,8 +1091,6 @@ public class DashboardsIntegrationTests
             var today = DateOnly.FromDateTime(_factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
 
             // Create 5 more active seasons for a total of 6
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
-            db.HarvestGrades.Add(grade);
             var lifecycle = await db.VarietyLifecycles.FirstAsync(l => l.Id == season1.BaselineLifecycleId);
             await db.SaveChangesAsync();
 
@@ -1140,8 +1134,7 @@ public class DashboardsIntegrationTests
                 today.AddDays(65),
                 750m,
                 s6,
-                0m,
-                [(grade, 750m)]).Value;
+                0m).Value;
             db.HarvestRecords.Add(record6);
 
             var rev6 = RevenueTransaction.Create(
@@ -1484,9 +1477,6 @@ public class DashboardsIntegrationTests
             seasonId = season.Id;
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
 
             var record = HarvestRecord.Create(
                 season.Id,
@@ -1496,8 +1486,7 @@ public class DashboardsIntegrationTests
                 today,
                 900m,
                 season,
-                0m,
-                [(grade, 900m)]).Value;
+                0m).Value;
             db.HarvestRecords.Add(record);
 
             var rev = RevenueTransaction.Create(

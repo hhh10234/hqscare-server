@@ -5,7 +5,7 @@ namespace HQSCare.Api.IntegrationTests.Common;
 
 public class PublicationTestInterceptor : DbCommandInterceptor, IDbTransactionInterceptor
 {
-    public Func<DbCommand, Task>? OnPublisherBeforeGradesQueryAsync { get; set; }
+    public Func<DbCommand, Task>? OnPublisherBeforeSummaryInsertAsync { get; set; }
     public Func<DbCommand, Task>? OnCorrectionUpdateExecutingAsync { get; set; }
     public Func<DbCommand, Task>? OnHarvestRecordsReadAsync { get; set; }
     public Func<DbCommand, Task>? OnUpdLockQueryExecutingAsync { get; set; }
@@ -14,7 +14,7 @@ public class PublicationTestInterceptor : DbCommandInterceptor, IDbTransactionIn
 
     public void Reset()
     {
-        OnPublisherBeforeGradesQueryAsync = null;
+        OnPublisherBeforeSummaryInsertAsync = null;
         OnCorrectionUpdateExecutingAsync = null;
         OnHarvestRecordsReadAsync = null;
         OnUpdLockQueryExecutingAsync = null;
@@ -29,7 +29,6 @@ public class PublicationTestInterceptor : DbCommandInterceptor, IDbTransactionIn
         CancellationToken cancellationToken = default)
     {
         if (command.CommandText.Contains("HarvestRecords", StringComparison.OrdinalIgnoreCase) &&
-            !command.CommandText.Contains("HarvestGradeQuantities", StringComparison.OrdinalIgnoreCase) &&
             OnHarvestRecordsReadAsync != null)
         {
             await OnHarvestRecordsReadAsync(command);
@@ -49,11 +48,10 @@ public class PublicationTestInterceptor : DbCommandInterceptor, IDbTransactionIn
             ExecutedCommands.Add($"Reader: {command.CommandText}");
         }
 
-        if (command.CommandText.Contains("HarvestGradeQuantities", StringComparison.OrdinalIgnoreCase) &&
-            command.CommandText.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) &&
-            OnPublisherBeforeGradesQueryAsync != null)
+        if (command.CommandText.Contains("INSERT INTO [SeasonProductionSummaries]", StringComparison.OrdinalIgnoreCase) &&
+            OnPublisherBeforeSummaryInsertAsync != null)
         {
-            await OnPublisherBeforeGradesQueryAsync(command);
+            await OnPublisherBeforeSummaryInsertAsync(command);
         }
 
         if (command.CommandText.Contains("UPDLOCK", StringComparison.OrdinalIgnoreCase) &&

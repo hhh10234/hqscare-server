@@ -8,22 +8,15 @@ internal sealed record HarvestRecordAuditSnapshot(
     Guid MeasurementUnitId,
     decimal EnteredQuantity,
     decimal TotalHarvestedQuantity,
-    decimal? EstimatedDiscardedQuantity,
-    IReadOnlyList<HarvestRecordAuditGradeLine> GradeQuantities)
+    decimal? EstimatedDiscardedQuantity)
 {
     public const string Fields =
-        "HarvestDate,MeasurementUnitId,EnteredQuantity,TotalHarvestedQuantity,EstimatedDiscardedQuantity,GradeQuantities";
+        "HarvestDate,MeasurementUnitId,EnteredQuantity,TotalHarvestedQuantity,EstimatedDiscardedQuantity";
 
     public static HarvestRecordAuditSnapshot Of(HarvestRecord record) => new(
         record.HarvestDate,
         record.MeasurementUnitId,
         record.EnteredQuantity,
         record.TotalHarvestedQuantity,
-        record.EstimatedDiscardedQuantity,
-        record.GradeQuantities
-            .OrderBy(g => g.HarvestGradeId)
-            .Select(g => new HarvestRecordAuditGradeLine(g.HarvestGradeId, g.Quantity))
-            .ToList());
+        record.EstimatedDiscardedQuantity);
 }
-
-internal sealed record HarvestRecordAuditGradeLine(Guid HarvestGradeId, decimal Quantity);

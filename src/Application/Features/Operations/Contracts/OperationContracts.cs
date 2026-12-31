@@ -37,7 +37,7 @@ public sealed record SeasonWorkspace(
     IReadOnlyList<OperationOption> Protocols, IReadOnlyList<OperationAction> Actions,
     IReadOnlyList<OperationTask> Tasks, IReadOnlyList<OperationOption> Reviewers,
     IReadOnlyList<OperationOption> Harvests, IReadOnlyList<OperationOption> Deliveries,
-    IReadOnlyList<OperationOption> Grades, IReadOnlyList<OperationOption> Products,
+    IReadOnlyList<OperationOption> Products,
     IReadOnlyList<OperationRow> History, decimal? Revenue, bool OnHold,
     IReadOnlyList<TraceNode> Trace, IReadOnlyList<Investigation> Investigations,
     IReadOnlyList<OperationOption> OtherSources, IReadOnlyList<OperationOption> DueActions,

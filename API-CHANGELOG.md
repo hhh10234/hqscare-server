@@ -1,5 +1,11 @@
 # API-CHANGELOG
 
+## 2026-12-31 · Bỏ hạng thu hoạch
+
+- ➖ **REMOVED** — `GET`, `POST`, `PUT`, `DELETE /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades…` và `POST …/retire`.
+- ➖ **REMOVED** — `gradeQuantities`, `gradedQuantityKg` của phiếu hái; `gradedQuantityKg`, `ungradedQuantityKg`, `grades` của kết quả mùa vụ; `gradeDistributions` của so sánh mùa; `summaryGrades` của báo cáo công bố; `grades` của chi tiết dashboard và của màn thao tác mùa vụ. Gửi `gradeQuantities` lên thì bị bỏ qua.
+- 🔧 **CHANGED** — Phần bỏ đi lớn hơn tổng sản lượng trả 400 `HarvestRecord.ExceedsTotalHarvested`.
+
 ## 2026-12-31 · Bỏ hạng quả trong hợp đồng và lô giao
 
 - ➖ **REMOVED** — Trường `grade` trong yêu cầu và phản hồi của hợp đồng, thông báo nhu cầu, chỉ tiêu, lô giao, chuyến giao người mua và bảng kê. Gửi lên thì bị bỏ qua.

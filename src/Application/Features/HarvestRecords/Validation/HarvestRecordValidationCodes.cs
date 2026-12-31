@@ -54,38 +54,6 @@ public static class HarvestRecordValidationCodes
     public const string EnteredQuantityRequired = "HarvestRecord.EnteredQuantity.Required";
 
     [ValidationCodeMetadata(
-        Description = "Too many grade quantity lines.",
-        Conditions = "The request contains more than 50 grade quantity lines.",
-        Distinctions = "Field-level validation error for exceeding the maximum allowed number of grade quantity lines in harvest record commands.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ValidationErrorItem)]
-    public const string GradeQuantitiesTooMany = "HarvestRecord.GradeQuantities.TooMany";
-
-    [ValidationCodeMetadata(
-        Description = "Harvest grade identifier of a grade line is required.",
-        Conditions = "A grade line is null, or its harvest grade identifier is missing, null, or an empty GUID.",
-        Distinctions = "Field-level validation error for missing harvest grade identifier within a grade quantity line in harvest record commands.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ValidationErrorItem)]
-    public const string GradeQuantitiesHarvestGradeIdRequired = "HarvestRecord.GradeQuantitiesHarvestGradeId.Required";
-
-    [ValidationCodeMetadata(
-        Description = "A harvest grade appears in more than one grade line.",
-        Conditions = "Two or more grade lines in the same request use the same harvest grade identifier.",
-        Distinctions = "Field-level validation error for duplicate harvest grade identifier across grade quantity lines in harvest record commands.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ValidationErrorItem)]
-    public const string GradeQuantitiesHarvestGradeIdDuplicate = "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate";
-
-    [ValidationCodeMetadata(
-        Description = "Quantity in kilograms of a grade line is required.",
-        Conditions = "A grade line has a missing or null quantity in kilograms.",
-        Distinctions = "Field-level validation error for missing quantity in kilograms within a grade quantity line in harvest record commands.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ValidationErrorItem)]
-    public const string GradeQuantitiesQuantityKgRequired = "HarvestRecord.GradeQuantitiesQuantityKg.Required";
-
-    [ValidationCodeMetadata(
         Description = "Correction reason is required.",
         Conditions = "Correction reason is missing, null, empty, or whitespace only.",
         Distinctions = "Field-level validation error for missing correction reason in correct harvest record commands; differs from domain rule HarvestRecord.CorrectionReasonRequired.",

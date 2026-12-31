@@ -46,39 +46,6 @@ internal sealed partial class CropSeasonQueries
         var totalYieldKg = yieldTotals?.TotalKg ?? 0m;
         var discardedKg = yieldTotals?.DiscardedKg ?? 0m;
 
-        var gradeRows = await context.HarvestGradeQuantities.AsNoTracking()
-            .Where(q => q.HarvestRecord!.CropSeasonId == cropSeasonId)
-            .GroupBy(q => new
-            {
-                q.HarvestGradeId,
-                q.HarvestGrade!.GradeName,
-                q.HarvestGrade.GradeOrder,
-                q.HarvestGrade.Status
-            })
-            .Select(g => new
-            {
-                g.Key.HarvestGradeId,
-                g.Key.GradeName,
-                g.Key.GradeOrder,
-                g.Key.Status,
-                QuantityKg = g.Sum(q => q.Quantity)
-            })
-            .OrderBy(x => x.GradeOrder)
-            .ThenBy(x => x.GradeName)
-            .ThenBy(x => x.HarvestGradeId)
-            .ToListAsync(ct);
-
-        var gradedKg = gradeRows.Sum(x => x.QuantityKg);
-        var grades = gradeRows.Select(x => new CropSeasonGradeYieldResponse(
-            x.HarvestGradeId,
-            x.GradeName,
-            x.GradeOrder,
-            x.Status,
-            x.QuantityKg,
-            totalYieldKg > 0m ? Math.Round((x.QuantityKg / totalYieldKg) * 100m, 2) : 0m))
-            .ToList();
-        var ungradedKg = totalYieldKg - gradedKg - discardedKg;
-
         var figures = (await financialCalculator.CalculateAsync(season.MemberOrchardId, [season.Id], ct))[season.Id];
 
         // only material cost can carry more than two decimals; the displayed figures must add up (ADR-019).
@@ -152,10 +119,7 @@ internal sealed partial class CropSeasonQueries
             new CropSeasonYieldResultsResponse(
                 harvestRecordCount,
                 totalYieldKg,
-                gradedKg,
-                discardedKg,
-                ungradedKg,
-                grades),
+                discardedKg),
             financials,
             toolSpending);
     }

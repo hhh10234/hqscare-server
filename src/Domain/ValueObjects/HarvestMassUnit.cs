@@ -104,36 +104,4 @@ public static class HarvestMassUnit
 
         return Result.Success(normalized);
     }
-
-    public static Result<decimal> CalculateSafeTotal(IEnumerable<decimal> quantities, decimal? discardedQuantity)
-    {
-        decimal sum = 0m;
-
-        foreach (var q in quantities)
-        {
-            if (q < 0m)
-            {
-                return Result.Failure<decimal>(HarvestRecordErrors.GradeQuantityMustBePositive);
-            }
-
-            if (decimal.MaxValue - sum < q)
-            {
-                return Result.Failure<decimal>(HarvestRecordErrors.AccumulationOverflow);
-            }
-
-            sum += q;
-        }
-
-        if (discardedQuantity.HasValue && discardedQuantity.Value > 0m)
-        {
-            if (decimal.MaxValue - sum < discardedQuantity.Value)
-            {
-                return Result.Failure<decimal>(HarvestRecordErrors.AccumulationOverflow);
-            }
-
-            sum += discardedQuantity.Value;
-        }
-
-        return Result.Success(sum);
-    }
 }

@@ -18,14 +18,7 @@ public sealed record CropSeasonComparisonItemResponse(
     CropSeasonFinancialComparisonResponse FinancialMetrics);
 
 public sealed record CropSeasonYieldComparisonResponse(
-    decimal TotalActualYieldKg,
-    IReadOnlyList<CropSeasonGradeDistributionResponse> GradeDistributions);
-
-public sealed record CropSeasonGradeDistributionResponse(
-    Guid GradeId,
-    string GradeName,
-    decimal TotalKg,
-    decimal Percentage);
+    decimal TotalActualYieldKg);
 
 public sealed record CropSeasonFinancialComparisonResponse(
     decimal TotalRecordedRevenue,

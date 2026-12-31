@@ -2165,92 +2165,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("HQSCare.Domain.Entities.HarvestGrade", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("GradeName")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("GradeOrder")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("MemberOrchardId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("Active");
-
-                    b.Property<Guid>("VarietyId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("VarietyId")
-                        .HasDatabaseName("IX_HarvestGrades_VarietyId");
-
-                    b.HasIndex("MemberOrchardId", "VarietyId", "GradeName")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_HarvestGrades_Orchard_Variety_Name");
-
-                    b.HasIndex("MemberOrchardId", "VarietyId", "GradeOrder")
-                        .HasDatabaseName("IX_HarvestGrades_MemberOrchardId_VarietyId_GradeOrder");
-
-                    b.ToTable("HarvestGrades", null, t =>
-                        {
-                            t.HasCheckConstraint("CHK_HarvestGrades_GradeOrder", "[GradeOrder] > 0");
-
-                            t.HasCheckConstraint("CHK_HarvestGrades_Status", "[Status] IN ('Active', 'Retired')");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.HarvestGradeQuantity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("HarvestGradeId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("HarvestRecordId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("Quantity")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("HarvestGradeId")
-                        .HasDatabaseName("IX_HarvestGradeQuantities_HarvestGradeId");
-
-                    b.HasIndex("HarvestRecordId", "HarvestGradeId")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_HarvestGradeQuantities_Record_Grade");
-
-                    b.ToTable("HarvestGradeQuantities", null, t =>
-                        {
-                            t.HasCheckConstraint("CHK_HarvestGradeQuantities_Quantity", "[Quantity] > 0 AND [Quantity] <= 99999999999999.9999");
-                        });
-                });
-
             modelBuilder.Entity("HQSCare.Domain.Entities.HarvestRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4179,9 +4093,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CropSeasonId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("HarvestGradeId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -4219,9 +4130,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CropSeasonId")
                         .HasDatabaseName("IX_RevenueTransactions_CropSeasonId");
-
-                    b.HasIndex("HarvestGradeId")
-                        .HasDatabaseName("IX_RevenueTransactions_HarvestGradeId");
 
                     b.HasIndex("ZoneId")
                         .HasDatabaseName("IX_RevenueTransactions_ZoneId");
@@ -4337,41 +4245,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.ToTable("SeasonProductionSummaries", null, t =>
                         {
                             t.HasCheckConstraint("CHK_SeasonProductionSummaries_TotalYield", "[TotalYield] > 0 AND [TotalYield] <= 99999999999999.9999");
-                        });
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonProductionSummaryGrades", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("GradeName")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<Guid>("HarvestGradeId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("Quantity")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("decimal(18,4)");
-
-                    b.Property<Guid>("SeasonProductionSummaryId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("HarvestGradeId")
-                        .HasDatabaseName("IX_SeasonProductionSummaryGrades_HarvestGradeId");
-
-                    b.HasIndex("SeasonProductionSummaryId", "HarvestGradeId")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_SeasonProductionSummaryGrades_Summary_Grade");
-
-                    b.ToTable("SeasonProductionSummaryGrades", null, t =>
-                        {
-                            t.HasCheckConstraint("CHK_SeasonProductionSummaryGrades_Quantity", "[Quantity] > 0 AND [Quantity] <= 99999999999999.9999");
                         });
                 });
 
@@ -7037,44 +6910,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("Finding");
                 });
 
-            modelBuilder.Entity("HQSCare.Domain.Entities.HarvestGrade", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.MemberOrchard", "MemberOrchard")
-                        .WithMany()
-                        .HasForeignKey("MemberOrchardId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.Variety", "Variety")
-                        .WithMany()
-                        .HasForeignKey("VarietyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("MemberOrchard");
-
-                    b.Navigation("Variety");
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.HarvestGradeQuantity", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.HarvestGrade", "HarvestGrade")
-                        .WithMany()
-                        .HasForeignKey("HarvestGradeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.HarvestRecord", "HarvestRecord")
-                        .WithMany("GradeQuantities")
-                        .HasForeignKey("HarvestRecordId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("HarvestGrade");
-
-                    b.Navigation("HarvestRecord");
-                });
-
             modelBuilder.Entity("HQSCare.Domain.Entities.HarvestRecord", b =>
                 {
                     b.HasOne("HQSCare.Domain.Entities.CropSeason", "CropSeason")
@@ -7602,11 +7437,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("HQSCare.Domain.Entities.HarvestGrade", "HarvestGrade")
-                        .WithMany()
-                        .HasForeignKey("HarvestGradeId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("HQSCare.Domain.Entities.Zone", "Zone")
                         .WithMany()
                         .HasForeignKey("ZoneId")
@@ -7614,8 +7444,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("CropSeason");
-
-                    b.Navigation("HarvestGrade");
 
                     b.Navigation("Zone");
                 });
@@ -7652,25 +7480,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("CropSeason");
 
                     b.Navigation("PublishedByUser");
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonProductionSummaryGrades", b =>
-                {
-                    b.HasOne("HQSCare.Domain.Entities.HarvestGrade", "HarvestGrade")
-                        .WithMany()
-                        .HasForeignKey("HarvestGradeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HQSCare.Domain.Entities.SeasonProductionSummary", "SeasonProductionSummary")
-                        .WithMany("SummaryGrades")
-                        .HasForeignKey("SeasonProductionSummaryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("HarvestGrade");
-
-                    b.Navigation("SeasonProductionSummary");
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.SeasonalCarePlan", b =>
@@ -8157,11 +7966,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("Varieties");
                 });
 
-            modelBuilder.Entity("HQSCare.Domain.Entities.HarvestRecord", b =>
-                {
-                    b.Navigation("GradeQuantities");
-                });
-
             modelBuilder.Entity("HQSCare.Domain.Entities.InputCampaign", b =>
                 {
                     b.Navigation("CampaignItems");
@@ -8218,11 +8022,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("HQSCare.Domain.Entities.PlantingRow", b =>
                 {
                     b.Navigation("Positions");
-                });
-
-            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonProductionSummary", b =>
-                {
-                    b.Navigation("SummaryGrades");
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.SeasonalCarePlan", b =>

@@ -472,8 +472,6 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
             .Include(x => x.CropSeason!)
                 .ThenInclude(cs => cs.Zone!)
                     .ThenInclude(z => z.MemberOrchard)
-            .Include(x => x.SummaryGrades)
-                .ThenInclude(sg => sg.HarvestGrade)
             .FirstOrDefaultAsync(x => x.Id == recordId, ct);
 
         if (summary is null)
@@ -486,13 +484,6 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
             return null;
         }
 
-        var grades = summary.SummaryGrades.Select(g => new SafeProductionSummaryGradeItemResponse(
-            g.HarvestGradeId,
-            g.GradeName,
-            g.Quantity,
-            summary.TotalYield > 0 ? Math.Round((g.Quantity / summary.TotalYield) * 100m, 2) : 0m))
-            .ToList();
-
         return new SafeRecordDetailResponse(
             RecordTypeWhitelist.SeasonProductionSummary,
             summary.Id,
@@ -503,7 +494,6 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
                 summary.CropSeasonId,
                 summary.CropSeason?.SeasonName ?? string.Empty,
                 summary.TotalYield,
-                summary.PublishedAt,
-                grades));
+                summary.PublishedAt));
     }
 }

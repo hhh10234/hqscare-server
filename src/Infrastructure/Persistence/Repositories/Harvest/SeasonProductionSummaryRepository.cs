@@ -18,15 +18,12 @@ internal sealed class SeasonProductionSummaryRepository(ApplicationDbContext con
         return await context.SeasonProductionSummaries
             .Include(x => x.CropSeason)
             .Include(x => x.PublishedByUser)
-            .Include(x => x.SummaryGrades)
-                .ThenInclude(g => g.HarvestGrade)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
     public async Task<SeasonProductionSummary?> GetByCropSeasonIdAsync(Guid cropSeasonId, CancellationToken ct = default)
     {
         return await context.SeasonProductionSummaries
-            .Include(x => x.SummaryGrades)
             .FirstOrDefaultAsync(x => x.CropSeasonId == cropSeasonId, ct);
     }
 

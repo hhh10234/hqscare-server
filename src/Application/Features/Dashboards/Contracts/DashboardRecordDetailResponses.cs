@@ -140,11 +140,4 @@ public sealed record SafeSeasonProductionSummaryDetailResponse(
     Guid CropSeasonId,
     string SeasonName,
     decimal TotalYieldKg,
-    DateTimeOffset PublishedAt,
-    IReadOnlyList<SafeProductionSummaryGradeItemResponse> Grades);
-
-public sealed record SafeProductionSummaryGradeItemResponse(
-    Guid HarvestGradeId,
-    string GradeName,
-    decimal QuantityKg,
-    decimal Percentage);
+    DateTimeOffset PublishedAt);

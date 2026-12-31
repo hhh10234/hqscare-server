@@ -14,11 +14,9 @@ public sealed record HarvestRecordResponse(
     decimal EnteredQuantity,
     decimal TotalHarvestedQuantityKg,
     decimal? EstimatedDiscardedQuantityKg,
-    decimal GradedQuantityKg,
     string? CorrectionReason,
     bool IsCorrected,
-    byte[] RowVersion,
-    IReadOnlyList<HarvestRecordGradeQuantityResponse> GradeQuantities)
+    byte[] RowVersion)
 {
     // AMENDMENT-v0.6 §5: kilograms used by non-cancelled delivery lots in any contract, and what is left for new lots.
     public decimal DeliveredQuantityKg { get; init; }
@@ -28,13 +26,6 @@ public sealed record HarvestRecordResponse(
     public bool HasPhiWarning => !PhiAssessment.PermitsDelivery;
     public string? PhiWarningDetails => PhiAssessmentPresentation.WarningDetails(PhiAssessment);
 }
-
-public sealed record HarvestRecordGradeQuantityResponse(
-    Guid HarvestGradeId,
-    string GradeName,
-    int GradeOrder,
-    HarvestGradeStatus GradeStatus,
-    decimal QuantityKg);
 
 public sealed record PhiAssessmentResponse(
     PhiAssessmentStatus Status,

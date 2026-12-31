@@ -40,7 +40,6 @@ public sealed partial class OpenApiErrorMappingRegistry
         RegisterInspections();
         RegisterFindings();
         RegisterWorkerPortal();
-        RegisterHarvestGrades();
         RegisterHarvestRecords();
         RegisterInventoryItems();
         RegisterMaterialConsumption();

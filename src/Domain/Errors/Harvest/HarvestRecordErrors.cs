@@ -11,17 +11,10 @@ public static class HarvestRecordErrors
     public const string EnteredQuantityScaleExceededCode = "HarvestRecord.EnteredQuantityScaleExceeded";
     public const string EnteredQuantityExceedsAllowedRangeCode = "HarvestRecord.EnteredQuantityExceedsAllowedRange";
     public const string NormalizedQuantityOverflowCode = "HarvestRecord.NormalizedQuantityOverflow";
-    public const string GradeQuantityMustBePositiveCode = "HarvestRecord.GradeQuantityMustBePositive";
-    public const string GradeQuantityScaleExceededCode = "HarvestRecord.GradeQuantityScaleExceeded";
-    public const string GradeQuantityExceedsAllowedRangeCode = "HarvestRecord.GradeQuantityExceedsAllowedRange";
     public const string DiscardedQuantityMustBeNonNegativeCode = "HarvestRecord.DiscardedQuantityMustBeNonNegative";
     public const string DiscardedQuantityScaleExceededCode = "HarvestRecord.DiscardedQuantityScaleExceeded";
     public const string DiscardedQuantityExceedsAllowedRangeCode = "HarvestRecord.DiscardedQuantityExceedsAllowedRange";
-    public const string AccumulationOverflowCode = "HarvestRecord.AccumulationOverflow";
     public const string ExceedsTotalHarvestedCode = "HarvestRecord.ExceedsTotalHarvested";
-    public const string GradeCrossOrchardNotAllowedCode = "HarvestRecord.GradeCrossOrchardNotAllowed";
-    public const string GradeVarietyMismatchCode = "HarvestRecord.GradeVarietyMismatch";
-    public const string RetiredGradeNotAllowedForNewSelectionCode = "HarvestRecord.RetiredGradeNotAllowedForNewSelection";
     public const string ZoneMismatchCropSeasonCode = "HarvestRecord.ZoneMismatchCropSeason";
     public const string CorrectionReasonRequiredCode = "HarvestRecord.CorrectionReasonRequired";
     public const string SeasonClosedCode = "HarvestRecord.SeasonClosed";
@@ -29,7 +22,6 @@ public static class HarvestRecordErrors
     public const string CropSeasonRequiredCode = "HarvestRecord.CropSeasonRequired";
     public const string CropSeasonIdMismatchCode = "HarvestRecord.CropSeasonIdMismatch";
     public const string ZoneIdRequiredCode = "HarvestRecord.ZoneIdRequired";
-    public const string ZoneContextRequiredCode = "HarvestRecord.ZoneContextRequired";
     public const string MeasurementUnitIdRequiredCode = "HarvestRecord.MeasurementUnitIdRequired";
     public const string CorrectionReasonExceedsLengthCode = "HarvestRecord.CorrectionReasonExceedsLength";
     public const string HarvestDateBeforeSeasonStartCode = "HarvestRecord.HarvestDateBeforeSeasonStart";
@@ -100,33 +92,6 @@ public static class HarvestRecordErrors
         Error.Validation(NormalizedQuantityOverflowCode, "Normalized harvest quantity after conversion exceeds the storage capacity.");
 
     [ErrorMetadata(
-        Description = "Grade breakdown quantity must be positive.",
-        Conditions = "A harvest grade breakdown quantity is less than or equal to zero.",
-        Distinctions = "Enforces positive quantity for each graded item.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error GradeQuantityMustBePositive =
-        Error.Validation(GradeQuantityMustBePositiveCode, "Grade breakdown quantity must be greater than zero.");
-
-    [ErrorMetadata(
-        Description = "Grade breakdown quantity scale exceeded.",
-        Conditions = "A harvest grade breakdown quantity has more than 4 significant decimal places.",
-        Distinctions = "Enforces scale limit on grade breakdown lines.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error GradeQuantityScaleExceeded =
-        Error.Validation(GradeQuantityScaleExceededCode, "Grade breakdown quantity cannot exceed 4 decimal places.");
-
-    [ErrorMetadata(
-        Description = "Grade breakdown quantity exceeds allowed range.",
-        Conditions = "A harvest grade breakdown quantity exceeds 99,999,999,999,999.9999.",
-        Distinctions = "Enforces storage bound on grade breakdown lines.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error GradeQuantityExceedsAllowedRange =
-        Error.Validation(GradeQuantityExceedsAllowedRangeCode, "Grade breakdown quantity exceeds the allowed range.");
-
-    [ErrorMetadata(
         Description = "Estimated discarded quantity must be non-negative.",
         Conditions = "Estimated discarded harvest quantity is strictly less than zero.",
         Distinctions = "Prevents negative values from artificially reducing total balance calculation.",
@@ -154,49 +119,13 @@ public static class HarvestRecordErrors
         Error.Validation(DiscardedQuantityExceedsAllowedRangeCode, "Estimated discarded quantity exceeds the allowed range.");
 
     [ErrorMetadata(
-        Description = "Accumulation arithmetic overflow during quantity summation.",
-        Conditions = "Summation of grade breakdown quantities and discarded quantity exceeds decimal capacity.",
-        Distinctions = "Enforces safe arithmetic accumulation guard prior to mutation.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error AccumulationOverflow =
-        Error.Validation(AccumulationOverflowCode, "Total sum of graded and discarded quantities resulted in an arithmetic overflow.");
-
-    [ErrorMetadata(
-        Description = "Sum of graded and discarded quantities exceeds total harvested.",
-        Conditions = "Sum of all grade breakdown quantities plus discarded quantity is strictly greater than normalized total harvested quantity.",
+        Description = "The discarded quantity exceeds the total harvested.",
+        Conditions = "The estimated discarded quantity is strictly greater than the normalized total harvested quantity.",
         Distinctions = "Enforces yield balance invariant.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ExceedsTotalHarvested =
-        Error.Validation(ExceedsTotalHarvestedCode, "Total graded and discarded quantity cannot exceed total harvested quantity.");
-
-    [ErrorMetadata(
-        Description = "Cross-orchard grade assignment is forbidden.",
-        Conditions = "Assigned harvest grade belongs to a different member orchard.",
-        Distinctions = "Enforces strict orchard boundary for harvest grading.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error GradeCrossOrchardNotAllowed =
-        Error.Validation(GradeCrossOrchardNotAllowedCode, "Selected harvest grade does not belong to the orchard of the crop season.");
-
-    [ErrorMetadata(
-        Description = "Grade variety does not match season variety.",
-        Conditions = "Selected harvest grade is configured for a different crop variety than the season variety.",
-        Distinctions = "Enforces biological consistency between harvest grade and crop season variety.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error GradeVarietyMismatch =
-        Error.Validation(GradeVarietyMismatchCode, "Selected harvest grade does not match the variety of the crop season.");
-
-    [ErrorMetadata(
-        Description = "Retired grade not allowed for new selection.",
-        Conditions = "Attempting to select a retired harvest grade when creating a record or adding a new grade line during correction.",
-        Distinctions = "Enforces F2 historical grade preservation while prohibiting new retired selections.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error RetiredGradeNotAllowedForNewSelection =
-        Error.Validation(RetiredGradeNotAllowedForNewSelectionCode, "Cannot select a retired harvest grade for a new harvest record or line.");
+        Error.Validation(ExceedsTotalHarvestedCode, "Discarded quantity cannot exceed total harvested quantity.");
 
     [ErrorMetadata(
         Description = "Zone does not match crop season zone.",
@@ -260,15 +189,6 @@ public static class HarvestRecordErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ZoneIdRequired =
         Error.Validation(ZoneIdRequiredCode, "Zone identifier is required.");
-
-    [ErrorMetadata(
-        Description = "Zone context is required to verify orchard invariants for harvest record.",
-        Conditions = "Crop season zone navigation is null when verifying orchard boundaries.",
-        Distinctions = "Enforces fail-closed orchard ownership check.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error ZoneContextRequired =
-        Error.Validation(ZoneContextRequiredCode, "Crop season zone context is required to verify orchard invariants.");
 
     [ErrorMetadata(
         Description = "Measurement unit identifier is required for harvest record.",

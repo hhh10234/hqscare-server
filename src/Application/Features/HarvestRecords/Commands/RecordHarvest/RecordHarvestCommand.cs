@@ -9,7 +9,4 @@ public sealed record RecordHarvestCommand(
     DateOnly? HarvestDate,
     Guid? MeasurementUnitId,
     decimal? EnteredQuantity,
-    decimal? EstimatedDiscardedQuantityKg,
-    IReadOnlyList<HarvestGradeQuantityInput?>? GradeQuantities) : ICommand<Result<RecordHarvestResponse>>, IPhiSeasonMutationCommand;
-
-public sealed record HarvestGradeQuantityInput(Guid? HarvestGradeId, decimal? QuantityKg);
+    decimal? EstimatedDiscardedQuantityKg) : ICommand<Result<RecordHarvestResponse>>, IPhiSeasonMutationCommand;

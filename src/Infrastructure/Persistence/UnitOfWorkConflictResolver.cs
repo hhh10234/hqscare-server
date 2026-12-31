@@ -21,14 +21,6 @@ internal sealed class UnitOfWorkConflictResolver(ApplicationDbContext context)
         "FK_InventoryItems_InputProducts_InputProductId",
     ];
 
-    // The three foreign keys that reference HarvestGrades; a delete blocked by one of them means the grade became used after the handler checked it.
-    private static readonly string[] HarvestGradeReferenceConstraints =
-    [
-        "FK_HarvestGradeQuantities_HarvestGrades_HarvestGradeId",
-        "FK_RevenueTransactions_HarvestGrades_HarvestGradeId",
-        "FK_SeasonProductionSummaryGrades_HarvestGrades_HarvestGradeId",
-    ];
-
     // The delete handler checks IsInUseAsync first; this covers a campaign item or inventory item that references the
     // product between that check and the save. Only a DELETE of an InputProduct blocked by one of its two referencing
     // foreign keys qualifies; any other 547 (e.g. an INSERT pointing at a missing product) stays an exception.
@@ -42,19 +34,6 @@ internal sealed class UnitOfWorkConflictResolver(ApplicationDbContext context)
         var deletesInputProduct = ex.Entries.Any(e => e.Entity is InputProduct && e.State == EntityState.Deleted);
         return deletesInputProduct
             && InputProductReferenceConstraints.Any(name => sqlEx.Message.Contains(name, StringComparison.Ordinal));
-    }
-
-    // The delete handler checks IsUsedAsync first; this covers a quantity, revenue transaction, or season summary grade that references the grade between that check and the save.
-    internal static bool IsHarvestGradeDeleteReferenceViolation(DbUpdateException ex)
-    {
-        if (ex.InnerException is not SqlException { Number: 547 } sqlEx)
-        {
-            return false;
-        }
-
-        var deletesHarvestGrade = ex.Entries.Any(e => e.Entity is HarvestGrade && e.State == EntityState.Deleted);
-        return deletesHarvestGrade
-            && HarvestGradeReferenceConstraints.Any(name => sqlEx.Message.Contains(name, StringComparison.Ordinal));
     }
 
     internal async Task<Error> ResolveUniqueConflictAsync(DbUpdateException exception, CancellationToken ct)
@@ -297,13 +276,6 @@ internal sealed class UnitOfWorkConflictResolver(ApplicationDbContext context)
         if (sqlException.Message.Contains("'UQ_ProtocolAdoptions_Lifecycle_Orchard'", StringComparison.Ordinal))
         {
             return CommonErrors.ConcurrencyConflict;
-        }
-
-        // The create/update handlers check the name first; this covers two writes that use the same name at once.
-        if (sqlException.Message.Contains("'UQ_HarvestGrades_Orchard_Variety_Name'", StringComparison.Ordinal)
-            && exception.Entries.Any(e => e.Entity is HarvestGrade))
-        {
-            return HarvestGradeErrors.DuplicateName;
         }
 
         if (sqlException.Message.Contains("'UX_OrchardLayoutVersions_MemberOrchardId_VersionNumber'", StringComparison.Ordinal))

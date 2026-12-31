@@ -10,15 +10,11 @@ public static class RevenueTransactionErrors
     public const string AmountExceedsAllowedRangeCode = "RevenueTransaction.AmountExceedsAllowedRange";
     public const string TransactionDateRequiredCode = "RevenueTransaction.TransactionDateRequired";
     public const string ZoneMismatchCropSeasonCode = "RevenueTransaction.ZoneMismatchCropSeason";
-    public const string GradeRetiredOrNotFoundCode = "RevenueTransaction.GradeRetiredOrNotFound";
     public const string OrchardOwnershipMismatchCode = "RevenueTransaction.OrchardOwnershipMismatch";
     public const string CropSeasonIdRequiredCode = "RevenueTransaction.CropSeasonIdRequired";
     public const string CropSeasonRequiredCode = "RevenueTransaction.CropSeasonRequired";
     public const string CropSeasonIdMismatchCode = "RevenueTransaction.CropSeasonIdMismatch";
     public const string ZoneIdRequiredCode = "RevenueTransaction.ZoneIdRequired";
-    public const string ZoneContextRequiredCode = "RevenueTransaction.ZoneContextRequired";
-    public const string HarvestGradeRequiredCode = "RevenueTransaction.HarvestGradeRequired";
-    public const string HarvestGradeIdMismatchCode = "RevenueTransaction.HarvestGradeIdMismatch";
     public const string InvalidRevenueSourceCode = "RevenueTransaction.InvalidRevenueSource";
     public const string QuantityMustBePositiveCode = "RevenueTransaction.QuantityMustBePositive";
     public const string QuantityScaleExceededCode = "RevenueTransaction.QuantityScaleExceeded";
@@ -84,15 +80,6 @@ public static class RevenueTransactionErrors
         Error.Validation(ZoneMismatchCropSeasonCode, "Specified zone does not match the zone of the crop season.");
 
     [ErrorMetadata(
-        Description = "Assigned harvest grade is retired or not found.",
-        Conditions = "Specified optional harvest grade is not found or is in retired status.",
-        Distinctions = "Enforces active status for newly assigned revenue grades.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error GradeRetiredOrNotFound =
-        Error.Validation(GradeRetiredOrNotFoundCode, "The specified harvest grade was not found or is retired.");
-
-    [ErrorMetadata(
         Description = "Orchard ownership mismatch for revenue transaction.",
         Conditions = "The revenue transaction does not belong to the orchard owned by the current user.",
         Distinctions = "Enforces fail-closed resource privacy boundary returning 404 Not Found.",
@@ -136,33 +123,6 @@ public static class RevenueTransactionErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ZoneIdRequired =
         Error.Validation(ZoneIdRequiredCode, "Zone identifier is required.");
-
-    [ErrorMetadata(
-        Description = "Zone context is required to verify orchard invariants for revenue transaction.",
-        Conditions = "Crop season zone navigation is null when verifying orchard boundaries.",
-        Distinctions = "Enforces fail-closed orchard ownership check.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error ZoneContextRequired =
-        Error.Validation(ZoneContextRequiredCode, "Crop season zone context is required to verify orchard invariants.");
-
-    [ErrorMetadata(
-        Description = "Harvest grade context is required when harvest grade ID is specified.",
-        Conditions = "harvestGradeId has value but harvestGrade navigation is null.",
-        Distinctions = "Enforces fail-closed grade invariant validation.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error HarvestGradeRequired =
-        Error.Validation(HarvestGradeRequiredCode, "Harvest grade context is required when harvest grade ID is specified.");
-
-    [ErrorMetadata(
-        Description = "Harvest grade ID does not match harvest grade context.",
-        Conditions = "harvestGradeId parameter does not match harvestGrade.Id.",
-        Distinctions = "Enforces identity match between grade identifier and navigation entity.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error HarvestGradeIdMismatch =
-        Error.Validation(HarvestGradeIdMismatchCode, "Harvest grade identifier does not match harvest grade context.");
 
     [ErrorMetadata(
         Description = "Invalid revenue transaction source.",

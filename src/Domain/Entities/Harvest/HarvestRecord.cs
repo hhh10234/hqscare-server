@@ -10,8 +10,6 @@ public sealed class HarvestRecord : BaseEntity
     public const int MaxCorrectionReasonLength = 500;
     public const int MaxPhiWarningDetailsLength = 500;
 
-    private readonly List<HarvestGradeQuantity> _gradeQuantities = [];
-
     private HarvestRecord()
     {
     }
@@ -66,8 +64,6 @@ public sealed class HarvestRecord : BaseEntity
 
     public Unit? MeasurementUnit { get; private set; }
 
-    public IReadOnlyCollection<HarvestGradeQuantity> GradeQuantities => _gradeQuantities.AsReadOnly();
-
     public static Result<HarvestRecord> Create(
         Guid cropSeasonId,
         Guid zoneId,
@@ -76,8 +72,7 @@ public sealed class HarvestRecord : BaseEntity
         DateOnly harvestDate,
         decimal enteredQuantity,
         CropSeason cropSeason,
-        decimal? estimatedDiscardedQuantity = null,
-        IEnumerable<(HarvestGrade Grade, decimal Quantity)>? gradeBreakdowns = null)
+        decimal? estimatedDiscardedQuantity = null)
     {
         if (cropSeason is null)
         {
@@ -131,13 +126,6 @@ public sealed class HarvestRecord : BaseEntity
         }
 
         var totalHarvestedQuantity = totalResult.Value;
-        var breakdownList = gradeBreakdowns?.ToList() ?? [];
-        var breakdownResult = ValidateBreakdowns(
-            cropSeason, zoneId, breakdownList, totalHarvestedQuantity, estimatedDiscardedQuantity);
-        if (breakdownResult.IsFailure)
-        {
-            return Result.Failure<HarvestRecord>(breakdownResult.Error);
-        }
 
         var record = new HarvestRecord(
             Guid.NewGuid(),
@@ -150,15 +138,6 @@ public sealed class HarvestRecord : BaseEntity
             estimatedDiscardedQuantity,
             correctionReason: null);
 
-        foreach (var (grade, qty) in breakdownList)
-        {
-            record._gradeQuantities.Add(new HarvestGradeQuantity(
-                Guid.NewGuid(),
-                record.Id,
-                grade.Id,
-                qty));
-        }
-
         return Result.Success(record);
     }
 
@@ -167,7 +146,6 @@ public sealed class HarvestRecord : BaseEntity
         string unitCode,
         decimal enteredQuantity,
         decimal? estimatedDiscardedQuantity,
-        IEnumerable<(HarvestGrade Grade, decimal Quantity)> gradeBreakdowns,
         string correctionReason,
         CropSeason cropSeason)
     {
@@ -214,13 +192,6 @@ public sealed class HarvestRecord : BaseEntity
         }
 
         var totalHarvestedQuantity = totalResult.Value;
-        var breakdownList = gradeBreakdowns.ToList();
-        var breakdownResult = ValidateBreakdowns(
-            cropSeason, ZoneId, breakdownList, totalHarvestedQuantity, estimatedDiscardedQuantity, _gradeQuantities);
-        if (breakdownResult.IsFailure)
-        {
-            return Result.Failure<HarvestRecordCorrectionSnapshot>(breakdownResult.Error);
-        }
 
         var oldScalars = new HarvestRecordScalarSnapshot(
             MeasurementUnitId,
@@ -234,77 +205,17 @@ public sealed class HarvestRecord : BaseEntity
             totalHarvestedQuantity,
             estimatedDiscardedQuantity);
 
-        var oldGradeMap = _gradeQuantities.ToDictionary(g => g.HarvestGradeId, g => g.Quantity);
-        var newGradeMap = new Dictionary<Guid, decimal>();
-        foreach (var (grade, qty) in breakdownList)
-        {
-            newGradeMap[grade.Id] = qty;
-        }
-
-        var addedGrades = new List<HarvestGradeQuantitySnapshot>();
-        var modifiedGrades = new List<HarvestGradeQuantitySnapshot>();
-        var removedGrades = new List<HarvestGradeQuantitySnapshot>();
-
-        foreach (var (gradeId, newQty) in newGradeMap)
-        {
-            if (oldGradeMap.TryGetValue(gradeId, out var oldQty))
-            {
-                if (oldQty != newQty)
-                {
-                    modifiedGrades.Add(new HarvestGradeQuantitySnapshot(gradeId, oldQty, newQty));
-                }
-            }
-            else
-            {
-                addedGrades.Add(new HarvestGradeQuantitySnapshot(gradeId, 0m, newQty));
-            }
-        }
-
-        foreach (var (gradeId, oldQty) in oldGradeMap)
-        {
-            if (!newGradeMap.ContainsKey(gradeId))
-            {
-                removedGrades.Add(new HarvestGradeQuantitySnapshot(gradeId, oldQty, 0m));
-            }
-        }
-
         MeasurementUnitId = measurementUnitId;
         EnteredQuantity = enteredQuantity;
         TotalHarvestedQuantity = totalHarvestedQuantity;
         EstimatedDiscardedQuantity = estimatedDiscardedQuantity;
         CorrectionReason = trimmedReason;
 
-        _gradeQuantities.RemoveAll(g => !newGradeMap.ContainsKey(g.HarvestGradeId));
-
-        foreach (var (grade, qty) in breakdownList)
-        {
-            var existing = _gradeQuantities.FirstOrDefault(g => g.HarvestGradeId == grade.Id);
-            if (existing is not null)
-            {
-                var updateResult = existing.UpdateQuantity(qty);
-                if (updateResult.IsFailure)
-                {
-                    return Result.Failure<HarvestRecordCorrectionSnapshot>(updateResult.Error);
-                }
-            }
-            else
-            {
-                _gradeQuantities.Add(new HarvestGradeQuantity(
-                    Guid.NewGuid(),
-                    Id,
-                    grade.Id,
-                    qty));
-            }
-        }
-
         var snapshot = new HarvestRecordCorrectionSnapshot(
             Id,
             trimmedReason,
             oldScalars,
-            newScalars,
-            addedGrades.AsReadOnly(),
-            modifiedGrades.AsReadOnly(),
-            removedGrades.AsReadOnly());
+            newScalars);
 
         return Result.Success(snapshot);
     }
@@ -338,78 +249,14 @@ public sealed class HarvestRecord : BaseEntity
             {
                 return Result.Failure<decimal>(HarvestRecordErrors.DiscardedQuantityExceedsAllowedRange);
             }
+
+            if (discarded > totalHarvestedQuantity)
+            {
+                return Result.Failure<decimal>(HarvestRecordErrors.ExceedsTotalHarvested);
+            }
         }
 
         return Result.Success(totalHarvestedQuantity);
-    }
-
-    private static Result ValidateBreakdowns(
-        CropSeason season,
-        Guid zoneId,
-        List<(HarvestGrade Grade, decimal Quantity)> breakdowns,
-        decimal totalHarvestedQuantity,
-        decimal? discardedQuantity,
-        List<HarvestGradeQuantity>? existingGrades = null)
-    {
-        if (breakdowns.Count > 0)
-        {
-            if (season.Zone is null)
-            {
-                return Result.Failure(HarvestRecordErrors.ZoneContextRequired);
-            }
-
-            if (season.Zone.Id != zoneId)
-            {
-                return Result.Failure(HarvestRecordErrors.ZoneMismatchCropSeason);
-            }
-        }
-
-        var existingGradeIds = existingGrades?.Select(line => line.HarvestGradeId).ToHashSet();
-        var quantities = new List<decimal>(breakdowns.Count);
-        foreach (var (grade, quantity) in breakdowns)
-        {
-            if (quantity <= 0m)
-            {
-                return Result.Failure(HarvestRecordErrors.GradeQuantityMustBePositive);
-            }
-
-            if (!HarvestMassUnit.HasValidScale(quantity, 4))
-            {
-                return Result.Failure(HarvestRecordErrors.GradeQuantityScaleExceeded);
-            }
-
-            if (quantity > HarvestMassUnit.MaxAllowedQuantity)
-            {
-                return Result.Failure(HarvestRecordErrors.GradeQuantityExceedsAllowedRange);
-            }
-
-            if (grade.MemberOrchardId != season.Zone!.MemberOrchardId)
-            {
-                return Result.Failure(HarvestRecordErrors.GradeCrossOrchardNotAllowed);
-            }
-
-            if (grade.VarietyId != season.VarietyId)
-            {
-                return Result.Failure(HarvestRecordErrors.GradeVarietyMismatch);
-            }
-
-            if (existingGradeIds?.Contains(grade.Id) != true && grade.Status != HarvestGradeStatus.Active)
-            {
-                return Result.Failure(HarvestRecordErrors.RetiredGradeNotAllowedForNewSelection);
-            }
-
-            quantities.Add(quantity);
-        }
-
-        var sum = HarvestMassUnit.CalculateSafeTotal(quantities, discardedQuantity);
-        if (sum.IsFailure)
-        {
-            return sum;
-        }
-
-        return sum.Value > totalHarvestedQuantity
-            ? Result.Failure(HarvestRecordErrors.ExceedsTotalHarvested)
-            : Result.Success();
     }
 
     public void SetPhiAssessment(bool hasPhiWarning, string? phiWarningDetails)

@@ -69,7 +69,7 @@ public sealed class DeliveryLotsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> InspectAsync(Guid id, InspectDeliveryLotRequest body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new InspectDeliveryLotCommand(id, body.RowVersion, body.AcceptedQuantity,
-            body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason, body.DowngradedQuantity, body.ReturnedQuantity,
+            body.RejectedQuantity, body.QualityResult, body.RejectionReason, body.DowngradedQuantity, body.ReturnedQuantity,
             body.DestroyedQuantity, body.DestructionReason), ct));
 
     // UC-091 (AMENDMENT-v0.7 §A2): record the weighed quantity of a lot awaiting receipt.
@@ -118,7 +118,7 @@ public sealed class DeliveryLotsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CorrectInspectionAsync(Guid id, CorrectInspectionRequest body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new CorrectInspectionCommand(id, body.RowVersion, body.Reason, body.AcceptedQuantity,
-            body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason, body.DowngradedQuantity, body.ReturnedQuantity,
+            body.RejectedQuantity, body.QualityResult, body.RejectionReason, body.DowngradedQuantity, body.ReturnedQuantity,
             body.DestroyedQuantity, body.DestructionReason), ct));
 
     [HttpGet("/api/delivery-lots")]

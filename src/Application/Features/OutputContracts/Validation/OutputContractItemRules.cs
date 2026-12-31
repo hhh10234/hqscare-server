@@ -28,7 +28,6 @@ internal static class OutputContractItemRules
         Expression<Func<TItem, Guid?>> unitId,
         Expression<Func<TItem, Guid?>> varietyId,
         Expression<Func<TItem, string?>> qualityCriteria,
-        Expression<Func<TItem, string?>> grade,
         Expression<Func<TItem, decimal?>> requiredQuantity,
         Expression<Func<TItem, decimal?>> agreedUnitPrice,
         Expression<Func<TItem, DateOnly?>> deliveryDeadline,
@@ -39,7 +38,6 @@ internal static class OutputContractItemRules
         validator.RuleFor(varietyId).Must(id => id is null || id != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
         validator.RuleFor(qualityCriteria).NotEmpty().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
         validator.RuleFor(qualityCriteria).MaximumLength(1000).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
-        validator.RuleFor(grade).MaximumLength(100).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
         validator.RuleFor(requiredQuantity).NotNull().WithErrorCode(OutputContractValidationCodes.ItemsRequiredField);
         validator.RuleFor(requiredQuantity).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
             .WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);

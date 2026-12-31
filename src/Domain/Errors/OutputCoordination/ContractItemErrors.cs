@@ -22,7 +22,7 @@ public static class ContractItemErrors
     [ErrorMetadata(
         Description = "The contract item is already used by supply request items or supplementary requests (MSG-14).",
         Conditions = "An amendment removes such an item, changes its fruit type, variety or unit, or moves its delivery deadline before a supply request item's delivery deadline.",
-        Distinctions = "Quality criteria, grade, price, required quantity and a later deadline remain amendable.",
+        Distinctions = "Quality criteria, price, required quantity and a later deadline remain amendable.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InUse =

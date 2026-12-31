@@ -1,7 +1,7 @@
 namespace HQSCare.Application.Features.DeliveryLots.Contracts;
 
 public sealed record InspectDeliveryLotRequest(byte[] RowVersion, decimal? AcceptedQuantity, decimal? RejectedQuantity,
-    string QualityResult, string? Grade, string? RejectionReason, decimal? DowngradedQuantity = null, decimal? ReturnedQuantity = null,
+    string QualityResult, string? RejectionReason, decimal? DowngradedQuantity = null, decimal? ReturnedQuantity = null,
     decimal? DestroyedQuantity = null, string? DestructionReason = null);
 
 public sealed record ReceiveDeliveryLotRequest(byte[] RowVersion, decimal? ReceivedQuantity, string? WeighingNote = null);
@@ -20,5 +20,5 @@ public sealed record UpdateDeliveryLotRequest(byte[] RowVersion, string? Reason,
 public sealed record CancelDeliveryLotRequest(byte[] RowVersion, string? Reason);
 
 public sealed record CorrectInspectionRequest(byte[] RowVersion, string? Reason, decimal? AcceptedQuantity, decimal? RejectedQuantity,
-    string QualityResult, string? Grade, string? RejectionReason, decimal? DowngradedQuantity = null, decimal? ReturnedQuantity = null,
+    string QualityResult, string? RejectionReason, decimal? DowngradedQuantity = null, decimal? ReturnedQuantity = null,
     decimal? DestroyedQuantity = null, string? DestructionReason = null);

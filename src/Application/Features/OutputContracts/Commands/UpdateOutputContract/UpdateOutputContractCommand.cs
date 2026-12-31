@@ -23,5 +23,5 @@ public sealed record UpdateOutputContractCommand : ICommand<Result<OutputContrac
 }
 
 public sealed record UpdateOutputContractItem(Guid? Id, Guid? FruitTypeId, Guid? VarietyId, Guid? UnitId,
-    string QualityCriteria, string? Grade, decimal? RequiredQuantity, decimal? AgreedUnitPrice, DateOnly? DeliveryDeadline,
+    string QualityCriteria, decimal? RequiredQuantity, decimal? AgreedUnitPrice, DateOnly? DeliveryDeadline,
     decimal TolerancePercent = 0m);

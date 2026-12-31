@@ -22,7 +22,7 @@ internal sealed class SupplyRequestQueries(ApplicationDbContext db) : ISupplyReq
                     x.f.Id, x.f.Name,
                     x.c.VarietyId,
                     db.Varieties.Where(v => v.Id == x.c.VarietyId).Select(v => v.Name).FirstOrDefault(),
-                    x.u.Id, x.u.Name, x.u.Code, x.c.Grade, x.i.TermsVersion) {
+                    x.u.Id, x.u.Name, x.u.Code, x.i.TermsVersion) {
                         DowngradedMemberPrice = x.i.DowngradedMemberPrice, ServiceFeePerUnit = x.i.ServiceFeePerUnit
                     })
                 .ToList()) { RegistrationClosedAt = r.RegistrationClosedAt };
@@ -55,7 +55,7 @@ internal sealed class SupplyRequestQueries(ApplicationDbContext db) : ISupplyReq
                               c.Id,
                               Entry = new SupplyRequestItemCatalogResponse(f.Id, f.Name, c.VarietyId,
                                   db.Varieties.Where(v => v.Id == c.VarietyId).Select(v => v.Name).FirstOrDefault(),
-                                  u.Id, u.Name, u.Code, c.Grade)
+                                  u.Id, u.Name, u.Code)
                           }).ToListAsync(ct);
         return rows.ToDictionary(r => r.Id, r => r.Entry);
     }

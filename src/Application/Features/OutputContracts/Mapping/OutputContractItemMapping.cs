@@ -6,7 +6,7 @@ namespace HQSCare.Application.Features.OutputContracts.Mapping;
 public static class OutputContractItemMapping
 {
     public static OutputContractItemResponse ToResponse(ContractItem item) => new(item.Id, item.FruitTypeId, item.VarietyId, item.UnitId,
-        item.QualityCriteria, item.Grade, item.RequiredQuantity, item.AgreedUnitPrice, item.DeliveryDeadline, item.QuantityDeliveredToBuyer,
+        item.QualityCriteria, item.RequiredQuantity, item.AgreedUnitPrice, item.DeliveryDeadline, item.QuantityDeliveredToBuyer,
         item.TolerancePercent, Tranches(item.QuantityDeliveredToBuyer, item.DeliveryTranches));
 
     // GBR-155 (D13): the net shipped quantity fills the tranches in order.

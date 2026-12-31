@@ -3,7 +3,7 @@ using HQSCare.Domain.Enums;
 namespace HQSCare.Application.Features.SupplyRequests.Contracts;
 
 public sealed record SupplyRequestItemCatalogResponse(Guid FruitTypeId, string FruitTypeName, Guid? VarietyId, string? VarietyName,
-    Guid UnitId, string UnitName, string UnitCode, string? Grade);
+    Guid UnitId, string UnitName, string UnitCode);
 
 public sealed record SupplyRequestDetailResponse(Guid Id, Guid OutputContractId, string RequestCode,
     SupplyRequestStatus Status, DateOnly? PublishedDate, string? Notes, byte[] RowVersion,
@@ -18,7 +18,7 @@ public sealed record SupplyRequestDetailResponse(Guid Id, Guid OutputContractId,
 public sealed record SupplyRequestItemResponse(Guid Id, Guid ContractItemId, decimal QuantityNeeded,
     string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice,
     Guid FruitTypeId, string FruitTypeName, Guid? VarietyId, string? VarietyName,
-    Guid UnitId, string UnitName, string UnitCode, string? Grade, int TermsVersion)
+    Guid UnitId, string UnitName, string UnitCode, int TermsVersion)
 {
     // AMENDMENT-v0.7 §A4: optional substandard purchase price, shown to owners like the member purchase price.
     public decimal? DowngradedMemberPrice { get; init; }

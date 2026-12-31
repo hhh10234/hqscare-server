@@ -52,7 +52,7 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
         foreach (var input in request.Items)
         {
             var added = contract.AddItem(input.FruitTypeId!.Value, input.UnitId!.Value, input.QualityCriteria,
-                input.RequiredQuantity!.Value, input.AgreedUnitPrice!.Value, input.DeliveryDeadline!.Value, input.VarietyId, input.Grade,
+                input.RequiredQuantity!.Value, input.AgreedUnitPrice!.Value, input.DeliveryDeadline!.Value, input.VarietyId,
                 input.TolerancePercent);
             if (added.IsFailure)
             {
@@ -67,7 +67,7 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
             "ContractCode,BuyerName,SigningDate,ExpiryDate,Items,Status,Notes,PenaltyTerms", null,
             JsonSerializer.Serialize(new { contract.ContractCode, contract.BuyerName, contract.SigningDate, contract.ExpiryDate,
                 contract.Status, contract.Notes, contract.PenaltyTerms, Items = contract.ContractItems.Select(i => new { i.Id, i.FruitTypeId, i.VarietyId,
-                    i.UnitId, i.QualityCriteria, i.Grade, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline, i.TolerancePercent }) }),
+                    i.UnitId, i.QualityCriteria, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline, i.TolerancePercent }) }),
             null, currentUser.Id, ActorType.User, clock.GetUtcNow(), clientIp: clientIpProvider.ClientIp);
         await historyRepository.AddAsync(history, ct);
         return Result.Success(OutputContractClosure.ToDetail(contract, []));

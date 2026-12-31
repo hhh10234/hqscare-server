@@ -85,7 +85,7 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
         var usage = await amendments.GetItemUsageAsync(contract.Id, ct);
         var amended = contract.Amend(command.BuyerName, command.SigningDate!.Value, command.ExpiryDate!.Value, command.Notes,
             command.Items.Select(i => new ContractItemAmendment(i.Id, i.FruitTypeId!.Value, i.VarietyId, i.UnitId!.Value, i.QualityCriteria,
-                i.Grade, i.RequiredQuantity!.Value, i.AgreedUnitPrice!.Value, i.DeliveryDeadline!.Value, i.TolerancePercent)).ToArray(),
+                i.RequiredQuantity!.Value, i.AgreedUnitPrice!.Value, i.DeliveryDeadline!.Value, i.TolerancePercent)).ToArray(),
             command.RemovedItemIds, usage, command.AppendixUploadId.HasValue, command.PenaltyTerms);
         if (amended.IsFailure)
         {
@@ -123,7 +123,7 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
     {
         contract.BuyerName, contract.SigningDate, contract.ExpiryDate, contract.Notes, contract.PenaltyTerms,
         Items = contract.ContractItems.OrderBy(i => i.Id).Select(i => new { i.Id, i.FruitTypeId, i.VarietyId, i.UnitId, i.QualityCriteria,
-            i.Grade, i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline, i.TolerancePercent,
+            i.RequiredQuantity, i.AgreedUnitPrice, i.DeliveryDeadline, i.TolerancePercent,
             DeliveryTranches = i.DeliveryTranches.OrderBy(t => t.Sequence).Select(t => new { t.Sequence, t.Quantity, t.Deadline }) })
     });
 }

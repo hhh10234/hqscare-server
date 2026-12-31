@@ -27,7 +27,7 @@ public sealed class CreateOutputContractCommandValidator : AbstractValidator<Cre
         {
             OutputContractItemRules.Register(item,
                 x => x.FruitTypeId, x => x.UnitId, x => x.VarietyId,
-                x => x.QualityCriteria, x => x.Grade, x => x.RequiredQuantity,
+                x => x.QualityCriteria, x => x.RequiredQuantity,
                 x => x.AgreedUnitPrice, x => x.DeliveryDeadline, x => x.TolerancePercent);
             item.RuleFor(x => x.DeliveryDeadline).Must(d => d is null || d >= clock.GetVietnamToday())
                 .WithMessage("Delivery deadline must not be in the past.").WithErrorCode(OutputContractValidationCodes.DeliveryDeadlineInPast);

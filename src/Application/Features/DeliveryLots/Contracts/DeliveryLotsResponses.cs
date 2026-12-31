@@ -41,7 +41,7 @@ public sealed record InspectedDeliveryLotResponse
 public sealed record DeliveryLotDetailResponse(Guid Id, string LotCode, Guid MemberOrchardId, Guid SupplyRequestItemId,
     Guid CropSeasonId, Guid ZoneId, Guid? HarvestRecordId, Guid? SupplementaryRequestId, DateOnly DeliveryDate,
     decimal DeliveredQuantity, string DeliveryInformation, DateTimeOffset DeliveredAt, DeliveryLotStatus Status,
-    decimal? AcceptedQuantity, decimal? RejectedQuantity, string? QualityResult, string? Grade, string? RejectionReason,
+    decimal? AcceptedQuantity, decimal? RejectedQuantity, string? QualityResult, string? RejectionReason,
     DateTimeOffset? InspectedAt, Guid? InspectedBy, string? DeliveryTripReference, string? CancellationReason,
     DateTimeOffset? CancelledAt, byte[] RowVersion)
 {

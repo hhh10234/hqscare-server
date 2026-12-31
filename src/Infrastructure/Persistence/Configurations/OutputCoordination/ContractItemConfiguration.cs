@@ -19,9 +19,6 @@ internal sealed class ContractItemConfiguration : IEntityTypeConfiguration<Contr
             .HasMaxLength(1000)
             .IsRequired();
 
-        builder.Property(x => x.Grade)
-            .HasMaxLength(100);
-
         builder.Property(x => x.RequiredQuantity)
             .HasPrecision(18, 4)
             .IsRequired();

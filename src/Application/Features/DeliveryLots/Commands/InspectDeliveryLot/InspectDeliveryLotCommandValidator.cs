@@ -18,7 +18,6 @@ public sealed class InspectDeliveryLotCommandValidator : AbstractValidator<Inspe
             .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.QualityResult).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
         RuleFor(x => x.QualityResult).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
-        RuleFor(x => x.Grade).MaximumLength(100).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.RejectionReason).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.DowngradedQuantity).Must(BeQuantity).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.ReturnedQuantity).Must(BeQuantity).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);

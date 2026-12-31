@@ -4,7 +4,7 @@ namespace HQSCare.Application.Features.OfferResponses;
 
 // UC-092: what the owner sees for each allocation of their orchard; quantities are in the contract item's unit.
 public sealed record OrchardAllocationResponse(Guid Id, Guid SupplyRequestItemId, Guid OutputContractId, string ContractCode, string RequestCode,
-    string FruitTypeName, string? VarietyName, string? Grade, string UnitCode, decimal AllocatedQuantity, decimal AcceptedQuantity,
+    string FruitTypeName, string? VarietyName, string UnitCode, decimal AllocatedQuantity, decimal AcceptedQuantity,
     OfferResponseStatus ResponseStatus, DateOnly? ResponseDeadline, string? DeclineReason, DateOnly DeliveryDeadline,
     Guid? CommitmentId, decimal? CommittedQuantity, decimal? PendingAdjustmentQuantity, byte[] RowVersion)
 {

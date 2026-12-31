@@ -1,5 +1,10 @@
 # API-CHANGELOG
 
+## 2026-12-31 · Bỏ hạng quả trong hợp đồng và lô giao
+
+- ➖ **REMOVED** — Trường `grade` trong yêu cầu và phản hồi của hợp đồng, thông báo nhu cầu, chỉ tiêu, lô giao, chuyến giao người mua và bảng kê. Gửi lên thì bị bỏ qua.
+- ➖ **REMOVED** — `GET /api/grade-suggestions`.
+
 ## 2026-12-29 · Xóa bản nháp và mã trùng
 
 - ➕ **ADDED** — `DELETE /api/supply-requests/{id}?rowVersion=` xóa bản nháp, trả 204. Thông báo đã phát hành trả 400 `OrchardSupplyRequest.InvalidStatusTransition`, hãy đóng nó.

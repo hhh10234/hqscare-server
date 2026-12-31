@@ -120,7 +120,6 @@ public sealed class OutputContract : BaseAuditableEntity
         decimal agreedUnitPrice,
         DateOnly deliveryDeadline,
         Guid? varietyId = null,
-        string? grade = null,
         decimal tolerancePercent = 0m)
     {
         if (Status != OutputContractStatus.Open)
@@ -137,7 +136,6 @@ public sealed class OutputContract : BaseAuditableEntity
             agreedUnitPrice,
             deliveryDeadline,
             varietyId,
-            grade,
             tolerancePercent: tolerancePercent);
 
         if (itemResult.IsFailure)
@@ -274,7 +272,7 @@ public sealed class OutputContract : BaseAuditableEntity
         foreach (var input in additions)
         {
             var created = ContractItem.Create(Id, input.FruitTypeId, input.UnitId, input.QualityCriteria, input.RequiredQuantity,
-                input.AgreedUnitPrice, input.DeliveryDeadline, input.VarietyId, input.Grade, tolerancePercent: input.TolerancePercent);
+                input.AgreedUnitPrice, input.DeliveryDeadline, input.VarietyId, tolerancePercent: input.TolerancePercent);
             if (created.IsFailure)
             {
                 return Result.Failure<ContractAmendmentChanges>(created.Error);

@@ -28,7 +28,7 @@ internal sealed class SettlementContext(ApplicationDbContext db) : ISettlementCo
         {
             l.Id, l.LotCode, l.MemberOrchardId, l.DeliveryDate, l.SupplyRequestItem!.ContractItemId, l.AcceptedQuantity, l.DowngradedQuantity,
             Fruit = l.SupplyRequestItem.ContractItem!.FruitType!.Name, Variety = l.SupplyRequestItem.ContractItem.Variety!.Name,
-            l.SupplyRequestItem.ContractItem.Grade, l.AgreedMemberPurchasePrice, l.AgreedDowngradedPrice, l.AgreedServiceFeePerUnit,
+            l.AgreedMemberPurchasePrice, l.AgreedDowngradedPrice, l.AgreedServiceFeePerUnit,
             Shipped = db.BuyerShipmentLines.Where(s => s.DeliveryLotId == l.Id).Sum(s => (decimal?)s.Quantity) ?? 0m,
             Returned = db.BuyerReturnLines.Where(r => r.BuyerShipmentLine!.DeliveryLotId == l.Id).Sum(r => (decimal?)r.Quantity) ?? 0m,
             Unsettled = db.BuyerReturnLines.Where(r => r.BuyerShipmentLine!.DeliveryLotId == l.Id && r.SettlementStatementId == null)
@@ -47,7 +47,7 @@ internal sealed class SettlementContext(ApplicationDbContext db) : ISettlementCo
         return new SettlementContractFacts(contract.ContractCode, contract.Status, pending, contract.Delivered && !contract.Shipped,
             orchardIds.OrderBy(id => id).Select(orchard => new SettlementOrchardFacts(orchard,
                 lots.Where(l => l.MemberOrchardId == orchard).Select(l => new SettlementLot(l.Id, l.LotCode, l.DeliveryDate, l.ContractItemId,
-                    ItemName(l.Fruit, l.Variety, l.Grade), l.AcceptedQuantity ?? 0m, l.DowngradedQuantity ?? 0m, l.Shipped, l.Returned, l.Unsettled,
+                    ItemName(l.Fruit, l.Variety), l.AcceptedQuantity ?? 0m, l.DowngradedQuantity ?? 0m, l.Shipped, l.Returned, l.Unsettled,
                     l.AgreedMemberPurchasePrice, l.AgreedDowngradedPrice, l.AgreedServiceFeePerUnit)).ToArray(),
                 quotas.Where(q => q.Key.OrchardId == orchard).ToDictionary(q => q.Key.ContractItemId, q => q.Value.Total),
                 advances.Where(a => a.MemberOrchardId == orchard)
@@ -132,13 +132,13 @@ internal sealed class SettlementContext(ApplicationDbContext db) : ISettlementCo
     private static SettlementLineResponse ToLine(SettlementLine line)
     {
         var item = line.DeliveryLot!.SupplyRequestItem!.ContractItem!;
-        return new SettlementLineResponse(line.Id, line.Kind, line.DeliveryLotId, line.DeliveryLot.LotCode, ItemName(item.FruitType!.Name, item.Variety?.Name, null),
-            line.Kind == SettlementLineKind.Substandard ? null : line.DeliveryLot.Grade ?? item.Grade, item.Unit!.Code, line.Quantity, line.UnitPrice, line.Amount);
+        return new SettlementLineResponse(line.Id, line.Kind, line.DeliveryLotId, line.DeliveryLot.LotCode, ItemName(item.FruitType!.Name, item.Variety?.Name),
+            item.Unit!.Code, line.Quantity, line.UnitPrice, line.Amount);
     }
 
     private static SettlementDeductionResponse ToDeduction(SettlementDeduction deduction) => new(deduction.Id, deduction.Kind, deduction.Description,
         deduction.Quantity, deduction.UnitPrice, deduction.Amount, deduction.InputHandoverLineId, deduction.IsExcluded);
 
-    private static string ItemName(string fruit, string? variety, string? grade) =>
-        string.Join(" - ", new[] { fruit, variety, grade }.Where(part => !string.IsNullOrWhiteSpace(part)));
+    private static string ItemName(string fruit, string? variety) =>
+        string.IsNullOrWhiteSpace(variety) ? fruit : $"{fruit} - {variety}";
 }

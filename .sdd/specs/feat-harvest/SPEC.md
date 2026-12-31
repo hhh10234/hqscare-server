@@ -20,6 +20,8 @@
 
 ---
 
+> **Sửa đổi 2026-12-31:** bỏ hạng thu hoạch. Xem [AMENDMENT-v0.1-no-grades.md](AMENDMENT-v0.1-no-grades.md); chỗ nào trong file này nói về hạng thì theo bản sửa đổi.
+
 ## 1. Bối cảnh & Mục tiêu
 
 - **Bối cảnh:** Phân hệ Thu hoạch, Doanh thu Vườn & Báo cáo Tổng kết Công bố (`feat-harvest`) giải quyết bài toán cốt lõi trong chuỗi giá trị nông nghiệp HQSCare: ghi nhận kết quả sản xuất thực tế ngoài vườn sau quá trình chăm sóc canh tác, theo dõi dòng thu nhập bán quả nội bộ của chủ vườn để phục vụ tính toán chỉ số hiệu quả kinh tế vận hành (`Estimated Margin`), và thực hiện cơ chế chia sẻ số liệu minh bạch nhưng bảo mật tuyệt đối với Hợp tác xã (tuân thủ `GBR-03`, `GBR-04`, `GBR-13`, `GBR-80`, `GBR-102`, `GBR-105`, `GBR-106`, `GBR-107`, `GBR-108`, `GBR-109`, `GBR-110`, `GBR-111`, `GBR-112`, `GBR-113`, `GBR-114`, `GBR-115`, `GBR-116`, `GBR-117`, và các use case `UC-078`, `UC-079`, `UC-080`, `UC-081`, `UC-082`, `UC-087`).

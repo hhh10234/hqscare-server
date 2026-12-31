@@ -1,3 +1,5 @@
+using HQSCare.Application.Features.CropSeasons;
+using HQSCare.Application.Features.CropSeasons.Commands.AdjustCarePlan;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Messaging;
 using HQSCare.Application.Features.DeliveryLots;
@@ -58,6 +60,13 @@ internal sealed class PhiSeasonTransactionBehaviour<TRequest, TResponse>(
             return await CompleteAsync(createScope, next, cancellationToken);
         }
 
+        if (request is ExtendProtocolCommand grant)
+        {
+            await using var grantScope = await transactionManager.BeginProtocolProductsScopeAsync([], cancellationToken);
+            await transactionManager.LockProtocolVarietyAsync(null, grant.LifecycleId, cancellationToken);
+            return await CompleteAsync(grantScope, next, cancellationToken);
+        }
+
         if (request is AcknowledgeProtocolAdoptionCommand acknowledge)
         {
             await using var acknowledgeScope = await transactionManager.BeginProtocolProductsScopeAsync([], cancellationToken);
@@ -96,7 +105,7 @@ internal sealed class PhiSeasonTransactionBehaviour<TRequest, TResponse>(
         else if (request is ApplySeasonalCarePlanCommand apply)
         {
             seasonId = apply.CropSeasonId;
-            if (await seasons.GetOrchardOwnerIdByCropSeasonAsync(seasonId, cancellationToken) != actor.Id)
+            if (!SeasonAuthority.CanManage(actor))
             {
                 return failureFactory.Create(CropSeasonErrors.NotFound(seasonId));
             }
@@ -109,7 +118,8 @@ internal sealed class PhiSeasonTransactionBehaviour<TRequest, TResponse>(
         else if (request is IPhiSeasonMutationCommand mutation)
         {
             seasonId = mutation.CropSeasonId;
-            if (await seasons.GetOrchardOwnerIdByCropSeasonAsync(seasonId, cancellationToken) != actor.Id)
+            if (request is AdjustCarePlanCommand ? !SeasonAuthority.CanManage(actor)
+                : await seasons.GetOrchardOwnerIdByCropSeasonAsync(seasonId, cancellationToken) != actor.Id)
             {
                 return failureFactory.Create(request is IDeliveryMutationCommand
                     ? DeliveryLotErrors.NotFound(Guid.Empty)

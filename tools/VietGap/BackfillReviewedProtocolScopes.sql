@@ -75,6 +75,9 @@ SELECT g.Id, p.VarietyId,
                                 = g.SourceHistoryId
                     )
                 THEN 'AlreadyApplied' ELSE 'ScopeIdConflict' END
+        WHEN EXISTS (SELECT 1 FROM dbo.ProtocolOrchardScopes old
+            WHERE old.MemberOrchardId = g.MemberOrchardId AND old.VarietyLifecycleId = g.VarietyLifecycleId
+                AND old.State <> 'Proposed') THEN 'PreviouslyDecided'
         WHEN EXISTS (
             SELECT 1 FROM @Grants other
             JOIN dbo.VarietyLifecycles otherProtocol ON otherProtocol.Id = other.VarietyLifecycleId
@@ -97,6 +100,22 @@ LEFT JOIN dbo.ChangeHistories audit ON audit.Id = g.SourceHistoryId
     AND audit.EntityType = 'VarietyLifecycle' AND audit.EntityId = g.VarietyLifecycleId
     AND audit.ActorType = 'User' AND audit.ChangedBy IS NOT NULL
 LEFT JOIN dbo.ProtocolOrchardScopes previous ON previous.Id = g.Id;
+
+-- The first final grant switches the entire variety to scoped reads.
+DECLARE @Today date = CONVERT(date, DATEADD(hour, 7, SYSUTCDATETIME()));
+UPDATE r SET Outcome = 'IncompleteVariety'
+FROM @Review r
+WHERE r.Outcome = 'Ready' AND EXISTS (
+    SELECT 1 FROM dbo.VarietyLifecycles p
+    JOIN dbo.ProtocolAdoptions a ON a.VarietyLifecycleId = p.Id AND a.AssignedAt = p.ApprovedAt
+    WHERE p.VarietyId = r.VarietyId AND p.Status = 'Published' AND a.AdoptionStatus <> 'Superseded'
+      AND (p.EffectiveTo IS NULL OR p.EffectiveTo >= @Today)
+      AND NOT EXISTS (SELECT 1 FROM dbo.ProtocolOrchardScopes s
+          WHERE s.VarietyLifecycleId = p.Id AND s.MemberOrchardId = a.MemberOrchardId AND s.State <> 'Proposed')
+      AND NOT EXISTS (SELECT 1 FROM @Grants g WHERE g.VarietyLifecycleId = p.Id AND g.MemberOrchardId = a.MemberOrchardId
+          AND g.ValidFrom <= CASE WHEN p.EffectiveDate > @Today THEN p.EffectiveDate ELSE @Today END
+          AND (g.ValidTo = p.EffectiveTo OR g.ValidTo IS NULL AND p.EffectiveTo IS NULL))
+);
 
 SELECT @Apply AS ApplyRequested, Outcome, COUNT_BIG(*) AS GrantCount
 FROM @Review

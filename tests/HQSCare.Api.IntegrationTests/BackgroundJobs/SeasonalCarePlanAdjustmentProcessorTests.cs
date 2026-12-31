@@ -462,7 +462,8 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
         await using var factory = new CustomWebApplicationFactory(timeProvider: clock);
         using var client = factory.CreateClient();
 
-        var (token, _, _, _, ownerId) = await client.CreateAndLoginUserAsync(factory, Roles.OrchardOwner);
+        var (token, _, _, _, staffId) = await client.CreateAndLoginUserAsync(factory, Roles.CooperativeRepresentative);
+        var (_, _, _, _, ownerId) = await client.CreateAndLoginUserAsync(factory, Roles.OrchardOwner);
         var todayVn = clock.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(factory.Services, ownerId, todayVn.AddDays(-5), todayVn.AddDays(30), 7);
 
@@ -528,7 +529,7 @@ public sealed class SeasonalCarePlanAdjustmentProcessorTests
         Assert.Multiple(() =>
         {
             Assert.That(histories[0].ActorType, Is.EqualTo(ActorType.User));
-            Assert.That(histories[0].ChangedBy, Is.EqualTo(ownerId));
+            Assert.That(histories[0].ChangedBy, Is.EqualTo(staffId));
             Assert.That(histories[0].ChangedFields, Is.EqualTo("CarePlanAdjustments,ExpectedCares"));
 
             Assert.That(histories[1].ActorType, Is.EqualTo(ActorType.BackgroundJob));

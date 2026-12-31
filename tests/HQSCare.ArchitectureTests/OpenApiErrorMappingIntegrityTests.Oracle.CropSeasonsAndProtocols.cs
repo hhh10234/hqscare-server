@@ -747,6 +747,66 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
+        ["VarietyLifecycles_Extend"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.ExtendAsync),
+            OperationId = "VarietyLifecycles_Extend",
+            HasRequestBody = true,
+            Profiles = ["common-auth-challenge", "common-authz-forbid", "common-content-negotiation", "common-model-binding-body", "common-uow-concurrency", "common-validation-behaviour"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("VarietyLifecycle.Id.Required", "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.ReasonTooLong, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.DesignatedOrchardsInvalidId, "validationErrorItem"),
+                    (VarietyLifecycleErrors.ChangeSummaryRequiredCode, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("VarietyLifecycle.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (VarietyLifecycleErrors.ImpactChanged.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["CropSeasons_TechnicalOptions"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.TechnicalOptionsAsync),
+            OperationId = "CropSeasons_TechnicalOptions",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.MemberOrchardIdRequired, "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
         ["VarietyLifecycles_DeleteDraft"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(VarietyLifecyclesController),

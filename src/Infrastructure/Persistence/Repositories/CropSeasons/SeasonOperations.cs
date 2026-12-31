@@ -50,8 +50,9 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
     {
         var coop = Cooperative;
         var rows = await db.Set<SeasonOperation>().AsNoTracking()
-            .Where(e => (e.CropSeasonId == id || (coop && e.Kind == "group")) && (coop ? e.Kind != "sale" :
-                e.Kind == "sale" || e.Kind == "propose" || e.Kind == "approve" || e.Kind == "execute"))
+            .Where(e => (e.CropSeasonId == id || (coop && e.Kind == "group")) && (coop ? e.Kind != "sale" && e.Kind != "opening" :
+                e.Kind == "feedback" || e.Kind == "accept" || e.Kind == "decline" || e.Kind == "receipt" || e.Kind == "reschedule"
+                || e.Kind == "sale" || e.Kind == "propose" || e.Kind == "approve" || e.Kind == "execute"))
             .OrderBy(e => e.Sequence).ToListAsync(ct);
         return rows.ConvertAll(Entry.Parse);
     }
@@ -115,7 +116,10 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
         var today = clock.GetUtcNow().ToVietnamDate();
         var lots = deliveries.ToDictionary(l => l.Id);
         var history = entries.AsEnumerable().Reverse().Select(e => new OperationRow(e.Id, e.Kind, e.Row.RecordedAt,
-            e.Input.Reference, e.Row.Snapshot, e.Input.ParentId, e.Input.SubjectId, e.Input.Version, e.Input.Code,
+            e.Input.Reference, e.Kind == "reschedule" ? s.CarePlan?.Adjustments
+                .FirstOrDefault(a => a.Id.ToString() == e.Row.Snapshot)?.ApprovalStatus.ToString() ?? e.Row.Snapshot
+                : e.Kind == "feedback" ? entries.Find(r => r.Input.ParentId == e.Id && r.Kind is "accept" or "decline")?.Kind
+                    ?? (e.Row.Snapshot == Convert.ToBase64String(s.RowVersion) ? "pending" : "stale") : e.Row.Snapshot, e.Input.ParentId, e.Input.SubjectId, e.Input.Version, e.Input.Code,
             e.Input.From, e.Input.Through, e.Input.Kilograms, e.Input.AssignedVerifierId == actor.Id, e.Input.Detail,
             e.Input.Severity, (e.Input.HandlerId ?? e.Row.RecordedBy) == actor.Id, e.Input.GroupCode,
             e.Input.Scope, e.Input.Required, e.Input.DestinationId)
@@ -139,7 +143,7 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
                 || await db.Set<DeliveryHold>().AnyAsync(h => h.CropSeasonId == seasonId && h.ReleasedAt == null, ct),
             Cooperative ? report.Nodes : [], Cooperative ? report.Investigations : [],
             Cooperative ? report.Sources : [], due,
-            mandatory.Count(c => c.ComplianceStatus == ExpectedCareComplianceStatus.Verified), mandatory.Count));
+            mandatory.Count(c => c.ComplianceStatus == ExpectedCareComplianceStatus.Verified), mandatory.Count, Cooperative ? await Successors.Select(u => new OperationOption(u.Id, u.FullName)).ToListAsync(ct) : []));
     }
 
     public async Task<Result<OperationReceipt>> RecordAsync(Guid seasonId, OperationInput input, CancellationToken ct)
@@ -161,7 +165,7 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
             }
         }
         var s = await SeasonAsync(seasonId, ct);
-        if (Cooperative == (input.Kind is "sale" or "execute" or "propose"))
+        if (Cooperative == (input.Kind is "sale" or "execute" or "propose" or "receipt" or "feedback" or "reschedule"))
         {
             return Result.Failure<OperationReceipt>(Error.Forbidden("Auth.Forbidden", "The role cannot perform this operation."));
         }
@@ -211,6 +215,9 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
         var parent = entries.Find(e => e.Id == input.ParentId);
         string? outcome = input.Kind switch
         {
+            "handover" => await HandoverAsync(s, input, now, ct),
+            "receipt" or "feedback" or "accept" or "decline" or "reschedule" =>
+                await FeedbackAsync(s, input, entries, parent, now, ct),
             "sale" => await SaleAsync(s, input, today, ct),
             "propose" or "approve" or "execute" => await TransitionAsync(s, input, entries, parent, now, ct),
             "group" or "enroll" or "narrow" or "certificate" or "suspend" or "confirm" or "assess" => await CertificateAsync(s, input, entries, parent, ct),

@@ -24,7 +24,7 @@ public sealed partial class CropSeason
         }
         var cleared = yieldKg is null && harvestFrom is null && harvestTo is null;
         if (!cleared && (yieldKg is not (> 0m and <= MaxExpectedYieldKg) || decimal.Round(yieldKg.Value, 4) != yieldKg ||
-            harvestFrom is not { } from || harvestTo is not { } to || to < from || from < StartDate || to > from.AddYears(1)))
+            harvestFrom is not { } from || harvestTo is not { } to || to < from || from < StartDate || from.Year == 9999 || to > from.AddYears(1)))
         {
             return Result.Failure(CropSeasonErrors.ExpectedYieldInvalid);
         }

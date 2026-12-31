@@ -1,3 +1,5 @@
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.CropSeasons;
 using System.Transactions;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -10,9 +12,10 @@ using IsolationLevel = System.Data.IsolationLevel;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class CropSeasonRepository(ApplicationDbContext context)
+internal sealed class CropSeasonRepository(ApplicationDbContext context, ICurrentUser? actor = null)
     : ICropSeasonRepository, ICropSeasonCloseRepository
 {
+    private bool Technical => SeasonAuthority.CanManage(actor);
     public async Task<CropSeason?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await context.CropSeasons
@@ -258,7 +261,7 @@ internal sealed class CropSeasonRepository(ApplicationDbContext context)
         var result = await context.CropSeasons
             .TagWith("CropSeason Close precheck")
             .AsNoTracking()
-            .Where(x => x.Id == id && x.Zone!.MemberOrchard!.OwnerId == ownerId)
+            .Where(x => x.Id == id && (Technical ? x.Zone!.MemberOrchard!.OwnerId != null : x.Zone!.MemberOrchard!.OwnerId == ownerId))
             .Select(x => new
             {
                 x.RowVersion,
@@ -281,7 +284,7 @@ internal sealed class CropSeasonRepository(ApplicationDbContext context)
             .TagWith("CropSeason Close locked")
             .AsTracking()
             .AsSingleQuery()
-            .Where(x => x.Id == id && x.Zone!.MemberOrchard!.OwnerId == ownerId)
+            .Where(x => x.Id == id && (Technical ? x.Zone!.MemberOrchard!.OwnerId != null : x.Zone!.MemberOrchard!.OwnerId == ownerId))
             .Include(x => x.Stages.Where(s => s.Status == CropSeasonStageStatus.Active
                 || s.Status == CropSeasonStageStatus.Closed))
                 .ThenInclude(s => s.ExpectedCares.Where(c => c.EnforcementLevel == CareEnforcementLevel.Mandatory

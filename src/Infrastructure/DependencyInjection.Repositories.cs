@@ -165,6 +165,7 @@ public static partial class DependencyInjection
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
         services.AddScoped<IProtocolOrchardScopeRepository, ProtocolOrchardScopeRepository>();
         services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
+        services.AddScoped<IOpeningLedger, OpeningLedger>();
         services.AddScoped<IProtocolImpactQueries, ProtocolImpactQueries>();
         services.AddScoped<IProtocolAdoptionRepository, ProtocolAdoptionRepository>();
         services.AddScoped<IPhiComplianceQueries, PhiComplianceQueries>();

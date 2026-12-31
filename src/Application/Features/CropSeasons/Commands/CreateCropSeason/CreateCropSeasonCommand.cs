@@ -13,4 +13,11 @@ public sealed record CreateCropSeasonCommand(
     Guid? InitialSeasonalStageId,
     string? SeasonName,
     DateOnly? StartDate,
-    DateOnly? EndDate = null) : ICommand<Result<CreateCropSeasonResponse>>;
+    DateOnly? EndDate = null,
+    IReadOnlyDictionary<Guid, DateOnly>? OneTimeDates = null,
+    IReadOnlyDictionary<Guid, DateOnly>? ExpectedReviewDates = null,
+    decimal? ExpectedYieldKg = null,
+    DateOnly? ExpectedHarvestFrom = null,
+    DateOnly? ExpectedHarvestTo = null,
+    Guid? RequestId = null,
+    Guid? RecipientId = null) : ICommand<Result<CreateCropSeasonResponse>>;

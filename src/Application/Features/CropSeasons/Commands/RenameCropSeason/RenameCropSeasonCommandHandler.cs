@@ -19,8 +19,13 @@ internal sealed class RenameCropSeasonCommandHandler(
 {
     public async Task<Result> Handle(RenameCropSeasonCommand request, CancellationToken cancellationToken)
     {
+        if (!SeasonAuthority.CanManage(currentUser))
+        {
+            return Result.Failure(SeasonAuthority.Forbidden);
+        }
+
         var season = await seasons.GetForRenameAsync(request.Id, cancellationToken);
-        if (season is null || season.Zone?.MemberOrchard?.OwnerId != currentUser.Id)
+        if (season is null || season.Zone?.MemberOrchard?.OwnerId is null)
         {
             return Result.Failure(CropSeasonErrors.NotFound(request.Id));
         }

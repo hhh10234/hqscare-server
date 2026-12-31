@@ -97,23 +97,31 @@ public sealed class ProtocolAdoption : BaseEntity
         return Result.Success();
     }
 
-    public Result MarkSeasonApplied(Guid userId, Guid cropSeasonId, DateTimeOffset appliedAt)
+    public Result MarkSeasonApplied(Guid cropSeasonId)
     {
         if (cropSeasonId == Guid.Empty)
         {
             return Result.Failure(CropSeasonErrors.NotFound(cropSeasonId));
         }
 
-        if (AdoptionStatus == ProtocolAdoptionStatus.PendingAcknowledgment)
+        if (AdoptionStatus == ProtocolAdoptionStatus.Superseded)
         {
-            AcknowledgmentSource = ProtocolAcknowledgmentSource.ViaApply;
+            return Result.Failure(VarietyLifecycleErrors.AdoptionSuperseded);
         }
 
-        AdoptionStatus = ProtocolAdoptionStatus.Adopted;
-        AcknowledgedByUserId ??= userId == Guid.Empty ? null : userId;
-        AcknowledgedAt ??= appliedAt.ToUniversalTime();
         FirstAppliedCropSeasonId ??= cropSeasonId;
         return Result.Success();
+    }
+
+    public void RequireNewOwnerAcknowledgment()
+    {
+        if (AdoptionStatus == ProtocolAdoptionStatus.Adopted)
+        {
+            AdoptionStatus = ProtocolAdoptionStatus.PendingAcknowledgment;
+            AcknowledgedByUserId = null;
+            AcknowledgedAt = null;
+            AcknowledgmentSource = null;
+        }
     }
 
     public void Supersede()

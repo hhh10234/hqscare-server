@@ -117,7 +117,7 @@ public sealed class ReviewCropSeasonStageCommandHandlerTests
         _cropSeasonQueries = new FakeReviewCropSeasonQueries();
         _stageLockTransactionManager = new FakeStageLockTransactionManager();
         _historyRepo = new FakeChangeHistoryRepository();
-        _currentUser = new FakeCurrentUser(_ownerId);
+        _currentUser = new FakeCurrentUser(_ownerId, roles: [HQSCare.Domain.Constants.Roles.CooperativeRepresentative]);
         _timeProvider = new FakeTimeProvider(NowUtcPlus7);
         _clientIpProvider = new FakeClientIpProvider("10.20.30.40");
     }
@@ -197,7 +197,7 @@ public sealed class ReviewCropSeasonStageCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenForeignOwnerWithStaleTokenAndMissingStage_ReturnsCropSeasonNotFoundFirst()
+    public async Task Handle_WhenForeignOwnerWithStaleTokenAndMissingStage_ReturnsForbiddenFirst()
     {
         _currentUser = new FakeCurrentUser(_foreignOwnerId);
         var command = CreateKeepCommand(rowVersion: TokenV2) with { StageId = Guid.NewGuid() };
@@ -207,7 +207,7 @@ public sealed class ReviewCropSeasonStageCommandHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(CropSeasonErrors.NotFoundCode));
+            Assert.That(result.Error.Code, Is.EqualTo("Auth.Forbidden"));
             Assert.That(_stageLockTransactionManager.BeginCalls, Is.Empty);
             Assert.That(_cropSeasonRepo.TrackStageReviewCalls, Is.EqualTo(0));
             Assert.That(_historyRepo.Histories, Is.Empty);

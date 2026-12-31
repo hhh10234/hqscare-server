@@ -18,9 +18,13 @@ internal sealed class GetCropSeasonsPagedQueryHandler(
         GetCropSeasonsPagedQuery request,
         CancellationToken cancellationToken)
     {
-        if (!await orchardQueries.OrchardBelongsToOwnerAsync(request.MemberOrchardId!.Value, currentUser.Id, cancellationToken))
+        if (!SeasonAuthority.CanManage(currentUser) && request.MemberOrchardId is null)
         {
-            return Result.Failure<PaginatedList<CropSeasonSummaryResponse>>(MemberOrchardErrors.NotFound(request.MemberOrchardId.Value));
+            return Result.Failure<PaginatedList<CropSeasonSummaryResponse>>(SeasonAuthority.Forbidden);
+        }
+        if (!SeasonAuthority.CanManage(currentUser) && !await orchardQueries.OrchardBelongsToOwnerAsync(request.MemberOrchardId!.Value, currentUser.Id, cancellationToken))
+        {
+            return Result.Failure<PaginatedList<CropSeasonSummaryResponse>>(MemberOrchardErrors.NotFound(request.MemberOrchardId!.Value));
         }
 
         var result = await queries.GetPagedAsync(request, currentUser.Id, cancellationToken);

@@ -1,3 +1,6 @@
+using HQSCare.Application.Features.CareTasks.Common;
+using HQSCare.Application.Features.Dashboards.Common;
+using HQSCare.Domain.Constants;
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
@@ -23,18 +26,46 @@ internal sealed class CreateCropSeasonCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
-    IProtocolAdoptionRepository protocolAdoptionRepository)
+    IProtocolAdoptionRepository protocolAdoptionRepository,
+    PendingCareTaskMaterializer? materializer = null,
+    INotificationRepository? notifications = null,
+    IUserRepository? users = null,
+    IOpeningLedger? ledger = null)
     : IRequestHandler<CreateCropSeasonCommand, Result<CreateCropSeasonResponse>>
 {
     public async Task<Result<CreateCropSeasonResponse>> Handle(
         CreateCropSeasonCommand request,
         CancellationToken cancellationToken)
     {
+        if (!SeasonAuthority.CanManage(currentUser))
+        {
+            return Result.Failure<CreateCropSeasonResponse>(SeasonAuthority.Forbidden);
+        }
+
         var memberOrchardId = request.MemberOrchardId!.Value;
         var orchard = await memberOrchardRepository.GetByIdAsync(memberOrchardId, cancellationToken);
-        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        if (orchard is null || orchard.OwnerId is null)
         {
             return Result.Failure<CreateCropSeasonResponse>(MemberOrchardErrors.NotFound(memberOrchardId));
+        }
+
+        if (users is not null && (request.RecipientId != orchard.OwnerId
+            || await users.GetByIdAsync(orchard.OwnerId.Value, cancellationToken) is not
+                { IsActive: true, IsDeleted: false, Role: Roles.OrchardOwner }))
+        {
+            return Result.Failure<CreateCropSeasonResponse>(CommonErrors.ConcurrencyConflict);
+        }
+
+        var payload = JsonSerializer.Serialize(request);
+        if (ledger is not null && request.RequestId is Guid key)
+        {
+            var prior = await ledger.FindAsync(key, cancellationToken);
+            if (prior is not null)
+            {
+                var existing = await cropSeasonRepository.GetByIdAsync(prior.CropSeasonId, cancellationToken);
+                return prior.Kind == "opening" && prior.RecordedBy == currentUser.Id && prior.Payload == payload && existing is not null
+                    ? Response(existing) : Result.Failure<CreateCropSeasonResponse>(CommonErrors.ConcurrencyConflict);
+            }
         }
 
         var varietyId = request.VarietyId!.Value;
@@ -53,13 +84,7 @@ internal sealed class CreateCropSeasonCommandHandler(
 
         if (zone.MemberOrchardId != memberOrchardId)
         {
-            var zoneOrchard = await memberOrchardRepository.GetByIdAsync(zone.MemberOrchardId, cancellationToken);
-            if (zoneOrchard is null || zoneOrchard.OwnerId != currentUser.Id)
-            {
-                return Result.Failure<CreateCropSeasonResponse>(ZoneErrors.NotFound(zoneId));
-            }
-
-            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.CrossOrchardExpense);
+            return Result.Failure<CreateCropSeasonResponse>(ZoneErrors.NotFound(zoneId));
         }
 
         var baselineLifecycleId = request.BaselineLifecycleId!.Value;
@@ -83,7 +108,7 @@ internal sealed class CreateCropSeasonCommandHandler(
 
         var adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(
             baselineLifecycle.Id, orchard.Id, cancellationToken);
-        if (orchard.Status != OrchardStatus.Active || !ProtocolEligibility.IsDelivered(baselineLifecycle, adoption))
+        if (orchard.Status != OrchardStatus.Active || !ProtocolEligibility.HasAssignment(baselineLifecycle, adoption, orchard.Id))
         {
             return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.ProtocolScopeExcluded);
         }
@@ -124,10 +149,73 @@ internal sealed class CreateCropSeasonCommandHandler(
         }
 
         var season = seasonResult.Value;
+        if (request.StartDate != today || request.RequestId == Guid.Empty)
+        {
+            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.InvalidDates);
+        }
+
+        var estimate = season.SetExpectedYield(request.ExpectedYieldKg, request.ExpectedHarvestFrom, request.ExpectedHarvestTo);
+        if (estimate.IsFailure)
+        {
+            return Result.Failure<CreateCropSeasonResponse>(estimate.Error);
+        }
+
+        var stages = baselineLifecycle.Stages.Single(l => l.Id == season.CurrentLifecycleStageId).SeasonalStages;
+        var first = stages.Single(stage => stage.Id == season.InitialSeasonalStageId);
+        if (request.OneTimeDates?.Keys.Any(id => !first.CareActions.Any(action =>
+                action.Id == id && action.Recurrence == CareActionRecurrence.OneTime)) == true
+            || request.ExpectedReviewDates?.Keys.Any(id => !stages.Any(stage => stage.Id == id)) == true)
+        {
+            return Result.Failure<CreateCropSeasonResponse>(CropSeasonErrors.InvalidDates);
+        }
+
+        var plan = season.ApplyCarePlan(baselineLifecycle, today, request.OneTimeDates,
+            request.ExpectedReviewDates, adoption!.Id, orchard.OwnerId.Value);
+        if (plan.IsFailure)
+        {
+            return Result.Failure<CreateCropSeasonResponse>(plan.Error);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var active = season.Stages.Single(stage => stage.Status == CropSeasonStageStatus.Active);
         await cropSeasonRepository.AddAsync(season, cancellationToken);
+        adoption.MarkSeasonApplied(season.Id);
+        if (materializer is not null)
+        {
+            var tasks = await materializer.MaterializeAsync(orchard.Id, season.Id, active, active.ExpectedCares, now, cancellationToken);
+            if (tasks.IsFailure)
+            {
+                return Result.Failure<CreateCropSeasonResponse>(tasks.Error);
+            }
+        }
+
+        if (notifications is not null)
+        {
+            await notifications.AddAsync(Notification.Create(orchard.OwnerId.Value, "SeasonPlanAssigned",
+                $"Care plan for {season.SeasonName} starts on {today:yyyy-MM-dd}.", now,
+                referenceRecordType: RecordTypeWhitelist.CropSeason, referenceRecordId: season.Id,
+                deduplicationKey: $"season-plan:{season.Id}"), cancellationToken);
+            if (adoption.AdoptionStatus == ProtocolAdoptionStatus.PendingAcknowledgment)
+            {
+                await notifications.AddAsync(Notification.Create(currentUser.Id, "SeasonAcknowledgmentPending",
+                    $"{season.SeasonName} · Awaiting orchard owner acknowledgment", now,
+                    referenceRecordType: RecordTypeWhitelist.CropSeason, referenceRecordId: season.Id,
+                    deduplicationKey: $"season-ack-pending:{season.Id}"), cancellationToken);
+            }
+        }
+
+        if (request.RequestId is Guid requestId)
+        {
+            ledger?.Add(SeasonOperation.Record(season.Id, requestId, currentUser.Id, now, "opening", payload, plan.Value.Id.ToString()));
+        }
 
         var newValues = JsonSerializer.Serialize(new
         {
+            PlanId = plan.Value.Id,
+            orchard.OwnerId,
+            season.ExpectedYieldKg,
+            season.ExpectedHarvestFrom,
+            season.ExpectedHarvestTo,
             zoneId = season.ZoneId,
             varietyId = season.VarietyId,
             currentLifecycleStageId = season.CurrentLifecycleStageId,
@@ -154,7 +242,11 @@ internal sealed class CreateCropSeasonCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
-        return Result.Success(new CreateCropSeasonResponse(() => Convert.ToBase64String(season.RowVersion))
+        return Response(season);
+    }
+
+    private static Result<CreateCropSeasonResponse> Response(CropSeason season) =>
+        Result.Success(new CreateCropSeasonResponse(() => Convert.ToBase64String(season.RowVersion))
         {
             Id = season.Id,
             SeasonName = season.SeasonName,
@@ -164,5 +256,4 @@ internal sealed class CreateCropSeasonCommandHandler(
             InitialSeasonalStageId = season.InitialSeasonalStageId,
             BaselineLifecycleId = season.BaselineLifecycleId
         });
-    }
 }

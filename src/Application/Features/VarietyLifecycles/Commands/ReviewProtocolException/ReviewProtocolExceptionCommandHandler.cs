@@ -32,6 +32,11 @@ internal sealed class ReviewProtocolExceptionCommandHandler(
         ReviewProtocolExceptionCommand request,
         CancellationToken cancellationToken)
     {
+        if (!HQSCare.Application.Features.CropSeasons.SeasonAuthority.CanManage(currentUser))
+        {
+            return Result.Failure<ProtocolExceptionReviewResponse>(HQSCare.Application.Features.CropSeasons.SeasonAuthority.Forbidden);
+        }
+
         var season = await cropSeasonRepository.GetWithPlanAndStagesByAdjustmentIdAsync(request.AdjustmentId, cancellationToken);
         if (season?.CarePlan is null)
         {
@@ -39,8 +44,8 @@ internal sealed class ReviewProtocolExceptionCommandHandler(
                 VarietyLifecycleErrors.ExceptionAdjustmentNotFound(request.AdjustmentId));
         }
 
-        if (request.RowVersion is not null && (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersion)
-            || !season.RowVersion.AsSpan().SequenceEqual(rowVersion)))
+        if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersion)
+            || !season.RowVersion.AsSpan().SequenceEqual(rowVersion))
         {
             return Result.Failure<ProtocolExceptionReviewResponse>(CommonErrors.ConcurrencyConflict);
         }

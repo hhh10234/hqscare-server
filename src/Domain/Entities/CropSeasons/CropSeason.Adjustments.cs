@@ -48,7 +48,8 @@ public sealed partial class CropSeason
         DateOnly? lastTaskVerifiedDate = null,
         Guid? targetStageId = null,
         VarietyLifecycle? baselineLifecycle = null,
-        PhiScheduleBasis? phiBasis = null)
+        PhiScheduleBasis? phiBasis = null,
+        bool requireReview = false)
     {
         return AdjustCarePlanCore(
             careActionId,
@@ -64,7 +65,7 @@ public sealed partial class CropSeason
             targetStageId,
             baselineLifecycle,
             isLegacyNonReceipt: false,
-            phiBasis);
+            phiBasis, requireReview);
     }
 
     private Result<CarePlanAdjustment> AdjustCarePlanCore(
@@ -81,7 +82,8 @@ public sealed partial class CropSeason
         Guid? targetStageId,
         VarietyLifecycle? baselineLifecycle,
         bool isLegacyNonReceipt,
-        PhiScheduleBasis? phiBasis = null)
+        PhiScheduleBasis? phiBasis = null,
+        bool requireReview = false)
     {
         if (Status != CropSeasonStatus.Active)
         {
@@ -209,6 +211,15 @@ public sealed partial class CropSeason
         var evaluation = isLegacyNonReceipt
             ? new ProtocolDeviationEvaluation(CarePlanDeviationClassification.WithinTolerance, CarePlanAdjustmentApprovalStatus.AutoApproved, "{}")
             : ProtocolDeviationEvaluator.Evaluate(careActionResult.Value, expectedCare, newCycleIntervalDays, newOneTimeDate);
+
+        if (requireReview)
+        {
+            evaluation = evaluation with
+            {
+                Classification = CarePlanDeviationClassification.MajorExceptionRequired,
+                ApprovalStatus = CarePlanAdjustmentApprovalStatus.PendingExceptionReview
+            };
+        }
 
         var requiresExceptionReview = evaluation.ApprovalStatus == CarePlanAdjustmentApprovalStatus.PendingExceptionReview;
 

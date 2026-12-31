@@ -1,3 +1,4 @@
+using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareSchedule.Contracts;
 using HQSCare.Application.Features.CareSchedule.Queries.GetCareSchedule;
@@ -30,7 +31,7 @@ namespace HQSCare.Api.Controllers;
 [Route("api/crop-seasons")]
 public sealed class CropSeasonsController : ApiControllerBase
 {
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost(Name = "CropSeasons_Create")]
     [ActionName("Create")]
     [ProducesResponseType(typeof(CreateCropSeasonResponse), StatusCodes.Status201Created)]
@@ -54,13 +55,14 @@ public sealed class CropSeasonsController : ApiControllerBase
                 request.InitialSeasonalStageId,
                 request.SeasonName,
                 request.StartDate,
-                request.EndDate),
+                request.EndDate, request.OneTimeDates, request.ExpectedReviewDates, request.ExpectedYieldKg,
+                request.ExpectedHarvestFrom, request.ExpectedHarvestTo, request.RequestId, request.RecipientId),
             cancellationToken);
         var location = result.IsSuccess ? $"/api/crop-seasons/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPatch("{id:guid}", Name = "CropSeasons_Rename")]
     [ActionName("Rename")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -80,7 +82,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPut("{id:guid}", Name = "CropSeasons_Update")]
     [ActionName("Update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -97,7 +99,7 @@ public sealed class CropSeasonsController : ApiControllerBase
     }
 
     // FE-02 AMENDMENT-v0.9 §6 (GBR-153).
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPut("{id:guid}/expected-yield", Name = "CropSeasons_SetExpectedYield")]
     [ActionName("SetExpectedYield")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -114,7 +116,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("{id:guid}/close", Name = "CropSeasons_Close")]
     [ActionName("Close")]
     [ProducesResponseType(typeof(CloseCropSeasonResponse), StatusCodes.Status200OK)]
@@ -130,7 +132,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return result.IsSuccess ? Ok(new CloseCropSeasonResponse(result.Value)) : HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("{id:guid}/cancel", Name = "CropSeasons_Cancel")]
     [ActionName("Cancel")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -146,7 +148,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("{id:guid}/care-plan", Name = "CropSeasons_ApplyCarePlan")]
     [ActionName("ApplyCarePlan")]
     [ProducesResponseType(typeof(ApplySeasonalCarePlanResponse), StatusCodes.Status200OK)]
@@ -171,7 +173,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("{id}/stages/{stageId}/reviews", Name = "CropSeasons_ReviewStage")]
     [ActionName("ReviewStage")]
     [ProducesResponseType(typeof(ReviewStageResponse), StatusCodes.Status200OK)]
@@ -202,7 +204,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("{id:guid}/care-plan/adjustments", Name = "CropSeasons_AdjustCarePlan")]
     [ActionName("AdjustCarePlan")]
     [ProducesResponseType(typeof(AdjustCarePlanResponse), StatusCodes.Status200OK)]
@@ -231,7 +233,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.OrchardOwner + "," + Roles.CooperativeRepresentative)]
     [HttpGet("{id:guid}/care-plan", Name = "CropSeasons_GetSeasonalCarePlan")]
     [ActionName("GetSeasonalCarePlan")]
     [ProducesResponseType(typeof(SeasonalCarePlanDetailResponse), StatusCodes.Status200OK)]
@@ -248,7 +250,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.OrchardOwner + "," + Roles.CooperativeRepresentative)]
     [HttpGet("{id:guid}/care-plan/adjustments", Name = "CropSeasons_GetCarePlanAdjustments")]
     [ActionName("GetCarePlanAdjustments")]
     [ProducesResponseType(typeof(PagedAdjustmentsResponse), StatusCodes.Status200OK)]
@@ -266,7 +268,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.OrchardOwner + "," + Roles.CooperativeRepresentative)]
     [HttpGet("{id:guid}", Name = "CropSeasons_GetById")]
     [ActionName("GetById")]
     [ProducesResponseType(typeof(CropSeasonDetailResponse), StatusCodes.Status200OK)]
@@ -282,7 +284,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.OrchardOwner + "," + Roles.CooperativeRepresentative)]
     [HttpGet(Name = "CropSeasons_GetPaged")]
     [ActionName("GetPaged")]
     [ProducesResponseType(typeof(PaginatedList<CropSeasonSummaryResponse>), StatusCodes.Status200OK)]
@@ -377,7 +379,7 @@ public sealed class CropSeasonsController : ApiControllerBase
         return HandleResult(result);
     }
 
-    [Authorize(Roles = Roles.OrchardOwner)]
+    [Authorize(Roles = Roles.OrchardOwner + "," + Roles.CooperativeRepresentative)]
     [HttpGet("{cropSeasonId}/care-schedule", Name = "CropSeasons_GetCareSchedule")]
     [ProducesResponseType(typeof(CareScheduleResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -414,4 +416,17 @@ public sealed class CropSeasonsController : ApiControllerBase
         var result = await Sender.Send(query, ct);
         return HandleResult(result);
     }
+
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpGet("technical-options", Name = "CropSeasons_TechnicalOptions")]
+    [ActionName("TechnicalOptions")]
+    [ProducesResponseType(typeof(TechnicalOptions), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> TechnicalOptionsAsync([FromQuery] Guid? orchardId, CancellationToken ct)
+        => HandleResult(await Sender.Send(new TechnicalOptionsQuery(orchardId), ct));
 }

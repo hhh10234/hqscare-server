@@ -1,3 +1,4 @@
+using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -81,6 +82,15 @@ internal sealed class EfStageReviewReminderStore(ApplicationDbContext dbContext)
         Notification notification,
         CancellationToken cancellationToken)
     {
+        var reviewers = await dbContext.Users.AsNoTracking()
+            .Where(u => u.Role == Roles.CooperativeRepresentative && u.IsActive && !u.IsDeleted)
+            .Select(u => u.Id).ToListAsync(cancellationToken);
+        foreach (var reviewer in reviewers)
+        {
+            dbContext.Notifications.Add(Notification.Create(reviewer, notification.EventType, notification.Content,
+                notification.CreatedAt, notification.ReferenceRecordType, notification.ReferenceRecordId,
+                $"{notification.DeduplicationKey}:{reviewer:N}"));
+        }
         dbContext.Notifications.Add(notification);
 
         try

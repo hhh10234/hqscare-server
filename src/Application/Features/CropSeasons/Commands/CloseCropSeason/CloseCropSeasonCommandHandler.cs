@@ -25,6 +25,11 @@ internal sealed class CloseCropSeasonCommandHandler(
         CloseCropSeasonCommand request,
         CancellationToken ct)
     {
+        if (!SeasonAuthority.CanManage(currentUser))
+        {
+            return Result.Failure<Guid>(SeasonAuthority.Forbidden);
+        }
+
         ct.ThrowIfCancellationRequested();
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))

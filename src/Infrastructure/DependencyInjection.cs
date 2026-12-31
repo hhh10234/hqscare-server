@@ -34,7 +34,8 @@ public static partial class DependencyInjection
     {
         AddStagedContractUploads(services);
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton(new OrchardProtocolRollout(configuration.GetValue<bool>("VietGap:UseOrchardScopes")));
+        services.AddSingleton(new OrchardProtocolRollout(
+            configuration.GetValue<bool?>("VietGap:UseOrchardScopes") ?? environment?.IsDevelopment() == true));
         AddContractFileStorage(services);
         AddRequestIdentity(services);
         AddDatabase(services);

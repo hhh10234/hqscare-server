@@ -107,6 +107,7 @@ public sealed record VarietyLifecycleDetailResponse
     public string? ApproverCredentialRef { get; init; }
     public DateTimeOffset? ApprovedAt { get; init; }
     public string? ChangeSummary { get; init; }
+    public DateTimeOffset? CurrentOrchardAssignedAt { get; init; }
     public Guid? CurrentOrchardAdoptionId { get; init; }
     public ProtocolAdoptionStatus? CurrentOrchardAdoptionStatus { get; init; }
     public ProtocolAcknowledgmentSource? CurrentOrchardAcknowledgmentSource { get; init; }

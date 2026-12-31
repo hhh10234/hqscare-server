@@ -951,7 +951,7 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
         var versionRepo = new FakeOrchardLayoutVersionRepository();
         var snapshotService = new FakeOrchardLayoutSnapshotService(versionRepo);
         var historyRepo = new FakeChangeHistoryRepository();
-        var currentUser = new FakeCurrentUser(ownerId);
+        var currentUser = new FakeCurrentUser(ownerId, roles: [HQSCare.Domain.Constants.Roles.CooperativeRepresentative]);
         var timeProvider = new FakeTimeProvider(FixedNow);
         var clientIp = new FakeClientIpProvider("127.0.0.1");
 

@@ -19,7 +19,7 @@ internal sealed partial class SeasonOperations
         var scoped = await db.ProtocolOrchardScopes.AnyAsync(g => g.VarietyId == s.VarietyId
             && g.State != ProtocolOrchardScopeState.Proposed, ct);
         var current = scoped ? EffectiveProtocolQuery.ScopedCurrent(db, day, orchard)
-            : db.VarietyLifecycles.Where(p => p.IsCurrent);
+            : EffectiveProtocolQuery.DeliveredTo(db.VarietyLifecycles.Where(p => p.IsCurrent), orchard);
         var targets = await current.Where(p => p.VarietyId == s.VarietyId && p.Id != s.BaselineLifecycleId
             && p.Status == ProtocolLifecycleStatus.Published && p.EffectiveDate <= day
             && (p.EffectiveTo == null || p.EffectiveTo >= day))
@@ -125,7 +125,7 @@ internal sealed partial class SeasonOperations
 
         var adoption = await db.Set<ProtocolAdoption>().SingleOrDefaultAsync(a => a.MemberOrchardId == s.Zone.MemberOrchardId
             && a.VarietyLifecycleId == target.Id && a.AdoptionStatus != ProtocolAdoptionStatus.Superseded, ct);
-        if (adoption is null || adoption.MarkSeasonApplied(owner, s.Id, now).IsFailure)
+        if (adoption is null || adoption.MarkSeasonApplied(s.Id).IsFailure)
         {
             return null;
         }

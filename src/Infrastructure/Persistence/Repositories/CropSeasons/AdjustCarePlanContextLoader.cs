@@ -1,3 +1,4 @@
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -8,9 +9,10 @@ using HQSCare.Application.Features.CropSeasons.Common;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class AdjustCarePlanContextLoader(ApplicationDbContext context)
+internal sealed class AdjustCarePlanContextLoader(ApplicationDbContext context, ICurrentUser? actor = null)
     : IAdjustCarePlanContextLoader
 {
+    private bool Technical => SeasonAuthority.CanManage(actor);
     private readonly HashSet<Guid> _loadedAdjustmentIds = [];
 
     public async Task<Result<AdjustCarePlanContext>> LoadForAdjustmentAsync(
@@ -39,7 +41,7 @@ internal sealed class AdjustCarePlanContextLoader(ApplicationDbContext context)
             .Include(x => x.Stages)
                 .ThenInclude(s => s.ExpectedCares.Where(e => e.CareActionId == careActionId))
             .FirstOrDefaultAsync(
-                x => x.Id == cropSeasonId && x.Zone!.MemberOrchard!.OwnerId == ownerId,
+                x => x.Id == cropSeasonId && (Technical ? x.Zone!.MemberOrchard!.OwnerId != null : x.Zone!.MemberOrchard!.OwnerId == ownerId),
                 ct);
 
         if (season is null)
@@ -57,7 +59,7 @@ internal sealed class AdjustCarePlanContextLoader(ApplicationDbContext context)
             return Result.Success(new AdjustCarePlanContext
             {
                 Season = season,
-                OwnerId = ownerId,
+                OwnerId = season.Zone!.MemberOrchard!.OwnerId!.Value,
                 ActiveStageId = activeStage?.Id ?? Guid.Empty,
                 CareActionId = careActionId,
                 EffectiveDate = effectiveDate,
@@ -136,7 +138,7 @@ internal sealed class AdjustCarePlanContextLoader(ApplicationDbContext context)
         return Result.Success(new AdjustCarePlanContext
         {
             Season = season,
-            OwnerId = ownerId,
+            OwnerId = season.Zone!.MemberOrchard!.OwnerId!.Value,
             ActiveStageId = activeStage.Id,
             CareActionId = careActionId,
             EffectiveDate = effectiveDate,

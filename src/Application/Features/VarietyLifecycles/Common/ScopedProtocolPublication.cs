@@ -240,6 +240,11 @@ internal sealed class ScopedProtocolPublication(
             }
         }
 
+        if (proposal.Publish && await impacts.HasUnmappedAsync(varietyId, today, ct))
+        {
+            return Result.Failure<PreparedPublication>(VarietyLifecycleErrors.ScopeConflict);
+        }
+
         var loadedScopes = await scopes.LoadAsync(varietyId, ct);
         var excluded = proposal.Excluded.ToHashSet();
         var targets = resolved.Value.Where(orchard => !excluded.Contains(orchard.Id)).ToArray();

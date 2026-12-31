@@ -50,6 +50,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         using var owner = _factory.CreateClient();
         var firstDate = DateOnly.MinValue.AddDays(1);
         var fixture = await SeedSeasonAsync(owner, firstDate);
+        await AuthorizeTechnicalAsync(_factory, owner);
 
         await AssertProblemAsync(owner, fixture.CarePlanPath, ApplyRequest(fixture, DateOnly.MinValue),
             HttpStatusCode.BadRequest, "CropSeason.InvalidDates");
@@ -88,6 +89,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         using var owner = _factory.CreateClient();
         var startDate = DateOnly.MaxValue.AddDays(-29);
         var fixture = await SeedSeasonAsync(owner, startDate);
+        await AuthorizeTechnicalAsync(_factory, owner);
         var request = ApplyRequest(fixture, startDate);
 
         await AssertProblemAsync(owner, fixture.CarePlanPath, request,
@@ -119,6 +121,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         using var owner = _factory.CreateClient();
         var startDate = Today.AddDays(-10);
         var fixture = await SeedSeasonAsync(owner, startDate);
+        await AuthorizeTechnicalAsync(_factory, owner);
         var applied = await PostOkAsync<ApplySeasonalCarePlanResponse>(owner, fixture.CarePlanPath,
             ApplyRequest(fixture, startDate));
         var pendingId = await SeedPendingAdjustmentAndVerifiedTaskAsync(fixture);
@@ -225,6 +228,7 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         using var owner = _factory.CreateClient();
         var startDate = Today.AddDays(-10);
         var fixture = await SeedSeasonAsync(owner, startDate, addNextStage: true);
+        await AuthorizeTechnicalAsync(_factory, owner);
         var applied = await PostOkAsync<ApplySeasonalCarePlanResponse>(owner, fixture.CarePlanPath,
             ApplyRequest(fixture, startDate));
         var before = await ReadStageReviewStateAsync(fixture);
@@ -370,6 +374,12 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
         }
     }
 
+    private static async Task AuthorizeTechnicalAsync(BoundaryFactory factory, HttpClient client)
+    {
+        var (token, _, _, _, _) = await client.CreateAndLoginUserAsync(factory, Roles.CooperativeRepresentative);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    }
+
     private async Task<SeasonFixture> SeedSeasonAsync(HttpClient owner, DateOnly startDate,
         CareEnforcementLevel recurringEnforcement = CareEnforcementLevel.Advisory, int recurringTolerance = Tolerance,
         bool addNextStage = false, BoundaryFactory? factory = null)
@@ -466,7 +476,9 @@ public sealed class CarePlanCalendarBoundaryIntegrationTests
             seasonVersion = Convert.ToBase64String(version);
         }
 
-        var adjustment = await PostOkAsync<AdjustCarePlanResponse>(owner, $"{fixture.CarePlanPath}/adjustments",
+        using var technician = factory.CreateClient();
+        await AuthorizeTechnicalAsync(factory, technician);
+        var adjustment = await PostOkAsync<AdjustCarePlanResponse>(technician, $"{fixture.CarePlanPath}/adjustments",
             new AdjustCarePlanRequest
             {
                 CareActionId = fixture.RecurringActionId,

@@ -46,7 +46,7 @@ public sealed class AdjustCarePlanCommandHandlerTests
         return new AdjustCarePlanCommandHandler(
             _contextLoader,
             _historyRepo,
-            new FakeCurrentUser(actorUserId ?? _ownerId),
+            new FakeCurrentUser(actorUserId ?? _ownerId, roles: [HQSCare.Domain.Constants.Roles.CooperativeRepresentative]),
             _timeProvider,
             _clientIpProvider);
     }
@@ -176,7 +176,7 @@ public sealed class AdjustCarePlanCommandHandlerTests
         var (foreignSeason, activeStage, recAction, _) = CreateOwnedSeason(_foreignOwnerId);
         _contextLoader.NextResult = Result.Success(BuildContext(
             foreignSeason,
-            _foreignOwnerId,
+            _ownerId,
             activeStage.Id,
             recAction.Id,
             _todayVn));

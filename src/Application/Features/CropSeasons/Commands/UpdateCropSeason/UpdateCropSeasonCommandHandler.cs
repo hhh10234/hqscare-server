@@ -28,6 +28,11 @@ internal sealed class UpdateCropSeasonCommandHandler(
 {
     public async Task<Result> Handle(UpdateCropSeasonCommand command, CancellationToken ct)
     {
+        if (!SeasonAuthority.CanManage(user))
+        {
+            return Result.Failure(SeasonAuthority.Forbidden);
+        }
+
         var input = command.Request;
         if (await closeLookup.GetClosePrecheckAsync(command.Id, user.Id, ct) is null)
         {
@@ -48,7 +53,7 @@ internal sealed class UpdateCropSeasonCommandHandler(
 
     private async Task<Result> ApplyAsync(CropSeason? season, Guid id, UpdateCropSeasonRequest input, CancellationToken ct)
     {
-        if (season is null || season.Zone?.MemberOrchard?.OwnerId != user.Id)
+        if (season is null || season.Zone?.MemberOrchard?.OwnerId is null)
         {
             return Result.Failure(CropSeasonErrors.NotFound(id));
         }
@@ -123,7 +128,7 @@ internal sealed class UpdateCropSeasonCommandHandler(
         }
 
         var adoption = await adoptions.GetByLifecycleAndOrchardAsync(lifecycle.Id, orchardId, ct);
-        if (season.Zone.MemberOrchard!.Status != OrchardStatus.Active || !ProtocolEligibility.IsDelivered(lifecycle, adoption))
+        if (season.Zone.MemberOrchard!.Status != OrchardStatus.Active || !ProtocolEligibility.HasAssignment(lifecycle, adoption, orchardId))
         {
             return Result.Failure(CropSeasonErrors.ProtocolScopeExcluded);
         }
@@ -132,6 +137,12 @@ internal sealed class UpdateCropSeasonCommandHandler(
         if (current.IsFailure)
         {
             return current;
+        }
+
+        // Existing pins may change only through the reviewed transition workflow.
+        if (input.BaselineLifecycleId != season.BaselineLifecycleId)
+        {
+            return Result.Failure(CropSeasonErrors.EditFieldsLocked);
         }
 
         if ((season.ZoneId != input.ZoneId || season.VarietyId != input.VarietyId)

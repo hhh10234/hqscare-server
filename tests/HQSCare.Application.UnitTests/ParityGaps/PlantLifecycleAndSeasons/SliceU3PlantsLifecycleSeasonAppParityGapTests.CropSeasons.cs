@@ -58,14 +58,18 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
                 varietyQueries,
                 lifecycleRepo,
                 historyRepo,
-                new FakeCurrentUser(ownerA),
+                new FakeCurrentUser(ownerA, roles: [HQSCare.Domain.Constants.Roles.CooperativeRepresentative]),
                 new FakeTimeProvider(utcNow),
                 new FakeClientIpProvider("192.0.2.55"), adoptionRepo);
 
             var cmd = BuildValidCreateCropSeasonCommand(
                 orchardA.Id, zone1.Id, varietyId, lStage.Id, baseline.Id, sStage1.Id,
                 endDate: endDate,
-                seasonName: "  Spring Mango Season 2026  ");
+                seasonName: "  Spring Mango Season 2026  ") with
+            {
+                OneTimeDates = sStage1.CareActions.Where(a => a.Recurrence == CareActionRecurrence.OneTime)
+                    .ToDictionary(a => a.Id, a => new DateOnly(2026, 11, 15))
+            };
 
             var result = await handler.Handle(cmd, CancellationToken.None);
             return (result, cropSeasonRepo, historyRepo);
@@ -161,7 +165,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
 
             var handler = new CreateCropSeasonCommandHandler(
                 cropSeasonRepo, cropSeasonQueries, orchardRepo, zoneRepo, varietyQueries, lifecycleRepo, historyRepo,
-                new FakeCurrentUser(ownerA), new FakeTimeProvider(_vlcUtcNow), new FakeClientIpProvider("127.0.0.1"), adoptionRepo);
+                new FakeCurrentUser(ownerA, roles: [HQSCare.Domain.Constants.Roles.CooperativeRepresentative]), new FakeTimeProvider(_vlcUtcNow), new FakeClientIpProvider("127.0.0.1"), adoptionRepo);
 
             var result = await handler.Handle(
                 BuildValidCreateCropSeasonCommand(orchardId, zoneId, varId, lStageId, baselineId, sStageId),
@@ -192,7 +196,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(r1.IsFailure, Is.True);
             Assert.That(r1.Error.Code, Is.EqualTo(MemberOrchardErrors.NotFoundCode));
             Assert.That(r2.IsFailure, Is.True);
-            Assert.That(r2.Error.Code, Is.EqualTo(MemberOrchardErrors.NotFoundCode));
+            Assert.That(r2.Error.Code, Is.EqualTo(CropSeasonErrors.InvalidDates.Code));
             Assert.That(r3.IsFailure, Is.True);
             Assert.That(r3.Error.Code, Is.EqualTo(VarietyErrors.NotFoundCode));
             Assert.That(r4.IsFailure, Is.True);
@@ -200,7 +204,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(r5.IsFailure, Is.True);
             Assert.That(r5.Error.Code, Is.EqualTo(ZoneErrors.NotFoundCode));
             Assert.That(r6.IsFailure, Is.True);
-            Assert.That(r6.Error, Is.EqualTo(CropSeasonErrors.CrossOrchardExpense));
+            Assert.That(r6.Error.Code, Is.EqualTo(ZoneErrors.NotFoundCode));
             Assert.That(r7.IsFailure, Is.True);
             Assert.That(r7.Error.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode));
             Assert.That(r8.IsFailure, Is.True);
@@ -246,7 +250,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
 
             var handler = new CreateCropSeasonCommandHandler(
                 cropSeasonRepo, cropSeasonQueries, orchardRepo, zoneRepo, varietyQueries, lifecycleRepo, historyRepo,
-                new FakeCurrentUser(ownerA), new FakeTimeProvider(_vlcUtcNow), new FakeClientIpProvider("127.0.0.1"),
+                new FakeCurrentUser(ownerA, roles: [HQSCare.Domain.Constants.Roles.CooperativeRepresentative]), new FakeTimeProvider(_vlcUtcNow), new FakeClientIpProvider("127.0.0.1"),
                 adoptionRepo);
 
             var cmd = BuildValidCreateCropSeasonCommand(
@@ -351,7 +355,7 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             adoptions = SeedDelivery(season.Zone!.MemberOrchardId, protocol);
         }
 
-        return new ApplySeasonalCarePlanCommandHandler(repository, history, new FakeCurrentUser(ownerId),
+        return new ApplySeasonalCarePlanCommandHandler(repository, history, new FakeCurrentUser(ownerId, roles: [HQSCare.Domain.Constants.Roles.CooperativeRepresentative]),
             new FakeTimeProvider(_csnVietnamApplyUtcNow), new FakeClientIpProvider(ipAddress),
             adoptions, lifecycles, new RecordingCropSeasonQueries { HasActivePlantsResult = true });
     }
@@ -516,8 +520,8 @@ public sealed partial class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(missingResult.Error.Code, Is.EqualTo(CropSeasonErrors.NotFoundCode));
 
             Assert.That(foreignResult.IsFailure, Is.True);
-            Assert.That(foreignResult.Error.Type, Is.EqualTo(ErrorType.NotFound));
-            Assert.That(foreignResult.Error.Code, Is.EqualTo(CropSeasonErrors.NotFoundCode));
+            Assert.That(foreignResult.Error.Type, Is.EqualTo(ErrorType.Conflict));
+            Assert.That(foreignResult.Error.Code, Is.EqualTo(CommonErrors.ConcurrencyConflict.Code));
 
             Assert.That(staleResult.IsFailure, Is.True);
             Assert.That(staleResult.Error, Is.EqualTo(CommonErrors.ConcurrencyConflict));

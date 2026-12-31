@@ -1429,13 +1429,14 @@ public sealed class CareScheduleIntegrationTests
     }
 
     [Test]
-    public async Task IT_SKD_024_CooperativeRepresentativeRole_Returns403ForbiddenAcrossBothRoutes()
+    public async Task IT_SKD_024_TechnicalAccessIsSeasonOnlyAndMissingSeasonIsMasked()
     {
         var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
         _interceptor.Reset();
 
         using var orchardResp = await _client.GetAsync($"/api/orchards/{Guid.NewGuid()}/care-schedule");
+        Assert.That(_interceptor.ReadCommands, Is.Empty);
         using var seasonResp = await _client.GetAsync($"/api/crop-seasons/{Guid.NewGuid()}/care-schedule");
         var orchardBody = await orchardResp.Content.ReadAsStringAsync();
         var seasonBody = await seasonResp.Content.ReadAsStringAsync();
@@ -1446,11 +1447,9 @@ public sealed class CareScheduleIntegrationTests
             Assert.That(orchardResp.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
             AssertProblemDetailsRoot(orchardBody, 403, "Auth.Forbidden");
 
-            Assert.That(seasonResp.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(seasonResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
             Assert.That(seasonResp.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
-            AssertProblemDetailsRoot(seasonBody, 403, "Auth.Forbidden");
-
-            Assert.That(_interceptor.ReadCommands, Is.Empty);
+            AssertProblemDetailsRoot(seasonBody, 404, "CropSeason.NotFound");
         });
     }
 

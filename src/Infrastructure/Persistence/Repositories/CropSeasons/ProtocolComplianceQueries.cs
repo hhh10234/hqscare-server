@@ -45,9 +45,10 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
             .Where(v => !varietyId.HasValue || v.VarietyId == varietyId.Value)
             .CountAsync(cancellationToken);
 
+        var cutoff = new DateTimeOffset(asOfDate.ToDateTime(TimeOnly.MaxValue), TimeSpan.FromHours(7));
         var adoptions = await _dbContext.ProtocolAdoptions
             .AsNoTracking()
-            .Where(a => a.VarietyLifecycle != null
+            .Where(a => a.AssignedAt <= cutoff && a.VarietyLifecycle != null
                      && a.MemberOrchard != null
                      && (!varietyId.HasValue || a.VarietyLifecycle.VarietyId == varietyId.Value)
                      && (!memberOrchardId.HasValue || a.MemberOrchardId == memberOrchardId.Value))

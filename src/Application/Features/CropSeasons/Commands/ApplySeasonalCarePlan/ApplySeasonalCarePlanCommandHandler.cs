@@ -22,13 +22,20 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
     IProtocolAdoptionRepository protocolAdoptionRepository,
     IVarietyLifecycleRepository varietyLifecycleRepository,
     ICropSeasonQueries cropSeasonQueries,
-    PendingCareTaskMaterializer? pendingCareTaskMaterializer = null)
+    PendingCareTaskMaterializer? pendingCareTaskMaterializer = null,
+    IUserRepository? users = null,
+    INotificationRepository? notifications = null)
     : IRequestHandler<ApplySeasonalCarePlanCommand, Result<ApplySeasonalCarePlanResponse>>
 {
     public async Task<Result<ApplySeasonalCarePlanResponse>> Handle(
         ApplySeasonalCarePlanCommand request,
         CancellationToken cancellationToken)
     {
+        if (!SeasonAuthority.CanManage(currentUser))
+        {
+            return Result.Failure<ApplySeasonalCarePlanResponse>(SeasonAuthority.Forbidden);
+        }
+
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
             return Result.Failure<ApplySeasonalCarePlanResponse>(CommonErrors.ConcurrencyConflict);
@@ -39,7 +46,7 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
             originalRowVersion,
             cancellationToken);
 
-        if (season is null || season.Zone?.MemberOrchard is null || season.Zone.MemberOrchard.OwnerId != currentUser.Id)
+        if (season is null || season.Zone?.MemberOrchard is null || season.Zone.MemberOrchard.OwnerId is null)
         {
             return Result.Failure<ApplySeasonalCarePlanResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
@@ -134,7 +141,7 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
 
         var adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(
             season.BaselineLifecycleId, season.Zone.MemberOrchardId, cancellationToken);
-        if (season.Zone.MemberOrchard.Status != OrchardStatus.Active || !ProtocolEligibility.IsDelivered(season.BaselineLifecycle, adoption))
+        if (season.Zone.MemberOrchard.Status != OrchardStatus.Active || !ProtocolEligibility.HasAssignment(season.BaselineLifecycle, adoption, season.Zone.MemberOrchardId))
         {
             return Result.Failure<ApplySeasonalCarePlanResponse>(CropSeasonErrors.ProtocolScopeExcluded);
         }
@@ -151,6 +158,12 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
             return Result.Failure<ApplySeasonalCarePlanResponse>(CropSeasonErrors.NoActivePlantsInZone);
         }
 
+        if (users is not null && await users.GetByIdAsync(season.Zone.MemberOrchard.OwnerId.Value, cancellationToken)
+            is not { IsActive: true, IsDeleted: false, Role: HQSCare.Domain.Constants.Roles.OrchardOwner })
+        {
+            return Result.Failure<ApplySeasonalCarePlanResponse>(CropSeasonErrors.ProtocolScopeExcluded);
+        }
+
         var existingStageIds = season.Stages.Select(s => s.Id).ToHashSet();
         var applyResult = season.ApplyCarePlan(
             season.BaselineLifecycle,
@@ -158,7 +171,7 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
             oneTimeDates,
             request.ExpectedReviewDates,
             adoption!.Id,
-            season.Zone.MemberOrchard.OwnerId ?? currentUser.Id);
+            season.Zone.MemberOrchard.OwnerId.Value);
 
         if (applyResult.IsFailure)
         {
@@ -166,7 +179,7 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
         }
 
         var plan = applyResult.Value;
-        adoption.MarkSeasonApplied(currentUser.Id, season.Id, nowUtc);
+        adoption.MarkSeasonApplied(season.Id);
         var newStages = season.Stages.Where(s => !existingStageIds.Contains(s.Id)).ToList();
         cropSeasonRepository.TrackNewCarePlan(season, plan, newStages);
 
@@ -183,6 +196,14 @@ internal sealed class ApplySeasonalCarePlanCommandHandler(
             }
 
             pendingTaskIds = pending.Value;
+        }
+
+        if (notifications is not null)
+        {
+            await notifications.AddAsync(Notification.Create(season.Zone.MemberOrchard.OwnerId.Value, "SeasonPlanAssigned",
+                $"Care plan assigned for {season.SeasonName}.", nowUtc,
+                referenceRecordType: HQSCare.Application.Features.Dashboards.Common.RecordTypeWhitelist.CropSeason,
+                referenceRecordId: season.Id, deduplicationKey: $"season-plan:{season.Id}"), cancellationToken);
         }
 
         var activeStageDto = new CropSeasonStageResponse

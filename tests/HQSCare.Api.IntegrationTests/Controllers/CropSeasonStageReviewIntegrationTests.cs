@@ -124,7 +124,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
     // IT-CSR-001: AuthN & RBAC
 
     [Test]
-    public async Task Review_IT001_AuthAndRbac_Rejects401AndNonOwnerRolesAndAllowsOrchardOwner()
+    public async Task Review_IT001_AuthAndRbac_RejectsAnonymousAndOwnerAndAllowsCooperative()
     {
         var url = ReviewUrl(Guid.NewGuid(), Guid.NewGuid());
         var payload = CreateKeepRequest(Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
@@ -133,12 +133,11 @@ public sealed class CropSeasonStageReviewIntegrationTests
         var unauthResponse = await _client.PostAsJsonAsync(url, payload, JsonOptions);
         Assert.That(unauthResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
-        // 2. CooperativeRepresentative -> 403 Auth.Forbidden
+        // Only the cooperative reaches technical validation.
         var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         using var coopClient = _factory.CreateClient();
         coopClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
-        var coopResponse = await coopClient.PostAsJsonAsync(url, payload, JsonOptions);
-        await AssertBusinessProblemDetailsAsync(coopResponse, HttpStatusCode.Forbidden, "Auth.Forbidden");
+
 
         // 3. Worker role -> 403 Auth.Forbidden
         var (workerToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, "Worker");
@@ -147,16 +146,19 @@ public sealed class CropSeasonStageReviewIntegrationTests
         var workerResponse = await workerClient.PostAsJsonAsync(url, payload, JsonOptions);
         await AssertBusinessProblemDetailsAsync(workerResponse, HttpStatusCode.Forbidden, "Auth.Forbidden");
 
-        // 4. OrchardOwner reaches business pipeline (404 for random season, 200 for owned season)
+        // Orchard owners cannot review even their own stages.
         var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
         using var ownerClient = _factory.CreateClient();
         ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
 
-        var missingResponse = await ownerClient.PostAsJsonAsync(url, payload, JsonOptions);
+        using var denied = await ownerClient.PostAsJsonAsync(ReviewUrl(env.SeasonId, env.Stage1Id),
+            CreateKeepRequest(env.RowVersion), JsonOptions);
+        await AssertBusinessProblemDetailsAsync(denied, HttpStatusCode.Forbidden, "Auth.Forbidden");
+        var missingResponse = await coopClient.PostAsJsonAsync(url, payload, JsonOptions);
         await AssertBusinessProblemDetailsAsync(missingResponse, HttpStatusCode.NotFound, CropSeasonErrors.NotFoundCode);
 
-        var validResponse = await ownerClient.PostAsJsonAsync(
+        var validResponse = await coopClient.PostAsJsonAsync(
             ReviewUrl(env.SeasonId, env.Stage1Id),
             CreateKeepRequest(env.RowVersion),
             JsonOptions);
@@ -166,7 +168,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
     // IT-CSR-002: IDOR Ownership & Stage Membership
 
     [Test]
-    public async Task Review_IT002_OwnershipAndStageMembership_MasksForeignOrMissingSeasonAndRejectsForeignStage()
+    public async Task Review_IT002_OwnershipAndStageMembership_BlocksOwnerMasksMissingSeasonAndRejectsForeignStage()
     {
         var (ownerAToken, _, _, _, ownerAId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (_, _, _, _, ownerBId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
@@ -178,19 +180,16 @@ public sealed class CropSeasonStageReviewIntegrationTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerAToken);
 
-        // 1. Missing season -> 404 CropSeason.NotFound (before token/stage checks)
+        using var forbidden = await _client.PostAsJsonAsync(ReviewUrl(seasonB.SeasonId, seasonB.Stage1Id),
+            CreateKeepRequest(staleToken), JsonOptions);
+        await AssertBusinessProblemDetailsAsync(forbidden, HttpStatusCode.Forbidden, "Auth.Forbidden");
+        var (technicalToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", technicalToken);
         var missingSeasonResp = await _client.PostAsJsonAsync(
             ReviewUrl(Guid.NewGuid(), Guid.NewGuid()),
             CreateKeepRequest(staleToken),
             JsonOptions);
         await AssertBusinessProblemDetailsAsync(missingSeasonResp, HttpStatusCode.NotFound, CropSeasonErrors.NotFoundCode);
-
-        // 2. Foreign owner's season -> 404 CropSeason.NotFound even with real foreign stageId and stale token
-        var foreignSeasonResp = await _client.PostAsJsonAsync(
-            ReviewUrl(seasonB.SeasonId, seasonB.Stage1Id),
-            CreateKeepRequest(staleToken),
-            JsonOptions);
-        await AssertBusinessProblemDetailsAsync(foreignSeasonResp, HttpStatusCode.NotFound, CropSeasonErrors.NotFoundCode);
 
         // 3. Owned season A with stage belonging to owned season A2 -> 404 CropSeason.StageNotFound
         var crossSeasonStageResp = await _client.PostAsJsonAsync(
@@ -212,7 +211,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT003_ClosedSeasonAndNonActiveStages_ReturnExpected400WithoutMutation()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var closedEnv = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId, closeSeason: true);
@@ -256,7 +256,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT004_ReviewDateBounds_RejectsOutOfBoundsAndMinDate_AcceptsExactBoundsAndNullEndDate()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
@@ -321,7 +322,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT005_TerminalActiveStageTransition_ReturnsInvalidStageTransitionWithoutClosingSeason()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
@@ -365,7 +367,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT006_NewerLifecycleVersionPublished_TransitionsAgainstPinnedBaselineV1()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
@@ -419,7 +422,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT007_WireBindingAndFieldValidation_ReturnRfc9457ProblemDetailsWithExpectedCodes()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
@@ -536,21 +540,22 @@ public sealed class CropSeasonStageReviewIntegrationTests
         Assert.That(tier1Resp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // Tier 2 (403) beats Tier 3 invalid body
-        var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
-        using var coopClient = _factory.CreateClient();
-        coopClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
-        var tier2Resp = await PostRawJsonAsync(coopClient, urlPlaceholder, invalidBody);
+        var (blockedToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        using var blockedClient = _factory.CreateClient();
+        blockedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", blockedToken);
+        var tier2Resp = await PostRawJsonAsync(blockedClient, urlPlaceholder, invalidBody);
         await AssertBusinessProblemDetailsAsync(tier2Resp, HttpStatusCode.Forbidden, "Auth.Forbidden");
 
         // Setup owners and fixtures
-        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (technicalToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (_, _, _, _, foreignOwnerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var activeEnv = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
         var closedEnv = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId, closeSeason: true);
         var foreignEnv = await SeedSeasonEnvironmentAsync(_factory.Services, foreignOwnerId);
         var staleToken = Convert.ToBase64String(new byte[] { 7, 7, 7, 7, 7, 7, 7, 7 });
 
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", technicalToken);
 
         // Tier 3 (400 Common.ValidationFailed) beats Tier 4 (404 foreign season)
         var tier3Resp = await PostRawJsonAsync(_client, ReviewUrl(foreignEnv.SeasonId, foreignEnv.Stage1Id), invalidBody);
@@ -560,9 +565,9 @@ public sealed class CropSeasonStageReviewIntegrationTests
             Assert.That(t3Doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
         }
 
-        // Tier 4 (404 CropSeason.NotFound foreign season) beats Tier 5 (409 stale token) & Tier 6 (missing stage)
+        // Tier 4 (404 CropSeason.NotFound missing season) beats Tier 5 (409 stale token) & Tier 6 (missing stage)
         var tier4Resp = await _client.PostAsJsonAsync(
-            ReviewUrl(foreignEnv.SeasonId, Guid.NewGuid()),
+            ReviewUrl(Guid.NewGuid(), Guid.NewGuid()),
             CreateKeepRequest(staleToken),
             JsonOptions);
         await AssertBusinessProblemDetailsAsync(tier4Resp, HttpStatusCode.NotFound, CropSeasonErrors.NotFoundCode);
@@ -633,7 +638,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
         });
 
         using var client = spyFactory.CreateClient();
-        var (token, _, _, _, ownerId) = await client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedSeasonEnvironmentAsync(spyFactory.Services, ownerId);
@@ -705,7 +711,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT010_KeepNextReviewDateBounds_GreaterThanSeasonEndDateReturnsRootInvalidDates_EqualSucceeds()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
@@ -729,7 +736,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT011_TaskGateSql_BlocksUnfinishedStatesAndAllowsFinishedEmptyAndOtherStage()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // 1-4: Blocking states (Scheduled, InProgress, Completed, Routine ad-hoc Scheduled with ExpectedCareId == null)
@@ -805,7 +813,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
         });
 
         using var client = spyFactory.CreateClient();
-        var (token, _, _, _, ownerId) = await client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedSeasonEnvironmentAsync(spyFactory.Services, ownerId);
@@ -887,7 +896,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT013_OneTimeMapPrecedenceAndKeepIsolation_EnforcesMembershipCoverageDates()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
@@ -962,7 +972,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT014_ConcurrencyOcc_RacesAndOwnCommitTokenIsolationBehaveDeterministically()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // 1. Stale token -> 409 Common.ConcurrencyConflict
@@ -988,13 +999,14 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT015_StageLockContention_ReviewAndCreateRoutineCareTaskSerializeWithFreshRecheck()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
 
         // Schedule 1: Review holds SQL lock -> CreateRoutineCareTask blocks -> Review transitions -> Task sees Stage Closed (400 CareTask.CrossOrchardTarget)
-        await AssertStageLockWinnerScheduleAsync(ownerId, token, reviewHoldsLockFirst: true);
+        await AssertStageLockWinnerScheduleAsync(ownerId, token, ownerToken, reviewHoldsLockFirst: true);
 
         // Schedule 2: CreateRoutineCareTask holds SQL lock -> Review blocks -> Task creates Scheduled task -> Review sees task (400 UnfinishedTasksRemain)
-        await AssertStageLockWinnerScheduleAsync(ownerId, token, reviewHoldsLockFirst: false);
+        await AssertStageLockWinnerScheduleAsync(ownerId, token, ownerToken, reviewHoldsLockFirst: false);
     }
 
     // IT-CSR-016: Audit Atomicity, 500 Fault Rollback & Pre-Persist Cancellation Isolation
@@ -1002,7 +1014,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
     [Test]
     public async Task Review_IT016_AuditAtomicityRollbackOnFaultAndCancellationIsolation_ZeroPartialMutation()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, technicalId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // 1. Audit atomicity on Keep & Transition
@@ -1041,7 +1054,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
             {
                 Assert.Multiple(() =>
                 {
-                    Assert.That(h.ChangedBy, Is.EqualTo(ownerId));
+                    Assert.That(h.ChangedBy, Is.EqualTo(technicalId));
                     Assert.That(h.ActorType, Is.EqualTo(ActorType.User));
                 });
             }
@@ -1251,7 +1264,7 @@ public sealed class CropSeasonStageReviewIntegrationTests
         });
     }
 
-    private async Task AssertStageLockWinnerScheduleAsync(Guid ownerId, string token, bool reviewHoldsLockFirst)
+    private async Task AssertStageLockWinnerScheduleAsync(Guid ownerId, string token, string ownerToken, bool reviewHoldsLockFirst)
     {
         var env = await SeedSeasonEnvironmentAsync(_factory.Services, ownerId);
         var executionDate = VietnamToday().AddDays(1);
@@ -1309,8 +1322,8 @@ public sealed class CropSeasonStageReviewIntegrationTests
 
         using var winnerClient = lockFactory.CreateClient();
         using var contenderClient = lockFactory.CreateClient();
-        winnerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        contenderClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        winnerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", reviewHoldsLockFirst ? token : ownerToken);
+        contenderClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", reviewHoldsLockFirst ? ownerToken : token);
 
         var createTaskReq = new CreateRoutineCareTaskRequest
         {

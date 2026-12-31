@@ -21,13 +21,19 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IClientIpProvider clientIpProvider,
-    PendingCareTaskMaterializer? pendingCareTaskMaterializer = null)
+    PendingCareTaskMaterializer? pendingCareTaskMaterializer = null,
+    IUserRepository? users = null)
     : IRequestHandler<ReviewCropSeasonStageCommand, Result<ReviewStageResponse>>
 {
     public async Task<Result<ReviewStageResponse>> Handle(
         ReviewCropSeasonStageCommand request,
         CancellationToken cancellationToken)
     {
+        if (!SeasonAuthority.CanManage(currentUser))
+        {
+            return Result.Failure<ReviewStageResponse>(SeasonAuthority.Forbidden);
+        }
+
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
         {
             return Result.Failure<ReviewStageResponse>(CommonErrors.ConcurrencyConflict);
@@ -35,7 +41,7 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
 
         // Tier 4: existence & ownership check before stale-token precheck and stage locking.
         var initialSeason = await cropSeasonRepository.GetForStageReviewPrecheckAsync(request.Id, cancellationToken);
-        if (initialSeason is null || initialSeason.Zone?.MemberOrchard is null || initialSeason.Zone.MemberOrchard.OwnerId != currentUser.Id)
+        if (initialSeason is null || initialSeason.Zone?.MemberOrchard is null || initialSeason.Zone.MemberOrchard.OwnerId is null)
         {
             return Result.Failure<ReviewStageResponse>(CropSeasonErrors.NotFound(request.Id));
         }
@@ -60,7 +66,14 @@ internal sealed class ReviewCropSeasonStageCommandHandler(
                 originalRowVersion,
                 cancellationToken);
 
-            if (season is null || season.Zone?.MemberOrchard is null || season.Zone.MemberOrchard.OwnerId != currentUser.Id)
+            if (season is null || season.Zone?.MemberOrchard is null || season.Zone.MemberOrchard.OwnerId is null)
+            {
+                return await FailWithRollbackAsync(stageLock, CropSeasonErrors.NotFound(request.Id));
+            }
+
+            if (season.Zone.MemberOrchard.Status != OrchardStatus.Active
+                || users is not null && await users.GetByIdAsync(season.Zone.MemberOrchard.OwnerId.Value, cancellationToken)
+                    is not { IsActive: true, IsDeleted: false, Role: HQSCare.Domain.Constants.Roles.OrchardOwner })
             {
                 return await FailWithRollbackAsync(stageLock, CropSeasonErrors.NotFound(request.Id));
             }

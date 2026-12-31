@@ -82,7 +82,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
             _varietyQueries,
             _lifecycleRepo,
             _historyRepo,
-            new FakeCurrentUser(_ownerId),
+            new FakeCurrentUser(_ownerId, roles: [HQSCare.Domain.Constants.Roles.CooperativeRepresentative]),
             clock ?? TimeProvider.System,
             new FakeClientIpProvider("127.0.0.1"),
             _adoptionRepo);
@@ -103,7 +103,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_ZoneBelongsToDifferentOrchardOfSameOwner_Returns400CrossOrchardExpense()
+    public async Task Handle_ZoneBelongsToDifferentOrchardOfSameOwner_Returns404ZoneNotFound()
     {
         var zoneInOtherOwnedOrchard = CreateZone(_otherOwnedOrchard.Id);
         _zoneRepo.Zones.Add(zoneInOtherOwnedOrchard);
@@ -124,7 +124,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(CropSeasonErrors.CrossOrchardExpense.Code));
+            Assert.That(result.Error.Code, Is.EqualTo(ZoneErrors.NotFoundCode));
         });
     }
 
@@ -264,7 +264,7 @@ public sealed class CreateCropSeasonCommandHandlerTests
         if (legacyAdoption)
         {
             // Migration #99 inferred adoption from a season pin without an acknowledging user.
-            adoption.MarkSeasonApplied(Guid.Empty, Guid.NewGuid(), assignmentDate);
+            adoption.MarkSeasonApplied(Guid.NewGuid());
         }
         _adoptionRepo.Adoptions.Add(adoption);
         var handler = CreateHandler(new FakeTimeProvider(effectiveTime.AddTicks(ticksFromEffectiveTime)));

@@ -177,6 +177,17 @@ public sealed class MemberOrchard : BaseEntity
         return Result.Success();
     }
 
+    public Result TransferOwnership(Guid previous, Guid recipient)
+    {
+        if (OwnerId != previous || recipient == previous || recipient == Guid.Empty || Status != OrchardStatus.Active)
+        {
+            return Result.Failure(MemberOrchardErrors.InvalidOwnerId);
+        }
+
+        OwnerId = recipient;
+        return Result.Success();
+    }
+
     public Result AssignOwner(Guid ownerId)
     {
         if (ownerId == Guid.Empty)

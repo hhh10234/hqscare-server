@@ -1,3 +1,4 @@
+using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CareSchedule.Contracts;
@@ -51,7 +52,7 @@ internal sealed class GetCareScheduleQueryHandler(
 
             resolvedOrchardId = season.Zone.MemberOrchardId;
             var orchard = await memberOrchardRepository.GetByIdAsNoTrackingAsync(resolvedOrchardId, cancellationToken);
-            if (orchard is null || orchard.OwnerId != currentUser.Id)
+            if (orchard?.OwnerId is null || (!SeasonAuthority.CanManage(currentUser) && orchard.OwnerId != currentUser.Id))
             {
                 return Result.Failure<CareScheduleResponse>(CropSeasonErrors.NotFound(request.CropSeasonId.Value));
             }

@@ -91,28 +91,28 @@ public sealed class CropSeasonsControllerTests
     }
 
     [Test]
-    public async Task Endpoints_WhenForbiddenRole_Return403()
+    public async Task Endpoints_OwnerCannotManageOrReadAnotherOrchard()
     {
-        var adminToken = await _client.GetAdminTokenAsync(_factory);
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var (owner, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner);
 
-        var postResp = await _client.PostAsJsonAsync("/api/crop-seasons", new { });
+        using var postResp = await _client.PostAsJsonAsync("/api/crop-seasons", new { });
         Assert.That(postResp.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-
-        var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{Guid.NewGuid()}/care-plan", new { });
+        using var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{Guid.NewGuid()}/care-plan", new { });
         Assert.That(applyResp.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
-        var getByIdResp = await _client.GetAsync($"/api/crop-seasons/{Guid.NewGuid()}");
-        Assert.That(getByIdResp.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-
-        var getPagedResp = await _client.GetAsync("/api/crop-seasons");
-        Assert.That(getPagedResp.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var getByIdResp = await _client.GetAsync($"/api/crop-seasons/{Guid.NewGuid()}");
+        Assert.That(getByIdResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        using var getPagedResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={Guid.NewGuid()}");
+        Assert.That(getPagedResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
     public async Task Create_ValidPayload_Returns201AndLocationAndCommittedRowVersion()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, technicalId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var today = TimeProvider.System.GetVietnamToday();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -124,9 +124,11 @@ public sealed class CropSeasonsControllerTests
             CurrentLifecycleStageId: env.StageId,
             BaselineLifecycleId: env.LifecycleId,
             InitialSeasonalStageId: env.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            RecipientId: userId,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [env.OneTimeActionId] = today },
+            StartDate: today,
             SeasonName: "Vụ Mùa 2026-2027",
-            EndDate: new DateOnly(2027, 5, 15));
+            EndDate: today.AddMonths(6));
 
         var response = await _client.PostAsJsonAsync("/api/crop-seasons", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -135,8 +137,8 @@ public sealed class CropSeasonsControllerTests
         Assert.That(created, Is.Not.Null);
         Assert.That(created!.SeasonName, Is.EqualTo("Vụ Mùa 2026-2027"));
         Assert.That(created.Status, Is.EqualTo("Active"));
-        Assert.That(created.StartDate, Is.EqualTo(new DateOnly(2026, 11, 15)));
-        Assert.That(created.EndDate, Is.EqualTo(new DateOnly(2027, 5, 15)));
+        Assert.That(created.StartDate, Is.EqualTo(today));
+        Assert.That(created.EndDate, Is.EqualTo(today.AddMonths(6)));
         Assert.That(created.InitialSeasonalStageId, Is.EqualTo(env.SeasonalStageId));
         Assert.That(created.BaselineLifecycleId, Is.EqualTo(env.LifecycleId));
         Assert.That(created.RowVersion, Is.Not.Null.And.Not.Empty);
@@ -158,13 +160,15 @@ public sealed class CropSeasonsControllerTests
         var history = await db.ChangeHistories.FirstOrDefaultAsync(h => h.EntityId == created.Id && h.Action == "Create");
         Assert.That(history, Is.Not.Null);
         Assert.That(history!.EntityType, Is.EqualTo("CropSeason"));
-        Assert.That(history.ChangedBy, Is.EqualTo(userId));
+        Assert.That(history.ChangedBy, Is.EqualTo(technicalId));
     }
 
     [Test]
     public async Task Create_DuplicateActiveSeasonOnSameZoneAndVariety_Returns409Conflict()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var today = TimeProvider.System.GetVietnamToday();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -176,7 +180,9 @@ public sealed class CropSeasonsControllerTests
             CurrentLifecycleStageId: env.StageId,
             BaselineLifecycleId: env.LifecycleId,
             InitialSeasonalStageId: env.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            RecipientId: userId,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [env.OneTimeActionId] = today },
+            StartDate: today,
             SeasonName: "Vụ Mùa Cam Sành 1",
             EndDate: null);
 
@@ -193,7 +199,9 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task Create_ConcurrentRequestsOnSameZoneAndVariety_BarrierEnforcesSingleWinnerAndOneConflict()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var today = TimeProvider.System.GetVietnamToday();
         var env = await SeedEnvironmentAsync(userId);
 
         var cmd1 = new CreateCropSeasonCommand(
@@ -203,7 +211,9 @@ public sealed class CropSeasonsControllerTests
             CurrentLifecycleStageId: env.StageId,
             BaselineLifecycleId: env.LifecycleId,
             InitialSeasonalStageId: env.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            RecipientId: userId,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [env.OneTimeActionId] = today },
+            StartDate: today,
             SeasonName: "Vụ Tranh Chấp 1",
             EndDate: null);
 
@@ -277,7 +287,9 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task Create_DeterministicPersistenceFault_Returns500ProblemDetailsAndRollsBackAllMutations()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var today = TimeProvider.System.GetVietnamToday();
         var env = await SeedEnvironmentAsync(userId);
 
         var faultInterceptor = new PrecommitFaultInterceptor(ctx =>
@@ -301,7 +313,9 @@ public sealed class CropSeasonsControllerTests
             CurrentLifecycleStageId: env.StageId,
             BaselineLifecycleId: env.LifecycleId,
             InitialSeasonalStageId: env.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            RecipientId: userId,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [env.OneTimeActionId] = today },
+            StartDate: today,
             SeasonName: "Vụ Lỗi Persistence Create",
             EndDate: null);
 
@@ -327,6 +341,10 @@ public sealed class CropSeasonsControllerTests
         var seasonExists = await verifyDb.CropSeasons.AnyAsync(s => s.Id == faultedSeasonId || (s.ZoneId == env.ZoneId && s.VarietyId == env.VarietyId));
         Assert.That(seasonExists, Is.False, "Crop season must not be committed on persistence fault.");
 
+        Assert.That(await verifyDb.SeasonalCarePlans.AnyAsync(plan => plan.CropSeasonId == faultedSeasonId), Is.False);
+        Assert.That(await verifyDb.CareTasks.AnyAsync(task => task.CropSeasonId == faultedSeasonId), Is.False);
+        Assert.That(await verifyDb.Notifications.AnyAsync(n => n.ReferenceRecordId == faultedSeasonId), Is.False);
+        Assert.That(await verifyDb.ProtocolAdoptions.AnyAsync(a => a.FirstAppliedCropSeasonId == faultedSeasonId), Is.False);
         var auditsCount = await verifyDb.ChangeHistories.CountAsync(h => h.EntityId == faultedSeasonId);
         Assert.That(auditsCount, Is.EqualTo(0), "All audit records for the faulted season must be 100% rolled back on persistence fault.");
     }
@@ -334,7 +352,9 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task Create_Intercropping_TwoActiveSeasonsOnSameZoneWithDistinctVarieties_BothSucceed()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var today = TimeProvider.System.GetVietnamToday();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -348,7 +368,9 @@ public sealed class CropSeasonsControllerTests
             CurrentLifecycleStageId: env.StageId,
             BaselineLifecycleId: env.LifecycleId,
             InitialSeasonalStageId: env.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            RecipientId: userId,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [env.OneTimeActionId] = today },
+            StartDate: today,
             SeasonName: "Vụ Cam Sành Xen Canh",
             EndDate: null);
 
@@ -362,8 +384,8 @@ public sealed class CropSeasonsControllerTests
             VarietyId: v2.VarietyId,
             CurrentLifecycleStageId: v2.StageId,
             BaselineLifecycleId: v2.LifecycleId,
-            InitialSeasonalStageId: v2.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            InitialSeasonalStageId: v2.SeasonalStageId, RecipientId: userId,
+            StartDate: today,
             SeasonName: "Vụ Bưởi Da Xanh Xen Canh",
             EndDate: null);
 
@@ -379,7 +401,9 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task Create_DraftCooperativeProtocol_Returns404AndWritesNothing()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var today = TimeProvider.System.GetVietnamToday();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var env = await SeedEnvironmentAsync(userId, draftProtocol: true);
         var command = new CreateCropSeasonCommand(
@@ -389,7 +413,9 @@ public sealed class CropSeasonsControllerTests
             CurrentLifecycleStageId: env.StageId,
             BaselineLifecycleId: env.LifecycleId,
             InitialSeasonalStageId: env.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            RecipientId: userId,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [env.OneTimeActionId] = today },
+            StartDate: today,
             SeasonName: "Season with draft protocol",
             EndDate: null);
 
@@ -406,7 +432,9 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task Create_NoActivePlantsInZone_Returns400BadRequest()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var today = TimeProvider.System.GetVietnamToday();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId, plantEnded: true);
@@ -418,7 +446,9 @@ public sealed class CropSeasonsControllerTests
             CurrentLifecycleStageId: env.StageId,
             BaselineLifecycleId: env.LifecycleId,
             InitialSeasonalStageId: env.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            RecipientId: userId,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [env.OneTimeActionId] = today },
+            StartDate: today,
             SeasonName: "Vụ Mùa Không Cây",
             EndDate: null);
 
@@ -432,6 +462,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task Create_UnownedResource_Returns404NotFoundMasking()
     {
+        var today = TimeProvider.System.GetVietnamToday();
+        var (technical, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var (token1, _, _, _, user1) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (token2, _, _, _, user2) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
 
@@ -447,11 +479,14 @@ public sealed class CropSeasonsControllerTests
             VarietyId: env1.VarietyId,
             CurrentLifecycleStageId: env1.StageId,
             BaselineLifecycleId: env1.LifecycleId,
-            InitialSeasonalStageId: env1.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            InitialSeasonalStageId: env1.SeasonalStageId, RecipientId: user1,
+            StartDate: today,
             SeasonName: "Tấn công tài nguyên khác",
             EndDate: null);
 
+        using var forbidden = await _client.PostAsJsonAsync("/api/crop-seasons", command);
+        Assert.That(forbidden.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", technical);
         var response = await _client.PostAsJsonAsync("/api/crop-seasons", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
@@ -459,7 +494,9 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task Create_EndDateBeforeStartDate_Returns400InvalidDates()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var today = TimeProvider.System.GetVietnamToday();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -471,9 +508,11 @@ public sealed class CropSeasonsControllerTests
             CurrentLifecycleStageId: env.StageId,
             BaselineLifecycleId: env.LifecycleId,
             InitialSeasonalStageId: env.SeasonalStageId,
-            StartDate: new DateOnly(2026, 11, 15),
+            RecipientId: userId,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [env.OneTimeActionId] = today },
+            StartDate: today,
             SeasonName: "Ngày sai",
-            EndDate: new DateOnly(2026, 10, 15));
+            EndDate: today.AddDays(-1));
 
         var response = await _client.PostAsJsonAsync("/api/crop-seasons", command);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -485,7 +524,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_NewerProtocolVersionScheduled_UsesPinnedPublishedVersion()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -502,9 +542,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Ghim Version Cũ",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         // Keep V1 published and current until the scheduled version takes effect.
         using (var scope = _factory.Services.CreateScope())
@@ -550,7 +588,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_ValidPayload_Returns200AndActivatesStageAndUpdatesRowVersion()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -567,9 +606,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Áp Kế Hoạch Chuẩn",
             EndDate: new DateOnly(2027, 5, 15));
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         // 2. Apply care plan with OneTime date
         var oneTimeExecutionDate = new DateOnly(2026, 11, 20);
@@ -642,7 +679,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_ConcurrentRequestsWithSameRowVersion_BarrierEnforcesSingleWinnerAndOneConflict()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var env = await SeedEnvironmentAsync(userId);
 
@@ -657,9 +695,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Áp Kế Hoạch Tranh Chấp",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var applyReq = new ApplySeasonalCarePlanRequest
         {
@@ -809,7 +845,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_UniqueStageViolation_WhenPersistedTokenUnchanged_ReturnsUniqueConstraintViolation()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var env = await SeedEnvironmentAsync(userId);
 
@@ -824,9 +861,7 @@ public sealed class CropSeasonsControllerTests
             StartDate: new DateOnly(2026, 11, 15),
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -875,7 +910,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_UniqueStageViolation_WhenOutsideApplyGraph_ReturnsUniqueConstraintViolation()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var env = await SeedEnvironmentAsync(userId);
 
@@ -890,9 +926,7 @@ public sealed class CropSeasonsControllerTests
             StartDate: new DateOnly(2026, 11, 15),
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -931,7 +965,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_UniquePlanViolation_WhenPersistedTokenChangedAndApplyGraph_ReturnsConcurrencyConflict()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var env = await SeedEnvironmentAsync(userId);
 
@@ -946,9 +981,7 @@ public sealed class CropSeasonsControllerTests
             StartDate: new DateOnly(2026, 11, 15),
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         var seededPlanId = seededPlan.Id;
@@ -1049,7 +1082,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_UniquePlanViolation_WhenPersistedTokenUnchanged_ReturnsCarePlanAlreadyApplied()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var env = await SeedEnvironmentAsync(userId);
 
@@ -1064,9 +1098,7 @@ public sealed class CropSeasonsControllerTests
             StartDate: new DateOnly(2026, 11, 15),
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         var seededPlanId = seededPlan.Id;
@@ -1146,7 +1178,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_UniquePlanViolation_WhenOutsideApplyGraph_ReturnsCarePlanAlreadyApplied()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var env = await SeedEnvironmentAsync(userId);
 
@@ -1161,9 +1194,7 @@ public sealed class CropSeasonsControllerTests
             StartDate: new DateOnly(2026, 11, 15),
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var seededPlan = CreateSeasonalCarePlanFixture(created.Id, env.LifecycleId);
         var seededPlanId = seededPlan.Id;
@@ -1222,7 +1253,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_DeterministicPersistenceFault_Returns500ProblemDetailsAndRollsBackAllMutations()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var env = await SeedEnvironmentAsync(userId);
 
@@ -1237,8 +1269,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Lỗi Persistence Rollback",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         // The read transaction tracks the season before Apply adds its new care plan.
         var faultInterceptor = new PrecommitFaultInterceptor(ctx =>
@@ -1302,7 +1333,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_MissingOneTimeDate_Returns400OneTimeExpectedDateRequired()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -1318,8 +1350,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Thiếu OneTime",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         // Omit oneTimeDates when baseline contains a OneTime action
         var applyReq = new ApplySeasonalCarePlanRequest
@@ -1338,7 +1369,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_RecurringOnlyCareActions_SucceedsWithEmptyOrOmittedMaps()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -1357,9 +1389,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Chỉ Định Kỳ Empty Map",
             EndDate: null);
 
-        var createRespA = await _client.PostAsJsonAsync("/api/crop-seasons", createCmdA);
-        Assert.That(createRespA.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var createdA = (await createRespA.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var createdA = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmdA);
 
         var applyReqA = new ApplySeasonalCarePlanRequest
         {
@@ -1387,9 +1417,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName = "Vụ Chỉ Định Kỳ Omitted Maps"
         };
 
-        var createRespB = await _client.PostAsJsonAsync("/api/crop-seasons", createCmdB);
-        Assert.That(createRespB.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var createdB = (await createRespB.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var createdB = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmdB);
 
         var wireJson = $"{{\"rowVersion\":\"{createdB.RowVersion}\"}}";
         using var content = new StringContent(wireJson, Encoding.UTF8, "application/json");
@@ -1404,7 +1432,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_InitialStageWithNoCareActions_Returns200WithWarning()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -1421,9 +1450,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Không Tác Vụ",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var applyReq = new ApplySeasonalCarePlanRequest
         {
@@ -1443,7 +1470,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_InvalidCareActionInOneTimeDates_Returns400InvalidCareAction()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -1459,8 +1487,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Action ID Sai",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var applyReq = new ApplySeasonalCarePlanRequest
         {
@@ -1481,7 +1508,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_InvalidSeasonalStageInExpectedReviewDates_Returns400InvalidStage()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -1497,8 +1525,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Stage ID Sai",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var applyReq = new ApplySeasonalCarePlanRequest
         {
@@ -1523,7 +1550,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_DatesOutOfBounds_Returns400InvalidDates()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -1539,8 +1567,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Date Out of Range",
             EndDate: new DateOnly(2027, 5, 15));
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         // 1. OneTimeDate earlier than StartDate (2026-11-10 < 2026-11-15)
         var earlyApplyReq = new ApplySeasonalCarePlanRequest
@@ -1580,7 +1607,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_SecondAttempt_Returns409CarePlanAlreadyApplied()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -1596,8 +1624,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Trùng Kế Hoạch",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var applyReq = new ApplySeasonalCarePlanRequest
         {
@@ -1623,7 +1650,8 @@ public sealed class CropSeasonsControllerTests
     [Test]
     public async Task ApplyCarePlan_StaleRowVersion_Returns409ConcurrencyConflict()
     {
-        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var env = await SeedEnvironmentAsync(userId);
@@ -1639,8 +1667,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Stale Token",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var applyReq = new ApplySeasonalCarePlanRequest
         {
@@ -1659,7 +1686,7 @@ public sealed class CropSeasonsControllerTests
     }
 
     [Test]
-    public async Task ApplyCarePlan_UnownedSeason_Returns404NotFoundMasking()
+    public async Task ApplyCarePlan_ForeignOwner_Returns403Forbidden()
     {
         var (token1, _, _, _, user1) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (token2, _, _, _, user2) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
@@ -1678,8 +1705,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Thuộc User 1",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         // User 2 attempts to apply care plan to User 1's season
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token2);
@@ -1693,7 +1719,7 @@ public sealed class CropSeasonsControllerTests
         };
 
         var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{created.Id}/care-plan", applyReq);
-        Assert.That(applyResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(applyResp.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
     [Test]
@@ -1715,8 +1741,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Đọc Chi Tiết",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var getResp = await _client.GetAsync($"/api/crop-seasons/{created.Id}");
         Assert.That(getResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -1753,8 +1778,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Bảo Mật Chi Tiết",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         // User 2 attempts to get User 1's season detail
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token2);
@@ -1781,7 +1805,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Phân Trang",
             EndDate: null);
 
-        await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
+        await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         var getPagedResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}&pageNumber=1&pageSize=10");
         Assert.That(getPagedResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -1829,9 +1853,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ 1 Zone 1",
             EndDate: null);
 
-        var createResp1 = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd1);
-        Assert.That(createResp1.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created1 = (await createResp1.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created1 = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd1);
 
         // Season 2: Zone 1, Variety 2, StartDate = 2026-11-15 (same StartDate for tie-breaker proof)
         var createCmd2 = new CreateCropSeasonCommand(
@@ -1845,9 +1867,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ 2 Zone 1",
             EndDate: null);
 
-        var createResp2 = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd2);
-        Assert.That(createResp2.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created2 = (await createResp2.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created2 = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd2);
 
         // Season 3: Zone 2, Variety 1, StartDate = 2026-11-01 (older StartDate)
         var createCmd3 = new CreateCropSeasonCommand(
@@ -1861,9 +1881,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ 3 Zone 2",
             EndDate: null);
 
-        var createResp3 = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd3);
-        Assert.That(createResp3.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created3 = (await createResp3.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created3 = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd3);
 
         // 1. Omitted pageSize defaults to 10
         var defaultPageSizeResp = await _client.GetAsync($"/api/crop-seasons?memberOrchardId={env.OrchardId}");
@@ -1959,9 +1977,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Kiểm Tra External Tx Rejection",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2027,9 +2043,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Kiểm Tra Ambient Tx Rejection",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2093,9 +2107,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Kiểm Tra Unsupported Root Mutation Rejection",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2158,9 +2170,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Kiểm Tra Cancellation Rollback Tracker Restoration",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd, userId);
 
         var coordinator = new SeamCoordinatorInterceptor();
         using var customFactory = _factory.WithWebHostBuilder(builder =>
@@ -2273,9 +2283,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Kiểm Tra Child Collision Rollback",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd, userId);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -2378,9 +2386,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Kiểm Tra Commit Fault Rollback",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd, userId);
 
         var faultInterceptor = new PrecommitFaultInterceptor(ctx =>
             ctx?.ChangeTracker.Entries<CropSeason>().Any(s => s.Entity.Id == created.Id) == true);
@@ -2489,9 +2495,7 @@ public sealed class CropSeasonsControllerTests
             SeasonName: "Vụ Kiểm Tra Standard Save Outside ApplyCarePlan",
             EndDate: null);
 
-        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
-        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        var created = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, createCmd);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

@@ -129,6 +129,15 @@ public sealed class ExpectedCare : BaseEntity
         DueWindowEnd = nextExpectedDate.AddDays(Math.Max(0, allowedToleranceDays));
     }
 
+    public void ReassignOpenWork(Guid recipient)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(recipient, Guid.Empty);
+        if (ComplianceStatus != ExpectedCareComplianceStatus.Verified && !VerifiedCareTaskId.HasValue)
+        {
+            AssignedOwnerUserId = recipient;
+        }
+    }
+
     public void MarkTaskScheduled()
     {
         if (ComplianceStatus is ExpectedCareComplianceStatus.Planned or ExpectedCareComplianceStatus.ExceptionPending)

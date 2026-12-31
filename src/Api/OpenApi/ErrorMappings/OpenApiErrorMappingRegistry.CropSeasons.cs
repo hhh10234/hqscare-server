@@ -12,6 +12,16 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterCropSeasons()
     {
+        ForAction<CropSeasonsController>(nameof(CropSeasonsController.TechnicalOptionsAsync),
+            expectedOperationId: "CropSeasons_TechnicalOptions", configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, CropSeasonValidationCodes.MemberOrchardIdRequired);
+            });
+
         ForAction<CropSeasonsController>(
             nameof(CropSeasonsController.UpdateAsync),
             expectedOperationId: "CropSeasons_Update",

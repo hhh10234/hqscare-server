@@ -17298,6 +17298,159 @@
         ]
       }
     },
+    "/api/crop-seasons/technical-options": {
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_TechnicalOptions",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicalOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.MemberOrchardId.Required` (location: `validationErrorItem`): Member orchard identifier is required. Conditions: Member orchard identifier is missing, null, or empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.MemberOrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Member orchard identifier is missing, null, or empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/dashboards/orchard-operational": {
       "get": {
         "tags": [
@@ -73113,6 +73266,220 @@
         ]
       }
     },
+    "/api/variety-lifecycles/extend": {
+      "post": {
+        "tags": [
+          "VarietyLifecycles"
+        ],
+        "operationId": "VarietyLifecycles_Extend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendProtocolCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `VarietyLifecycle.ChangeSummaryRequired` (location: `errorCode`): A change summary is required when publishing a new protocol version. Conditions: Attempting to revise and publish a new version of an existing protocol without specifying changeSummary.\n- `VarietyLifecycle.DesignatedOrchards.InvalidId` (location: `validationErrorItem`): Designated orchard identifier cannot be empty. Conditions: designatedOrchardIds contains an empty GUID.\n- `VarietyLifecycle.Id.Required` (location: `validationErrorItem`): Variety lifecycle identifier is required. Conditions: Variety lifecycle identifier is missing, null, or empty GUID.\n- `VarietyLifecycle.Reason.TooLong` (location: `validationErrorItem`): Reason cannot exceed 500 characters. Conditions: Update reason exceeds the maximum allowed length of 500 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "VarietyLifecycle.ChangeSummaryRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to revise and publish a new version of an existing protocol without specifying changeSummary."
+              },
+              {
+                "code": "VarietyLifecycle.DesignatedOrchards.InvalidId",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "designatedOrchardIds contains an empty GUID."
+              },
+              {
+                "code": "VarietyLifecycle.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Variety lifecycle identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "VarietyLifecycle.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Update reason exceeds the maximum allowed length of 500 characters."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `VarietyLifecycle.NotFound` (location: `errorCode`): The cooperative variety VietGAP protocol was not found. Conditions: The requested variety lifecycle protocol ID does not exist or is not accessible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "VarietyLifecycle.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested variety lifecycle protocol ID does not exist or is not accessible to the caller."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `VarietyLifecycle.ImpactChanged` (location: `errorCode`): The publication impact must be reviewed again. Conditions: The preview is missing or its inputs, relevant records or effective day changed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "VarietyLifecycle.ImpactChanged",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The preview is missing or its inputs, relevant records or effective day changed."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/worker-portal/bootstrap": {
       "post": {
         "tags": [
@@ -78486,6 +78853,27 @@
           }
         }
       },
+      "ActiveProtocolSeason": {
+        "required": [
+          "seasonId",
+          "seasonName",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "seasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ActiveStageSummaryResponse": {
         "required": [
           "cropSeasonId",
@@ -83803,6 +84191,61 @@
               "string"
             ],
             "format": "date"
+          },
+          "oneTimeDates": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "expectedReviewDates": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "expectedYieldKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "expectedHarvestFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedHarvestTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "recipientId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -85605,6 +86048,9 @@
       "CropSeasonDetailResponse": {
         "type": "object",
         "properties": {
+          "awaitingAcknowledgment": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -86035,6 +86481,9 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
           },
           "seasonName": {
             "type": "string"
@@ -86902,6 +87351,43 @@
           "Other"
         ]
       },
+      "ExtendProtocolCommand": {
+        "required": [
+          "lifecycleId",
+          "orchardIds",
+          "reason",
+          "impactToken"
+        ],
+        "type": "object",
+        "properties": {
+          "lifecycleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "impactToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "FarPlantPositionResponse": {
         "required": [
           "positionId",
@@ -87458,6 +87944,78 @@
                 }
               }
             }
+          }
+        }
+      },
+      "GrantOption": {
+        "required": [
+          "orchard",
+          "hasPlants",
+          "currentVersion",
+          "decision",
+          "assignedAt",
+          "validTo"
+        ],
+        "type": "object",
+        "properties": {
+          "orchard": {
+            "$ref": "#/components/schemas/TechnicalOrchard"
+          },
+          "hasPlants": {
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "assignedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "GrantPreview": {
+        "required": [
+          "today",
+          "impactToken",
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "impactToken": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrantOption"
+            }
+          },
+          "blockedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -93028,6 +93586,31 @@
           }
         }
       },
+      "PendingFeedback": {
+        "required": [
+          "seasonId",
+          "seasonName",
+          "reason",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "seasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PhiApplicationResponse": {
         "required": [
           "evidenceId",
@@ -94160,6 +94743,31 @@
           }
         }
       },
+      "PlantOption": {
+        "required": [
+          "zoneId",
+          "zoneName",
+          "varietyId",
+          "varietyName"
+        ],
+        "type": "object",
+        "properties": {
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyName": {
+            "type": "string"
+          }
+        }
+      },
       "PlantPositionBoundingBoxResponse": {
         "required": [
           "minLongitude",
@@ -94835,6 +95443,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "activeSeasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveProtocolSeason"
+            }
           }
         }
       },
@@ -98591,6 +99205,15 @@
           "mandatoryCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "successors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OperationOption"
+            }
           }
         }
       },
@@ -100482,6 +101105,74 @@
           }
         }
       },
+      "TechnicalOptions": {
+        "required": [
+          "today",
+          "orchards",
+          "plants",
+          "pending"
+        ],
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "orchards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TechnicalOrchard"
+            }
+          },
+          "plants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantOption"
+            }
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingFeedback"
+            }
+          }
+        }
+      },
+      "TechnicalOrchard": {
+        "required": [
+          "id",
+          "name",
+          "ownerId",
+          "ownerName",
+          "active"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
       "ToggleOrchardOwnerStatusRequest": {
         "required": [
           "isActive",
@@ -102328,6 +103019,13 @@
               "null",
               "string"
             ]
+          },
+          "currentOrchardAssignedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "currentOrchardAdoptionId": {
             "type": [

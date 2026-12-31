@@ -141,13 +141,9 @@ public sealed partial class CropSeason
             currentStage.Close(reviewDate);
             nextStage.Activate(reviewDate);
 
-            var assignedOwnerUserId = currentStage.ExpectedCares
-                .Select(e => e.AssignedOwnerUserId)
-                .FirstOrDefault(id => id.HasValue && id.Value != Guid.Empty);
-            if (!assignedOwnerUserId.HasValue || assignedOwnerUserId.Value == Guid.Empty)
-            {
-                assignedOwnerUserId = Zone?.MemberOrchard?.OwnerId;
-            }
+            // A completed obligation retains its original assignee across an orchard handover.
+            var assignedOwnerUserId = Zone?.MemberOrchard?.OwnerId
+                ?? currentStage.ExpectedCares.Select(e => e.AssignedOwnerUserId).FirstOrDefault(id => id.HasValue);
 
             foreach (var action in nextSeasonalStage.CareActions)
             {

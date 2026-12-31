@@ -21,6 +21,12 @@ public static class ProtocolEligibility
             : Result.Failure(CropSeasonErrors.ProtocolNotEffective);
     }
 
+    // This preliminary check must be paired with CheckCurrentForOrchardAsync.
+    // Only a matching grant permits delivery after approval. Legacy reads retain exact equality.
+    public static bool HasAssignment(VarietyLifecycle protocol, ProtocolAdoption? adoption, Guid orchardId) =>
+        adoption is not null && adoption.MemberOrchardId == orchardId && adoption.VarietyLifecycleId == protocol.Id
+        && protocol.ApprovedAt <= adoption.AssignedAt && adoption.AdoptionStatus != ProtocolAdoptionStatus.Superseded;
+
     public static bool IsDelivered(VarietyLifecycle protocol, ProtocolAdoption? adoption) =>
         adoption is not null && protocol.Id == adoption.VarietyLifecycleId
         && protocol.ApprovedAt == adoption.AssignedAt

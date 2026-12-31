@@ -479,6 +479,9 @@ internal sealed class VarietyLifecycleQueries(
             ApproverCredentialRef = x.ApproverCredentialRef,
             ApprovedAt = x.ApprovedAt,
             ChangeSummary = x.ChangeSummary,
+            CurrentOrchardAssignedAt = x.Adoptions.Where(a => a.MemberOrchard != null && a.MemberOrchard.OwnerId == actorUserId
+                    && (!orchardId.HasValue || a.MemberOrchardId == orchardId.Value))
+                .Select(a => (DateTimeOffset?)a.AssignedAt).FirstOrDefault(),
             CurrentOrchardAdoptionId = x.Adoptions
                 .Where(a => a.MemberOrchard != null
                          && a.MemberOrchard.OwnerId == actorUserId
@@ -508,6 +511,12 @@ internal sealed class VarietyLifecycleQueries(
                         ? ProtocolAcknowledgmentSource.UnknownLegacy : (ProtocolAcknowledgmentSource?)null),
                     AssignedAt = a.AssignedAt,
                     AcknowledgedAt = a.AcknowledgedAt,
+                    ActiveSeasons = (from plan in context.SeasonalCarePlans
+                                     join season in context.CropSeasons on plan.CropSeasonId equals season.Id
+                                     where season.Zone!.MemberOrchardId == a.MemberOrchardId
+                                         && season.VarietyId == x.VarietyId && season.Status == CropSeasonStatus.Active
+                                     orderby season.StartDate descending, season.Id
+                                     select new ActiveProtocolSeason(season.Id, season.SeasonName, plan.AppliedLifecycleVersion)).ToList(),
                     FirstAppliedCropSeasonId = (!scoped && !transitioned.Contains(x.VarietyId)) || context.SeasonalCarePlans.Any(plan =>
                         plan.CropSeasonId == a.FirstAppliedCropSeasonId && plan.ProtocolAdoptionId == a.Id)
                         ? a.FirstAppliedCropSeasonId : null

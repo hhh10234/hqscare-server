@@ -1,4 +1,6 @@
 using System.Data;
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareSchedule;
 using HQSCare.Application.Features.CareSchedule.Contracts;
@@ -10,7 +12,7 @@ using HQSCare.Application.Features.CareSchedule.Common;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareScheduleQueries
+internal sealed class CareScheduleQueries(ApplicationDbContext context, ICurrentUser? actor = null) : ICareScheduleQueries
 {
     public async Task<CareScheduleResponse?> GetScheduleTimelineAsync(
         Guid orchardId,
@@ -53,9 +55,10 @@ internal sealed class CareScheduleQueries(ApplicationDbContext context) : ICareS
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Snapshot, ct);
 
             // Execute the first Snapshot read against user tables so SQL Server anchors the snapshot XSN immediately.
+            var technical = cropSeasonId.HasValue && SeasonAuthority.CanManage(actor);
             var orchard = await context.MemberOrchards
                 .AsNoTracking()
-                .Where(o => o.Id == orchardId && o.OwnerId == ownerId)
+                .Where(o => o.Id == orchardId && (technical ? o.OwnerId != null : o.OwnerId == ownerId))
                 .Select(o => new { o.Id, o.OrchardName })
                 .FirstOrDefaultAsync(ct);
 

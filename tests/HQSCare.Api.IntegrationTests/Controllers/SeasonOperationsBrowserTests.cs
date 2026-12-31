@@ -251,8 +251,8 @@ public class SeasonOperationsBrowserTests
                 var suffix = message.RootElement.GetProperty("endpoint").GetString() switch
                 {
                     "operations" => "/operations",
-                    "detail" when identity == token && method == "GET" => "",
-                    "close" when identity == token && method == "POST" => "/close",
+                    "detail" when identity == staff && method == "GET" => "",
+                    "close" when identity == staff && method == "POST" => "/close",
                     _ => throw new InvalidOperationException()
                 };
                 calls.Add(method);

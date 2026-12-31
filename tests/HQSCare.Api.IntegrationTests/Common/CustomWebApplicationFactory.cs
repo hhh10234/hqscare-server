@@ -117,6 +117,8 @@ public class CustomWebApplicationFactory(
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(_environment);
+        // Legacy fixtures opt into scoped publication explicitly through their service overrides.
+        builder.UseSetting("VietGap:UseOrchardScopes", "false");
         // These hosts use Development with a shared SQL fixture. Only explicit test writers may poll.
         builder.UseSetting("StorageTelemetryWriter:Enabled", "false");
         builder.UseSetting("StorageTelemetryWriter:InitializeEmptyLedger", "false");

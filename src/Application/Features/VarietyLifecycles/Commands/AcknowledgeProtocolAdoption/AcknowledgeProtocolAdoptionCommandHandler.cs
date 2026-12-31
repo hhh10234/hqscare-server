@@ -52,7 +52,8 @@ internal sealed class AcknowledgeProtocolAdoptionCommandHandler(
         }
 
         var adoption = await protocolAdoptionRepository.GetByLifecycleAndOrchardAsync(lifecycle.Id, orchard.Id, cancellationToken);
-        if (adoption is null || adoption.AssignedAt != lifecycle.ApprovedAt)
+        if (adoption is null || adoption.MemberOrchardId != orchard.Id || adoption.VarietyLifecycleId != lifecycle.Id
+            || lifecycle.ApprovedAt is null || adoption.AssignedAt < lifecycle.ApprovedAt)
         {
             return Result.Failure<ProtocolAdoptionResponse>(VarietyLifecycleErrors.AdoptionNotFound);
         }

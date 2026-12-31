@@ -21,6 +21,11 @@ internal sealed class CancelCropSeasonCommandHandler(
 {
     public async Task<Result> Handle(CancelCropSeasonCommand command, CancellationToken ct)
     {
+        if (!SeasonAuthority.CanManage(user))
+        {
+            return Result.Failure(SeasonAuthority.Forbidden);
+        }
+
         if (await closeLookup.GetClosePrecheckAsync(command.Id, user.Id, ct) is null)
         {
             return Result.Failure(CropSeasonErrors.NotFound(command.Id));
@@ -40,7 +45,7 @@ internal sealed class CancelCropSeasonCommandHandler(
 
     private async Task<Result> CancelAsync(CropSeason? season, CancelCropSeasonCommand command, CancellationToken ct)
     {
-        if (season is null || season.Zone?.MemberOrchard?.OwnerId != user.Id)
+        if (season is null || season.Zone?.MemberOrchard?.OwnerId is null)
         {
             return Result.Failure(CropSeasonErrors.NotFound(command.Id));
         }

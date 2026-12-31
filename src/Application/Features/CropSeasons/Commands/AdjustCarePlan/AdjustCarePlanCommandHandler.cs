@@ -32,6 +32,11 @@ internal sealed class AdjustCarePlanCommandHandler(
         AdjustCarePlanCommand request,
         CancellationToken cancellationToken)
     {
+        if (!SeasonAuthority.CanManage(currentUser))
+        {
+            return Result.Failure<AdjustCarePlanResponse>(SeasonAuthority.Forbidden);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!RowVersionHelper.TryParse(request.RowVersion, out var originalRowVersion))
@@ -70,9 +75,9 @@ internal sealed class AdjustCarePlanCommandHandler(
         var context = loadResult.Value;
         var season = context.Season;
 
-        if (context.OwnerId != currentUser.Id ||
+        if (context.OwnerId != season.Zone?.MemberOrchard?.OwnerId ||
             season.Zone?.MemberOrchard is null ||
-            season.Zone.MemberOrchard.OwnerId != currentUser.Id)
+            season.Zone.MemberOrchard.OwnerId is null)
         {
             return Result.Failure<AdjustCarePlanResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }

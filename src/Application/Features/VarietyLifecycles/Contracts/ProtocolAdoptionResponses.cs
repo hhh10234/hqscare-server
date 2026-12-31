@@ -2,6 +2,8 @@ using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.VarietyLifecycles.Contracts;
 
+public sealed record ActiveProtocolSeason(Guid SeasonId, string SeasonName, int Version);
+
 public sealed record ProtocolAdoptionSummaryResponse
 {
     public Guid Id { get; init; }
@@ -12,6 +14,7 @@ public sealed record ProtocolAdoptionSummaryResponse
     public DateTimeOffset AssignedAt { get; init; }
     public DateTimeOffset? AcknowledgedAt { get; init; }
     public Guid? FirstAppliedCropSeasonId { get; init; }
+    public IReadOnlyList<ActiveProtocolSeason> ActiveSeasons { get; init; } = [];
 }
 
 public sealed record ProtocolAdoptionResponse

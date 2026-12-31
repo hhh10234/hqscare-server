@@ -49,7 +49,10 @@ internal static class EffectiveProtocolQuery
     public static IQueryable<ProtocolOrchardScope> UniqueCurrentGrants(ApplicationDbContext context, DateOnly day, Guid? orchardId)
     {
         var grants = CurrentGrants(context, day, orchardId);
-        return grants.Where(grant => !grants.Any(other => other.Id != grant.Id
+        return grants.Where(grant => context.ProtocolAdoptions.Any(a => a.VarietyLifecycleId == grant.VarietyLifecycleId
+            && a.MemberOrchardId == grant.MemberOrchardId && a.AdoptionStatus != ProtocolAdoptionStatus.Superseded
+            && a.AssignedAt >= a.VarietyLifecycle!.ApprovedAt)
+            && !grants.Any(other => other.Id != grant.Id
             && other.MemberOrchardId == grant.MemberOrchardId && other.VarietyId == grant.VarietyId));
     }
 

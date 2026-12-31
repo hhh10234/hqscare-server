@@ -1,3 +1,4 @@
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.CropSeasons.Contracts;
@@ -11,20 +12,23 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 internal sealed partial class CropSeasonQueries(
     ApplicationDbContext context,
     CropSeasonFinancialCalculator financialCalculator,
-    PhiAdjustmentDecisionReader phiDecisions) : ICropSeasonQueries
+    PhiAdjustmentDecisionReader phiDecisions, ICurrentUser? actor = null) : ICropSeasonQueries
 {
+    private bool Technical => SeasonAuthority.CanManage(actor);
     public async Task<CropSeasonDetailResponse?> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default)
     {
         var reschedules = context.CarePlanAdjustments.AsNoTracking().CurrentApprovedReschedules();
         var row = await context.CropSeasons
             .AsNoTracking()
             .AsSingleQuery()
-            .Where(x => x.Id == id && x.Zone!.MemberOrchard!.OwnerId == ownerId)
+            .Where(x => x.Id == id && (Technical ? x.Zone!.MemberOrchard!.OwnerId != null : x.Zone!.MemberOrchard!.OwnerId == ownerId))
             .Select(x => new
             {
                 Active = x.Status == CropSeasonStatus.Active,
                 Detail = new CropSeasonDetailResponse
                 {
+                    AwaitingAcknowledgment = !context.ProtocolAdoptions.Any(a => a.VarietyLifecycleId == x.BaselineLifecycleId
+                        && a.MemberOrchardId == x.Zone!.MemberOrchardId && a.AdoptionStatus == ProtocolAdoptionStatus.Adopted),
                     Id = x.Id,
                     MemberOrchardId = x.Zone!.MemberOrchardId,
                     ZoneId = x.ZoneId,
@@ -143,8 +147,12 @@ internal sealed partial class CropSeasonQueries(
     {
         var baseQuery = context.CropSeasons
             .AsNoTracking()
-            .Where(x => x.Zone!.MemberOrchardId == query.MemberOrchardId!.Value
-                && x.Zone.MemberOrchard!.OwnerId == ownerId);
+            .Where(x => Technical ? x.Zone!.MemberOrchard!.OwnerId != null : x.Zone!.MemberOrchard!.OwnerId == ownerId);
+
+        if (query.MemberOrchardId.HasValue || !Technical)
+        {
+            baseQuery = baseQuery.Where(x => x.Zone!.MemberOrchardId == query.MemberOrchardId);
+        }
 
         if (query.ZoneId.HasValue)
         {
@@ -172,6 +180,7 @@ internal sealed partial class CropSeasonQueries(
             .Select(x => new CropSeasonSummaryResponse
             {
                 Id = x.Id,
+                OrchardName = x.Zone!.MemberOrchard!.OrchardName,
                 SeasonName = x.SeasonName,
                 ZoneId = x.ZoneId,
                 ZoneName = x.Zone != null ? x.Zone.ZoneName : string.Empty,

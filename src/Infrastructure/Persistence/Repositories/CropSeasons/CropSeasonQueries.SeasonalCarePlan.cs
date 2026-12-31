@@ -22,7 +22,7 @@ internal sealed partial class CropSeasonQueries
 
         var seasonHeader = await context.CropSeasons
             .AsNoTracking()
-            .Where(s => s.Id == cropSeasonId && s.Zone!.MemberOrchard!.OwnerId == ownerId)
+            .Where(s => s.Id == cropSeasonId && (Technical ? s.Zone!.MemberOrchard!.OwnerId != null : s.Zone!.MemberOrchard!.OwnerId == ownerId))
             .Select(s => new
             {
                 s.Id,
@@ -164,7 +164,7 @@ internal sealed partial class CropSeasonQueries
 
         var seasonScope = await context.CropSeasons
             .AsNoTracking()
-            .Where(s => s.Id == cropSeasonId && s.Zone!.MemberOrchard!.OwnerId == ownerId)
+            .Where(s => s.Id == cropSeasonId && (Technical ? s.Zone!.MemberOrchard!.OwnerId != null : s.Zone!.MemberOrchard!.OwnerId == ownerId))
             .Select(s => new
             {
                 CarePlanId = s.CarePlan != null ? s.CarePlan.Id : (Guid?)null

@@ -76,7 +76,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task Rename_ActiveOwnedSeasonWithTask_OnlyChangesDisplayNameAndAudits()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, technicalId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var today = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, today.AddDays(-7), today.AddDays(30), recurringCycleDays: 7);
         await SeedCareTaskAsync(
@@ -119,7 +120,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             Assert.That(after.EndDate, Is.EqualTo(before.EndDate));
             Assert.That(taskAfter.RowVersion, Is.EqualTo(taskBefore.RowVersion));
             Assert.That(careAfter.ExpectedDate, Is.EqualTo(careBefore.ExpectedDate));
-            Assert.That(audit.ChangedBy, Is.EqualTo(ownerId));
+            Assert.That(audit.ChangedBy, Is.EqualTo(technicalId));
             Assert.That(audit.OldValues, Does.Contain(before.SeasonName));
             Assert.That(audit.NewValues, Does.Contain(after.SeasonName));
         });
@@ -127,13 +128,14 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var (otherToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", otherToken);
         using var foreign = await _client.PatchAsJsonAsync(url, request with { RowVersion = Convert.ToBase64String(after.RowVersion) });
-        Assert.That(foreign.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(foreign.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
     [Test]
     public async Task TC_UC049_001_IT_RecurringWithVerifiedTask_AnchorsToVerifiedDatePlusNewCycleAndWritesUserAudit()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, technicalId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var startDate = todayVn.AddDays(-10);
         var verifiedLocalDate = todayVn.AddDays(-2);
@@ -201,7 +203,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             Assert.That(adjustment.AppliedAt, Is.Not.Null);
             Assert.That(audit, Is.Not.Null);
             Assert.That(audit!.ActorType, Is.EqualTo(ActorType.User));
-            Assert.That(audit.ChangedBy, Is.EqualTo(ownerId));
+            Assert.That(audit.ChangedBy, Is.EqualTo(technicalId));
             Assert.That(audit.ChangedFields, Is.EqualTo("CarePlanAdjustments,ExpectedCares"));
         });
     }
@@ -209,7 +211,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_002_IT_RecurringWithoutVerifiedTask_AnchorsToActiveStageStartDate()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var stageStartDate = todayVn.AddDays(-7);
 
@@ -252,7 +255,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_003_IT_RecurringOverdueDateBeforeEffectiveDate_IsPreservedWithoutForwardClamp()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var verifiedDate = todayVn.AddDays(-10);
         var verifiedAtUtc = new DateTimeOffset(verifiedDate.ToDateTime(new TimeOnly(9, 0)), TimeSpan.FromHours(7)).ToUniversalTime();
@@ -303,7 +307,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_004_IT_OneTimeAdjustment_UpdatesExpectedDateAndKeepsAnchorNull()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var newOneTimeDate = todayVn.AddDays(5);
 
@@ -347,7 +352,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_005_IT_OneTimeAdjustment_DoesNotMutateExistingFieldCareTasks()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var newOneTimeDate = todayVn.AddDays(6);
 
@@ -406,7 +412,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_006_IT_InstructionsOnlyAdjustment_RetainsExpectedDate()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
 
         var seeded = await SeedSeasonWithCarePlanAsync(
@@ -449,7 +456,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
     }
 
     [Test]
-    public async Task TC_UC049_007_IT_PostAdjustmentByNonOwner_Returns404NotFound()
+    public async Task TC_UC049_007_IT_PostAdjustmentByNonOwner_Returns403Forbidden()
     {
         var (_, _, _, _, ownerAId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (tokenB, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
@@ -470,15 +477,16 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 RowVersion = seededA.RowVersionBase64
             });
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo("CropSeason.NotFound"));
+        Assert.That(problem.GetProperty("errorCode").GetString(), Is.EqualTo("Auth.Forbidden"));
     }
 
     [Test]
     public async Task TC_UC049_008_IT_MissingSeasonOrMissingCarePlan_Returns404WithDistinctErrorCodes()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var env = await SeedEnvironmentWithoutCarePlanAsync(ownerId, todayVn.AddDays(-5), todayVn.AddDays(30));
 
@@ -520,7 +528,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_009_IT_ClosedSeason_Returns400SeasonNotActive()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, todayVn.AddDays(-10), todayVn.AddDays(30), 7);
 
@@ -558,7 +567,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_010_IT_CareActionFromOtherStageOrUnknown_Returns404CareActionNotFound()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, todayVn.AddDays(-5), todayVn.AddDays(30), 7);
 
@@ -583,7 +593,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_012_IT_OneTimeChangesWithoutEffectiveDate_ChainAndPageNewestFirst()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var today = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, today.AddDays(-5), today.AddDays(30), 7);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -630,7 +641,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [TestCase(3)]
     public async Task TC_UC049_013_IT_ExplicitDateControlsApplicationAndDuplicateHandling(int offset)
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var today = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, today.AddDays(-5), today.AddDays(30), 7);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -678,7 +690,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [TestCase(true)]
     public async Task TC_UC049_013_IT_LegacyClientWithoutDate_LatestCycleWins(bool omitDate)
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var today = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, today.AddDays(-5), today.AddDays(30), 7);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -715,7 +728,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_014_IT_BlockingFailedPredecessor_Returns409AdjustmentChainBlocked()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, todayVn.AddDays(-10), todayVn.AddDays(30), 7);
 
@@ -777,7 +791,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_015_IT_ApplyNowDrainsOlderDuePendingAdjustmentsAtomically()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, todayVn.AddDays(-20), todayVn.AddDays(30), 7);
 
@@ -851,7 +866,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_016_IT_BacklogPendingOverflowOver50_Returns409AdjustmentBacklogPending()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, todayVn.AddDays(-80), todayVn.AddDays(30), 7);
 
@@ -920,7 +936,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
         });
 
         using var setupClient = localFactory.CreateClient();
-        var (token, ownerId) = await CreateAndLoginViaFactoryAsync(setupClient, localFactory, Roles.OrchardOwner);
+        var (_, ownerId) = await CreateAndLoginViaFactoryAsync(setupClient, localFactory, Roles.OrchardOwner);
+        var (token, technicalId) = await CreateAndLoginViaFactoryAsync(setupClient, localFactory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(localFactory.Services, ownerId, todayVn.AddDays(-5), todayVn.AddDays(30), 7);
         race.SeasonId = seeded.SeasonId;
@@ -1041,7 +1058,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
                 Assert.That(scheduledDate, Is.EqualTo(winner.AppliedExpectedDate));
             }
             Assert.That(auditValues.RootElement.GetProperty("adjustmentId").GetGuid(), Is.EqualTo(adjustment.Id));
-            Assert.That(audit.ChangedBy, Is.EqualTo(ownerId));
+            Assert.That(audit.ChangedBy, Is.EqualTo(technicalId));
             Assert.That(audit.Reason, Is.EqualTo(firstRequest.Reason));
             Assert.That(winner!.NewRowVersion, Is.EqualTo(Convert.ToBase64String(rowVersion)).And.Not.EqualTo(seeded.RowVersionBase64));
         });
@@ -1050,7 +1067,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_023_IT_GetCarePlanOverview_ReturnsEffectiveCycleAndEnforces200ItemHardLimit()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var seeded = await SeedSeasonWithCarePlanAsync(ownerId, todayVn.AddDays(-5), todayVn.AddDays(30), 7);
 
@@ -1225,8 +1243,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_026_IT_PostAdjustmentsWithWrongRole_Returns403Forbidden()
     {
-        var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        var (ownerToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
 
         var response = await _client.PostAsJsonAsync(
             $"/api/crop-seasons/{Guid.NewGuid()}/care-plan/adjustments",
@@ -1311,7 +1329,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [Test]
     public async Task TC_UC049_031_IT_VerifiedTaskInClosedPreviousStage_IsExcludedFromActiveStageAnchor()
     {
-        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var todayVn = TimeProvider.System.GetVietnamToday();
         var stage1Start = todayVn.AddDays(-20);
         var transitionDate = todayVn.AddDays(-5);

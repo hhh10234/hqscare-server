@@ -41,4 +41,4 @@ public sealed record SeasonWorkspace(
     IReadOnlyList<OperationRow> History, decimal? Revenue, bool OnHold,
     IReadOnlyList<TraceNode> Trace, IReadOnlyList<Investigation> Investigations,
     IReadOnlyList<OperationOption> OtherSources, IReadOnlyList<OperationOption> DueActions,
-    int VerifiedCount, int MandatoryCount);
+    int VerifiedCount, int MandatoryCount, IReadOnlyList<OperationOption>? Successors = null);

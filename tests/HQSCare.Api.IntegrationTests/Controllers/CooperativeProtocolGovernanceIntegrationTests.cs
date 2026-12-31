@@ -1,3 +1,4 @@
+using HQSCare.Application.Features.CropSeasons;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
@@ -349,6 +350,247 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
     }
 
     [Test]
+    public async Task SupplementalGrant_PrepareAndRejectIncompleteBatchAcrossVietnamMidnight()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 16, 59, 0, TimeSpan.Zero));
+        using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(time);
+            services.AddSingleton(new OrchardProtocolRollout(true));
+        }));
+        using var coop = factory.CreateClient();
+        var (tech, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (_, _, _, _, aId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, bId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var variety = await SeedVarietyAsync();
+        var a = await SeedOrchardWithExistingVarietyAsync(aId, variety, "Active");
+        var protocol = await CreatePublishedProtocolAsync(tech, variety, time.GetVietnamToday(),
+            ProtocolScopeType.DesignatedOrchards, [a.OrchardId], scopedClient: coop);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var empty = MemberOrchard.Create($"Prepare {Guid.NewGuid():N}", "Test", ownerId: bId);
+        var unowned = MemberOrchard.Create($"Vacant {Guid.NewGuid():N}", "Test");
+        await db.AddRangeAsync(empty, unowned);
+#if !NAME_KEY_DROP
+        foreach (var orchard in new[] { empty, unowned })
+        {
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"GOV_{Guid.NewGuid():N}"[..12];
+        }
+#endif
+        await db.SaveChangesAsync(ct);
+        const string path = "/api/variety-lifecycles/extend";
+        var batch = new ExtendProtocolCommand(protocol.Detail.Id, [empty.Id, unowned.Id], "Preparation", null);
+        async Task<GrantPreview> PreviewAsync(ExtendProtocolCommand command)
+        {
+            using var response = await coop.PostAsJsonAsync(path, command, JsonOptions, ct);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync(ct));
+            return (await response.Content.ReadFromJsonAsync<GrantPreview>(JsonOptions, ct))!;
+        }
+        var (_, _, _, _, legacyOwner) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var legacy = await SeedOrchardWithExistingVarietyAsync(legacyOwner, variety, "Unmapped");
+        db.ProtocolAdoptions.Add(ProtocolAdoption.Create(protocol.Detail.Id, legacy.OrchardId, time.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+        var mixed = batch with { OrchardIds = [legacy.OrchardId, empty.Id] };
+        var mixedPreview = await PreviewAsync(mixed);
+        Assert.That(mixedPreview.BlockedReason, Is.Null);
+        Assert.That(mixedPreview.Options.Single(o => o.Orchard.Id == legacy.OrchardId).Decision, Is.EqualTo("Unmapped"));
+        Assert.That(mixedPreview.Options.Single(o => o.Orchard.Id == empty.Id).Decision, Is.EqualTo("Prepare"));
+        using var rejected = await coop.PostAsJsonAsync(path, mixed with { ImpactToken = mixedPreview.ImpactToken }, JsonOptions, ct);
+        Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var impact = await PreviewAsync(batch);
+        Assert.That(impact.BlockedReason, Is.Null);
+        using var disabledFactory = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(time);
+            services.AddSingleton(new OrchardProtocolRollout(false));
+        }));
+        using var disabled = disabledFactory.CreateClient();
+        disabled.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tech);
+        var selection = batch with { OrchardIds = [a.OrchardId, empty.Id] };
+        using var listing = await disabled.PostAsJsonAsync(path, selection, JsonOptions, ct);
+        listing.EnsureSuccessStatusCode();
+        var blocked = (await listing.Content.ReadFromJsonAsync<GrantPreview>(JsonOptions, ct))!;
+        Assert.That(blocked.BlockedReason, Is.EqualTo("Disabled"));
+        Assert.That(blocked.Options.Single(o => o.Orchard.Id == a.OrchardId).Decision, Is.EqualTo("Existing"));
+        Assert.That(blocked.Options.Single(o => o.Orchard.Id == empty.Id).Decision, Is.EqualTo("Prepare"));
+        using var denied = await disabled.PostAsJsonAsync(path, selection with { ImpactToken = blocked.ImpactToken }, JsonOptions, ct);
+        Assert.That(denied.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(impact.Options.Single(o => o.Orchard.Id == empty.Id).Decision, Is.EqualTo("Prepare"));
+        Assert.That(impact.Options.Single(o => o.Orchard.Id == unowned.Id).Decision, Is.EqualTo("NoOwner"));
+        using var invalid = await coop.PostAsJsonAsync(path, batch with { ImpactToken = impact.ImpactToken }, JsonOptions, ct);
+        Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var single = batch with { OrchardIds = [empty.Id] };
+        var before = await PreviewAsync(single);
+        time.Advance(TimeSpan.FromMinutes(2));
+        using var stale = await coop.PostAsJsonAsync(path, single with { ImpactToken = before.ImpactToken }, JsonOptions, ct);
+        Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await db.ProtocolAdoptions.AnyAsync(a => a.MemberOrchardId == empty.Id, ct), Is.False);
+        var after = await PreviewAsync(single);
+        using var saved = await coop.PostAsJsonAsync(path, single with { ImpactToken = after.ImpactToken }, JsonOptions, ct);
+        Assert.That(saved.StatusCode, Is.EqualTo(HttpStatusCode.OK), await saved.Content.ReadAsStringAsync(ct));
+        Assert.That(await db.ProtocolOrchardScopes.CountAsync(g => g.MemberOrchardId == empty.Id
+            && g.ValidFrom == after.Today, ct), Is.EqualTo(1));
+        var choices = await coop.GetFromJsonAsync<TechnicalOptions>($"/api/crop-seasons/technical-options?orchardId={empty.Id}", JsonOptions, ct);
+        Assert.That(choices!.Plants, Is.Empty);
+    }
+
+    [Test]
+    public async Task SupplementalGrant_ReplaysAndOpensWithPendingOwnerAcknowledgment()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 16, 58, 0, TimeSpan.Zero));
+        using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(time);
+            services.AddSingleton(new OrchardProtocolRollout(true));
+        }));
+        using var coop = factory.CreateClient();
+        using var owner = factory.CreateClient();
+        using var other = factory.CreateClient();
+        var (tech, _, _, _, techId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var (aToken, _, _, _, aId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (cToken, _, _, _, cId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", cToken);
+        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", aToken);
+        var variety = await SeedVarietyAsync();
+        var a = await SeedOrchardWithExistingVarietyAsync(aId, variety, "First");
+        var protocol = await CreatePublishedProtocolAsync(tech, variety, time.GetVietnamToday(),
+            ProtocolScopeType.DesignatedOrchards, [a.OrchardId], oneTime: true, scopedClient: coop);
+        time.Advance(TimeSpan.FromMinutes(4));
+        var c = await SeedOrchardWithExistingVarietyAsync(cId, variety, "Late");
+        var today = time.GetVietnamToday();
+        var input = new ExtendProtocolCommand(protocol.Detail.Id, [c.OrchardId], "New member", null);
+        const string grants = "/api/variety-lifecycles/extend";
+        using var denied = await owner.PostAsJsonAsync(grants, input, JsonOptions, ct);
+        Assert.That(denied.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var preview = await coop.PostAsJsonAsync(grants, input, JsonOptions, ct);
+        Assert.That(preview.StatusCode, Is.EqualTo(HttpStatusCode.OK), await preview.Content.ReadAsStringAsync(ct));
+        var impact = (await preview.Content.ReadFromJsonAsync<GrantPreview>(JsonOptions, ct))!;
+        Assert.That(impact.Options.Single().Decision, Is.EqualTo("Assign"));
+        using var stale = await coop.PostAsJsonAsync(grants, input with { ImpactToken = "stale" }, JsonOptions, ct);
+        Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var confirm = input with { ImpactToken = impact.ImpactToken };
+        var attempts = await Task.WhenAll(coop.PostAsJsonAsync(grants, confirm, JsonOptions, ct),
+            coop.PostAsJsonAsync(grants, confirm, JsonOptions, ct));
+        foreach (var response in attempts)
+        {
+            using (response)
+            {
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync(ct));
+            }
+        }
+
+        const string seasons = "/api/crop-seasons";
+        using var choices = await coop.GetAsync($"{seasons}/technical-options?orchardId={c.OrchardId}", ct);
+        Assert.That(choices.StatusCode, Is.EqualTo(HttpStatusCode.OK), await choices.Content.ReadAsStringAsync(ct));
+        var opening = new CreateCropSeasonRequest(c.OrchardId, c.ZoneId, variety, protocol.LifecycleStageId,
+            protocol.Detail.Id, protocol.SeasonalStageId, "Technical opening", today,
+            OneTimeDates: new Dictionary<Guid, DateOnly> { [protocol.MandatoryActionId] = today },
+            RecipientId: cId, RequestId: Guid.NewGuid());
+        using var forbidden = await owner.PostAsJsonAsync(seasons, opening, JsonOptions, ct);
+        Assert.That(forbidden.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var invalid = await coop.PostAsJsonAsync(seasons, opening with { OneTimeDates = null }, JsonOptions, ct);
+        Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var created = await coop.PostAsJsonAsync(seasons, opening, JsonOptions, ct);
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync(ct));
+        var id = (await created.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions, ct))!.Id;
+        var detail = await coop.GetFromJsonAsync<VarietyLifecycleDetailResponse>(
+            $"/api/variety-lifecycles/{protocol.Detail.Id}", JsonOptions, ct);
+        var delivery = detail!.Adoptions.Single(row => row.MemberOrchardId == c.OrchardId);
+        Assert.That(delivery.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.PendingAcknowledgment));
+        Assert.That(delivery.ActiveSeasons.Single().SeasonId, Is.EqualTo(id));
+        Assert.That(delivery.ActiveSeasons.Single().Version, Is.EqualTo(protocol.Detail.Version));
+        Assert.That(detail.Adoptions.Single(row => row.MemberOrchardId == a.OrchardId).ActiveSeasons, Is.Empty);
+        using var ownerList = await owner.GetAsync(seasons, ct);
+        Assert.That(ownerList.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var allSeasons = await coop.GetAsync($"{seasons}?varietyId={variety}", ct);
+        allSeasons.EnsureSuccessStatusCode();
+        var list = await allSeasons.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(JsonOptions, ct);
+        var listed = list.GetProperty("items").EnumerateArray().Single();
+        Assert.That(listed.GetProperty("id").GetGuid(), Is.EqualTo(id));
+        Assert.That(listed.GetProperty("orchardName").GetString(), Is.EqualTo(delivery.OrchardName));
+        using var otherOrchard = await coop.GetAsync($"{seasons}?varietyId={variety}&memberOrchardId={a.OrchardId}", ct);
+        otherOrchard.EnsureSuccessStatusCode();
+        var filtered = await otherOrchard.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(JsonOptions, ct);
+        Assert.That(filtered.GetProperty("items").GetArrayLength(), Is.Zero);
+        foreach (var (method, suffix) in new[]
+        {
+            (HttpMethod.Patch, ""), (HttpMethod.Put, ""), (HttpMethod.Put, "/expected-yield"),
+            (HttpMethod.Post, "/close"), (HttpMethod.Post, "/cancel"), (HttpMethod.Post, "/care-plan"),
+            (HttpMethod.Post, "/care-plan/adjustments"), (HttpMethod.Post, $"/stages/{Guid.NewGuid()}/reviews")
+        })
+        {
+            using var request = new HttpRequestMessage(method, $"{seasons}/{id}{suffix}") { Content = JsonContent.Create(new { }) };
+            using var forbiddenWrite = await owner.SendAsync(request, ct);
+            Assert.That(forbiddenWrite.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), $"{method} {suffix}");
+        }
+        using var timeline = await coop.GetAsync($"{seasons}/{id}/care-schedule", ct);
+        Assert.That(timeline.StatusCode, Is.EqualTo(HttpStatusCode.OK), await timeline.Content.ReadAsStringAsync(ct));
+        using var foreignTimeline = await other.GetAsync($"{seasons}/{id}/care-schedule", ct);
+        Assert.That(foreignTimeline.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        using var privatePreview = await coop.GetAsync($"{seasons}/{id}/production-summary/preview", ct);
+        Assert.That(privatePreview.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var replay = await coop.PostAsJsonAsync(seasons, opening, JsonOptions, ct);
+        Assert.That(replay.StatusCode, Is.EqualTo(HttpStatusCode.Created), await replay.Content.ReadAsStringAsync(ct));
+        Assert.That((await replay.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions, ct))!.Id, Is.EqualTo(id));
+        using var hidden = await other.GetAsync($"{seasons}/{id}", ct);
+        Assert.That(hidden.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var assignment = await db.ProtocolAdoptions.AsNoTracking().SingleAsync(x => x.MemberOrchardId == c.OrchardId, ct);
+        Assert.That(assignment.AcknowledgedByUserId, Is.Null);
+        Assert.That(await db.Notifications.CountAsync(n => n.UserId == techId && n.EventType == "SeasonAcknowledgmentPending"
+            && n.ReferenceRecordId == id, ct), Is.EqualTo(1));
+        Assert.That(assignment.AssignedAt, Is.EqualTo(time.GetUtcNow()));
+        Assert.That(assignment.FirstAppliedCropSeasonId, Is.EqualTo(id));
+        Assert.That(await db.ProtocolOrchardScopes.CountAsync(x => x.VarietyId == variety, ct), Is.EqualTo(2));
+        Assert.That(await db.VarietyLifecycles.CountAsync(x => x.VarietyId == variety, ct), Is.EqualTo(1));
+        Assert.That(await db.Notifications.CountAsync(n => n.UserId == cId && n.EventType == "ProtocolPublished", ct), Is.EqualTo(1));
+        Assert.That(await db.ExpectedCares.AnyAsync(e => e.AssignedOwnerUserId == cId, ct), Is.True);
+        Assert.That(await db.CareTasks.CountAsync(t => t.CropSeasonId == id, ct), Is.EqualTo(1));
+        Assert.That(await db.ChangeHistories.AnyAsync(h => h.EntityId == id && h.ChangedBy == techId, ct), Is.True);
+        using var ack = await owner.PostAsync($"/api/variety-lifecycles/{protocol.Detail.Id}/acknowledge-adoption?memberOrchardId={c.OrchardId}", null, ct);
+        Assert.That(ack.StatusCode, Is.EqualTo(HttpStatusCode.OK), await ack.Content.ReadAsStringAsync(ct));
+        Assert.That(await db.ProtocolAdoptions.AnyAsync(x => x.Id == assignment.Id && x.AcknowledgedByUserId == cId, ct), Is.True);
+
+        var path = $"{seasons}/{id}/operations";
+        var state = (await owner.GetFromJsonAsync<SeasonWorkspace>(path, JsonOptions, ct))!;
+        var report = new OperationInput(Guid.NewGuid(), "feedback", "Heavy rain", Code: "rain", Detail: "Field flooded", Revision: state.Revision);
+        using var submitted = await owner.PostAsJsonAsync(path, report, JsonOptions, ct);
+        Assert.That(submitted.StatusCode, Is.EqualTo(HttpStatusCode.OK), await submitted.Content.ReadAsStringAsync(ct));
+        var responseBody = new OperationInput(Guid.NewGuid(), "decline", "Use original schedule", report.RequestId, Revision: state.Revision);
+        using var decision = await coop.PostAsJsonAsync(path, responseBody, JsonOptions, ct);
+        Assert.That(decision.StatusCode, Is.EqualTo(HttpStatusCode.OK), await decision.Content.ReadAsStringAsync(ct));
+        using var duplicate = await coop.PostAsJsonAsync(path, responseBody with { RequestId = Guid.NewGuid() }, JsonOptions, ct);
+        Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var postpone = new OperationInput(Guid.NewGuid(), "reschedule", "Rain", SubjectId: protocol.MandatoryActionId,
+            Detail: "Wait one day", From: today.AddDays(1), Revision: state.Revision);
+        using var delayed = await owner.PostAsJsonAsync(path, postpone, JsonOptions, ct);
+        Assert.That(delayed.StatusCode, Is.EqualTo(HttpStatusCode.OK), await delayed.Content.ReadAsStringAsync(ct));
+        var adjustment = await db.CarePlanAdjustments.AsNoTracking().SingleAsync(x => x.CareActionId == protocol.MandatoryActionId, ct);
+        Assert.That(adjustment.ApprovalStatus, Is.EqualTo(CarePlanAdjustmentApprovalStatus.PendingExceptionReview));
+        var version = await db.CropSeasons.AsNoTracking().Where(x => x.Id == id).Select(x => x.RowVersion).SingleAsync(ct);
+        using var approved = await coop.PostAsJsonAsync($"/api/variety-lifecycles/exceptions/{adjustment.Id}/review",
+            new ReviewProtocolExceptionRequest("Approve", "Verified rain", "VG-123", Convert.ToBase64String(version)), JsonOptions, ct);
+        Assert.That(approved.StatusCode, Is.EqualTo(HttpStatusCode.OK), await approved.Content.ReadAsStringAsync(ct));
+        Assert.That(await db.ExpectedCares.AnyAsync(e => e.AssignedOwnerUserId == cId && e.ExpectedDate == today.AddDays(1), ct), Is.True);
+
+        var (nextToken, _, _, _, nextId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var workspace = (await coop.GetFromJsonAsync<SeasonWorkspace>(path, JsonOptions, ct))!;
+        var transfer = new OperationInput(Guid.NewGuid(), "handover", "Approved transfer", SubjectId: nextId,
+            Required: true, Revision: workspace.Revision);
+        using var handed = await coop.PostAsJsonAsync(path, transfer, JsonOptions, ct);
+        Assert.That(handed.StatusCode, Is.EqualTo(HttpStatusCode.OK), await handed.Content.ReadAsStringAsync(ct));
+        using var revoked = await owner.GetAsync($"{seasons}/{id}", ct);
+        Assert.That(revoked.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", nextToken);
+        using var inherited = await owner.GetAsync($"{seasons}/{id}", ct);
+        Assert.That(inherited.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await db.ExpectedCares.AnyAsync(e => e.AssignedOwnerUserId == nextId, ct), Is.True);
+    }
+
+    [Test]
     public async Task SeasonOperations_PersistDecisionsAndSeparateOwnerRevenueAndSafetyReview()
     {
         var ct = TestContext.CurrentContext.CancellationToken;
@@ -391,8 +633,11 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var closeBody = new CloseCropSeasonRequest(today, Convert.ToBase64String(data.Season.RowVersion));
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", other);
         using var foreignClose = await _client.PostAsJsonAsync(closePath, closeBody, JsonOptions, ct);
-        Assert.That(foreignClose.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(foreignClose.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner);
+        using var ownerClose = await _client.PostAsJsonAsync(closePath, closeBody, JsonOptions, ct);
+        Assert.That(ownerClose.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staff);
         using var closed = await _client.PostAsJsonAsync(closePath, closeBody, JsonOptions, ct);
         Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         await SendAsync(owner, sale with { RequestId = Guid.NewGuid() }, HttpStatusCode.Conflict);
@@ -597,7 +842,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
     public async Task Phi5_DirectProposalChecksVerifiedHarvestAtEveryEnforcementLevel(CareEnforcementLevel level)
     {
         var (coopToken, _, _, _, verifierId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
-        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var today = TimeProvider.System.GetVietnamToday();
         var varietyId = await SeedVarietyAsync();
         var orchard = await SeedOrchardWithExistingVarietyAsync(ownerId, varietyId, "PhiReview");
@@ -605,12 +850,10 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             coopToken, varietyId, today, enforcementLevel: level, preHarvestCutoff: 7, oneTime: true);
         Assert.That(protocol.StandardCode, Is.EqualTo(VarietyLifecycle.CurrentStandardCode));
 
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        using var create = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        var season = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, new CreateCropSeasonCommand(
             orchard.OrchardId, orchard.ZoneId, varietyId, lifecycleStage, protocol.Id, seasonalStage,
-            "PHI governed season", today, today.AddDays(50)), JsonOptions);
-        Assert.That(create.StatusCode, Is.EqualTo(HttpStatusCode.Created), await create.Content.ReadAsStringAsync());
-        var season = (await create.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+            "PHI governed season", today, today.AddDays(50)));
         var original = today.AddDays(1);
         using var apply = await _client.PostAsJsonAsync($"/api/crop-seasons/{season.Id}/care-plan",
             new ApplySeasonalCarePlanRequest { RowVersion = season.RowVersion, OneTimeDates = new Dictionary<Guid, DateOnly> { [actionId] = original } }, JsonOptions);
@@ -699,11 +942,9 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             coopToken, varietyId, today, allowedToleranceDays: 0, preHarvestCutoff: 7, oneTime: true);
         Assert.That(protocol.Stages.Single().SeasonalStages.Single().CareActions.Single().AllowedToleranceDays, Is.Zero);
 
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        using var create = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
-            orchard.OrchardId, orchard.ZoneId, varietyId, lifecycleStage, protocol.Id, seasonalStage, "Race season", today), JsonOptions);
-        Assert.That(create.StatusCode, Is.EqualTo(HttpStatusCode.Created), await create.Content.ReadAsStringAsync());
-        var season = (await create.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        var season = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, new CreateCropSeasonCommand(
+            orchard.OrchardId, orchard.ZoneId, varietyId, lifecycleStage, protocol.Id, seasonalStage, "Race season", today));
         using var apply = await _client.PostAsJsonAsync($"/api/crop-seasons/{season.Id}/care-plan", new ApplySeasonalCarePlanRequest
         {
             RowVersion = season.RowVersion,
@@ -743,6 +984,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
 
         var reviewUrl = $"/api/variety-lifecycles/exceptions/{proposed.AdjustmentId}/review";
         var review = new { decision = "Approve", reviewDecisionNote = "Checked work schedule", reviewerCredentialRef = "HTX-019", rowVersion = proposed.NewRowVersion };
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         using var ownerReview = await _client.PostAsJsonAsync(reviewUrl, review, JsonOptions);
         Assert.That(ownerReview.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), await ownerReview.Content.ReadAsStringAsync());
 
@@ -1125,8 +1367,8 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
     public async Task ScheduledProtocol_CreateUpdateAndApplyRejectBeforeEffectiveDate()
     {
         var (coopToken, _, _, _, approverId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
-        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
-        var (otherToken, _, _, _, otherOwnerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, otherOwnerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var varietyId = await SeedVarietyAsync();
         var orchard = await SeedOrchardWithExistingVarietyAsync(ownerId, varietyId, "Current");
         var other = await SeedOrchardWithExistingVarietyAsync(otherOwnerId, varietyId, "Pinned");
@@ -1150,23 +1392,21 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
         var command = new CreateCropSeasonCommand(orchard.OrchardId, orchard.ZoneId, varietyId,
-            stage.Id, future.Id, seasonal.Id, "Future season", today.AddDays(1));
+            stage.Id, future.Id, seasonal.Id, "Future season", today.AddDays(1), RecipientId: ownerId);
         using var earlyCreate = await _client.PostAsJsonAsync("/api/crop-seasons", command, JsonOptions);
         await AssertPhiConflictAsync(earlyCreate, CropSeasonErrors.ProtocolNotEffectiveCode);
-        using var created = await _client.PostAsJsonAsync("/api/crop-seasons", command with
+        var season = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, command with
         {
             BaselineLifecycleId = v1.Id, CurrentLifecycleStageId = v1Stage, InitialSeasonalStageId = v1SeasonalStage
-        }, JsonOptions);
-        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created), await created.Content.ReadAsStringAsync());
-        var season = (await created.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        });
         using var earlyUpdate = await _client.PutAsJsonAsync($"/api/crop-seasons/{season.Id}",
             new UpdateCropSeasonRequest(orchard.ZoneId, varietyId, stage.Id, future.Id, seasonal.Id,
                 "Still in setup", today.AddDays(1), null, season.RowVersion), JsonOptions);
         await AssertPhiConflictAsync(earlyUpdate, CropSeasonErrors.ProtocolNotEffectiveCode);
 
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", otherToken);
+
         using var earlyApply = await _client.PostAsJsonAsync($"/api/crop-seasons/{pinned.Id}/care-plan",
             new ApplySeasonalCarePlanRequest { RowVersion = Convert.ToBase64String(pinned.RowVersion) }, JsonOptions);
         await AssertPhiConflictAsync(earlyApply, CropSeasonErrors.ProtocolNotEffectiveCode);
@@ -1269,25 +1509,30 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var firstDetail = (await ownerA.GetFromJsonAsync<VarietyLifecycleDetailResponse>(
             $"{route}/{v1.Id}?orchardId={a.OrchardId}", JsonOptions, ct))!;
         var initialStage = firstDetail.Stages.Single();
-        var seasonInput = new CreateCropSeasonCommand(a.OrchardId, a.ZoneId, varietyId,
-            initialStage.Id, v1.Id, initialStage.SeasonalStages.Single().Id, "Pinned season", firstDay);
-        using var createdSeason = await ownerA.PostAsJsonAsync("/api/crop-seasons", seasonInput, JsonOptions, ct);
-        Assert.That(createdSeason.StatusCode, Is.EqualTo(HttpStatusCode.Created), await createdSeason.Content.ReadAsStringAsync(ct));
-        var season = (await createdSeason.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions, ct))!;
+        Guid seasonId;
         if (expenseOnly)
         {
+            // Legacy season with expenses and no plan, before atomic opening was introduced.
             await using var scope = _factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var existing = await db.CropSeasons.Include(row => row.Zone).SingleAsync(row => row.Id == season.Id, ct);
+            var zone = await db.Zones.SingleAsync(row => row.Id == a.ZoneId, ct);
+            var baseline = await db.VarietyLifecycles.Include(x => x.Stages).ThenInclude(x => x.SeasonalStages)
+                .SingleAsync(row => row.Id == v1.Id, ct);
+            var existing = CropSeason.Create(a.ZoneId, varietyId, initialStage.Id, v1.Id,
+                initialStage.SeasonalStages.Single().Id, "Pinned season", firstDay, baselineLifecycle: baseline, zone: zone).Value;
+            seasonId = existing.Id;
+            db.CropSeasons.Add(existing);
             db.OperationalExpenses.Add(OperationalExpense.Create(a.OrchardId, firstDay, 350000m, ExpenseCategory.Other,
-                relatedCropSeasonId: season.Id, relatedCropSeason: existing).Value);
+                relatedCropSeasonId: seasonId, relatedCropSeason: existing).Value);
             await db.SaveChangesAsync(ct);
         }
         else
         {
-            using var applied = await ownerA.PostAsJsonAsync($"/api/crop-seasons/{season.Id}/care-plan",
-                new ApplySeasonalCarePlanRequest { RowVersion = season.RowVersion }, JsonOptions, ct);
-            Assert.That(applied.StatusCode, Is.EqualTo(HttpStatusCode.OK), await applied.Content.ReadAsStringAsync(ct));
+            var seasonInput = new CreateCropSeasonRequest(a.OrchardId, a.ZoneId, varietyId,
+                initialStage.Id, v1.Id, initialStage.SeasonalStages.Single().Id, "Pinned season", firstDay, RecipientId: aId);
+            using var createdSeason = await coop.PostAsJsonAsync("/api/crop-seasons", seasonInput, JsonOptions, ct);
+            Assert.That(createdSeason.StatusCode, Is.EqualTo(HttpStatusCode.Created), await createdSeason.Content.ReadAsStringAsync(ct));
+            seasonId = (await createdSeason.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions, ct))!.Id;
         }
 
         if (extendPlan)
@@ -1358,17 +1603,53 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         time.SetUtcNow(vietnamMidnight);
         Assert.That(await CurrentAsync(ownerA, a.OrchardId), Is.EqualTo(draft.Id));
         Assert.That(await CurrentAsync(ownerB, b.OrchardId), Is.EqualTo(v1.Id));
+        if (publishOnEffectiveDay && !extendPlan)
+        {
+            var (cToken, _, _, _, cId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+            using var ownerC = scopedFactory.CreateClient();
+            ownerC.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", cToken);
+            var c = await SeedOrchardWithExistingVarietyAsync(cId, varietyId, "C");
+            var grant = new ExtendProtocolCommand(draft.Id, [c.OrchardId], "New grower", null);
+            using var check = await coop.PostAsJsonAsync($"{route}/extend", grant, JsonOptions, ct);
+            var preview = (await check.Content.ReadFromJsonAsync<GrantPreview>(JsonOptions, ct))!;
+            Assert.That(preview.Options.Single().Decision, Is.EqualTo("Assign"));
+            using var save = await coop.PostAsJsonAsync($"{route}/extend", grant with { ImpactToken = preview.ImpactToken }, JsonOptions, ct);
+            Assert.That(save.StatusCode, Is.EqualTo(HttpStatusCode.OK), await save.Content.ReadAsStringAsync(ct));
+            Assert.That(await CurrentAsync(ownerC, c.OrchardId), Is.EqualTo(draft.Id));
+            using var receiptC = await ownerC.PostAsync($"{route}/{draft.Id}/acknowledge-adoption?memberOrchardId={c.OrchardId}", null, ct);
+            Assert.That(receiptC.StatusCode, Is.EqualTo(HttpStatusCode.OK), await receiptC.Content.ReadAsStringAsync(ct));
+            var technicalDetail = (await coop.GetFromJsonAsync<VarietyLifecycleDetailResponse>(
+                $"{route}/current?varietyId={varietyId}&orchardId={c.OrchardId}", JsonOptions, ct))!;
+            Assert.That(technicalDetail.Id, Is.EqualTo(draft.Id));
+            Assert.That(technicalDetail.CanSelectForNewSeason, Is.True);
+            Assert.That(technicalDetail.ApprovedAt, Is.EqualTo(getDetail.ApprovedAt));
+            var growthC = technicalDetail.Stages.Single();
+            using var openedC = await coop.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonRequest(
+                c.OrchardId, c.ZoneId, varietyId, growthC.Id, draft.Id, growthC.SeasonalStages.Single().Id,
+                "New grower V2", revisionDay, RecipientId: cId, RequestId: Guid.NewGuid()), JsonOptions, ct);
+            Assert.That(openedC.StatusCode, Is.EqualTo(HttpStatusCode.Created), await openedC.Content.ReadAsStringAsync(ct));
+            var resultC = (await openedC.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions, ct))!;
+            Assert.That(resultC.BaselineLifecycleId, Is.EqualTo(draft.Id));
+            Assert.That(await CurrentAsync(ownerA, a.OrchardId), Is.EqualTo(draft.Id));
+            Assert.That(await CurrentAsync(ownerB, b.OrchardId), Is.EqualTo(v1.Id));
+            await using var verify = _factory.Services.CreateAsyncScope();
+            var db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.That(await db.VarietyLifecycles.CountAsync(p => p.VarietyId == varietyId, ct), Is.EqualTo(2));
+            Assert.That(await db.ProtocolAdoptions.AnyAsync(item => item.MemberOrchardId == c.OrchardId
+                && item.VarietyLifecycleId == draft.Id && item.AcknowledgedByUserId == cId
+                && item.FirstAppliedCropSeasonId == resultC.Id, ct), Is.True);
+        }
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             if (expenseOnly)
             {
-                Assert.That(await db.SeasonalCarePlans.AnyAsync(plan => plan.CropSeasonId == season.Id, ct), Is.False);
-                Assert.That(await db.CropSeasons.Where(row => row.Id == season.Id).Select(row => row.BaselineLifecycleId).SingleAsync(ct), Is.EqualTo(v1.Id));
+                Assert.That(await db.SeasonalCarePlans.AnyAsync(plan => plan.CropSeasonId == seasonId, ct), Is.False);
+                Assert.That(await db.CropSeasons.Where(row => row.Id == seasonId).Select(row => row.BaselineLifecycleId).SingleAsync(ct), Is.EqualTo(v1.Id));
             }
             else
             {
-                Assert.That(await db.SeasonalCarePlans.Where(plan => plan.CropSeasonId == season.Id)
+                Assert.That(await db.SeasonalCarePlans.Where(plan => plan.CropSeasonId == seasonId)
                     .Select(plan => plan.VarietyLifecycleId).SingleAsync(ct), Is.EqualTo(v1.Id));
             }
         }
@@ -1384,7 +1665,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var receipt = await acknowledged.Content.ReadFromJsonAsync<ProtocolAdoptionResponse>(JsonOptions, ct);
         Assert.That(receipt!.AcknowledgmentSource, Is.EqualTo(ProtocolAcknowledgmentSource.Explicit));
 
-        var operationsPath = $"/api/crop-seasons/{season.Id}/operations";
+        var operationsPath = $"/api/crop-seasons/{seasonId}/operations";
         var comparison = (await ownerA.GetFromJsonAsync<SeasonWorkspace>(operationsPath, JsonOptions, ct))!;
         Assert.That(comparison.Protocols.Any(p => p.Id == draft.Id), Is.True);
         var proposal = new OperationInput(Guid.NewGuid(), "propose", "Transfer open season",
@@ -1395,7 +1676,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         if (inChrome)
         {
             using var browserClient = scopedFactory.CreateClient();
-            await SeasonOperationsBrowserTests.RunAsync(browserClient, season.Id, revisionDay, aToken, coopToken,
+            await SeasonOperationsBrowserTests.RunAsync(browserClient, seasonId, revisionDay, aToken, coopToken,
                 null, Guid.Empty, a.OrchardId, Guid.Empty, revisionDay, ct);
         }
         else
@@ -1416,18 +1697,18 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         await using (var verification = _factory.Services.CreateAsyncScope())
         {
             var context = verification.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            Assert.That(await context.SeasonalCarePlans.Where(plan => plan.CropSeasonId == season.Id)
+            Assert.That(await context.SeasonalCarePlans.Where(plan => plan.CropSeasonId == seasonId)
                 .Select(plan => plan.VarietyLifecycleId).SingleAsync(ct), Is.EqualTo(draft.Id));
-            Assert.That(await context.Set<SeasonOperation>().CountAsync(e => e.CropSeasonId == season.Id, ct), Is.EqualTo(3));
+            Assert.That(await context.Set<SeasonOperation>().CountAsync(e => e.CropSeasonId == seasonId, ct), Is.EqualTo(3));
             if (expenseOnly)
             {
-                Assert.That(await context.OperationalExpenses.Where(row => row.RelatedCropSeasonId == season.Id)
+                Assert.That(await context.OperationalExpenses.Where(row => row.RelatedCropSeasonId == seasonId)
                     .Select(row => row.Amount).SingleAsync(ct), Is.EqualTo(350000m));
             }
             if (extendPlan)
             {
                 var changed = await context.CropSeasons.Include(s => s.Stages).ThenInclude(st => st.ExpectedCares)
-                    .SingleAsync(s => s.Id == season.Id, ct);
+                    .SingleAsync(s => s.Id == seasonId, ct);
                 Assert.That(changed.Stages, Has.Count.EqualTo(2));
                 var obligation = changed.Stages.SelectMany(st => st.ExpectedCares).Single();
                 Assert.That(obligation.EnforcementLevel, Is.EqualTo(CareEnforcementLevel.Mandatory));
@@ -1531,11 +1812,11 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         })) : null;
         var runtime = scopedFactory ?? _factory;
         using var coop = runtime.CreateClient();
-        using var owner = runtime.CreateClient();
+        using var writer = runtime.CreateClient();
         var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
-        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         coop.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
-        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        writer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
         var varietyId = await SeedVarietyAsync();
         var orchard = await SeedOrchardWithExistingVarietyAsync(ownerId, varietyId, "Race");
         var today = now.ToVietnamDate();
@@ -1543,15 +1824,8 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             scopedClient: useOrchardScopes ? coop : null);
         time.SetUtcNow(now);
         var create = new CreateCropSeasonCommand(orchard.OrchardId, orchard.ZoneId, varietyId, growth,
-            v1.Id, stage, "Season racing publication", today);
-        CreateCropSeasonResponse? pinned = null;
-        if (applyPlan)
-        {
-            using var seed = await owner.PostAsJsonAsync("/api/crop-seasons", create, JsonOptions);
-            Assert.That(seed.StatusCode, Is.EqualTo(HttpStatusCode.Created), await seed.Content.ReadAsStringAsync());
-            pinned = await seed.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions);
-            Assert.That(pinned, Is.Not.Null);
-        }
+            v1.Id, stage, "Season racing publication", today, RecipientId: ownerId);
+        var pinned = applyPlan ? await LegacySeasonFixture.SeedLegacySetupAsync(_factory, create) : null;
 
         var revision = new UpdateVarietyLifecycleRequest(today, v1.RowVersion, "Revise field guidance",
             [new CreateLifecycleStageInput
@@ -1581,8 +1855,8 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         Task<HttpResponseMessage> PublishAsync() =>
             coop.PutAsJsonAsync($"/api/variety-lifecycles/{v1.Id}", revision, JsonOptions, ct);
         Task<HttpResponseMessage> WriteSeasonAsync() => pinned is null
-            ? owner.PostAsJsonAsync("/api/crop-seasons", create, JsonOptions, ct)
-            : owner.PostAsJsonAsync($"/api/crop-seasons/{pinned.Id}/care-plan",
+            ? writer.PostAsJsonAsync("/api/crop-seasons", create, JsonOptions, ct)
+            : writer.PostAsJsonAsync($"/api/crop-seasons/{pinned.Id}/care-plan",
                 new ApplySeasonalCarePlanRequest { RowVersion = pinned.RowVersion }, JsonOptions, ct);
 
         var race = new LockRace(varietyId);
@@ -1657,7 +1931,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var seasons = await db.CropSeasons.Where(season => season.ZoneId == orchard.ZoneId)
             .Include(season => season.CarePlan).Include(season => season.Stages).ThenInclude(stage => stage.ExpectedCares)
             .AsSplitQuery().ToListAsync(ct);
-        var applied = applyPlan && !publishFirst;
+        var applied = !publishFirst;
         Guid[] expectedActions = applied ? [action] : [];
         var lifecycleAction = useOrchardScopes ? "Create" : "Update";
         var lifecycleAudit = await db.ChangeHistories.CountAsync(entry =>
@@ -1684,7 +1958,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
                 Assert.That(newAdoption.AdoptionStatus, Is.EqualTo(ProtocolAdoptionStatus.PendingAcknowledgment));
                 Assert.That(newAdoption.FirstAppliedCropSeasonId, Is.Null);
             }
-            Assert.That(oldAdoption.FirstAppliedCropSeasonId, Is.EqualTo(applied ? pinned!.Id : null));
+            Assert.That(oldAdoption.FirstAppliedCropSeasonId, Is.EqualTo(applied ? seasons.Single().Id : (Guid?)null));
             Assert.That(lifecycleAudit, Is.EqualTo(useOrchardScopes ? expectedVersions.Length : 1));
             Assert.That(seasons, Has.Count.EqualTo(applyPlan || !publishFirst ? 1 : 0));
             Assert.That(seasons.Select(season => season.BaselineLifecycleId), Has.All.EqualTo(v1.Id));
@@ -1693,14 +1967,16 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
                 .Select(season => season.CarePlan!.VarietyLifecycleId), Has.All.EqualTo(v1.Id));
             Assert.That(seasons.SelectMany(season => season.Stages).SelectMany(stage => stage.ExpectedCares)
                 .Select(care => care.CareActionId), Is.EqualTo(expectedActions));
-            Assert.That(seasonAudit, Is.EqualTo(seasons.Count + (applied ? 1 : 0)));
+            Assert.That(seasonAudit, Is.EqualTo(applied ? 1 : 0));
         });
     }
 
     [Test]
     public async Task SeasonWrites_MaskVersionsOutsideTheOrchard_AndKeepConflictForVisiblePin()
     {
+        using var tech = _factory.CreateClient();
         var (coopToken, _, _, _, approverId) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        tech.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
         var (_, _, _, _, ownerA) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var (ownerToken, _, _, _, ownerB) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var variety = await SeedVarietyAsync();
@@ -1754,10 +2030,10 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             using var versions = await _client.GetAsync($"{protocolRoute}/versions?orchardId={orchardB.OrchardId}");
             using var acknowledge = await _client.PostAsync(
                 $"{protocolRoute}/acknowledge-adoption?memberOrchardId={orchardB.OrchardId}", content: null);
-            using var create = await _client.PostAsJsonAsync("/api/crop-seasons",
-                new CreateCropSeasonCommand(orchardB.OrchardId, zone.Id, variety, growth, id, stage, "New season", today),
+            using var create = await tech.PostAsJsonAsync("/api/crop-seasons",
+                new CreateCropSeasonCommand(orchardB.OrchardId, zone.Id, variety, growth, id, stage, "New season", today, RecipientId: ownerB),
                 JsonOptions);
-            using var update = await _client.PutAsJsonAsync($"/api/crop-seasons/{season.Id}",
+            using var update = await tech.PutAsJsonAsync($"/api/crop-seasons/{season.Id}",
                 new UpdateCropSeasonRequest(zone.Id, variety, growth, id, stage, "Edit season", today, null, rowVersion),
                 JsonOptions);
             foreach (var response in new[] { detail, versions, acknowledge, create, update })
@@ -1781,16 +2057,16 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         await db.SaveChangesAsync();
         using var pinned = await _client.GetAsync($"/api/variety-lifecycles/{v2.Id}?orchardId={orchardB.OrchardId}");
         Assert.That(pinned.StatusCode, Is.EqualTo(HttpStatusCode.OK), await pinned.Content.ReadAsStringAsync());
-        using var denied = await _client.PostAsJsonAsync("/api/crop-seasons",
-            new CreateCropSeasonCommand(orchardB.OrchardId, zone.Id, variety, v2Growth.Id, v2.Id, v2Stage.Id, "New season", today),
+        using var denied = await tech.PostAsJsonAsync("/api/crop-seasons",
+            new CreateCropSeasonCommand(orchardB.OrchardId, zone.Id, variety, v2Growth.Id, v2.Id, v2Stage.Id, "New season", today, RecipientId: ownerB),
             JsonOptions);
         await AssertPhiConflictAsync(denied, CropSeasonErrors.ProtocolScopeExcludedCode);
         var pinnedVersion = Convert.ToBase64String(saved.RowVersion);
-        using var deniedSetup = await _client.PutAsJsonAsync($"/api/crop-seasons/{saved.Id}",
+        using var deniedSetup = await tech.PutAsJsonAsync($"/api/crop-seasons/{saved.Id}",
             new UpdateCropSeasonRequest(zone.Id, variety, v2Growth.Id, v2.Id, v2Stage.Id,
                 "Attempt to change setup", today.AddDays(1), null, pinnedVersion), JsonOptions);
         await AssertPhiConflictAsync(deniedSetup, CropSeasonErrors.ProtocolScopeExcludedCode);
-        using var deniedPlan = await _client.PostAsJsonAsync($"/api/crop-seasons/{saved.Id}/care-plan",
+        using var deniedPlan = await tech.PostAsJsonAsync($"/api/crop-seasons/{saved.Id}/care-plan",
             new ApplySeasonalCarePlanRequest { RowVersion = pinnedVersion }, JsonOptions);
         await AssertPhiConflictAsync(deniedPlan, CropSeasonErrors.ProtocolScopeExcludedCode);
         Assert.That(await db.SeasonalCarePlans.AnyAsync(item => item.CropSeasonId == saved.Id), Is.False);
@@ -1846,6 +2122,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var excludedDetailResp = await _client.GetAsync($"/api/variety-lifecycles/{protocol.Id}?orchardId={excludedOrchard.OrchardId}");
         Assert.That(excludedDetailResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
 
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
         var excludedSeasonResp = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
             excludedOrchard.OrchardId,
             excludedOrchard.ZoneId,
@@ -1854,27 +2131,15 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             protocol.Id,
             sStageId,
             "Excluded Season",
-            today), JsonOptions);
+            today, RecipientId: excludedOwnerId), JsonOptions);
 
         Assert.That(excludedSeasonResp.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), await excludedSeasonResp.Content.ReadAsStringAsync());
         using var notFoundJson = JsonDocument.Parse(await excludedSeasonResp.Content.ReadAsStringAsync());
         Assert.That(notFoundJson.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(VarietyLifecycleErrors.NotFound(protocol.Id).Code));
 
-        // Allowed owner can create crop season and apply the care plan
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", allowedToken);
-        var allowedSeasonResp = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
-            allowedOrchard.OrchardId,
-            allowedOrchard.ZoneId,
-            varietyId,
-            lStageId,
-            protocol.Id,
-            sStageId,
-            "Allowed Season",
-            today), JsonOptions);
-        Assert.That(allowedSeasonResp.StatusCode, Is.EqualTo(HttpStatusCode.Created), await allowedSeasonResp.Content.ReadAsStringAsync());
-        var seasonResponse = await allowedSeasonResp.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions);
-        Assert.That(seasonResponse, Is.Not.Null);
-
+        // Concurrent application to an eligible legacy setup is still supported.
+        var seasonResponse = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, new CreateCropSeasonCommand(allowedOrchard.OrchardId,
+            allowedOrchard.ZoneId, varietyId, lStageId, protocol.Id, sStageId, "Allowed Season", today));
         var applyRoute = $"/api/crop-seasons/{seasonResponse!.Id}/care-plan";
         var applyRequest = new ApplySeasonalCarePlanRequest
         {
@@ -1902,7 +2167,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
     {
         var (coopToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
-        var (rejectOwnerToken, _, _, _, rejectOwnerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (_, _, _, _, rejectOwnerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
 
         var varietyId = await SeedVarietyAsync();
         var orchard1 = await SeedOrchardWithExistingVarietyAsync(ownerId, varietyId, "ExcApprove");
@@ -1917,11 +2182,9 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             allowedToleranceDays: 2);
 
         // Create & apply season 1 (approve path)
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        var season1Create = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
-            orchard1.OrchardId, orchard1.ZoneId, varietyId, lStageId, protocol.Id, sStageId, "Exception Approve Season", today), JsonOptions);
-        Assert.That(season1Create.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var season1 = (await season1Create.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        var season1 = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, new CreateCropSeasonCommand(
+            orchard1.OrchardId, orchard1.ZoneId, varietyId, lStageId, protocol.Id, sStageId, "Exception Approve Season", today));
 
         var apply1 = await _client.PostAsJsonAsync($"/api/crop-seasons/{season1.Id}/care-plan",
             new ApplySeasonalCarePlanRequest { RowVersion = season1.RowVersion }, JsonOptions);
@@ -1932,6 +2195,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         var executionDate = today.AddDays(1);
 
         // GBR-124: Schedule the pending task -> TaskScheduled -> Cancel -> reverts to Planned.
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         var scheduledTask = await SchedulePendingCareTaskAsync(expectedCare.PendingCareTaskId, new ScheduleCareTaskRequest
         {
             TargetScope = CareTaskTargetScope.Zone,
@@ -1966,6 +2230,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         }
 
         // Submit MajorExceptionRequired adjustment (10d -> 20d with tolerance 2d, due today)
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
         var adjResp1 = await _client.PostAsJsonAsync($"/api/crop-seasons/{season1.Id}/care-plan/adjustments", new AdjustCarePlanRequest
         {
             CareActionId = mandatoryActionId,
@@ -1986,11 +2251,9 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         });
 
         // Create & apply season 2 (reject path)
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", rejectOwnerToken);
-        var season2Create = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
-            orchard2.OrchardId, orchard2.ZoneId, varietyId, lStageId, protocol.Id, sStageId, "Exception Reject Season", today), JsonOptions);
-        Assert.That(season2Create.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var season2 = (await season2Create.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        var season2 = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, new CreateCropSeasonCommand(
+            orchard2.OrchardId, orchard2.ZoneId, varietyId, lStageId, protocol.Id, sStageId, "Exception Reject Season", today));
 
         var apply2 = await _client.PostAsJsonAsync($"/api/crop-seasons/{season2.Id}/care-plan",
             new ApplySeasonalCarePlanRequest { RowVersion = season2.RowVersion }, JsonOptions);
@@ -2037,7 +2300,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
             $"/api/variety-lifecycles/exceptions/{adjDto1.AdjustmentId}/review")
         {
             Content = JsonContent.Create(
-                new { decision = "Approve", reviewDecisionNote = "Approved after weather verification", reviewerCredentialRef = "AGRO-CERT-1" },
+                new { decision = "Approve", rowVersion = adjDto1.NewRowVersion, reviewDecisionNote = "Approved after weather verification", reviewerCredentialRef = "AGRO-CERT-1" },
                 options: JsonOptions)
         };
         using var approvalTimeline = _factory.Services.GetRequiredService<RequestFailureDiagnostics>().TrackRequest(approveRequest);
@@ -2057,7 +2320,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
 
         var rejectResp = await _client.PostAsJsonAsync(
             $"/api/variety-lifecycles/exceptions/{adjDto2.AdjustmentId}/review",
-            new { decision = "Reject", reviewDecisionNote = "Risk of pest outbreak too high", reviewerCredentialRef = "AGRO-CERT-1" },
+            new { decision = "Reject", rowVersion = adjDto2.NewRowVersion, reviewDecisionNote = "Risk of pest outbreak too high", reviewerCredentialRef = "AGRO-CERT-1" },
             JsonOptions);
         await AssertOkWithDiagnosticsAsync(rejectResp);
         var rejected = (await rejectResp.Content.ReadFromJsonAsync<ProtocolExceptionReviewResponse>(JsonOptions))!;
@@ -2138,10 +2401,9 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         await _client.PostAsync($"/api/variety-lifecycles/{protocol.Id}/acknowledge-adoption?memberOrchardId={orchard.OrchardId}", null);
 
-        var seasonCreate = await _client.PostAsJsonAsync("/api/crop-seasons", new CreateCropSeasonCommand(
-            orchard.OrchardId, orchard.ZoneId, varietyId, lStageId, protocol.Id, sStageId, "PHI Season", seasonStart), JsonOptions);
-        Assert.That(seasonCreate.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var season = (await seasonCreate.Content.ReadFromJsonAsync<CreateCropSeasonResponse>(JsonOptions))!;
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", coopToken);
+        var season = await LegacySeasonFixture.SeedLegacySetupAsync(_factory, new CreateCropSeasonCommand(
+            orchard.OrchardId, orchard.ZoneId, varietyId, lStageId, protocol.Id, sStageId, "PHI Season", seasonStart));
 
         var applyResp = await _client.PostAsJsonAsync($"/api/crop-seasons/{season.Id}/care-plan",
             new ApplySeasonalCarePlanRequest
@@ -2155,6 +2417,7 @@ public sealed class CooperativeProtocolGovernanceIntegrationTests
         Assert.That(expectedCare.ExpectedDate, Is.EqualTo(today));
 
         // Arrange the planned pesticide use, mark started/completed in DB, then verify via HTTP.
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         var scheduledTask = await SchedulePendingCareTaskAsync(expectedCare.PendingCareTaskId, new ScheduleCareTaskRequest
         {
             TargetScope = CareTaskTargetScope.Zone,

@@ -31,6 +31,7 @@ public sealed record CreateCropSeasonResponse
 
 public sealed record CropSeasonDetailResponse
 {
+    public bool AwaitingAcknowledgment { get; init; }
     public Guid Id { get; init; }
     public Guid MemberOrchardId { get; init; }
     public Guid ZoneId { get; init; }
@@ -71,6 +72,7 @@ public sealed record CropSeasonStageResponse
 public sealed record CropSeasonSummaryResponse
 {
     public Guid Id { get; init; }
+    public string OrchardName { get; init; } = string.Empty;
     public string SeasonName { get; init; } = string.Empty;
     public Guid ZoneId { get; init; }
     public string ZoneName { get; init; } = string.Empty;

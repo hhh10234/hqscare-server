@@ -15,8 +15,13 @@ internal sealed class SetExpectedYieldCommandHandler(ICropSeasonRepository seaso
 {
     public async Task<Result> Handle(SetExpectedYieldCommand command, CancellationToken ct)
     {
+        if (!SeasonAuthority.CanManage(actor))
+        {
+            return Result.Failure(SeasonAuthority.Forbidden);
+        }
+
         var season = await seasons.GetForRenameAsync(command.Id, ct);
-        if (season is null || season.Zone?.MemberOrchard?.OwnerId != actor.Id)
+        if (season is null || season.Zone?.MemberOrchard?.OwnerId is null)
         {
             return Result.Failure(CropSeasonErrors.NotFound(command.Id));
         }

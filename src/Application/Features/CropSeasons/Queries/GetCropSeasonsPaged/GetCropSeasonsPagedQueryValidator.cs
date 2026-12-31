@@ -1,4 +1,5 @@
 using FluentValidation;
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Enums;
 using HQSCare.Application.Features.CropSeasons.Validation;
@@ -7,12 +8,13 @@ namespace HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 
 public sealed class GetCropSeasonsPagedQueryValidator : PaginatedQueryValidator<GetCropSeasonsPagedQuery>
 {
-    public GetCropSeasonsPagedQueryValidator()
+    public GetCropSeasonsPagedQueryValidator(ICurrentUser? actor = null)
     {
         RuleFor(x => x.MemberOrchardId)
             .NotNull()
             .WithErrorCode(CropSeasonValidationCodes.MemberOrchardIdRequired)
             .WithMessage("Member orchard identifier is required.")
+            .When(_ => !SeasonAuthority.CanManage(actor), ApplyConditionTo.CurrentValidator)
             .Must(id => !id.HasValue || id.Value != Guid.Empty)
             .WithErrorCode(CropSeasonValidationCodes.MemberOrchardIdRequired)
             .WithMessage("Member orchard identifier cannot be empty.");

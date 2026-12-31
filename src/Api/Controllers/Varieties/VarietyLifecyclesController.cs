@@ -233,4 +233,17 @@ public sealed class VarietyLifecyclesController : ApiControllerBase
         var result = await Sender.Send(command, cancellationToken);
         return HandleResult(result);
     }
+
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("extend", Name = "VarietyLifecycles_Extend")]
+    [ActionName("Extend")]
+    [ProducesResponseType(typeof(GrantPreview), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> ExtendAsync([FromBody] ExtendProtocolCommand request, CancellationToken ct)
+        => HandleResult(await Sender.Send(request, ct));
 }

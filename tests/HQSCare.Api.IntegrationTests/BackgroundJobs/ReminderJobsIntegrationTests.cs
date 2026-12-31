@@ -2002,9 +2002,11 @@ public sealed class ReminderJobsIntegrationTests
 
             // Step 2: Advance time after VerifiedAt and apply UC-049 OneTime adjustment
             timeProvider.SetUtcNow(ToVietnamUtc(initialDate, 10, 0, 0));
+            var technical = await TestAuthHelpers.CreateAndLoginUserAsync(client, factory, Roles.CooperativeRepresentative);
+            seededOwnerIds.Add(technical.UserId);
             var refreshLoginResp = await client.PostAsJsonAsync(
                 "/api/auth/login",
-                new { Identifier = owner.Username, Password = owner.Password });
+                new { Identifier = technical.Username, Password = technical.Password });
             Assert.That(refreshLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var refreshedAuth = await refreshLoginResp.Content.ReadFromJsonAsync<AuthResponse>(TestJsonOptions.CaseInsensitive);
             Assert.That(refreshedAuth, Is.Not.Null);

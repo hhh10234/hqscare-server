@@ -282,7 +282,7 @@ internal static class ProtocolPublicationHelper
         INotificationRepository notificationRepository,
         DateTimeOffset nowUtc,
         CancellationToken ct,
-        bool scopedPublication = false)
+        bool scopedPublication = false, DateOnly? grantedOn = null)
     {
         if (lifecycle.Status != ProtocolLifecycleStatus.Published || targetOrchards.Count == 0)
         {
@@ -306,7 +306,7 @@ internal static class ProtocolPublicationHelper
             if (shouldNotify && orchard.OwnerId.HasValue && orchard.OwnerId.Value != Guid.Empty)
             {
                 var content = scopedPublication
-                    ? $"Cooperative VietGAP protocol '{lifecycle.ProtocolCode} - {lifecycle.ProtocolName}' (v{lifecycle.Version}, standard {lifecycle.StandardCode}) is assigned to your orchard from {lifecycle.EffectiveDate:yyyy-MM-dd}. Please review and acknowledge when effective."
+                    ? $"Cooperative VietGAP protocol '{lifecycle.ProtocolCode} - {lifecycle.ProtocolName}' (v{lifecycle.Version}, standard {lifecycle.StandardCode}) is assigned to your orchard from {grantedOn ?? lifecycle.EffectiveDate:yyyy-MM-dd}. Please review and acknowledge when effective."
                     : $"Cooperative VietGAP protocol '{lifecycle.ProtocolCode} - {lifecycle.ProtocolName}' (v{lifecycle.Version}, standard {lifecycle.StandardCode}) is active from {lifecycle.EffectiveDate:yyyy-MM-dd}. Please review and acknowledge.";
                 var dedupKey = $"protocol-published:{lifecycle.Id}:{orchard.OwnerId.Value}";
                 notifications.Add(Notification.Create(

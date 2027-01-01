@@ -102,13 +102,30 @@ public class CreateOutputContractCommandHandlerTests
     {
         var box = Guid.NewGuid();
         var references = _queries.References;
-        _queries.References = references with { UnitIds = [.. references.UnitIds, box], NonMassUnitIds = [box] };
+        _queries.References = references with { UnitIds = [.. references.UnitIds, box], UnitCodes = new Dictionary<Guid, string> { [box] = "BOX" } };
         var item = _command.Items[0];
         var second = wrongUnit ? item with { UnitId = box } : item with { DeliveryDeadline = _command.ExpiryDate!.Value.AddDays(1) };
         var result = await Handler().Handle(_command with { Items = [item, second] }, CancellationToken.None);
         var failure = ((HQSCare.Application.Common.Validation.ValidationError)result.Error).ValidationErrors.Single();
         Assert.That((failure.Field, failure.Code), Is.EqualTo((field, code)));
         Assert.That(_repository.Added, Is.Empty);
+    }
+
+    // GBR-163: kg and quintal take two decimals, a tonne takes three, so every quantity is exact to at least one kilogram.
+    [TestCase("KG", false)]
+    [TestCase("TA", false)]
+    [TestCase("TAN", true)]
+    public async Task Create_QuantityWithThreeDecimals_IsAcceptedForTonnesOnly(string unitCode, bool accepted)
+    {
+        var item = _command.Items[0] with { RequiredQuantity = 1.234m };
+        _queries.References = _queries.References with { UnitCodes = new Dictionary<Guid, string> { [item.UnitId!.Value] = unitCode } };
+        var result = await Handler().Handle(_command with { Items = [item] }, CancellationToken.None);
+        Assert.That(result.IsSuccess, Is.EqualTo(accepted));
+        if (!accepted)
+        {
+            var failure = ((HQSCare.Application.Common.Validation.ValidationError)result.Error).ValidationErrors.Single();
+            Assert.That((failure.Field, failure.Code), Is.EqualTo(("items[0].requiredQuantity", "OutputContract.Items.InvalidValue")));
+        }
     }
 
     [Test]

@@ -39,7 +39,7 @@ public class CreateDeliveryLotCommandValidatorTests
             "quantity-null" => request with { DeliveredQuantity = null },
             "supply-empty" => request with { SupplyRequestItemId = Guid.Empty },
             "zone-empty" => request with { ZoneId = Guid.Empty },
-            "quantity-scale" => request with { DeliveredQuantity = 1.00001m },
+            "quantity-scale" => request with { DeliveredQuantity = 1.2345m },
             "quantity-overflow" => request with { DeliveredQuantity = 100_000_000_000_000m },
             "info-empty" => request with { DeliveryInformation = " " },
             "info-long" => request with { DeliveryInformation = new string('a', 1001) },

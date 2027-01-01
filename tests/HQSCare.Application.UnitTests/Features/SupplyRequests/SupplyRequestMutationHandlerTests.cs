@@ -106,6 +106,24 @@ public class SupplyRequestMutationHandlerTests
         });
     }
 
+    // GBR-163: an item measured in kilograms takes two decimals; the same quantity is fine for one measured in tonnes.
+    [TestCase("KG", false)]
+    [TestCase("TAN", true)]
+    public async Task Create_QuantityWithThreeDecimals_IsAcceptedForTonnesOnly(string unitCode, bool accepted)
+    {
+        _catalog.Entries[_itemId] = _catalog.Entries[_itemId] with { UnitCode = unitCode };
+        var result = await new CreateSupplyRequestCommandHandler(_contracts, _requests, _histories, _actor, new FakeClientIpProvider("198.51.100.42"),
+            new Clock(), _catalog).Handle(new CreateSupplyRequestCommand(_contracts.Contract!.Id, "DRAFT", null,
+                [new CreateSupplyRequestItem(_itemId, 1.234m, "Grade A", _day, _day.AddDays(1))]), CancellationToken.None);
+        Assert.That(result.IsSuccess, Is.EqualTo(accepted));
+        Assert.That(_requests.Added, Has.Count.EqualTo(accepted ? 1 : 0));
+        if (!accepted)
+        {
+            var failure = ((HQSCare.Application.Common.Validation.ValidationError)result.Error).ValidationErrors.Single();
+            Assert.That((failure.Field, failure.Code), Is.EqualTo(("items[0].quantityNeeded", "OrchardSupplyRequest.Items.InvalidValue")));
+        }
+    }
+
     // GBR-121: an ended contract takes no new supply request.
     [Test]
     public async Task Create_EndedContract_DoesNotStageWrites()

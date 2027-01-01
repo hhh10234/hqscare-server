@@ -538,7 +538,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         await AssertProblemAsync(lateDelivery, HttpStatusCode.Conflict, "DeliveryLot.PhiViolation");
         using var fullAcceptance = await InspectAsync(representative, historical, 10m, 0m);
         await AssertProblemAsync(fullAcceptance, HttpStatusCode.Conflict, "DeliveryLot.PhiViolation");
-        using var positivePartialAcceptance = await InspectAsync(representative, historical, 0.0001m, 9.9999m);
+        using var positivePartialAcceptance = await InspectAsync(representative, historical, 0.01m, 9.99m);
         await AssertProblemAsync(positivePartialAcceptance, HttpStatusCode.Conflict, "DeliveryLot.PhiViolation");
         await AssertUnchangedAsync(historical);
 

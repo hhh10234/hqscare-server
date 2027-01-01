@@ -25,6 +25,7 @@ public class CreateDeliveryLotCommandHandlerTests
     [TestCase("variety", "DeliveryLot.CropSeasonVarietyMismatch")]
     [TestCase("above", "DeliveryLot.AllocationExceededConfirmationRequired")]
     [TestCase("harvest", "DeliveryLot.ExceedsHarvestRemaining")]
+    [TestCase("decimals", "Common.ValidationFailed")]
     [TestCase("evidence", "DeliveryLot.PhiEvidenceInsufficient")]
     public async Task Handle_ChecksEveryConditionBeforeAnythingIsStaged(string variant, string? code)
     {
@@ -35,7 +36,7 @@ public class CreateDeliveryLotCommandHandlerTests
         var source = store.Source;
 
         var result = await handler.Handle(new CreateDeliveryLotCommand(source.Zone.MemberOrchardId, "LOT-01", source.SupplyItem.Id, source.Season.Id, source.Zone.Id,
-            source.Harvest!.Id, null, _today, variant == "above" ? 60m : 40m, "Collection point"), CancellationToken.None);
+            source.Harvest!.Id, null, _today, variant switch { "above" => 60m, "decimals" => 40.125m, _ => 40m }, "Collection point"), CancellationToken.None);
 
         Assert.Multiple(() =>
         {

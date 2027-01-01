@@ -118,10 +118,10 @@ public class DeliveryHarvestLimitIntegrationTests
         var harvestId = await SeedHarvestAsync(1_000m);
 
         var (firstLot, firstVersion) = await ReadLotAsync(await CreateLotAsync(first, harvestId, 600m), HttpStatusCode.Created);
-        await AssertProblemAsync(await CreateLotAsync(second, harvestId, 400.0001m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
+        await AssertProblemAsync(await CreateLotAsync(second, harvestId, 400.01m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
         var (secondLot, secondVersion) = await ReadLotAsync(await CreateLotAsync(second, harvestId, 300m), HttpStatusCode.Created);
 
-        await AssertProblemAsync(await UpdateLotAsync(firstLot, firstVersion, 700.0001m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
+        await AssertProblemAsync(await UpdateLotAsync(firstLot, firstVersion, 700.01m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
         await ReadLotAsync(await UpdateLotAsync(firstLot, firstVersion, 700m), HttpStatusCode.OK);
         using (var cancel = await _owner.PostAsJsonAsync($"/api/delivery-lots/{secondLot}/cancel", new { rowVersion = secondVersion, reason = "Wrong harvest" }))
         {
@@ -145,7 +145,7 @@ public class DeliveryHarvestLimitIntegrationTests
             "HarvestRecord.BelowDeliveredQuantity");
         using var corrected = await CorrectHarvestAsync(harvestId, harvestUnit, 700m, harvestVersion);
         Assert.That(corrected.StatusCode, Is.EqualTo(HttpStatusCode.OK), await corrected.Content.ReadAsStringAsync());
-        await AssertProblemAsync(await CreateLotAsync(second, harvestId, 0.0001m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
+        await AssertProblemAsync(await CreateLotAsync(second, harvestId, 0.01m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
     }
 
     // AC-W1-12: two lots that each fit alone but not together, sent at once on two contracts; the crop season lock lets one through.
@@ -182,7 +182,7 @@ public class DeliveryHarvestLimitIntegrationTests
         await ReadLotAsync(await CreateLotAsync(contract, harvestId, 200m), HttpStatusCode.Created);
         var (lotId, version) = await ReadLotAsync(await CreateLotAsync(contract, harvestId, 180m), HttpStatusCode.Created);
 
-        await AssertProblemAsync(await WeighAsync(lotId, "receipt", version, 200.0001m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
+        await AssertProblemAsync(await WeighAsync(lotId, "receipt", version, 200.01m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
         (_, version) = await ReadLotAsync(await WeighAsync(lotId, "receipt", version, 200m), HttpStatusCode.OK);
         await AssertProblemAsync(await WeighAsync(lotId, "receipt-corrections", version, 201m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
 
@@ -209,9 +209,9 @@ public class DeliveryHarvestLimitIntegrationTests
         var harvestId = await SeedHarvestAsync(1m, MassUnit.Tan);
 
         await AssertProblemAsync(await CreateLotAsync(byBox, harvestId, 1m), HttpStatusCode.BadRequest, "DeliveryLot.HarvestUnitMismatch");
-        await AssertProblemAsync(await CreateLotAsync(byKg, harvestId, 1_000.0001m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
+        await AssertProblemAsync(await CreateLotAsync(byKg, harvestId, 1_000.01m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
         await ReadLotAsync(await CreateLotAsync(byKg, harvestId, 990m), HttpStatusCode.Created);
-        await AssertProblemAsync(await CreateLotAsync(byQuintal, harvestId, 0.1001m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
+        await AssertProblemAsync(await CreateLotAsync(byQuintal, harvestId, 0.11m), HttpStatusCode.BadRequest, "DeliveryLot.ExceedsHarvestRemaining");
         await ReadLotAsync(await CreateLotAsync(byQuintal, harvestId, 0.1m), HttpStatusCode.Created);
     }
 

@@ -59,4 +59,10 @@ public static class OutputContractValidationCodes
     public const string PenaltyTermsTooLong = "OutputContract.PenaltyTerms.TooLong";
     [ValidationCodeMetadata(Description = "The delivery schedule input is invalid.", Conditions = "The tranche list is missing, has more than 50 rows, or a row has no deadline or a quantity that is not positive with at most four decimals.", Distinctions = "Totals and deadline order use the ContractItem schedule errors.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ScheduleInvalidValue = "OutputContract.DeliverySchedule.InvalidValue";
+    [ValidationCodeMetadata(Description = "The search term must not exceed 200 characters.", Conditions = "The trimmed search term is longer than a buyer name can be.", Distinctions = "List filter; no contract is read.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string SearchTermTooLong = "OutputContract.SearchTerm.TooLong";
+    [ValidationCodeMetadata(Description = "The status filter is not a contract status.", Conditions = "A number outside the enumeration is sent.", Distinctions = "An unknown name is rejected by model binding.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string StatusInvalidValue = "OutputContract.Status.InvalidValue";
+    [ValidationCodeMetadata(Description = "The signing period ends before it starts.", Conditions = "signedTo is earlier than signedFrom.", Distinctions = "Either bound may be left out.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string SignedToBeforeSignedFrom = "OutputContract.SignedTo.BeforeSignedFrom";
 }

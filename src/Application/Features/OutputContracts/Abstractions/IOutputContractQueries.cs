@@ -1,10 +1,12 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OutputContracts.Contracts;
+using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContracts;
 
 namespace HQSCare.Application.Features.OutputContracts;
 
 public interface IOutputContractQueries
 {
+    Task<PaginatedList<OutputContractSummaryResponse>> GetPagedAsync(GetOutputContractsQuery query, CancellationToken ct);
     Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct);
     Task<OutputContractReferences> GetReferencesAsync(IReadOnlyList<Guid> fruitIds,
         IReadOnlyList<Guid> unitIds, IReadOnlyList<Guid> varietyIds, CancellationToken ct);

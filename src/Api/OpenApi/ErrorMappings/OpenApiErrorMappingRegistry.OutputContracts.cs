@@ -121,6 +121,17 @@ public sealed partial class OpenApiErrorMappingRegistry
                 ContractItemErrors.InUseCode, CommonErrors.ConcurrencyConflict.Code, AttachmentErrors.UploadConflictCode);
         });
 
+        ForAction<OutputContractsController>(nameof(OutputContractsController.GetListAsync), "OutputContracts_GetList", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, OutputContractValidationCodes.SearchTermTooLong,
+                OutputContractValidationCodes.StatusInvalidValue, OutputContractValidationCodes.SignedToBeforeSignedFrom,
+                CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+        });
+
         ForAction<OutputContractsController>(nameof(OutputContractsController.GetAmendmentsAsync), "OutputContracts_GetAmendments", mapping =>
         {
             mapping.ApplyProfile("common-model-binding-query");

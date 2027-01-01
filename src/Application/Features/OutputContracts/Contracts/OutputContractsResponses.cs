@@ -2,6 +2,10 @@ using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.OutputContracts.Contracts;
 
+// One row of the contract list; prices and items stay in the detail.
+public sealed record OutputContractSummaryResponse(Guid Id, string ContractCode, string BuyerName, OutputContractStatus Status,
+    DateOnly SigningDate, DateOnly ExpiryDate);
+
 public sealed record AttachmentMetadataResponse(Guid Id, string DocumentKind, string FileName, string ContentType, long FileSize,
     DateTimeOffset UploadedAt, bool IsPrimary)
 {

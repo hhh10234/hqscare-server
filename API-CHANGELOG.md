@@ -1,5 +1,9 @@
 # API-CHANGELOG
 
+## 2027-01-01 · Tìm và lọc danh sách hợp đồng
+
+- ➕ **ADDED** — `GET /api/output-contracts?searchTerm=&status=&signedFrom=&signedTo=&pageNumber=&pageSize=` cho Đại diện HTX, xếp ngày ký mới nhất trước. Trang tổng quan vẫn dùng API chỉ số cũ.
+
 ## 2026-12-31 · Bỏ hạng thu hoạch
 
 - ➖ **REMOVED** — `GET`, `POST`, `PUT`, `DELETE /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades…` và `POST …/retire`.

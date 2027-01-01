@@ -3,6 +3,7 @@ using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.Common;
 using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.Features.OutputContracts.Mapping;
+using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.ValueObjects;
@@ -13,6 +14,35 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 internal sealed class OutputContractQueries(ApplicationDbContext db) : IOutputContractQueries
 {
     private const string AttachmentEntityType = "OutputContract";
+
+    public async Task<PaginatedList<OutputContractSummaryResponse>> GetPagedAsync(GetOutputContractsQuery query, CancellationToken ct)
+    {
+        var contracts = db.OutputContracts.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(query.SearchTerm))
+        {
+            var term = query.SearchTerm.Trim();
+            contracts = contracts.Where(c => c.ContractCode.Contains(term) || c.BuyerName.Contains(term));
+        }
+        if (query.Status is { } status)
+        {
+            contracts = contracts.Where(c => c.Status == status);
+        }
+        if (query.SignedFrom is { } from)
+        {
+            contracts = contracts.Where(c => c.SigningDate >= from);
+        }
+        if (query.SignedTo is { } to)
+        {
+            contracts = contracts.Where(c => c.SigningDate <= to);
+        }
+        var count = await contracts.CountAsync(ct);
+        // Contracts signed the same day start with the one recorded last, so a new contract is easy to find.
+        var rows = await contracts.OrderByDescending(c => c.SigningDate).ThenByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
+            .Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize)
+            .Select(c => new OutputContractSummaryResponse(c.Id, c.ContractCode, c.BuyerName, c.Status, c.SigningDate, c.ExpiryDate))
+            .ToListAsync(ct);
+        return new PaginatedList<OutputContractSummaryResponse>(rows, count, query.PageNumber, query.PageSize);
+    }
 
     public async Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct)
     {

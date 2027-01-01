@@ -205,6 +205,19 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
+        ["CropSeasons_GetYieldHistory"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController), ActionMethodName = nameof(CropSeasonsController.GetYieldHistoryAsync),
+            OperationId = "CropSeasons_GetYieldHistory", HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.Validation", "validationErrorItem"), ("CropSeason.Id.Required", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("CropSeason.NotFound", "errorCode")]
+            }
+        },
         ["CropSeasons_SetExpectedYield"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(CropSeasonsController), ActionMethodName = nameof(CropSeasonsController.SetExpectedYieldAsync),

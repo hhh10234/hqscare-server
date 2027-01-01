@@ -1768,4 +1768,32 @@ public class CropSeasonEntityTests
         Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.InvalidDates));
         Assert.That(stage.Status, Is.EqualTo(CropSeasonStageStatus.Active));
     }
+
+    // UC-100, GBR-153.
+    [Test]
+    public void SetExpectedYield_KeepsWhatItWasBasedOnAndClearsTogether()
+    {
+        var season = CreateValidTestSeason();
+        var from = season.StartDate.AddDays(30);
+        Assert.That(season.SetExpectedYield(YieldOutlook.More, 3_200m, from, from.AddDays(20)).IsSuccess, Is.True);
+        Assert.That((season.ExpectedYieldKg, season.YieldOutlook, season.PreviousYieldKg), Is.EqualTo((4_000m, YieldOutlook.More, 3_200m)));
+        Assert.That(season.SetExpectedYield(null, null, null, null).IsSuccess, Is.True);
+        Assert.That((season.ExpectedYieldKg, season.YieldOutlook, season.PreviousYieldKg, season.ExpectedHarvestFrom), Is.EqualTo(((decimal?)null, (YieldOutlook?)null, (decimal?)null, (DateOnly?)null)));
+    }
+
+    [Test]
+    public void SetExpectedYield_PartOfTheAnswerOrAnImpossiblePeriod_IsRefused()
+    {
+        var season = CreateValidTestSeason();
+        var from = season.StartDate.AddDays(30);
+        Assert.Multiple(() =>
+        {
+            Assert.That(season.SetExpectedYield(YieldOutlook.Same, null, from, from).Error, Is.EqualTo(CropSeasonErrors.ExpectedYieldInvalid));
+            Assert.That(season.SetExpectedYield(null, 100m, from, from).Error, Is.EqualTo(CropSeasonErrors.ExpectedYieldInvalid));
+            Assert.That(season.SetExpectedYield(YieldOutlook.Same, 100.125m, from, from).Error, Is.EqualTo(CropSeasonErrors.ExpectedYieldInvalid));
+            Assert.That(season.SetExpectedYield(YieldOutlook.Same, 100m, from, from.AddDays(-1)).Error, Is.EqualTo(CropSeasonErrors.ExpectedYieldInvalid));
+            Assert.That(season.SetExpectedYield(YieldOutlook.Same, 100m, season.StartDate.AddDays(-1), from).Error, Is.EqualTo(CropSeasonErrors.ExpectedYieldInvalid));
+            Assert.That(season.ExpectedYieldKg, Is.Null);
+        });
+    }
 }

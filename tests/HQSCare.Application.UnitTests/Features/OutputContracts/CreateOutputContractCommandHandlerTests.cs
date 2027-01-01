@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContracts;
 using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
 using HQSCare.Application.Features.OutputContracts.Contracts;
@@ -27,6 +28,7 @@ public class CreateOutputContractCommandHandlerTests
 
     private sealed class Queries : IOutputContractQueries
     {
+        public Task<PaginatedList<OutputContractSummaryResponse>> GetPagedAsync(GetOutputContractsQuery query, CancellationToken ct) => throw new NotSupportedException();
         public OutputContractReferences References { get; set; } = new([], [], new Dictionary<Guid, Guid>());
         public OutputContractDetailResponse? Detail { get; set; }
         public int Calls { get; private set; }

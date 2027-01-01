@@ -1,3 +1,4 @@
+using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContracts;
 using System.Reflection;
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
@@ -281,6 +282,7 @@ public sealed class CloseOutputContractCommandTests
 
     private sealed class Reads : IOutputContractQueries
     {
+        public Task<PaginatedList<OutputContractSummaryResponse>> GetPagedAsync(GetOutputContractsQuery query, CancellationToken ct) => throw new NotSupportedException();
         public OutputContractCompletionState State { get; set; } = null!;
         public Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task<OutputContractReferences> GetReferencesAsync(IReadOnlyList<Guid> fruitIds, IReadOnlyList<Guid> unitIds, IReadOnlyList<Guid> varietyIds, CancellationToken ct) => throw new NotSupportedException();

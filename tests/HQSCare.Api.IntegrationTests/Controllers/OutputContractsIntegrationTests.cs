@@ -97,6 +97,43 @@ public class OutputContractsIntegrationTests
     }
 
     [Test]
+    public async Task List_FiltersByTextStatusAndSigningDate_NewestFirst()
+    {
+        await LoginAsync(Roles.CooperativeRepresentative);
+        var template = await CommandAsync();
+        var mark = Guid.NewGuid().ToString("N")[..10];
+        var day = template.SigningDate!.Value;
+        async Task<Guid> AddAsync(string code, string buyer, DateOnly signed)
+        {
+            var response = await _client.PostAsJsonAsync("/api/output-contracts", template with { ContractCode = code, BuyerName = buyer, SigningDate = signed });
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            return (await response.Content.ReadFromJsonAsync<OutputContractDetailResponse>(_json))!.Id;
+        }
+        var old = await AddAsync($"A-{mark}", "Old buyer", day.AddDays(-40));
+        var first = await AddAsync($"B-{mark}", "Same day", day);
+        var second = await AddAsync($"C-{mark}", "Same day", day);
+        var byBuyer = await AddAsync(Guid.NewGuid().ToString("N"), $"Buyer {mark}", day.AddDays(-5));
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.OutputContracts.Where(c => c.Id == old).ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, HQSCare.Domain.Enums.OutputContractStatus.Cancelled)
+                .SetProperty(c => c.ClosureReason, "Test").SetProperty(c => c.ClosedAt, DateTimeOffset.UnixEpoch));
+        }
+        async Task<HQSCare.Application.Common.Models.PaginatedList<OutputContractSummaryResponse>> ListAsync(string filters) =>
+            (await _client.GetFromJsonAsync<HQSCare.Application.Common.Models.PaginatedList<OutputContractSummaryResponse>>($"/api/output-contracts?pageSize=3&searchTerm=%20{mark}%20{filters}", _json))!;
+
+        var page = await ListAsync("");
+        Assert.That(page.Items.Select(c => c.Id), Is.EqualTo([second, first, byBuyer]), "Contracts signed the same day start with the one recorded last.");
+        Assert.That(page.Metadata.TotalCount, Is.EqualTo(4));
+        Assert.That((await ListAsync("&pageNumber=2")).Items.Select(c => c.Id), Is.EqualTo([old]));
+        Assert.That((await ListAsync("&status=Cancelled")).Items.Select(c => c.Id), Is.EqualTo([old]));
+        Assert.That((await ListAsync($"&signedFrom={day.AddDays(-5):yyyy-MM-dd}&signedTo={day.AddDays(-1):yyyy-MM-dd}")).Items.Select(c => c.Id), Is.EqualTo([byBuyer]));
+        var literal = await _client.GetFromJsonAsync<HQSCare.Application.Common.Models.PaginatedList<OutputContractSummaryResponse>>($"/api/output-contracts?searchTerm={Uri.EscapeDataString("%" + mark)}", _json);
+        Assert.That(literal!.Items, Is.Empty, "Wildcards in the search term are plain text.");
+        await AssertProblemAsync(await _client.GetAsync("/api/output-contracts?signedFrom=2026-12-02&signedTo=2026-12-01"), HttpStatusCode.BadRequest, "Common.ValidationFailed");
+    }
+
+    [Test]
     public async Task Create_ConcurrentDuplicateCode_OneCommitAndOneConflict()
     {
         await LoginAsync(Roles.CooperativeRepresentative);
@@ -160,6 +197,7 @@ public class OutputContractsIntegrationTests
         var command = await CommandAsync();
         await AssertProblemAsync(await _client.PostAsJsonAsync("/api/output-contracts", command), HttpStatusCode.Forbidden, "Auth.Forbidden");
         await AssertProblemAsync(await _client.GetAsync($"/api/output-contracts/{Guid.NewGuid()}"), HttpStatusCode.Forbidden, "Auth.Forbidden");
+        await AssertProblemAsync(await _client.GetAsync("/api/output-contracts"), HttpStatusCode.Forbidden, "Auth.Forbidden");
     }
 
     [Test]

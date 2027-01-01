@@ -1,6 +1,7 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContracts;
 using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContractAttachmentContent;
@@ -142,6 +143,7 @@ public sealed class OutputContractAttachmentQueryTests
 
     private sealed class FakeAttachmentQueries : IOutputContractQueries
     {
+        public Task<PaginatedList<OutputContractSummaryResponse>> GetPagedAsync(GetOutputContractsQuery query, CancellationToken ct) => throw new NotSupportedException();
         public bool ContractExists { get; set; } = true;
         public int PageCalls { get; private set; }
         public (Guid, int, int) LastPage { get; private set; }

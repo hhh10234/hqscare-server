@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContracts;
 using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
 using HQSCare.Application.Features.OutputContracts.Contracts;
@@ -216,6 +217,7 @@ public sealed class CompleteOutputContractCommandTests
 
     private sealed class Reads : IOutputContractQueries
     {
+        public Task<PaginatedList<OutputContractSummaryResponse>> GetPagedAsync(GetOutputContractsQuery query, CancellationToken ct) => throw new NotSupportedException();
         public OutputContractCompletionState State { get; set; } = null!;
         public int Calls { get; private set; }
         public Task<OutputContractDetailResponse?> GetDetailAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();

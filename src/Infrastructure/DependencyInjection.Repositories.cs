@@ -178,6 +178,7 @@ public static partial class DependencyInjection
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
         services.AddScoped<ICropSeasonCloseRepository, CropSeasonRepository>();
         services.AddScoped<ICropSeasonQueries, CropSeasonQueries>();
+        services.AddScoped<IYieldHistoryQueries, YieldHistoryQueries>();
         services.AddScoped<IAdjustCarePlanContextLoader, AdjustCarePlanContextLoader>();
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();

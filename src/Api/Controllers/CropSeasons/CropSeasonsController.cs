@@ -16,6 +16,7 @@ using HQSCare.Application.Features.CropSeasons.Queries.GetAdjustmentsHistory;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonDetail;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using HQSCare.Application.Features.CropSeasons.Queries.GetSeasonalCarePlan;
+using HQSCare.Application.Features.CropSeasons.Queries.GetYieldHistory;
 using HQSCare.Application.Features.SeasonProductionSummaries.Commands.PublishSeasonProductionSummary;
 using HQSCare.Application.Features.SeasonProductionSummaries.Contracts;
 using HQSCare.Application.Features.SeasonProductionSummaries.Queries.GetPublishedSeasonProductionSummary;
@@ -96,7 +97,19 @@ public sealed class CropSeasonsController : ApiControllerBase
         return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 
-    // FE-02 AMENDMENT-v0.9 §6 (GBR-153).
+    // FE-02 AMENDMENT-v0.14 (GBR-153): what the estimate starts from.
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpGet("{id:guid}/yield-history", Name = "CropSeasons_GetYieldHistory")]
+    [ActionName("GetYieldHistory")]
+    [ProducesResponseType(typeof(YieldHistoryResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetYieldHistoryAsync(Guid id, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new GetYieldHistoryQuery(id), ct));
+
+    // FE-02 AMENDMENT-v0.14 (GBR-153).
     [Authorize(Roles = Roles.OrchardOwner)]
     [HttpPut("{id:guid}/expected-yield", Name = "CropSeasons_SetExpectedYield")]
     [ActionName("SetExpectedYield")]
@@ -109,8 +122,8 @@ public sealed class CropSeasonsController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
     public async Task<IActionResult> SetExpectedYieldAsync(Guid id, [FromBody] SetExpectedYieldRequest request, CancellationToken ct)
     {
-        var result = await Sender.Send(new SetExpectedYieldCommand(id, request.ExpectedYieldKg, request.HarvestFrom, request.HarvestTo,
-            request.RowVersion), ct);
+        var result = await Sender.Send(new SetExpectedYieldCommand(id, request.Outlook, request.PreviousYieldKg, request.HarvestFrom,
+            request.HarvestTo, request.RowVersion), ct);
         return result.IsSuccess ? NoContent() : HandleResult(result);
     }
 

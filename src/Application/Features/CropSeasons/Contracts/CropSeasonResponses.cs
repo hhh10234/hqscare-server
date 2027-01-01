@@ -1,3 +1,5 @@
+using HQSCare.Domain.Enums;
+
 namespace HQSCare.Application.Features.CropSeasons.Contracts;
 
 public sealed record CreateCropSeasonResponse
@@ -50,7 +52,11 @@ public sealed record CropSeasonDetailResponse
     public bool CanEditSetup { get; init; }
     public bool CanCancel { get; init; }
     public bool CanClose { get; init; }
-    public decimal? ExpectedYieldKg { get; init; }
+    // How the owner expects this season to compare with the previous ones, and the range that gives (GBR-153).
+    public YieldOutlook? YieldOutlook { get; init; }
+    public decimal? PreviousYieldKg { get; init; }
+    public decimal? ExpectedYieldLowKg { get; init; }
+    public decimal? ExpectedYieldHighKg { get; init; }
     public DateOnly? ExpectedHarvestFrom { get; init; }
     public DateOnly? ExpectedHarvestTo { get; init; }
     public IReadOnlyList<CropSeasonStageResponse> Stages { get; init; } = [];

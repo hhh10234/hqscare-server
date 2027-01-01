@@ -1532,6 +1532,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("InitialSeasonalStageId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("PreviousYieldKg")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1556,6 +1560,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("VarietyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("YieldOutlook")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<Guid>("ZoneId")
                         .HasColumnType("uniqueidentifier");
@@ -1586,6 +1594,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_CropSeasons_ExpectedYield", "([ExpectedYieldKg] IS NULL AND [ExpectedHarvestFrom] IS NULL AND [ExpectedHarvestTo] IS NULL) OR ([ExpectedYieldKg] > 0 AND [ExpectedHarvestTo] >= [ExpectedHarvestFrom])");
 
                             t.HasCheckConstraint("CK_CropSeasons_Status", "[Status] IN ('Active', 'Closed', 'Cancelled')");
+
+                            t.HasCheckConstraint("CK_CropSeasons_YieldOutlook", "([YieldOutlook] IS NULL AND [PreviousYieldKg] IS NULL) OR ([YieldOutlook] IN ('Less', 'Same', 'More') AND [PreviousYieldKg] > 0 AND [ExpectedYieldKg] IS NOT NULL)");
                         });
                 });
 

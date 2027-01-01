@@ -682,6 +682,15 @@ public class OfferResponseIntegrationTests
         await RunAsync(today.AddDays(8));
         await RunAsync(today.AddDays(8));
         Assert.That(await RemindersAsync("DeliveryDeadlineReminder", allocationId), Has.Length.EqualTo(1));
+        // The cooperative moves the delivery deadline one day earlier: the orchard is reminded of the new day as well.
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().SupplyRequestItems.Where(i => i.Id == s.SupplyItemId)
+                .ExecuteUpdateAsync(u => u.SetProperty(i => i.DeliveryDeadline, today.AddDays(9)));
+        }
+        await RunAsync(today.AddDays(7));
+        await RunAsync(today.AddDays(7));
+        Assert.That(await RemindersAsync("DeliveryDeadlineReminder", allocationId), Has.Length.EqualTo(2));
 
         await RunAsync(today.AddDays(11));
         await RunAsync(today.AddDays(12));

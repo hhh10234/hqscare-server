@@ -128,6 +128,25 @@ public class SupplyRequestChangeHandlerTests
     }
 
     [Test]
+    public async Task Change_DeliveryDeadline_TellsTheOldAndNewDayAndKeepsHistory()
+    {
+        var (request, item) = SeedPublished();
+        var result = await ChangeHandler().Handle(new ChangeSupplyRequestCommand(request.Id, request.RowVersion, "Agreed with the orchards",
+            [new ChangeSupplyRequestItem(item.Id, null, null, null, null, DeliveryDeadline: _today.AddDays(18))]), CancellationToken.None);
+        Assert.That(result.IsSuccess, Is.True);
+        var history = _histories.Histories.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value.Items.Single().DeliveryDeadline, Is.EqualTo(_today.AddDays(18)));
+            Assert.That(history.ChangedFields, Is.EqualTo("DeliveryDeadline"));
+            Assert.That(history.OldValues, Does.Contain("\"DeliveryDeadline\":\"2026-12-20\""));
+            Assert.That(history.NewValues, Does.Contain("\"DeliveryDeadline\":\"2026-12-23\""));
+            Assert.That(_store.Messages.Single(), Is.EqualTo(
+                "Supply request SR-07 has been updated: Pomelo: delivery deadline moved from 2026-12-20 to 2026-12-23."));
+        });
+    }
+
+    [Test]
     public async Task Change_CriteriaAndPrice_MessageAsksToReconfirm()
     {
         var (request, item) = SeedPublished();
@@ -250,6 +269,8 @@ public class SupplyRequestChangeHandlerTests
         {
             Assert.That(validator.Validate(new ChangeSupplyRequestCommand(id, new byte[8], new string('r', 500),
                 [new ChangeSupplyRequestItem(Guid.NewGuid(), null, 1.001m, null, 0.01m)])).IsValid, Is.True);
+            Assert.That(validator.Validate(new ChangeSupplyRequestCommand(id, new byte[8], "Reason",
+                [new ChangeSupplyRequestItem(Guid.NewGuid(), null, null, null, null, DeliveryDeadline: _today)])).IsValid, Is.True);
             Assert.That(Codes(validator.Validate(new ChangeSupplyRequestCommand(id, [], " ", []))), Is.SupersetOf((string[])
                 ["OrchardSupplyRequest.RowVersion.Required", "OrchardSupplyRequest.Reason.Required", "OrchardSupplyRequest.Items.Required"]));
             Assert.That(Codes(validator.Validate(new ChangeSupplyRequestCommand(id, new byte[8], new string('r', 501),

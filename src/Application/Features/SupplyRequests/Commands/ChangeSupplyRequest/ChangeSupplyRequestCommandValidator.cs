@@ -23,7 +23,8 @@ public sealed class ChangeSupplyRequestCommandValidator : AbstractValidator<Chan
         {
             item.RuleFor(x => x.Id).Must(id => id.HasValue && id != Guid.Empty).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x).Must(x => x.ResponseDeadline.HasValue || x.QuantityNeeded.HasValue || x.QualityCriteria is not null ||
-                x.MemberPurchasePrice.HasValue || x.DowngradedMemberPrice.HasValue || x.ServiceFeePerUnit.HasValue).WithMessage("A change line must change at least one field.")
+                x.MemberPurchasePrice.HasValue || x.DowngradedMemberPrice.HasValue || x.ServiceFeePerUnit.HasValue ||
+                x.DeliveryDeadline.HasValue).WithMessage("A change line must change at least one field.")
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.QuantityNeeded).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);

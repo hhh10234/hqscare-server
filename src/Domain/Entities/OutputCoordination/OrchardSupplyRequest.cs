@@ -11,13 +11,14 @@ public sealed record SupplyRequestDraftItem(Guid? Id, Guid ContractItemId, decim
 
 // A post-publish change to one item (GBR-123); null fields stay as they are.
 public sealed record SupplyRequestItemChange(Guid ItemId, DateOnly? ResponseDeadline, decimal? QuantityNeeded,
-    string? QualityCriteria, decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null, decimal? ServiceFeePerUnit = null);
+    string? QualityCriteria, decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null, decimal? ServiceFeePerUnit = null,
+    DateOnly? DeliveryDeadline = null);
 
-public sealed record SupplyRequestItemTerms(DateOnly ResponseDeadline, decimal QuantityNeeded, string QualityCriteria,
-    decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null, decimal ServiceFeePerUnit = 0m)
+public sealed record SupplyRequestItemTerms(DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal QuantityNeeded,
+    string QualityCriteria, decimal? MemberPurchasePrice, decimal? DowngradedMemberPrice = null, decimal ServiceFeePerUnit = 0m)
 {
     // GBR-131: new quality criteria or a lower member purchase price must be accepted again; raising a price, setting it for
-    // the first time, changing the quantity or extending a deadline does not. The substandard price never does (AMENDMENT-v0.7 F3).
+    // the first time, changing the quantity or moving a deadline does not. The substandard price never does (AMENDMENT-v0.7 F3).
     // A higher service fee pays the orchard less, so it counts like a lower price (AMENDMENT-v0.9 D1).
     public static bool RequiresReconfirmation(SupplyRequestItemTerms before, SupplyRequestItemTerms after) =>
         !string.Equals(before.QualityCriteria, after.QualityCriteria, StringComparison.Ordinal) ||
@@ -231,7 +232,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         return Result.Success();
     }
 
-    // GBR-123: after publishing, a deadline may only move later (not before today, not past delivery). Quantity, criteria and
+    // GBR-123: after publishing, a response deadline may only move later (not before today, not past delivery); the delivery
+    // deadline moves either way, from today on and not before the response deadline (AMENDMENT-v0.15). Quantity, criteria and
     // member price may change even with commitments (AMENDMENT-v0.6 D2); GBR-131 decides whether the terms version rises.
     // All changes are validated before any is applied.
     public Result<IReadOnlyList<SupplyRequestItemRevision>> ApplyChanges(IReadOnlyList<SupplyRequestItemChange> changes,
@@ -252,10 +254,10 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             }
             var before = item.Terms;
             var after = new SupplyRequestItemTerms(change.ResponseDeadline ?? before.ResponseDeadline,
-                change.QuantityNeeded ?? before.QuantityNeeded, change.QualityCriteria?.Trim() ?? before.QualityCriteria,
+                change.DeliveryDeadline ?? before.DeliveryDeadline, change.QuantityNeeded ?? before.QuantityNeeded, change.QualityCriteria?.Trim() ?? before.QualityCriteria,
                 change.MemberPurchasePrice ?? before.MemberPurchasePrice, change.DowngradedMemberPrice ?? before.DowngradedMemberPrice,
                 change.ServiceFeePerUnit ?? before.ServiceFeePerUnit);
-            var checkedChange = Check(item, before, after, today);
+            var checkedChange = Check(before, after, today);
             if (checkedChange.IsFailure)
             {
                 return Result.Failure<IReadOnlyList<SupplyRequestItemRevision>>(checkedChange.Error);
@@ -284,7 +286,7 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         _ => Result.Failure(OrchardSupplyRequestErrors.InvalidStatusTransition)
     };
 
-    private static Result Check(SupplyRequestItem item, SupplyRequestItemTerms before, SupplyRequestItemTerms after, DateOnly today)
+    private static Result Check(SupplyRequestItemTerms before, SupplyRequestItemTerms after, DateOnly today)
     {
         if (after == before)
         {
@@ -300,10 +302,14 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             {
                 return Result.Failure(SupplyRequestItemErrors.ResponseDeadlineInPast);
             }
-            if (after.ResponseDeadline > item.DeliveryDeadline)
-            {
-                return Result.Failure(SupplyRequestItemErrors.ResponseDeadlineExceedsDelivery);
-            }
+        }
+        if (after.DeliveryDeadline != before.DeliveryDeadline && after.DeliveryDeadline < today)
+        {
+            return Result.Failure(SupplyRequestItemErrors.DeliveryDeadlineInPast);
+        }
+        if (after.ResponseDeadline > after.DeliveryDeadline)
+        {
+            return Result.Failure(SupplyRequestItemErrors.ResponseDeadlineExceedsDelivery);
         }
         if (after.QuantityNeeded <= 0 || after.QuantityNeeded > 99_999_999_999_999.9999m ||
             !SupplyQuantity.HasValidScale(after.QuantityNeeded))

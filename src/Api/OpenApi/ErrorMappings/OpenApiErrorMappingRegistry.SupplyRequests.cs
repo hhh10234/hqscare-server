@@ -72,7 +72,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
                 OrchardSupplyRequestErrors.NoChangesCode, SupplyRequestItemErrors.ResponseDeadlineNotExtendedCode,
                 SupplyRequestItemErrors.ResponseDeadlineInPastCode, SupplyRequestItemErrors.ResponseDeadlineExceedsDeliveryCode,
-                SupplyRequestItemErrors.DowngradedPriceInvalidCode, SupplyRequestItemErrors.ServiceFeeInvalidCode);
+                SupplyRequestItemErrors.DowngradedPriceInvalidCode, SupplyRequestItemErrors.ServiceFeeInvalidCode,
+                SupplyRequestItemErrors.DeliveryDeadlineInPastCode, SupplyRequestItemErrors.DeliveryDeadlineExceedsContractCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode, SupplyRequestItemErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.AlreadyClosedCode,
                 OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);

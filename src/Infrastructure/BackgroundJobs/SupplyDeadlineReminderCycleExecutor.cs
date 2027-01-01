@@ -37,7 +37,8 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
                 $"supply:commitment-due:{x.ItemId:N}:{x.OrchardId:N}"), null));
         }
 
-        // 2. Orchards that have not delivered their accepted allocation, two days before the delivery deadline.
+        // 2. Orchards that have not delivered their accepted allocation, two days before the delivery deadline. The key carries the
+        // day, so a deadline moved after a reminder is announced again.
         var inTwoDays = today.AddDays(2);
         var undelivered = await db.ContractAllocations
             .Where(a => a.AcceptedQuantity > 0m && a.SupplyRequestItem!.DeliveryDeadline == inTwoDays && a.MemberOrchard!.OwnerId != null &&
@@ -50,7 +51,7 @@ public sealed class SupplyDeadlineReminderCycleExecutor(ApplicationDbContext db)
         {
             pending.Add((Notification.Create(x.OwnerId, "DeliveryDeadlineReminder",
                 "Your accepted allocation is not fully delivered and the delivery deadline is in 2 days.", now, "ContractAllocation", x.Id,
-                $"supply:delivery-due:{x.Id:N}"), null));
+                $"supply:delivery-due:{x.Id:N}:{inTwoDays:yyyyMMdd}"), null));
         }
 
         // 3. The cooperative, once a contract item is past its delivery deadline without enough accepted quantity.

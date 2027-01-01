@@ -28,7 +28,7 @@ public static class SupplyRequestItemErrors
 
     public const string DeliveryDeadlineExceedsContractCode = "SupplyRequestItem.DeliveryDeadlineExceedsContract";
     [ErrorMetadata(DeliveryDeadlineExceedsContractCode, Description = "The orchards may not deliver later than the cooperative owes the buyer.",
-        Conditions = "Creating, editing or publishing a draft whose item has a delivery deadline after the one of its contract item.",
+        Conditions = "Creating, editing or publishing a draft whose item has a delivery deadline after the one of its contract item, or moving it there after publishing.",
         Distinctions = "GBR-122; equal dates are allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error DeliveryDeadlineExceedsContract =
         Error.Validation(DeliveryDeadlineExceedsContractCode, "The delivery deadline of an item cannot be later than the one of its contract item.");
@@ -65,6 +65,16 @@ public static class SupplyRequestItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ResponseDeadlineInPast =
         Error.Validation(ResponseDeadlineInPastCode, "The new response deadline must not be in the past.");
+
+    public const string DeliveryDeadlineInPastCode = "SupplyRequestItem.DeliveryDeadlineInPast";
+    [ErrorMetadata(
+        Description = "The new delivery deadline is in the past.",
+        Conditions = "The delivery deadline of a published item is moved to a day before today in Vietnam.",
+        Distinctions = "GBR-123; today is allowed, earlier or later than the current deadline.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DeliveryDeadlineInPast =
+        Error.Validation(DeliveryDeadlineInPastCode, "The new delivery deadline must not be in the past.");
 
     [ErrorMetadata(
         Description = "The item has active commitments.",

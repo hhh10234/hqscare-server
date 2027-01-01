@@ -155,8 +155,8 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
     public static bool IsValidServiceFee(decimal fee, decimal? memberPurchasePrice) =>
         fee == 0m || fee > 0m && decimal.Round(fee, 2) == fee && memberPurchasePrice is { } price && fee <= price;
 
-    internal SupplyRequestItemTerms Terms => new(ResponseDeadline, QuantityNeeded, QualityCriteria, MemberPurchasePrice, DowngradedMemberPrice,
-        ServiceFeePerUnit);
+    internal SupplyRequestItemTerms Terms => new(ResponseDeadline, DeliveryDeadline, QuantityNeeded, QualityCriteria, MemberPurchasePrice,
+        DowngradedMemberPrice, ServiceFeePerUnit);
 
     // The terms an orchard accepts when it commits, revises or reconfirms (GBR-132).
     public CommitmentTerms CurrentCommitmentTerms => new(TermsVersion, QualityCriteria, MemberPurchasePrice, ServiceFeePerUnit);
@@ -165,6 +165,7 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
     {
         TermsVersion = termsVersion;
         ResponseDeadline = terms.ResponseDeadline;
+        DeliveryDeadline = terms.DeliveryDeadline;
         QuantityNeeded = terms.QuantityNeeded;
         QualityCriteria = terms.QualityCriteria;
         MemberPurchasePrice = terms.MemberPurchasePrice;

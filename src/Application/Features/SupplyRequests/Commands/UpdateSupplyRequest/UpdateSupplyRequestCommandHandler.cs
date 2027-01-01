@@ -2,6 +2,7 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.SupplyRequests.Common;
 using HQSCare.Application.Features.SupplyRequests.Contracts;
+using HQSCare.Application.Features.SupplyRequests.Validation;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -38,6 +39,10 @@ internal sealed class UpdateSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         if (command.Items.Any(i => i.DeliveryDeadline > contract.ContractItems.Single(c => c.Id == i.ContractItemId).DeliveryDeadline))
         {
             return Result.Failure<SupplyRequestMutationResponse>(SupplyRequestItemErrors.DeliveryDeadlineExceedsContract);
+        }
+        if (await SupplyRequestQuantityRule.CheckAsync(command.Items.Select(i => (i.ContractItemId!.Value, i.QuantityNeeded)).ToArray(), queries, ct) is { } invalidQuantity)
+        {
+            return Result.Failure<SupplyRequestMutationResponse>(invalidQuantity);
         }
         var previous = JsonSerializer.Serialize(new { request.Notes, Items = request.SupplyRequestItems.Select(i => new { i.Id, i.ContractItemId,
             i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline, i.MemberPurchasePrice, i.DowngradedMemberPrice,

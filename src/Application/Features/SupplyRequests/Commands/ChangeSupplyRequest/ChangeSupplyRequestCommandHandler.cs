@@ -2,6 +2,7 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.SupplyRequests.Contracts;
+using HQSCare.Application.Features.SupplyRequests.Validation;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -24,6 +25,13 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
             return Result.Failure<SupplyRequestMutationResponse>(loaded.Error);
         }
         var request = loaded.Value;
+        // Lines of another request are refused by ApplyChanges below.
+        var contractItems = request.SupplyRequestItems.ToDictionary(i => i.Id, i => i.ContractItemId);
+        if (await SupplyRequestQuantityRule.CheckAsync(command.Items.Where(i => contractItems.ContainsKey(i.Id!.Value))
+                .Select(i => (contractItems[i.Id!.Value], i.QuantityNeeded)).ToArray(), queries, ct) is { } invalidQuantity)
+        {
+            return Result.Failure<SupplyRequestMutationResponse>(invalidQuantity);
+        }
         var changed = request.ApplyChanges(command.Items.Select(i => new SupplyRequestItemChange(i.Id!.Value, i.ResponseDeadline,
             i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice, i.DowngradedMemberPrice, i.ServiceFeePerUnit)).ToArray(), clock.GetVietnamToday());
         if (changed.IsFailure)

@@ -10,7 +10,7 @@ public static class AllocationValidationCodes
     public const string ApplyInvalidValue = "ContractAllocation.Apply.InvalidValue";
     [ValidationCodeMetadata(Description = "Allocation pairs are required.", Conditions = "Pairs are null or empty.", Distinctions = "Preview is an explicit patch.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string PairsRequired = "ContractAllocation.Pairs.Required";
-    [ValidationCodeMetadata(Description = "Allocation pair is invalid.", Conditions = "Duplicate pair, empty target or invalid decimal(18,4) quantity.", Distinctions = "Zero allocation is permitted.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    [ValidationCodeMetadata(Description = "Allocation pair is invalid.", Conditions = "Duplicate pair, empty target, or a quantity out of range or with more than three decimals.", Distinctions = "Zero allocation is permitted.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string PairsInvalidValue = "ContractAllocation.Pairs.InvalidValue";
 
     [ValidationCodeMetadata(Description = "Allocation or supplementary request response is invalid.", Conditions = "Missing identifier, action other than Accept or Decline, reason over 500 characters, or row version not 8 bytes.",

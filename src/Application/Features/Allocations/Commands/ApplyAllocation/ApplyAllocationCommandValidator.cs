@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Allocations.Validation;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Application.Features.Allocations.Commands.ApplyAllocation;
 
@@ -17,7 +18,7 @@ public sealed class ApplyAllocationCommandValidator : AbstractValidator<ApplyAll
         {
             pair.RuleFor(x => x.SupplyRequestItemId).NotEmpty().WithErrorCode(AllocationValidationCodes.PairsInvalidValue);
             pair.RuleFor(x => x.MemberOrchardId).NotEmpty().WithErrorCode(AllocationValidationCodes.PairsInvalidValue);
-            pair.RuleFor(x => x.Quantity).Must(q => q >= 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q, 4) == q)
+            pair.RuleFor(x => x.Quantity).Must(q => q >= 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q))
                 .WithErrorCode(AllocationValidationCodes.PairsInvalidValue);
         }).WithErrorCode(AllocationValidationCodes.PairsInvalidValue);
         RuleFor(x => x.SnapshotToken).NotEmpty().WithErrorCode(AllocationValidationCodes.ApplyInvalidValue);

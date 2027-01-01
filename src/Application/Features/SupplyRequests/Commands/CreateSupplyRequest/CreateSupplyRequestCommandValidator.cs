@@ -2,6 +2,7 @@ using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
 using HQSCare.Application.Features.SupplyRequests.Validation;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Application.Features.SupplyRequests.Commands.CreateSupplyRequest;
 
@@ -18,7 +19,7 @@ public sealed class CreateSupplyRequestCommandValidator : AbstractValidator<Crea
         RuleForEach(x => x.Items).ChildRules(item =>
         {
             item.RuleFor(x => x.ContractItemId).Must(id => id.HasValue && id != Guid.Empty).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.QuantityNeeded).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            item.RuleFor(x => x.QuantityNeeded).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.QualityCriteria).NotEmpty().WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.QualityCriteria).MaximumLength(1000).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);

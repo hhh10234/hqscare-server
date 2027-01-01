@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Domain.Entities;
 using HQSCare.Application.Features.SupplyRequests.Validation;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Application.Features.SupplyRequests.Commands.ChangeSupplyRequest;
 
@@ -24,7 +25,7 @@ public sealed class ChangeSupplyRequestCommandValidator : AbstractValidator<Chan
             item.RuleFor(x => x).Must(x => x.ResponseDeadline.HasValue || x.QuantityNeeded.HasValue || x.QualityCriteria is not null ||
                 x.MemberPurchasePrice.HasValue || x.DowngradedMemberPrice.HasValue || x.ServiceFeePerUnit.HasValue).WithMessage("A change line must change at least one field.")
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.QuantityNeeded).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            item.RuleFor(x => x.QuantityNeeded).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.QualityCriteria).Must(q => q is null || !string.IsNullOrWhiteSpace(q))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);

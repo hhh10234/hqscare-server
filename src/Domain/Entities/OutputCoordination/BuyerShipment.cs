@@ -1,6 +1,7 @@
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Domain.Entities;
 
@@ -107,7 +108,7 @@ public sealed class BuyerShipment : BaseAuditableEntity
         _returns.SelectMany(r => r.Lines).Where(l => l.BuyerShipmentLineId == shipmentLineId).Sum(l => l.Quantity);
 
     private static bool IsValidQuantity(decimal quantity) =>
-        quantity is > 0m and <= MaxQuantity && decimal.Round(quantity, 4) == quantity;
+        quantity is > 0m and <= MaxQuantity && SupplyQuantity.HasValidScale(quantity);
 }
 
 public sealed class BuyerShipmentLine : BaseEntity

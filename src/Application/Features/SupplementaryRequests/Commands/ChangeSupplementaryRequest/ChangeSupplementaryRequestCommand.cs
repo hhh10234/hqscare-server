@@ -4,6 +4,7 @@ using HQSCare.Application.Features.SupplementaryRequests.Contracts;
 using HQSCare.Application.Features.SupplementaryRequests.Validation;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Application.Features.SupplementaryRequests.Commands.ChangeSupplementaryRequest;
 
@@ -23,7 +24,7 @@ internal sealed class ChangeSupplementaryRequestCommandValidator : AbstractValid
         When(x => x.Correction is not null, () =>
         {
             RuleFor(x => x.Correction!.AdditionalQuantity)
-                .Must(q => q > 0 && q <= 99999999999999.9999m && decimal.Round(q, 4) == q)
+                .Must(q => q > 0 && q <= 99999999999999.9999m && SupplyQuantity.HasValidScale(q))
                 .WithErrorCode(SupplementaryRequestValidationCodes.FieldInvalidValue);
             RuleFor(x => x.Correction!.DeliveryDeadline).NotEmpty().WithErrorCode(SupplementaryRequestValidationCodes.FieldInvalidValue);
             RuleFor(x => x.Correction!.ResponseInformation).NotEmpty().WithErrorCode(SupplementaryRequestValidationCodes.FieldInvalidValue)

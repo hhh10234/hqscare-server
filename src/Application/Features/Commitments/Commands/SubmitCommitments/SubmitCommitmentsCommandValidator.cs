@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Commitments.Validation;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Application.Features.Commitments.Commands.SubmitCommitments;
 
@@ -16,7 +17,7 @@ public sealed class SubmitCommitmentsCommandValidator : AbstractValidator<Submit
         RuleForEach(x => x.Items).ChildRules(item =>
         {
             item.RuleFor(x => x.SupplyRequestItemId).NotEmpty().WithErrorCode(CommitmentValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.Quantity).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            item.RuleFor(x => x.Quantity).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value))
                 .WithErrorCode(CommitmentValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.Notes).MaximumLength(500).WithErrorCode(CommitmentValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.TermsVersion).Must(v => v is null or >= 1).WithErrorCode(CommitmentValidationCodes.ItemsInvalidValue);

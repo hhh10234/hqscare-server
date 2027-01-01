@@ -425,7 +425,7 @@ public sealed class DeliveryLot : BaseAuditableEntity
     private Result ValidateReceipt(decimal receivedQuantity, string? weighingNote)
     {
         const decimal MaxDecimal184 = 99_999_999_999_999.9999m;
-        if (receivedQuantity <= 0 || receivedQuantity > MaxDecimal184 || decimal.Round(receivedQuantity, 4) != receivedQuantity)
+        if (receivedQuantity <= 0 || receivedQuantity > MaxDecimal184 || !SupplyQuantity.HasValidScale(receivedQuantity))
         {
             return Result.Failure(DeliveryLotErrors.ReceivedQuantityInvalid);
         }
@@ -530,7 +530,7 @@ public sealed class DeliveryLot : BaseAuditableEntity
             return Result.Failure(DeliveryLotErrors.DeliveredQuantityMustBePositive);
         }
 
-        if (deliveredQuantity > MaxDecimal184 || decimal.Round(deliveredQuantity, 4) != deliveredQuantity)
+        if (deliveredQuantity > MaxDecimal184 || !SupplyQuantity.HasValidScale(deliveredQuantity))
         {
             return Result.Failure(DeliveryLotErrors.MassConservationViolation);
         }
@@ -632,8 +632,8 @@ public sealed class DeliveryLot : BaseAuditableEntity
             return Result.Failure(DeliveryLotErrors.MassConservationViolation);
         }
 
-        if (decimal.Round(acceptedQuantity, 4) != acceptedQuantity ||
-            decimal.Round(rejectedQuantity, 4) != rejectedQuantity)
+        if (!SupplyQuantity.HasValidScale(acceptedQuantity) ||
+            !SupplyQuantity.HasValidScale(rejectedQuantity))
         {
             return Result.Failure(DeliveryLotErrors.MassConservationViolation);
         }
@@ -661,9 +661,9 @@ public sealed class DeliveryLot : BaseAuditableEntity
         }
 
         if (disposition is null || disposition.DowngradedQuantity < 0m || disposition.ReturnedQuantity < 0m || disposition.DestroyedQuantity < 0m ||
-            decimal.Round(disposition.DowngradedQuantity, 4) != disposition.DowngradedQuantity ||
-            decimal.Round(disposition.ReturnedQuantity, 4) != disposition.ReturnedQuantity ||
-            decimal.Round(disposition.DestroyedQuantity, 4) != disposition.DestroyedQuantity ||
+            !SupplyQuantity.HasValidScale(disposition.DowngradedQuantity) ||
+            !SupplyQuantity.HasValidScale(disposition.ReturnedQuantity) ||
+            !SupplyQuantity.HasValidScale(disposition.DestroyedQuantity) ||
             disposition.DowngradedQuantity + disposition.ReturnedQuantity + disposition.DestroyedQuantity != rejectedQuantity)
         {
             return Result.Failure(DeliveryLotErrors.RejectionDispositionRequired);

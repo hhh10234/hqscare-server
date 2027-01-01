@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Domain.Entities;
 using HQSCare.Application.Features.SupplyRequests.Validation;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Application.Features.SupplyRequests.Commands.UpdateSupplyRequest;
 
@@ -23,7 +24,7 @@ public sealed class UpdateSupplyRequestCommandValidator : AbstractValidator<Upda
         {
             item.RuleFor(x => x.Id).Must(id => id is null || id != Guid.Empty).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.ContractItemId).Must(id => id.HasValue && id != Guid.Empty).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
-            item.RuleFor(x => x.QuantityNeeded).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            item.RuleFor(x => x.QuantityNeeded).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value))
                 .WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.QualityCriteria).NotEmpty().WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);
             item.RuleFor(x => x.QualityCriteria).MaximumLength(1000).WithErrorCode(SupplyRequestValidationCodes.ItemsInvalidValue);

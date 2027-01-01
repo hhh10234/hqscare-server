@@ -1,5 +1,9 @@
 # API-CHANGELOG
 
+## 2027-01-01 · Số thập phân của số lượng
+
+- 🔧 **CHANGED** — Số lượng của hợp đồng, thông báo nhu cầu, cam kết, phân bổ, yêu cầu bổ sung, lô giao và chuyến giao nhận tối đa 2 số thập phân với kg và tạ, 3 với tấn (trước đây 4). Vượt thì trả 400 với mã lỗi đang có của từng yêu cầu.
+
 ## 2027-01-01 · Tìm và lọc danh sách hợp đồng
 
 - ➕ **ADDED** — `GET /api/output-contracts?searchTerm=&status=&signedFrom=&signedTo=&pageNumber=&pageSize=` cho Đại diện HTX, xếp ngày ký mới nhất trước. Trang tổng quan vẫn dùng API chỉ số cũ.

@@ -17,8 +17,8 @@ public static class CommitmentAdjustmentErrors
     public static readonly Error NoAcceptedAllocation = Error.Conflict(NoAcceptedAllocationCode, "The orchard has no accepted allocation for this commitment.");
 
     public const string InvalidQuantityCode = "CommitmentAdjustment.InvalidQuantity";
-    [ErrorMetadata(InvalidQuantityCode, Description = "The requested quantity must be lower than the committed quantity, not negative, with at most 4 decimal places.",
-        Conditions = "Requested quantity < 0, >= committed quantity or more than 4 decimal places.", Distinctions = "Only decreases can be requested (F6).",
+    [ErrorMetadata(InvalidQuantityCode, Description = "The requested quantity must be lower than the committed quantity, not negative, with at most 3 decimal places.",
+        Conditions = "Requested quantity < 0, >= committed quantity or more than 3 decimal places.", Distinctions = "Only decreases can be requested (F6).",
         DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidQuantity = Error.Validation(InvalidQuantityCode, "The requested quantity must be lower than the committed quantity.");
 

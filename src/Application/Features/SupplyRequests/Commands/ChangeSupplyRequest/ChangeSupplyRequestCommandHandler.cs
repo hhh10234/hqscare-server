@@ -6,6 +6,7 @@ using HQSCare.Application.Features.SupplyRequests.Validation;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using MediatR;
 using HQSCare.Application.Features.SupplyRequests.Common;
@@ -32,8 +33,15 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         {
             return Result.Failure<SupplyRequestMutationResponse>(invalidQuantity);
         }
+        // GBR-122: an unchanged deadline is not checked again.
+        if (command.Items.Any(change => request.SupplyRequestItems.SingleOrDefault(i => i.Id == change.Id) is { } item &&
+                change.DeliveryDeadline != item.DeliveryDeadline && change.DeliveryDeadline > item.ContractItem?.DeliveryDeadline))
+        {
+            return Result.Failure<SupplyRequestMutationResponse>(SupplyRequestItemErrors.DeliveryDeadlineExceedsContract);
+        }
         var changed = request.ApplyChanges(command.Items.Select(i => new SupplyRequestItemChange(i.Id!.Value, i.ResponseDeadline,
-            i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice, i.DowngradedMemberPrice, i.ServiceFeePerUnit)).ToArray(), clock.GetVietnamToday());
+            i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice, i.DowngradedMemberPrice, i.ServiceFeePerUnit,
+            i.DeliveryDeadline)).ToArray(), clock.GetVietnamToday());
         if (changed.IsFailure)
         {
             return Result.Failure<SupplyRequestMutationResponse>(changed.Error);
@@ -57,6 +65,7 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         return string.Join(',', new[]
         {
             after.ResponseDeadline != before.ResponseDeadline ? nameof(SupplyRequestItem.ResponseDeadline) : null,
+            after.DeliveryDeadline != before.DeliveryDeadline ? nameof(SupplyRequestItem.DeliveryDeadline) : null,
             after.QuantityNeeded != before.QuantityNeeded ? nameof(SupplyRequestItem.QuantityNeeded) : null,
             after.QualityCriteria != before.QualityCriteria ? nameof(SupplyRequestItem.QualityCriteria) : null,
             after.MemberPurchasePrice != before.MemberPurchasePrice ? nameof(SupplyRequestItem.MemberPurchasePrice) : null,
@@ -68,7 +77,7 @@ internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRep
 
     private static string Snapshot(SupplyRequestItemTerms terms, int termsVersion) => JsonSerializer.Serialize(new
     {
-        terms.ResponseDeadline, terms.QuantityNeeded, terms.QualityCriteria, terms.MemberPurchasePrice, terms.DowngradedMemberPrice,
-        terms.ServiceFeePerUnit, TermsVersion = termsVersion
+        terms.ResponseDeadline, terms.DeliveryDeadline, terms.QuantityNeeded, terms.QualityCriteria, terms.MemberPurchasePrice,
+        terms.DowngradedMemberPrice, terms.ServiceFeePerUnit, TermsVersion = termsVersion
     });
 }

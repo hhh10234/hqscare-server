@@ -95,10 +95,11 @@ public class OpenApiErrorCatalogIntegrityTests
             // allocation and supplementary requests to orchards nobody can answer for (+1 Domain),
             // mass units and dates of a contract, its supply requests and lots (+2 Domain, +6 Application),
             // used request and lot codes named by their own error (+2 Domain),
+            // a delivery deadline moved to the past after publishing (+1 Domain),
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1384), "Merged error catalog must contain 1384 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1373), "Non-G6, non-staging error catalog must contain 1373 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(581), "Non-G6, non-staging Domain layer must declare 581 error codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1385), "Merged error catalog must contain 1385 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1374), "Non-G6, non-staging error catalog must contain 1374 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(582), "Non-G6, non-staging Domain layer must declare 582 error codes.");
             Assert.That(appCount, Is.EqualTo(780), "Application layer must declare 780 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
@@ -305,6 +306,7 @@ public class OpenApiErrorCatalogIntegrityTests
             (ContractItemErrors.InUse, ErrorType.Conflict, 409),
             (ContractItemErrors.ScheduleDeadlineInPast, ErrorType.Validation, 400),
             (SupplyRequestItemErrors.DeliveryDeadlineExceedsContract, ErrorType.Validation, 400),
+            (SupplyRequestItemErrors.DeliveryDeadlineInPast, ErrorType.Validation, 400),
             (OutputContractErrors.NoChanges, ErrorType.Validation, 400),
             (DeliveryLotErrors.TermsReconfirmationRequired, ErrorType.Conflict, 409),
             (DeliveryLotErrors.HarvestUnitMismatch, ErrorType.Validation, 400),

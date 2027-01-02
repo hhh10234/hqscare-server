@@ -95,6 +95,45 @@ public class SupplyRequestChangesTests
         Assert.That(item.ResponseDeadline, Is.EqualTo(_today));
     }
 
+    // The orchards and the cooperative may agree on another day after publishing: earlier or later, from today and never before the
+    // response deadline of the item (GBR-123). It is not a term to accept again (GBR-131).
+    [TestCase(25, null)]
+    [TestCase(12, null)]
+    [TestCase(10, null)]
+    [TestCase(20, "OrchardSupplyRequest.NoChanges")]
+    [TestCase(9, "SupplyRequestItem.ResponseDeadlineExceedsDelivery")]
+    [TestCase(4, "SupplyRequestItem.DeliveryDeadlineInPast")]
+    public void ApplyChanges_DeliveryDeadline_FollowsGbr123(int day, string? code)
+    {
+        var (request, item) = Published();
+        var result = request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, null, null, DeliveryDeadline: new DateOnly(2026, 12, day))], _today);
+        Assert.That(result.IsSuccess, Is.EqualTo(code is null));
+        Assert.That(item.DeliveryDeadline, Is.EqualTo(new DateOnly(2026, 12, code is null ? day : 20)));
+        Assert.That(item.TermsVersion, Is.EqualTo(1));
+        if (code is not null)
+        {
+            Assert.That(result.Error.Code, Is.EqualTo(code));
+            return;
+        }
+        Assert.That(result.Value.Single().Before.DeliveryDeadline, Is.EqualTo(new DateOnly(2026, 12, 20)));
+        Assert.That(result.Value.Single().After.DeliveryDeadline, Is.EqualTo(new DateOnly(2026, 12, day)));
+    }
+
+    // A response deadline that passed long ago does not stand in the way, and both deadlines may move together.
+    [Test]
+    public void ApplyChanges_DeliveryDeadline_WorksAfterRegistrationAndTogetherWithTheResponseDeadline()
+    {
+        var request = OrchardSupplyRequest.Create(Guid.NewGuid(), "SR-01").Value;
+        var item = request.AddItem(Guid.NewGuid(), 10m, "Grade A", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 3), 1m).Value;
+        request.Publish(new DateOnly(2026, 11, 30));
+        Assert.That(request.ApplyChanges([new SupplyRequestItemChange(item.Id, null, null, null, null, DeliveryDeadline: _today)], _today).IsSuccess, Is.True);
+        Assert.That(item.ResponseDeadline, Is.EqualTo(new DateOnly(2026, 12, 1)));
+        var both = new DateOnly(2026, 12, 15);
+        Assert.That(request.ApplyChanges([new SupplyRequestItemChange(item.Id, both, null, null, null, DeliveryDeadline: both)], _today).IsSuccess, Is.True);
+        Assert.That(item.ResponseDeadline, Is.EqualTo(both));
+        Assert.That(item.DeliveryDeadline, Is.EqualTo(both));
+    }
+
     [Test]
     public void ApplyChanges_IncreaseWithActiveCommitments_Succeeds()
     {

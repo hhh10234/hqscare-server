@@ -33,7 +33,11 @@ public static class SupplyRequestChangeMessage
         var parts = new List<string>();
         if (after.ResponseDeadline != before.ResponseDeadline)
         {
-            parts.Add($"response deadline extended to {after.ResponseDeadline.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+            parts.Add($"response deadline extended to {Day(after.ResponseDeadline)}");
+        }
+        if (after.DeliveryDeadline != before.DeliveryDeadline)
+        {
+            parts.Add($"delivery deadline moved from {Day(before.DeliveryDeadline)} to {Day(after.DeliveryDeadline)}");
         }
         if (after.QuantityNeeded != before.QuantityNeeded)
         {
@@ -63,6 +67,8 @@ public static class SupplyRequestChangeMessage
         var name = item.VarietyName is null ? item.FruitTypeName : $"{item.FruitTypeName} {item.VarietyName}";
         return revision.ReconfirmationRequired ? $"{name} (reconfirm): {string.Join(", ", parts)}" : $"{name}: {string.Join(", ", parts)}";
     }
+
+    private static string Day(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string Number(decimal value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 }

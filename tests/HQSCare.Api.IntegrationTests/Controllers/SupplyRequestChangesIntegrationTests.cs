@@ -145,6 +145,47 @@ public sealed class SupplyRequestChangesIntegrationTests
         await second.RollbackAsync();
     }
 
+    // GBR-123: after publishing, both sides may agree on another delivery day. The commitment stays as it is and the owners are told.
+    [Test]
+    public async Task DeliveryDeadline_MovesAfterPublishing_WithinTheContract()
+    {
+        var seed = await SeedAsync(withCommitment: true);
+        async Task<HttpResponseMessage> MoveAsync(int days) => await _client.PostAsJsonAsync($"/api/supply-requests/{seed.RequestId}/changes", new
+        {
+            rowVersion = await RowVersionAsync(seed.RequestId), reason = Reason,
+            items = new[] { new { id = seed.SupplyItemId, deliveryDeadline = Day(seed.Today.AddDays(days)) } }
+        });
+
+        // The contract item is due in ten days and orchards may answer for two more days.
+        using var afterContract = await MoveAsync(11);
+        await AssertProblemAsync(afterContract, HttpStatusCode.BadRequest, "SupplyRequestItem.DeliveryDeadlineExceedsContract");
+        using var beforeResponse = await MoveAsync(1);
+        await AssertProblemAsync(beforeResponse, HttpStatusCode.BadRequest, "SupplyRequestItem.ResponseDeadlineExceedsDelivery");
+        using var past = await MoveAsync(-1);
+        await AssertProblemAsync(past, HttpStatusCode.BadRequest, "SupplyRequestItem.DeliveryDeadlineInPast");
+        using var earlier = await MoveAsync(4);
+        Assert.That(earlier.StatusCode, Is.EqualTo(HttpStatusCode.OK), await earlier.Content.ReadAsStringAsync());
+        using var later = await MoveAsync(10);
+        Assert.That(later.StatusCode, Is.EqualTo(HttpStatusCode.OK), await later.Content.ReadAsStringAsync());
+
+        using var detail = JsonDocument.Parse(await _owner.GetStringAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{seed.CommitmentId}"));
+        using var ownerView = JsonDocument.Parse(await _owner.GetStringAsync($"/api/supply-requests/{seed.RequestId}"));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var messages = await db.Database.SqlQuery<string>($"""
+            SELECT Detail AS [Value] FROM Fe02NotificationJobs WHERE TargetId={seed.RequestId} AND EventKind='SupplyRequestChanged'
+            """).ToListAsync();
+        var changes = await db.ChangeHistories.AsNoTracking().Where(h => h.EntityId == seed.SupplyItemId).Select(h => h.ChangedFields).ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail.RootElement.GetProperty("needsReconfirmation").GetBoolean(), Is.False);
+            Assert.That(ownerView.RootElement.GetProperty("items")[0].GetProperty("deliveryDeadline").GetString(), Is.EqualTo(Day(seed.Today.AddDays(10))));
+            Assert.That(messages, Has.Count.EqualTo(2));
+            Assert.That(messages, Has.Some.Contains($"delivery deadline moved from {Day(seed.Today.AddDays(10))} to {Day(seed.Today.AddDays(4))}"));
+            Assert.That(changes, Is.EqualTo((string[])["DeliveryDeadline", "DeliveryDeadline"]));
+        });
+    }
+
     // ITC-002: extending an expired item reopens commitments.
     [Test]
     public async Task ExtendExpiredDeadline_ReopensCommitments()

@@ -1,5 +1,9 @@
 # API-CHANGELOG
 
+## 2027-01-02 · Đổi hạn giao sau khi phát hành
+
+- ➕ **ADDED** — `POST /api/supply-requests/{id}/changes` nhận thêm `deliveryDeadline` (tùy chọn) cho từng mặt hàng. Hạn mới được sớm hơn hoặc muộn hơn hạn cũ; không trước hôm nay (400 `SupplyRequestItem.DeliveryDeadlineInPast`), không trước hạn phản hồi (400 `SupplyRequestItem.ResponseDeadlineExceedsDelivery`), không sau hạn giao trong hợp đồng (400 `SupplyRequestItem.DeliveryDeadlineExceedsContract`). Vườn được báo hạn cũ và hạn mới, không phải xác nhận lại cam kết.
+
 ## 2027-01-01 · Ước tính sản lượng và năng lực cung ứng
 
 - ➕ **ADDED** — `GET /api/crop-seasons/{id}/yield-history` cho chủ vườn: sản lượng các mùa đã đóng cùng khu và giống, trung bình, thời gian hái gợi ý.

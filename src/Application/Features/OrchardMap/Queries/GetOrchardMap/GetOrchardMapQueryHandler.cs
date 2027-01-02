@@ -19,8 +19,14 @@ internal sealed class GetOrchardMapQueryHandler(
 
     public async Task<Result<OrchardMapResponse>> Handle(GetOrchardMapQuery request, CancellationToken cancellationToken)
     {
-        // The orchard is always the caller's own; no request value can select another orchard (GBR-04).
-        var header = await orchardMapQueries.GetOrchardByOwnerIdAsync(currentUser.Id, cancellationToken);
+        var headers = await orchardMapQueries.GetOwnedHeadersAsync(
+            currentUser.Id, request.OrchardId, cancellationToken);
+        if (headers.Count > 1)
+        {
+            return Result.Failure<OrchardMapResponse>(MemberOrchardErrors.SelectionRequired);
+        }
+
+        var header = headers.SingleOrDefault();
         if (header is null)
         {
             return Result.Failure<OrchardMapResponse>(MemberOrchardErrors.NotFoundForOwner);

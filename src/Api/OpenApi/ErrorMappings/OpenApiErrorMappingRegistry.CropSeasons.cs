@@ -147,6 +147,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ValidationErrorItem,
                     CropSeasonComparisonValidationCodes.ZoneIdRequired,
                     CropSeasonComparisonValidationCodes.SeasonIdsRequired,
+                    CropSeasonComparisonValidationCodes.SeasonIdRequired,
                     CropSeasonComparisonValidationCodes.MinimumSeasonsRequired,
                     CropSeasonComparisonValidationCodes.MaximumSeasonsExceeded,
                     CropSeasonComparisonValidationCodes.DuplicateSeasonsNotAllowed);

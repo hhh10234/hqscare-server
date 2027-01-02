@@ -17,8 +17,14 @@ internal sealed class GetOrchardOperationalIndicatorQueryHandler(
     public async Task<Result<PaginatedList<OrchardIndicatorItemResponse>>> Handle(
         GetOrchardOperationalIndicatorQuery request, CancellationToken cancellationToken)
     {
-        var orchardId = await orchardDashboardQueries.GetOrchardIdByOwnerAsync(currentUser.Id, cancellationToken);
-        if (orchardId is null)
+        var orchardIds = await orchardDashboardQueries.GetOwnedOrchardIdsAsync(
+            currentUser.Id, request.OrchardId, cancellationToken);
+        if (orchardIds.Count > 1)
+        {
+            return Result.Failure<PaginatedList<OrchardIndicatorItemResponse>>(MemberOrchardErrors.SelectionRequired);
+        }
+
+        if (orchardIds.Count == 0)
         {
             return Result.Failure<PaginatedList<OrchardIndicatorItemResponse>>(DashboardErrors.OrchardNotFound);
         }
@@ -26,7 +32,7 @@ internal sealed class GetOrchardOperationalIndicatorQueryHandler(
         var todayVn = timeProvider.GetVietnamToday();
 
         var result = await orchardDashboardQueries.GetIndicatorItemsAsync(
-            orchardId.Value,
+            orchardIds[0],
             request.Indicator,
             todayVn,
             request.PageNumber,

@@ -41,7 +41,7 @@ public sealed record CooperativeCampaignSummaryResponse(
     Guid Id,
     string CampaignName,
     string Status,
-    DateOnly RegistrationStartDate,
+    DateOnly? RegistrationStartDate,
     DateOnly RegistrationEndDate,
     int TotalDemandsCount);
 
@@ -52,8 +52,24 @@ public sealed record CooperativeContractSummaryResponse(
     string Status,
     DateOnly ContractDate,
     DateOnly DeliveryDeadline,
-    decimal TotalContractedQuantity,
-    decimal TotalAcceptedQuantity);
+    ContractProgressResponse Progress);
+
+public sealed record ContractProgressResponse(
+    int TotalItemsCount,
+    int FulfilledItemsCount,
+    IReadOnlyList<ContractItemProgressResponse> Items);
+
+public sealed record ContractItemProgressResponse(
+    Guid ContractItemId,
+    Guid FruitTypeId,
+    Guid? VarietyId,
+    string QualityCriteria,
+    Guid UnitId,
+    string UnitName,
+    decimal RequiredQuantity,
+    decimal AcceptedQuantity,
+    decimal ShortfallQuantity,
+    DateOnly DeliveryDeadline);
 
 public sealed record CooperativeSupplementaryRequestSummaryResponse(
     Guid Id,
@@ -85,4 +101,5 @@ public sealed record CooperativeIndicatorItemResponse(
     DateOnly? Date,
     string? Subtitle,
     string? AdditionalInfo,
-    CooperativeCampaignItemDemandSummaryResponse? ItemMetrics = null);
+    CooperativeCampaignItemDemandSummaryResponse? ItemMetrics = null,
+    ContractProgressResponse? ContractProgress = null);

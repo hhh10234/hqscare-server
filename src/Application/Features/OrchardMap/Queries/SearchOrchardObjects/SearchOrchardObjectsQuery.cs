@@ -15,4 +15,5 @@ public sealed record SearchOrchardObjectsQuery(
     IReadOnlyList<OrchardObjectType>? ObjectTypes,
     bool? IsEmptyPosition = null,
     Guid? FruitTypeId = null,
-    bool HasObsoleteFruitTypeQuery = false) : IQuery<Result<MapSearchResultResponse>>;
+    bool HasObsoleteFruitTypeQuery = false,
+    Guid? OrchardId = null) : IQuery<Result<MapSearchResultResponse>>;

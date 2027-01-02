@@ -126,8 +126,12 @@ public class DashboardValidatorTests
     [TestCase("ExpectedCare")]
     [TestCase("InputCampaign")]
     [TestCase("OutputContract")]
+    [TestCase("OutputCommitment")]
     [TestCase("SupplementaryRequest")]
     [TestCase("SeasonProductionSummary")]
+    [TestCase("VarietyLifecycle")]
+    [TestCase("ProtocolException")]
+    [TestCase("ProtocolCareObligation")]
     public void RecordDetail_ValidWhitelistTypes_ShouldNotHaveValidationError(string type)
     {
         var query = new GetRecordDetailQuery(type, Guid.NewGuid());

@@ -12,6 +12,35 @@ internal sealed class MemberOrchardQueries(ApplicationDbContext context, IMapper
     : IMemberOrchardQueries
 {
 
+    public async Task<PaginatedList<OwnedOrchardResponse>> GetOwnedPagedAsync(
+        Guid ownerId, int pageNumber, int pageSize, string? searchTerm,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, 100);
+        var offset = ((long)pageNumber - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds the supported range.");
+        }
+
+        var query = context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == ownerId);
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var term = searchTerm.Trim();
+            query = query.Where(o => o.OrchardName.Contains(term));
+        }
+
+        var count = await query.CountAsync(ct);
+        var items = await query.OrderBy(o => o.OrchardName).ThenBy(o => o.Id)
+            .Skip((int)offset).Take(pageSize)
+            .Select(o => new OwnedOrchardResponse(
+                o.Id, o.OrchardName, o.Address, o.Status, o.Boundary != null))
+            .ToListAsync(ct);
+        return new PaginatedList<OwnedOrchardResponse>(items, count, pageNumber, pageSize);
+    }
+
     public async Task<PaginatedList<MemberOrchardResponse>> GetAvailableOrchardsPagedAsync(
         int pageNumber, int pageSize, CancellationToken ct = default)
     {

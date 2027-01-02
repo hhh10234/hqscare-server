@@ -493,6 +493,39 @@ public sealed class OrchardLayoutEvolutionHandlersAndCalculatorsTests
     }
 
     [Test]
+    public async Task RelocateOrchard_WhenBoundaryConflicts_DoesNotStageSnapshotOrMutateHierarchy()
+    {
+        var ownerId = Guid.NewGuid();
+        var (orchard, zone, row) = CreateHierarchy(ownerId, 106.7, 10.77, 100.0, 60.0);
+        var (other, _, _) = CreateHierarchy(Guid.NewGuid(), 108.45, 11.94, 200.0, 120.0);
+        var boundaryBefore = orchard.Boundary;
+        var zoneBefore = zone.ZonePolygon;
+        var rowBefore = row.RowLineGeometry;
+        var versions = new FakeOrchardLayoutVersionRepository();
+        var history = new FakeChangeHistoryRepository();
+        var handler = new RelocateOrchardCommandHandler(
+            new FakeMemberOrchardRepository { Orchards = { orchard, other } },
+            new FakeZoneRepository { Zones = { zone } },
+            new FakePlantingRowRepository { PlantingRows = { row } },
+            new FakeOrchardLayoutSnapshotService(versions), history,
+            new FakeCurrentUser(ownerId), new FakeTimeProvider(FixedNow));
+
+        var result = await handler.Handle(new RelocateOrchardCommand(
+            orchard.Id, new PositionCoordinates(108.45, 11.94), ValidRowVersion), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.BoundaryOverlapsAnotherOrchard));
+            Assert.That(versions.Versions, Is.Empty);
+            Assert.That(history.Histories, Is.Empty);
+            Assert.That(orchard.Boundary, Is.SameAs(boundaryBefore));
+            Assert.That(zone.ZonePolygon, Is.SameAs(zoneBefore));
+            Assert.That(row.RowLineGeometry, Is.SameAs(rowBefore));
+        });
+    }
+
+    [Test]
     public async Task RelocateOrchard_WhenMissingBoundaryInactiveOrStale_ReturnsExpectedErrors()
     {
         var ownerId = Guid.NewGuid();

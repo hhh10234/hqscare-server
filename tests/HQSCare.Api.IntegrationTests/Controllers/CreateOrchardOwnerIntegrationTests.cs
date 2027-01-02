@@ -261,13 +261,14 @@ public class CreateOrchardOwnerIntegrationTests
     }
 
     [Test]
-    public async Task AvailableOwners_OnlyReturnsActiveUnassignedOwners_WithStablePagination()
+    public async Task AvailableOwners_ReturnsActiveOwnersIncludingAssigned_WithStablePagination()
     {
         var token = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         Guid eligibleId;
         Guid inactiveId;
         Guid assignedId;
+        Guid assignedOrchardId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -286,6 +287,7 @@ public class CreateOrchardOwnerIntegrationTests
             eligibleId = eligible.Id;
             inactiveId = inactive.Id;
             assignedId = assigned.Id;
+            assignedOrchardId = orchard.Id;
         }
         var ids = new List<Guid>();
         for (var pageNumber = 1; ; pageNumber++)
@@ -295,7 +297,20 @@ public class CreateOrchardOwnerIntegrationTests
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var items = body.RootElement.GetProperty("items").EnumerateArray().ToArray();
             ids.AddRange(items.Select(i => i.GetProperty("id").GetGuid()));
-            Assert.That(items.All(i => i.GetProperty("orchardId").ValueKind == JsonValueKind.Null), Is.True);
+            foreach (var item in items)
+            {
+                var count = item.GetProperty("orchardCount").GetInt32();
+                Assert.That(item.GetProperty("orchardId").ValueKind,
+                    Is.EqualTo(count == 1 ? JsonValueKind.String : JsonValueKind.Null));
+                if (item.GetProperty("id").GetGuid() == assignedId)
+                {
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(count, Is.EqualTo(1));
+                        Assert.That(item.GetProperty("orchardId").GetGuid(), Is.EqualTo(assignedOrchardId));
+                    });
+                }
+            }
             if (items.Length < 2)
             {
                 break;
@@ -305,7 +320,7 @@ public class CreateOrchardOwnerIntegrationTests
         {
             Assert.That(ids, Does.Contain(eligibleId));
             Assert.That(ids, Does.Not.Contain(inactiveId));
-            Assert.That(ids, Does.Not.Contain(assignedId));
+            Assert.That(ids, Does.Contain(assignedId));
             Assert.That(ids.Distinct().Count(), Is.EqualTo(ids.Count));
         });
     }

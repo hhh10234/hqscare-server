@@ -119,9 +119,10 @@ internal sealed class UserRepository(
     // Read-side (IUserQueries)
     public async Task<UserProfileResponse?> GetProfileAsync(Guid userId, CancellationToken ct = default)
     {
+        var legacyId = await LegacyOwnerOrchard.ResolveIdAsync(context, userId, ct);
         return await (from u in context.Users.AsNoTracking()
                       where u.Id == userId
-                      from o in context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == u.Id).DefaultIfEmpty()
+                      let orchardCount = context.MemberOrchards.Count(o => o.OwnerId == u.Id)
                       select new UserProfileResponse(
                           u.Id,
                           u.Username,
@@ -131,10 +132,11 @@ internal sealed class UserRepository(
                           u.Role,
                           u.RowVersion,
                           false,
-                          o != null ? (Guid?)o.Id : null,
-                          o != null ? o.OrchardName : null,
-                          o != null ? o.Address : null,
-                          u.EmailVerifiedAt != null))
+                          context.MemberOrchards.Where(o => o.OwnerId == u.Id && o.Id == legacyId).Select(o => (Guid?)o.Id).FirstOrDefault(),
+                          context.MemberOrchards.Where(o => o.OwnerId == u.Id && o.Id == legacyId).Select(o => o.OrchardName).FirstOrDefault(),
+                          context.MemberOrchards.Where(o => o.OwnerId == u.Id && o.Id == legacyId).Select(o => o.Address).FirstOrDefault(),
+                          u.EmailVerifiedAt != null,
+                          orchardCount))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -197,7 +199,7 @@ internal sealed class UserRepository(
     {
         var raw = await (from u in context.Users.AsNoTracking()
                          where u.Id == id && u.Role == Roles.OrchardOwner && !u.IsDeleted
-                         from o in context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == u.Id).DefaultIfEmpty()
+                         let orchardCount = context.MemberOrchards.Count(o => o.OwnerId == u.Id)
                          select new
                          {
                              u.Id,
@@ -210,9 +212,10 @@ internal sealed class UserRepository(
                              u.CreatedAt,
                              u.RowVersion,
                              EmailVerified = u.EmailVerifiedAt != null,
-                             OrchardId = (Guid?)o.Id,
-                             OrchardName = o.OrchardName,
-                             OrchardAddress = o.Address
+                             OrchardCount = orchardCount,
+                             OrchardId = orchardCount == 1 ? context.MemberOrchards.Where(o => o.OwnerId == u.Id).Select(o => (Guid?)o.Id).FirstOrDefault() : null,
+                             OrchardName = orchardCount == 1 ? context.MemberOrchards.Where(o => o.OwnerId == u.Id).Select(o => o.OrchardName).FirstOrDefault() : null,
+                             OrchardAddress = orchardCount == 1 ? context.MemberOrchards.Where(o => o.OwnerId == u.Id).Select(o => o.Address).FirstOrDefault() : null
                          })
                          .FirstOrDefaultAsync(ct);
 
@@ -246,7 +249,8 @@ internal sealed class UserRepository(
             raw.OrchardName,
             raw.OrchardAddress,
             effectiveStatus,
-            raw.EmailVerified);
+            raw.EmailVerified,
+            raw.OrchardCount);
     }
 
     public async Task<PaginatedList<OrchardOwnerResponse>> GetOrchardOwnersPagedAsync(
@@ -279,14 +283,13 @@ internal sealed class UserRepository(
 
         if (availableOnly)
         {
-            baseQuery = baseQuery.Where(u => u.IsActive
-                && !context.MemberOrchards.Any(o => o.OwnerId == u.Id));
+            baseQuery = baseQuery.Where(u => u.IsActive);
         }
 
         var totalCount = await baseQuery.CountAsync(ct);
 
         var rawList = await (from u in baseQuery
-                             from o in context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == u.Id).DefaultIfEmpty()
+                             let orchardCount = context.MemberOrchards.Count(o => o.OwnerId == u.Id)
                              orderby u.CreatedAt descending, u.Id
                              select new
                              {
@@ -300,9 +303,10 @@ internal sealed class UserRepository(
                                  u.CreatedAt,
                                  u.RowVersion,
                                  EmailVerified = u.EmailVerifiedAt != null,
-                                 OrchardId = (Guid?)o.Id,
-                                 OrchardName = o.OrchardName,
-                                 OrchardAddress = o.Address
+                                 OrchardCount = orchardCount,
+                                 OrchardId = orchardCount == 1 ? context.MemberOrchards.Where(o => o.OwnerId == u.Id).Select(o => (Guid?)o.Id).FirstOrDefault() : null,
+                                 OrchardName = orchardCount == 1 ? context.MemberOrchards.Where(o => o.OwnerId == u.Id).Select(o => o.OrchardName).FirstOrDefault() : null,
+                                 OrchardAddress = orchardCount == 1 ? context.MemberOrchards.Where(o => o.OwnerId == u.Id).Select(o => o.Address).FirstOrDefault() : null
                              })
                              .Skip(offset)
                              .Take(pageSize)
@@ -336,7 +340,8 @@ internal sealed class UserRepository(
                 raw.OrchardName,
                 raw.OrchardAddress,
                 effectiveStatus,
-                raw.EmailVerified));
+                raw.EmailVerified,
+                raw.OrchardCount));
         }
 
         return new PaginatedList<OrchardOwnerResponse>(dtos, totalCount, pageNumber, pageSize);

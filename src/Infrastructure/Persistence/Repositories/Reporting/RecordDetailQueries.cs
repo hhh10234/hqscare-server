@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecordDetailQueries
+internal sealed partial class RecordDetailQueries(ApplicationDbContext context) : IRecordDetailQueries
 {
     public async Task<SafeRecordDetailResponse?> GetRecordDetailAsync(
         string recordType,
@@ -27,8 +27,12 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
             RecordTypeWhitelist.ExpectedCare => await GetExpectedCareDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
             RecordTypeWhitelist.InputCampaign => await GetInputCampaignDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
             RecordTypeWhitelist.OutputContract => await GetOutputContractDetailAsync(recordId, isCooperativeRepresentative, ct),
+            RecordTypeWhitelist.OutputCommitment => await GetOutputCommitmentDetailAsync(recordId, isCooperativeRepresentative, ct),
             RecordTypeWhitelist.SupplementaryRequest => await GetSupplementaryRequestDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
             RecordTypeWhitelist.SeasonProductionSummary => await GetSeasonProductionSummaryDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
+            RecordTypeWhitelist.VarietyLifecycle => await GetProtocolDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
+            RecordTypeWhitelist.ProtocolException => await GetProtocolExceptionDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
+            RecordTypeWhitelist.ProtocolCareObligation => await GetProtocolCareObligationDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
             _ => null
         };
     }
@@ -282,32 +286,38 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
         }
 
         var care = await context.ExpectedCares.AsNoTracking()
-            .Include(x => x.CareAction)
-            .Include(x => x.CropSeasonStage!)
-                .ThenInclude(css => css.CropSeason!)
-                    .ThenInclude(cs => cs.Zone!)
-                        .ThenInclude(z => z.MemberOrchard)
-            .Include(x => x.CropSeasonStage!)
-                .ThenInclude(css => css.SeasonalStage)
-            .FirstOrDefaultAsync(x => x.Id == recordId, ct);
+            .Where(x => x.Id == recordId && x.CropSeasonStage!.CropSeason!.Zone!.MemberOrchard!.OwnerId == userId)
+            .Select(x => new SafeExpectedCareDetailResponse(
+                x.Id,
+                x.CareAction != null ? x.CareAction.CareType : "Expected Care",
+                x.ExpectedDate,
+                x.CropSeasonStage!.SeasonalStage != null ? x.CropSeasonStage.SeasonalStage.StageName : x.CropSeasonStage.StageName,
+                x.CropSeasonStage.CropSeasonId,
+                x.EnforcementLevel.ToString(),
+                x.DueWindowStart,
+                x.DueWindowEnd,
+                x.ComplianceStatus.ToString(),
+                x.OccurrenceNumber,
+                context.CareTasks.Where(t => t.ExpectedCareId == x.Id
+                        && t.ExpectedCareOccurrenceNumber == x.OccurrenceNumber
+                        && t.CropSeasonId == x.CropSeasonStage.CropSeasonId
+                        && t.CropSeasonStageId == x.CropSeasonStageId
+                        && t.MemberOrchardId == x.CropSeasonStage.CropSeason!.Zone!.MemberOrchardId
+                        && t.Status != CareTaskStatus.Cancelled)
+                    .OrderByDescending(t => t.Status == CareTaskStatus.PendingScheduling).ThenBy(t => t.Id)
+                    .Select(t => (Guid?)t.Id).FirstOrDefault(),
+                context.CareTasks.Where(t => t.ExpectedCareId == x.Id
+                        && t.ExpectedCareOccurrenceNumber == x.OccurrenceNumber
+                        && t.CropSeasonId == x.CropSeasonStage.CropSeasonId
+                        && t.CropSeasonStageId == x.CropSeasonStageId
+                        && t.MemberOrchardId == x.CropSeasonStage.CropSeason!.Zone!.MemberOrchardId
+                        && t.Status != CareTaskStatus.Cancelled)
+                    .OrderByDescending(t => t.Status == CareTaskStatus.PendingScheduling).ThenBy(t => t.Id)
+                    .Select(t => t.Status.ToString()).FirstOrDefault()))
+            .SingleOrDefaultAsync(ct);
 
-        if (care?.CropSeasonStage?.CropSeason?.Zone?.MemberOrchard?.OwnerId != userId)
-        {
-            return null;
-        }
-
-        var careName = care.CareAction?.CareType ?? "Expected Care";
-        return new SafeRecordDetailResponse(
-            RecordTypeWhitelist.ExpectedCare,
-            care.Id,
-            careName,
-            "Pending",
-            ExpectedCare: new SafeExpectedCareDetailResponse(
-                care.Id,
-                careName,
-                care.ExpectedDate,
-                care.CropSeasonStage?.SeasonalStage?.StageName ?? care.CropSeasonStage?.StageName,
-                care.CropSeasonStage?.CropSeasonId ?? Guid.Empty));
+        return care is null ? null : new SafeRecordDetailResponse(
+            RecordTypeWhitelist.ExpectedCare, care.Id, care.CareType, care.ComplianceStatus, ExpectedCare: care);
     }
 
     private async Task<SafeRecordDetailResponse?> GetInputCampaignDetailAsync(
@@ -368,7 +378,7 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
                 campaign.Id,
                 campaign.CampaignName,
                 campaign.Status.ToString(),
-                DateOnly.FromDateTime(campaign.CreatedAt.DateTime),
+                campaign.RegistrationStartDate,
                 campaign.RegistrationDeadline,
                 totalItemsCount,
                 itemDetails));
@@ -383,7 +393,6 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
         }
 
         var contract = await context.OutputContracts.AsNoTracking()
-            .Include(x => x.ContractItems)
             .FirstOrDefaultAsync(x => x.Id == recordId, ct);
 
         if (contract is null)
@@ -391,13 +400,7 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
             return null;
         }
 
-        var totalQty = contract.ContractItems.Sum(ci => ci.RequiredQuantity);
-        var acceptedQty = await context.DeliveryLots.AsNoTracking()
-            .Where(dl => dl.SupplyRequestItem != null
-                         && dl.SupplyRequestItem.ContractItem != null
-                         && dl.SupplyRequestItem.ContractItem.OutputContractId == contract.Id
-                         && dl.AcceptedQuantity.HasValue)
-            .SumAsync(dl => dl.AcceptedQuantity!.Value, ct);
+        var progress = await DashboardContractProgressQueries.LoadAsync(context, [contract.Id], ct);
 
         return new SafeRecordDetailResponse(
             RecordTypeWhitelist.OutputContract,
@@ -409,8 +412,7 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
                 contract.ContractCode,
                 contract.Status.ToString(),
                 contract.ExpiryDate,
-                totalQty,
-                acceptedQty));
+                progress[contract.Id]));
     }
 
     private Task<SafeRecordDetailResponse?> GetSupplyRequestTargetAsync(Guid id, Guid actorId, bool isHtx, CancellationToken ct) =>

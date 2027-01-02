@@ -5,7 +5,8 @@ namespace HQSCare.Application.Features.Dashboards;
 
 public interface IOrchardDashboardQueries
 {
-    Task<Guid?> GetOrchardIdByOwnerAsync(Guid ownerId, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetOwnedOrchardIdsAsync(
+        Guid ownerId, Guid? orchardId, CancellationToken ct = default);
 
     Task<OrchardOperationalDashboardResponse?> GetDashboardAsync(
         Guid orchardId,

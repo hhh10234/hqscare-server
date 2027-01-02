@@ -7,6 +7,11 @@ public sealed class GetOrchardMapQueryValidator : AbstractValidator<GetOrchardMa
 {
     public GetOrchardMapQueryValidator()
     {
+        RuleFor(x => x.OrchardId)
+            .NotEqual(Guid.Empty)
+                .WithErrorCode(OrchardMapValidationCodes.OrchardIdInvalidValue)
+                .WithMessage("Orchard ID must not be empty when provided.");
+
         RuleForEach(x => x.Layers)
             .IsInEnum()
                 .WithErrorCode(OrchardMapValidationCodes.LayersInvalidValue)

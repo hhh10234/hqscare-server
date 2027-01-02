@@ -10,4 +10,5 @@ public sealed record GetOrchardMapQuery(
     double? MinLongitude,
     double? MinLatitude,
     double? MaxLongitude,
-    double? MaxLatitude) : IQuery<Result<OrchardMapResponse>>;
+    double? MaxLatitude,
+    Guid? OrchardId = null) : IQuery<Result<OrchardMapResponse>>;

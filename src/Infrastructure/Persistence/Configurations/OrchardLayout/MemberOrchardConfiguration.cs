@@ -49,9 +49,7 @@ internal sealed class MemberOrchardConfiguration : IEntityTypeConfiguration<Memb
 
         builder.Property(x => x.OwnerId);
 
-        builder.HasIndex(x => x.OwnerId)
-            .IsUnique()
-            .HasFilter("[OwnerId] IS NOT NULL");
+        builder.HasIndex(x => x.OwnerId);
 
         builder.HasOne(x => x.Owner)
             .WithMany()

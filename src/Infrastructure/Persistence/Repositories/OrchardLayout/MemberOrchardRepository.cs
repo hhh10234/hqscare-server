@@ -7,6 +7,7 @@ using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Persistence.Configurations;
 #endif
 using Microsoft.EntityFrameworkCore;
+using NetTopologySuite.Geometries;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
@@ -65,6 +66,17 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
     }
 
+    public Task<bool> HasConflictingBoundaryAsync(
+        Guid excludedOrchardId, Polygon candidateBoundary, CancellationToken ct = default)
+    {
+        // Overlaps alone misses containment and equality. Touching does not share interior area.
+        return context.MemberOrchards.AsNoTracking().AnyAsync(
+            orchard => orchard.Id != excludedOrchardId
+                && orchard.Boundary != null
+                && orchard.Boundary.Intersects(candidateBoundary)
+                && !orchard.Boundary.Touches(candidateBoundary), ct);
+    }
+
     public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
     {
         context.Entry(orchard).Property(o => o.RowVersion).OriginalValue = rowVersion;
@@ -91,8 +103,10 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
 
     public async Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
     {
-        return await context.MemberOrchards
-            .FirstOrDefaultAsync(o => o.OwnerId == ownerId, ct);
+        var legacyId = await LegacyOwnerOrchard.ResolveIdAsync(context, ownerId, ct);
+        return legacyId.HasValue
+            ? await context.MemberOrchards.FirstOrDefaultAsync(o => o.OwnerId == ownerId && o.Id == legacyId.Value, ct)
+            : null;
     }
 
     public async Task<IReadOnlyList<MemberOrchard>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)

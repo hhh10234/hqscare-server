@@ -9,6 +9,22 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterMemberOrchards()
     {
+        ForAction<OwnedOrchardsController>(
+            nameof(OwnedOrchardsController.GetPagedAsync),
+            expectedOperationId: "OwnedOrchards_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong);
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetPagedAsync),
             expectedOperationId: "MemberOrchards_GetPaged",
@@ -151,8 +167,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The selected orchard owner was not found.");
                 mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.OwnerInactive.Code,
                     ErrorPayloadLocation.ErrorCode, "The selected orchard owner is inactive.");
-                mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.OwnerAlreadyAssigned.Code,
-                    ErrorPayloadLocation.ErrorCode, "The selected owner already has an orchard.");
                 mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.NameAlreadyExists.Code,
                     ErrorPayloadLocation.ErrorCode, "The normalized orchard name is already in use under the enforced name key.");
             });

@@ -21,10 +21,20 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    DashboardValidationCodes.OrchardIdInvalid,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "The provided orchard ID is empty.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    MemberOrchardErrors.SelectionRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard.");
+                mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     DashboardErrors.OrchardNotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "No member orchard was found for the current user.");
+                    "No matching owned orchard was found for the current user.");
             });
 
         // Dashboards_GetOrchardOperationalIndicator
@@ -44,10 +54,20 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CommonValidationCodes.PageNumberOutOfRange,
                     CommonValidationCodes.PageSizeOutOfRange);
                 mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    DashboardValidationCodes.OrchardIdInvalid,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "The provided orchard ID is empty.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    MemberOrchardErrors.SelectionRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard.");
+                mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     DashboardErrors.OrchardNotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "No member orchard was found for the current user.");
+                    "No matching owned orchard was found for the current user.");
             });
 
         // Dashboards_GetCooperativeCoordinationDashboard

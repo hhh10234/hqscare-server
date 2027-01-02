@@ -333,6 +333,10 @@ public class GetMemberOrchardByIdQueryTests
 
     private sealed class StubQueries(MemberOrchardDetailResponse? detail) : IMemberOrchardQueries
     {
+        public Task<PaginatedList<OwnedOrchardResponse>> GetOwnedPagedAsync(
+            Guid ownerId, int pageNumber, int pageSize, string? searchTerm,
+            CancellationToken ct = default) => throw new NotSupportedException();
+
         public Task<PaginatedList<MemberOrchardResponse>> GetAvailableOrchardsPagedAsync(
             int pageNumber, int pageSize, CancellationToken ct = default)
             => throw new NotSupportedException();

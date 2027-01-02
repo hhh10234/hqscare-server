@@ -16,8 +16,14 @@ internal sealed class GetOrchardOperationalDashboardQueryHandler(
     public async Task<Result<OrchardOperationalDashboardResponse>> Handle(
         GetOrchardOperationalDashboardQuery request, CancellationToken cancellationToken)
     {
-        var orchardId = await orchardDashboardQueries.GetOrchardIdByOwnerAsync(currentUser.Id, cancellationToken);
-        if (orchardId is null)
+        var orchardIds = await orchardDashboardQueries.GetOwnedOrchardIdsAsync(
+            currentUser.Id, request.OrchardId, cancellationToken);
+        if (orchardIds.Count > 1)
+        {
+            return Result.Failure<OrchardOperationalDashboardResponse>(MemberOrchardErrors.SelectionRequired);
+        }
+
+        if (orchardIds.Count == 0)
         {
             return Result.Failure<OrchardOperationalDashboardResponse>(DashboardErrors.OrchardNotFound);
         }
@@ -26,7 +32,7 @@ internal sealed class GetOrchardOperationalDashboardQueryHandler(
         var boundedLimit = Math.Clamp(request.BoundedLimit <= 0 ? 5 : request.BoundedLimit, 1, 20);
 
         var dashboard = await orchardDashboardQueries.GetDashboardAsync(
-            orchardId.Value, todayVn, boundedLimit, cancellationToken);
+            orchardIds[0], todayVn, boundedLimit, cancellationToken);
 
         if (dashboard is null)
         {

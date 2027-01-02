@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
 using NUnit.Framework;
 
@@ -39,11 +40,13 @@ public sealed class AccountOnboardingSqlProjectionIntegrationTests
                 && sql.Contains("OFFSET", StringComparison.OrdinalIgnoreCase)).ToArray();
             Assert.That(paged, Has.Length.EqualTo(1), route);
             var sql = paged.Single();
+            // COUNT(*) counts owned orchards; it is not a wildcard column projection.
+            var projectionSql = Regex.Replace(sql, @"\bCOUNT(?:_BIG)?\s*\(\s*\*\s*\)", "COUNT(1)", RegexOptions.IgnoreCase);
             Assert.Multiple(() =>
             {
                 Assert.That(sql, Does.Contain("ORDER BY"), route);
                 Assert.That(sql, Does.Contain("FETCH NEXT"), route);
-                Assert.That(sql, Does.Not.Contain("*"), route);
+                Assert.That(projectionSql, Does.Not.Contain("*"), route);
                 Assert.That(sql, Does.Not.Contain("PasswordHash"), route);
                 Assert.That(sql, Does.Not.Contain("RefreshTokens"), route);
             });

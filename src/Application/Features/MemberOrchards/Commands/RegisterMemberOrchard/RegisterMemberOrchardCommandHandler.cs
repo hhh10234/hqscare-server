@@ -15,8 +15,9 @@ using MediatR;
 namespace HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
 
 internal sealed class RegisterMemberOrchardCommandHandler(
+#if NAME_KEY_DROP
     IMemberOrchardRepository orchardRepository,
-#if !NAME_KEY_DROP
+#else
     IMemberOrchardLegacyCodes legacyCodes,
 #endif
     IUserRepository userRepository,
@@ -47,11 +48,6 @@ internal sealed class RegisterMemberOrchardCommandHandler(
         if (!owner.IsActive)
         {
             return Result.Failure<RegisterMemberOrchardResponse>(MemberOrchardErrors.OwnerInactive);
-        }
-
-        if (await orchardRepository.GetByOwnerIdAsync(owner.Id, cancellationToken) is not null)
-        {
-            return Result.Failure<RegisterMemberOrchardResponse>(MemberOrchardErrors.OwnerAlreadyAssigned);
         }
 
 #if !NAME_KEY_DROP

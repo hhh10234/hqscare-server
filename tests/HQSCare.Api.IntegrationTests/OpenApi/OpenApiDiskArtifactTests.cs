@@ -919,6 +919,8 @@ public class OpenApiDiskArtifactTests
                 ("Common.InvalidInputType", "validationErrorItem", "profile", null),
                 ("Common.InvalidInput", "validationErrorItem", "profile", null),
                 ("Common.Validation", "validationErrorItem", "profile", null),
+                ("MemberOrchard.SelectionRequired", "errorCode", "operation", "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard."),
+                ("OrchardMap.OrchardId.InvalidValue", "validationErrorItem", "operation", null),
                 ("OrchardMap.Layers.InvalidValue", "validationErrorItem", "operation", null),
                 ("OrchardMap.MinLongitude.Required", "validationErrorItem", "operation", null),
                 ("OrchardMap.MinLatitude.Required", "validationErrorItem", "operation", null),
@@ -939,7 +941,7 @@ public class OpenApiDiskArtifactTests
             ],
             [404] =
             [
-                ("MemberOrchard.NotFoundForOwner", "errorCode", "operation", "The authenticated Orchard Owner has no member orchard assigned.")
+                ("MemberOrchard.NotFoundForOwner", "errorCode", "operation", "The authenticated Orchard Owner has no matching owned orchard.")
             ]
         },
         ["OrchardMap_Search"] = new()
@@ -950,6 +952,8 @@ public class OpenApiDiskArtifactTests
                 ("Common.InvalidInputType", "validationErrorItem", "profile", null),
                 ("Common.InvalidInput", "validationErrorItem", "profile", null),
                 ("Common.Validation", "validationErrorItem", "profile", null),
+                ("MemberOrchard.SelectionRequired", "errorCode", "operation", "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard."),
+                ("OrchardMap.OrchardId.InvalidValue", "validationErrorItem", "operation", null),
                 ("OrchardMap.SearchTerm.Required", "validationErrorItem", "operation", null),
                 ("Common.SearchTerm.TooLong", "validationErrorItem", "operation", null),
                 ("OrchardMap.LifecycleStatuses.InvalidValue", "validationErrorItem", "operation", null),
@@ -966,7 +970,7 @@ public class OpenApiDiskArtifactTests
             ],
             [404] =
             [
-                ("MemberOrchard.NotFoundForOwner", "errorCode", "operation", "The authenticated Orchard Owner has no member orchard assigned.")
+                ("MemberOrchard.NotFoundForOwner", "errorCode", "operation", "The authenticated Orchard Owner has no matching owned orchard.")
             ]
         },
         ["Plants_GetById"] = new()

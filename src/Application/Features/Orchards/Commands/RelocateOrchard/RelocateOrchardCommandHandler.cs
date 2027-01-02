@@ -80,6 +80,11 @@ internal sealed class RelocateOrchardCommandHandler(
         }
 
         var newBoundary = newBoundaryResult.Value;
+        if (await memberOrchardRepository.HasConflictingBoundaryAsync(orchard.Id, newBoundary, ct))
+        {
+            return Result.Failure<RelocateOrchardResponse>(MemberOrchardErrors.BoundaryOverlapsAnotherOrchard);
+        }
+
         var now = timeProvider.GetUtcNow();
 
         // Capture pre-relocate system snapshot BEFORE mutating any coordinates.

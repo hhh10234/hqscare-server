@@ -6,6 +6,30 @@ public partial class OpenApiErrorMappingIntegrityTests
 {
     private static Dictionary<string, ExpectedOperationSpec> CreateOrchardLayoutOracle() => new()
     {
+        ["OwnedOrchards_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OwnedOrchardsController),
+            ActionMethodName = nameof(OwnedOrchardsController.GetPagedAsync),
+            OperationId = "OwnedOrchards_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
+
         ["MemberOrchards_GetPaged"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(MemberOrchardsController),
@@ -108,8 +132,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [
                     ("Common.UniqueConstraintViolation", "errorCode"),
                     ("MemberOrchard.NameAlreadyExists", "errorCode"),
-                    ("MemberOrchard.OwnerInactive", "errorCode"),
-                    ("MemberOrchard.OwnerAlreadyAssigned", "errorCode")
+                    ("MemberOrchard.OwnerInactive", "errorCode")
                 ],
                 [415] =
                 [
@@ -310,6 +333,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [409] =
                 [
                     ("MemberOrchard.BoundaryRequiresActiveOrchard", "errorCode"),
+                    ("MemberOrchard.BoundaryOverlapsAnotherOrchard", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode")
                 ],
                 [415] =
@@ -820,6 +844,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
+                    ("MemberOrchard.SelectionRequired", "errorCode"),
+                    ("OrchardMap.OrchardId.InvalidValue", "validationErrorItem"),
                     ("OrchardMap.Layers.InvalidValue", "validationErrorItem"),
                     ("OrchardMap.MinLongitude.Required", "validationErrorItem"),
                     ("OrchardMap.MinLatitude.Required", "validationErrorItem"),
@@ -1437,6 +1463,8 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
+                    ("MemberOrchard.SelectionRequired", "errorCode"),
+                    ("OrchardMap.OrchardId.InvalidValue", "validationErrorItem"),
                     ("OrchardMap.SearchTerm.Required", "validationErrorItem"),
                     ("Common.SearchTerm.TooLong", "validationErrorItem"),
                     ("OrchardMap.LifecycleStatuses.InvalidValue", "validationErrorItem"),
@@ -1675,6 +1703,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [
                     ("MemberOrchard.OrchardInactive", "errorCode"),
                     ("MemberOrchard.BoundaryRequiredForRelocation", "errorCode"),
+                    ("MemberOrchard.BoundaryOverlapsAnotherOrchard", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode")
                 ],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]

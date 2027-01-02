@@ -64,6 +64,7 @@ public sealed class NameKeyBridgeMigratorTests
         "20261223124944_ExpandDeliveryHolds",
         "20261223153240_CreateSeasonOperations",
         "20261223161052_AddContractDocumentRemoval",
+        "20261226045614_AllowMultipleOrchardsPerOwner",
         "20261227152659_MergeVietGapDeliveryReceiptModel",
         "20261227163049_MergeVietGapAllocationResponseModel",
         "20261228042143_MergeVietGapSupplyPlanningModel",
@@ -72,6 +73,7 @@ public sealed class NameKeyBridgeMigratorTests
         "20261231043358_RemoveGradeFromContracts",
         "20261231045312_RemoveHarvestGrades",
         "20270101044047_AddYieldOutlookToCropSeasons",
+        "20270102083000_MergeMultipleOrchardsAfterDevelop",
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

@@ -291,6 +291,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.Validation", "validationErrorItem"),
                     (CropSeasonComparisonValidationCodes.ZoneIdRequired, "validationErrorItem"),
                     (CropSeasonComparisonValidationCodes.SeasonIdsRequired, "validationErrorItem"),
+                    (CropSeasonComparisonValidationCodes.SeasonIdRequired, "validationErrorItem"),
                     (CropSeasonComparisonValidationCodes.MinimumSeasonsRequired, "validationErrorItem"),
                     (CropSeasonComparisonValidationCodes.MaximumSeasonsExceeded, "validationErrorItem"),
                     (CropSeasonComparisonValidationCodes.DuplicateSeasonsNotAllowed, "validationErrorItem")
@@ -1275,6 +1276,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             {
                 [400] =
                 [
+                    (MemberOrchardErrors.SelectionRequired.Code, "errorCode"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),

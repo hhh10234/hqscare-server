@@ -26,6 +26,7 @@ internal sealed class GetProtocolComplianceReportQueryHandler(
             request.VarietyId,
             request.MemberOrchardId,
             request.SeasonStatus,
+            request.VarietyLifecycleId,
             cancellationToken);
 
         return Result.Success(report);

@@ -8,7 +8,8 @@ namespace HQSCare.Application.Common.Behaviours;
 
 internal sealed class SpatialTransactionBehaviour<TRequest, TResponse>(
     ISpatialTransactionManager transactionManager,
-    IResultFailureFactory<TResponse> failureFactory)
+    IResultFailureFactory<TResponse> failureFactory,
+    IOrchardBoundaryLock boundaryLock)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
     where TResponse : Result
@@ -31,6 +32,12 @@ internal sealed class SpatialTransactionBehaviour<TRequest, TResponse>(
 
         try
         {
+            if (request is IOrchardBoundaryCommand && !await boundaryLock.AcquireAsync(ct))
+            {
+                await scope.RollbackAsync(CancellationToken.None);
+                return failureFactory.Create(CommonErrors.ConcurrencyConflict);
+            }
+
             var response = await next();
 
             if (response.IsFailure)

@@ -285,7 +285,8 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
     private async Task<(string Token, Guid OrchardId, Guid OwnerId)> SetupOwnerAndOrchardAsync(
         bool withBoundary = true,
-        bool active = true)
+        bool active = true,
+        double longitudeOffset = 0)
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
 
@@ -301,7 +302,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         if (withBoundary)
         {
-            orchard.UpdateBoundary(CreateNtsPolygon(105.70, 10.00, 105.80, 10.10));
+            orchard.UpdateBoundary(CreateNtsPolygon(105.70 + longitudeOffset, 10.00, 105.80 + longitudeOffset, 10.10));
         }
 
         if (!active)
@@ -865,7 +866,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
         var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
-        var boundaryWithHole = CreateGeoJsonPolygonWithHole(105.70, 10.00, 105.80, 10.10, 105.72, 10.02, 105.74, 10.04);
+        var boundaryWithHole = CreateGeoJsonPolygonWithHole(-59.30, 10.00, -59.20, 10.10, -59.28, 10.02, -59.26, 10.04);
         var req = new ConfigureBoundaryRequest(boundaryWithHole, initialDto!.RowVersion);
 
         using var postRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/boundary", req);
@@ -919,7 +920,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     [Test]
     public async Task IT_OBZ_007_ConfigureBoundary_CorrectionWithEdgeTouchingZone_UpdatesAndRecordsAudit()
     {
-        var (token, orchardId, ownerId) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var (token, orchardId, ownerId) = await SetupOwnerAndOrchardAsync(withBoundary: true, longitudeOffset: -167);
         using var ownerClient = CreateAuthorizedClient(token);
 
         using (var seedScope = _factory.Services.CreateScope())
@@ -928,15 +929,15 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             seedDb.Zones.Add(Zone.Create(
                 orchardId,
                 "Edge Touching Zone",
-                CreateNtsPolygon(105.77, 10.00, 105.79, 10.02))).SetLegacyCatalogCode("ZoneCode", "ZN-EDGE");
+                CreateNtsPolygon(-61.23, 10.00, -61.21, 10.02))).SetLegacyCatalogCode("ZoneCode", "ZN-EDGE");
             await seedDb.SaveChangesAsync();
         }
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
         var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
 
-        // Expand W/S/N and shrink E from 105.80 to 105.79 so Zone Alpha touches corrected E edge at 105.79.
-        var correctedPoly = CreateGeoJsonPolygon(105.69, 9.99, 105.79, 10.12);
+        // Expand west/south/north and move the east boundary onto the zone's east edge.
+        var correctedPoly = CreateGeoJsonPolygon(-61.31, 9.99, -61.21, 10.12);
         using var postRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/boundary",
             new ConfigureBoundaryRequest(correctedPoly, initialDto!.RowVersion));
@@ -956,8 +957,8 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Assert.That(postRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(updatedDto, Is.Not.Null);
             Assert.That(updatedDto!.RowVersion, Is.Not.EqualTo(initialDto.RowVersion));
-            Assert.That(orchardAfter.Boundary!.EnvelopeInternal.MinX, Is.EqualTo(105.69).Within(1e-9));
-            Assert.That(orchardAfter.Boundary.EnvelopeInternal.MaxX, Is.EqualTo(105.79).Within(1e-9));
+            Assert.That(orchardAfter.Boundary!.EnvelopeInternal.MinX, Is.EqualTo(-61.31).Within(1e-9));
+            Assert.That(orchardAfter.Boundary.EnvelopeInternal.MaxX, Is.EqualTo(-61.21).Within(1e-9));
             Assert.That(audit.ChangedFields, Is.EqualTo("Boundary"));
             Assert.That(audit.OldValues, Is.EqualTo(expectedOldJson));
             Assert.That(audit.NewValues, Is.EqualTo(expectedNewJson));
@@ -1053,14 +1054,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     [Test]
     public async Task IT_OBZ_010_ConfigureBoundary_StaleAndInvalidRowVersions_Return409And400WithoutMutation()
     {
-        var (token, orchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var (token, orchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true, longitudeOffset: -169);
         using var ownerClient = CreateAuthorizedClient(token);
 
         using var getRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/boundary");
         var initialDto = await getRes.Content.ReadFromJsonAsync<BoundaryResponse>(_jsonOptions);
         var staleRv = initialDto!.RowVersion;
 
-        var validPoly = CreateGeoJsonPolygon(105.69, 9.99, 105.81, 10.11);
+        var validPoly = CreateGeoJsonPolygon(-63.31, 9.99, -63.19, 10.11);
         using var rotateRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/boundary",
             new ConfigureBoundaryRequest(validPoly, staleRv));
@@ -1069,7 +1070,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         using var staleRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/boundary",
-            new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.68, 9.98, 105.82, 10.12), staleRv));
+            new ConfigureBoundaryRequest(CreateGeoJsonPolygon(-63.32, 9.98, -63.18, 10.12), staleRv));
         await AssertProblemDetailsAsync(staleRes, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
 
         using var emptyRes = await ownerClient.PostAsJsonAsync(
@@ -2148,7 +2149,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         }
 
         // Subcase 3: Concurrent boundary shrink + create east zone
-        var (token3, orchard3Id, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var (token3, orchard3Id, _) = await SetupOwnerAndOrchardAsync(withBoundary: true, longitudeOffset: -173);
         using (var c1 = CreateAuthorizedClient(token3))
         using (var c2 = CreateAuthorizedClient(token3))
         {
@@ -2157,10 +2158,10 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
             var shrinkTask = c1.PostAsJsonAsync(
                 $"/api/orchards/{orchard3Id}/boundary",
-                new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.75, 10.10), bndRv));
+                new ConfigureBoundaryRequest(CreateGeoJsonPolygon(-67.30, 10.00, -67.25, 10.10), bndRv));
             var createEastTask = c2.PostAsJsonAsync(
                 $"/api/orchards/{orchard3Id}/zones",
-                new CreateZoneRequest("East Zone", CreateGeoJsonPolygon(105.76, 10.01, 105.79, 10.04)));
+                new CreateZoneRequest("East Zone", CreateGeoJsonPolygon(-67.24, 10.01, -67.21, 10.04)));
 
             using var shrinkRes = await shrinkTask;
             using var createEastRes = await createEastTask;

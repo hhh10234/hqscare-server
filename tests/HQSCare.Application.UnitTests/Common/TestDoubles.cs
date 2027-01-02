@@ -87,6 +87,14 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository, IMem
     public Dictionary<Guid, string> LegacyCodes { get; } = [];
     public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
 
+    public Task<bool> HasConflictingBoundaryAsync(
+        Guid excludedOrchardId, NetTopologySuite.Geometries.Polygon candidateBoundary, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Orchards.Any(o => o.Id != excludedOrchardId && o.Boundary != null
+            && o.Boundary.Intersects(candidateBoundary) && !o.Boundary.Touches(candidateBoundary)));
+    }
+
     public Dictionary<Guid, MemberOrchard> OrchardsByPlantId { get; } = [];
 
     public Dictionary<Guid, MemberOrchard> OrchardsByPlantPositionId { get; } = [];
@@ -134,9 +142,14 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository, IMem
         return Task.FromResult(Orchards.FirstOrDefault(o => o.Id == id));
     }
 
+    public Guid? LegacyOwnerOrchardId { get; set; }
+
     public Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
     {
-        return Task.FromResult(Orchards.FirstOrDefault(o => o.OwnerId == ownerId));
+        ct.ThrowIfCancellationRequested();
+        var owned = Orchards.Where(o => o.OwnerId == ownerId).ToArray();
+        return Task.FromResult(owned.Length == 1 ? owned[0] :
+            owned.SingleOrDefault(o => o.Id == LegacyOwnerOrchardId));
     }
 
     public Task<IReadOnlyList<MemberOrchard>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)

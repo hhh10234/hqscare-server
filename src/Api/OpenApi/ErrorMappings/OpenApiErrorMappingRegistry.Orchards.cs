@@ -52,6 +52,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     MemberOrchardErrors.BoundaryRequiredForRelocation.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The member orchard must have a configured boundary before it can be relocated.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.BoundaryOverlapsAnotherOrchard.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The relocated boundary shares interior area with another orchard; touching is allowed.");
             });
 
         ForAction<OrchardsController>(
@@ -268,6 +273,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     MemberOrchardErrors.BoundaryRequiresActiveOrchard.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "Orchard must be active to configure boundary.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.BoundaryOverlapsAnotherOrchard.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The boundary shares interior area with another orchard; touching is allowed.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     CommonErrors.ConcurrencyConflict.Code,

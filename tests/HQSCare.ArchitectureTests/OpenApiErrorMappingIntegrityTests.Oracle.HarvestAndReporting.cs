@@ -107,6 +107,8 @@ public partial class OpenApiErrorMappingIntegrityTests
             {
                 [400] =
                 [
+                    (DashboardValidationCodes.OrchardIdInvalid, "validationErrorItem"),
+                    (MemberOrchardErrors.SelectionRequired.Code, "errorCode"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),
@@ -138,6 +140,8 @@ public partial class OpenApiErrorMappingIntegrityTests
             {
                 [400] =
                 [
+                    (DashboardValidationCodes.OrchardIdInvalid, "validationErrorItem"),
+                    (MemberOrchardErrors.SelectionRequired.Code, "errorCode"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),
@@ -460,6 +464,29 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [
                     ("CropSeason.NotFound", "errorCode")
                 ]
+            }
+        },
+
+        ["Reports_GetProtocolDeviationDetail"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(ReportsController),
+            ActionMethodName = nameof(ReportsController.GetProtocolDeviationDetailAsync),
+            OperationId = "Reports_GetProtocolDeviationDetail",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ProtocolComplianceValidationCodes.AdjustmentIdRequired, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CarePlanAdjustmentErrors.NotFoundCode, "errorCode")]
             }
         },
 

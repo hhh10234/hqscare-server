@@ -73,6 +73,10 @@ public class GetAvailableOrchardsQueryTests
 
     private sealed class FakeMemberOrchardQueries : IMemberOrchardQueries
     {
+        public Task<PaginatedList<OwnedOrchardResponse>> GetOwnedPagedAsync(
+            Guid ownerId, int pageNumber, int pageSize, string? searchTerm,
+            CancellationToken ct = default) => throw new NotSupportedException();
+
         public Task<MemberOrchardDetailResponse?> GetByIdAsync(Guid id, CancellationToken ct = default)
             => throw new NotSupportedException();
 

@@ -81,7 +81,14 @@ public sealed record OrchardExpectedCareSummaryResponse(
     DateOnly ExpectedDate,
     string? StageName,
     Guid CropSeasonId,
-    string SeasonName);
+    string SeasonName,
+    string EnforcementLevel,
+    DateOnly DueWindowStart,
+    DateOnly DueWindowEnd,
+    string ComplianceStatus,
+    int OccurrenceNumber,
+    Guid? LinkedCareTaskId,
+    string? LinkedCareTaskStatus);
 
 public sealed record OrchardFindingSummaryResponse(
     Guid Id,
@@ -109,4 +116,5 @@ public sealed record OrchardIndicatorItemResponse(
     DateOnly? Date,
     string? Subtitle,
     string? AdditionalInfo,
-    CurrentSeasonZoneSummaryResponse? SeasonMetrics = null);
+    CurrentSeasonZoneSummaryResponse? SeasonMetrics = null,
+    OrchardExpectedCareSummaryResponse? ExpectedCare = null);

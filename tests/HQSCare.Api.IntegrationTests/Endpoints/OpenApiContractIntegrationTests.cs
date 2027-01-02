@@ -132,6 +132,7 @@ public class OpenApiContractIntegrationTests
         ["put /api/orchard-owners/{id}/status"] = "Users_ToggleOrchardOwnerStatus",
         ["post /api/orchard-owners/{id}/unlock"] = "Users_UnlockOrchardOwner",
         ["get /api/member-orchards/available"] = "MemberOrchards_GetAvailable",
+        ["get /api/member-orchards/mine"] = "OwnedOrchards_GetPaged",
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
         ["get /api/plants/{id}"] = "Plants_GetById",
@@ -344,6 +345,7 @@ public class OpenApiContractIntegrationTests
         ["get /api/variety-lifecycles/exceptions"] = "VarietyLifecycles_GetExceptions",
         ["post /api/variety-lifecycles/exceptions/{adjustmentId}/review"] = "VarietyLifecycles_ReviewException",
         ["get /api/reports/protocol-compliance"] = "Reports_GetProtocolCompliance",
+        ["get /api/reports/protocol-compliance/deviations/{adjustmentId}"] = "Reports_GetProtocolDeviationDetail",
         ["get /api/reports/protocol-compliance/orchards/{orchardId}"] = "Reports_GetOrchardProtocolComplianceDetail",
         ["get /api/crop-seasons/{cropSeasonId}/phi-evidence"] = "PhiEvidence_GetList",
         ["post /api/crop-seasons/{cropSeasonId}/phi-evidence"] = "PhiEvidence_Submit",
@@ -497,7 +499,7 @@ public class OpenApiContractIntegrationTests
         string[] searchFields =
         [
             "Common.SearchTerm.TooLong", "OrchardMap.LifecycleStatuses.InvalidValue",
-            "OrchardMap.ObjectTypes.InvalidValue", "OrchardMap.SearchTerm.Required"
+            "OrchardMap.ObjectTypes.InvalidValue", "OrchardMap.SearchTerm.Required", "OrchardMap.OrchardId.InvalidValue"
         ];
         (string Path, string[] Fields, string[] BusinessErrors)[] createOperations =
         [
@@ -527,7 +529,8 @@ public class OpenApiContractIntegrationTests
                 }
 
                 AssertValidationMetadata(paths, "/api/orchardmap/search", "get",
-                    commonQuery.Concat(searchFields.Select(code => (code, validationItem))), label);
+                    commonQuery.Concat(searchFields.Select(code => (code, validationItem)))
+                        .Append(("MemberOrchard.SelectionRequired", errorCode)), label);
                 AssertValidationMetadata(paths, "/api/orchards/{orchardId}/spatial-summary", "get", commonQuery, label);
                 AssertExamplesDoNotExposeLegacyCodes(document.RootElement, label);
             }

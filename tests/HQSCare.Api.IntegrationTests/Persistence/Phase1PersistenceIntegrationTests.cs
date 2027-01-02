@@ -542,7 +542,7 @@ public class Phase1PersistenceIntegrationTests
     }
 
     [Test]
-    public async Task FilteredUniqueIndex_MemberOrchardOwnerId_AllowsMultipleNulls_ButForbidsDuplicateNonNull()
+    public async Task OwnerIndex_MemberOrchardOwnerId_AllowsMultipleNullsAndMultipleOrchardsPerOwner()
     {
         var testSuffix = Guid.NewGuid().ToString("N")[..8];
 
@@ -565,7 +565,7 @@ public class Phase1PersistenceIntegrationTests
             Assert.That(orchardNull2.OwnerId, Is.Null);
         });
 
-        // 2. Two orchards with the SAME non-null OwnerId: should throw DbUpdateException (enforcing GBR-12)
+        // The approved multi-orchard ownership model permits repeated non-null OwnerId values.
         var user = User.Create($"single_owner_{testSuffix}", $"single_owner_{testSuffix}@hqscare.com", "Pass123!", "Owner");
         context.Users.Add(user);
         await context.SaveChangesAsync();
@@ -583,10 +583,14 @@ public class Phase1PersistenceIntegrationTests
         context.Entry(orchardOwned2).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_OWN2_{testSuffix}");
 #endif
 
-        var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
-        Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
-        var sqlEx = (SqlException)ex.InnerException!;
-        Assert.That(sqlEx.Number, Is.EqualTo(2601).Or.EqualTo(2627));
+        await context.SaveChangesAsync();
+
+        var ownedIds = await context.MemberOrchards.AsNoTracking()
+            .Where(o => o.OwnerId == user.Id)
+            .Select(o => o.Id)
+            .ToListAsync();
+        Guid[] expectedIds = [orchardOwned1.Id, orchardOwned2.Id];
+        Assert.That(ownedIds, Is.EquivalentTo(expectedIds));
     }
 
     [Test]

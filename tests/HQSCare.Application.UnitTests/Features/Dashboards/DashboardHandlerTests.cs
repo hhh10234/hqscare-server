@@ -117,6 +117,86 @@ public class DashboardHandlerTests
     }
 
     [Test]
+    public async Task OrchardDashboardAndIndicator_WithMultipleOrchardsRequireSelectionBeforeReading()
+    {
+        _orchardQueries.OrchardIdToReturn = _orchardId;
+        _orchardQueries.AdditionalOrchardIds.Add(Guid.NewGuid());
+        var dashboard = new GetOrchardOperationalDashboardQueryHandler(_orchardQueries, _ownerUser, _timeProvider);
+        var indicator = new GetOrchardOperationalIndicatorQueryHandler(_orchardQueries, _ownerUser, _timeProvider);
+
+        var dashboardResult = await dashboard.Handle(new(), CancellationToken.None);
+        var indicatorResult = await indicator.Handle(new(OrchardDashboardIndicators.DueCare), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dashboardResult.Error, Is.EqualTo(MemberOrchardErrors.SelectionRequired));
+            Assert.That(indicatorResult.Error, Is.EqualTo(MemberOrchardErrors.SelectionRequired));
+            Assert.That(_orchardQueries.LastOwnerId, Is.EqualTo(_ownerId));
+            Assert.That(_orchardQueries.ReadCount, Is.Zero);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task OrchardDashboardAndIndicator_WithSelectionReadOnlyThatOrchard(bool selectSecond)
+    {
+        _orchardQueries.OrchardIdToReturn = _orchardId;
+        var secondId = Guid.NewGuid();
+        _orchardQueries.AdditionalOrchardIds.Add(secondId);
+        var selected = selectSecond ? secondId : _orchardId;
+        var dashboard = new GetOrchardOperationalDashboardQueryHandler(_orchardQueries, _ownerUser, _timeProvider);
+        var indicator = new GetOrchardOperationalIndicatorQueryHandler(_orchardQueries, _ownerUser, _timeProvider);
+
+        await dashboard.Handle(new(OrchardId: selected), CancellationToken.None);
+        Assert.That(_orchardQueries.LastReadOrchardId, Is.EqualTo(selected));
+        var result = await indicator.Handle(new(OrchardDashboardIndicators.DueCare, OrchardId: selected), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_orchardQueries.LastReadOrchardId, Is.EqualTo(selected));
+            Assert.That(_orchardQueries.ReadCount, Is.EqualTo(2));
+            Assert.That(_orchardQueries.LastOwnerId, Is.EqualTo(_ownerId));
+        });
+    }
+
+    [Test]
+    public async Task OrchardDashboardAndIndicator_WithUnownedSelectionReturnNotFoundWithoutReading()
+    {
+        _orchardQueries.OrchardIdToReturn = _orchardId;
+        var target = Guid.NewGuid();
+        var dashboard = new GetOrchardOperationalDashboardQueryHandler(_orchardQueries, _ownerUser, _timeProvider);
+        var indicator = new GetOrchardOperationalIndicatorQueryHandler(_orchardQueries, _ownerUser, _timeProvider);
+
+        var dashboardResult = await dashboard.Handle(new(OrchardId: target), CancellationToken.None);
+        var indicatorResult = await indicator.Handle(new(OrchardDashboardIndicators.DueCare, OrchardId: target), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dashboardResult.Error.Code, Is.EqualTo(DashboardErrors.OrchardNotFoundCode));
+            Assert.That(indicatorResult.Error.Code, Is.EqualTo(DashboardErrors.OrchardNotFoundCode));
+            Assert.That(_orchardQueries.ReadCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void OrchardDashboardAndIndicator_EmptySelectionIsInvalid()
+    {
+        var dashboard = new GetOrchardOperationalDashboardQueryValidator().Validate(
+            new GetOrchardOperationalDashboardQuery(OrchardId: Guid.Empty));
+        var indicator = new GetOrchardOperationalIndicatorQueryValidator().Validate(
+            new GetOrchardOperationalIndicatorQuery(OrchardDashboardIndicators.DueCare, OrchardId: Guid.Empty));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dashboard.Errors, Has.Count.EqualTo(1));
+            Assert.That(dashboard.Errors[0].ErrorCode, Is.EqualTo("Dashboard.OrchardId.Invalid"));
+            Assert.That(indicator.Errors, Has.Count.EqualTo(1));
+            Assert.That(indicator.Errors[0].ErrorCode, Is.EqualTo("Dashboard.OrchardId.Invalid"));
+        });
+    }
+
+    [Test]
     public async Task GetCooperativeCoordinationDashboard_Success_ShouldReturnDto()
     {
         _cooperativeQueries.DashboardDtoToReturn = new CooperativeCoordinationDashboardResponse(
@@ -184,20 +264,40 @@ public class DashboardHandlerTests
         public OrchardOperationalDashboardResponse? DashboardDtoToReturn { get; set; }
         public PaginatedList<OrchardIndicatorItemResponse> IndicatorResultToReturn { get; set; } = new([], 0, 1, 20);
 
-        public Task<Guid?> GetOrchardIdByOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default)
+        public List<Guid> AdditionalOrchardIds { get; } = [];
+        public Guid? LastOwnerId { get; private set; }
+        public Guid? LastReadOrchardId { get; private set; }
+        public int ReadCount { get; private set; }
+
+        public Task<IReadOnlyList<Guid>> GetOwnedOrchardIdsAsync(
+            Guid ownerId, Guid? orchardId, CancellationToken ct = default)
         {
-            return Task.FromResult(OrchardIdToReturn);
+            ct.ThrowIfCancellationRequested();
+            LastOwnerId = ownerId;
+            var ids = AdditionalOrchardIds.ToList();
+            if (OrchardIdToReturn.HasValue)
+            {
+                ids.Add(OrchardIdToReturn.Value);
+            }
+
+            IReadOnlyList<Guid> owned = ids.Where(id => !orchardId.HasValue || id == orchardId.Value)
+                .OrderBy(id => id).Take(2).ToArray();
+            return Task.FromResult(owned);
         }
 
         public Task<OrchardOperationalDashboardResponse?> GetDashboardAsync(
             Guid orchardId, DateOnly asOfDate, int boundedLimit, CancellationToken cancellationToken = default)
         {
+            LastReadOrchardId = orchardId;
+            ReadCount++;
             return Task.FromResult(DashboardDtoToReturn);
         }
 
         public Task<PaginatedList<OrchardIndicatorItemResponse>> GetIndicatorItemsAsync(
             Guid orchardId, string indicator, DateOnly asOfDate, int pageNumber, int pageSize, CancellationToken cancellationToken = default)
         {
+            LastReadOrchardId = orchardId;
+            ReadCount++;
             return Task.FromResult(IndicatorResultToReturn);
         }
     }

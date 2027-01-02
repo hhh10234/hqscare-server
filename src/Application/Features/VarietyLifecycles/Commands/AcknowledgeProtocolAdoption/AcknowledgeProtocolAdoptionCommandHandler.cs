@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.VarietyLifecycles.Contracts;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -15,6 +16,7 @@ internal sealed class AcknowledgeProtocolAdoptionCommandHandler(
     IVarietyLifecycleRepository varietyLifecycleRepository,
     IProtocolAdoptionRepository protocolAdoptionRepository,
     IMemberOrchardRepository memberOrchardRepository,
+    IMemberOrchardQueries memberOrchardQueries,
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
@@ -25,9 +27,30 @@ internal sealed class AcknowledgeProtocolAdoptionCommandHandler(
         AcknowledgeProtocolAdoptionCommand request,
         CancellationToken cancellationToken)
     {
-        var orchard = request.MemberOrchardId.HasValue
-            ? await memberOrchardRepository.GetByIdAsync(request.MemberOrchardId.Value, cancellationToken)
-            : await memberOrchardRepository.GetByOwnerIdAsync(currentUser.Id, cancellationToken);
+        var selectedId = request.MemberOrchardId;
+        if (!selectedId.HasValue)
+        {
+            var owned = await memberOrchardQueries.GetOwnedPagedAsync(
+                currentUser.Id, 1, 1, null, cancellationToken);
+            if (owned.Metadata.TotalCount > 1)
+            {
+                var legacyOrchard = await memberOrchardRepository.GetByOwnerIdAsync(currentUser.Id, cancellationToken);
+                if (legacyOrchard is null)
+                {
+                    return Result.Failure<ProtocolAdoptionResponse>(MemberOrchardErrors.SelectionRequired);
+                }
+
+                selectedId = legacyOrchard.Id;
+            }
+            else
+            {
+                selectedId = owned.Items.SingleOrDefault()?.Id;
+            }
+        }
+
+        var orchard = selectedId.HasValue
+            ? await memberOrchardRepository.GetByIdAsync(selectedId.Value, cancellationToken)
+            : null;
 
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {

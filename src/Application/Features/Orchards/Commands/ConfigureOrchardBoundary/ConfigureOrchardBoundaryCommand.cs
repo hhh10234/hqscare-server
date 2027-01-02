@@ -7,4 +7,4 @@ namespace HQSCare.Application.Features.Orchards.Commands.ConfigureOrchardBoundar
 public sealed record ConfigureOrchardBoundaryCommand(
     Guid OrchardId,
     GeoJsonPolygon Boundary,
-    string RowVersion) : ICommand<Result<BoundaryResponse>>, ISpatialCommand;
+    string RowVersion) : ICommand<Result<BoundaryResponse>>, IOrchardBoundaryCommand;

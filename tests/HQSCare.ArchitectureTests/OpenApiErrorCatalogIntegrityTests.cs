@@ -26,6 +26,9 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class OpenApiErrorCatalogIntegrityTests
 {
+    private static readonly string[] _emptyOrchardSelectionCodes =
+        ["OrchardMap.OrchardId.InvalidValue", "Dashboard.OrchardId.Invalid"];
+
     private static readonly Regex _twoSegmentRegex = new(
         @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
         RegexOptions.Compiled);
@@ -71,7 +74,9 @@ public class OpenApiErrorCatalogIntegrityTests
             "PhiEvidence.Id.Required",
             "PhiEvidence.RowVersion.Invalid",
             "PhiEvidence.Review.Invalid",
-            "ProtocolCompliance.PeriodEnd.BeforeStart"
+            "ProtocolCompliance.PeriodEnd.BeforeStart",
+            "ProtocolCompliance.VarietyLifecycleId.InvalidValue",
+            "ProtocolCompliance.VarietyId.InvalidValue"
         ];
 
         Assert.Multiple(() =>
@@ -97,10 +102,25 @@ public class OpenApiErrorCatalogIntegrityTests
             // used request and lot codes named by their own error (+2 Domain),
             // a delivery deadline moved to the past after publishing (+1 Domain),
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1385), "Merged error catalog must contain 1385 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1374), "Non-G6, non-staging error catalog must contain 1374 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(582), "Non-G6, non-staging Domain layer must declare 582 error codes.");
-            Assert.That(appCount, Is.EqualTo(780), "Application layer must declare 780 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1394), "Merged error catalog must contain 1394 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1383), "Non-G6, non-staging error catalog must contain 1383 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(585), "Non-G6, non-staging Domain layer must declare 585 error codes.");
+            Assert.That(appCount, Is.EqualTo(786), "Application layer must declare 786 validation codes.");
+            var selectionRequired = fullCatalog[MemberOrchardErrors.SelectionRequired.Code];
+            Assert.That((selectionRequired.Layer, selectionRequired.DefaultHttpStatus, selectionRequired.DefaultLocation),
+                Is.EqualTo(("Domain", 400, "errorCode")));
+            foreach (var code in _emptyOrchardSelectionCodes)
+            {
+                var emptySelection = fullCatalog[code];
+                Assert.That((emptySelection.Layer, emptySelection.DefaultHttpStatus, emptySelection.DefaultLocation),
+                    Is.EqualTo(("Application", 400, "validationErrorItem")));
+            }
+            var boundaryOverlap = fullCatalog[MemberOrchardErrors.BoundaryOverlapsAnotherOrchard.Code];
+            Assert.That((boundaryOverlap.Layer, boundaryOverlap.DefaultHttpStatus, boundaryOverlap.DefaultLocation),
+                Is.EqualTo(("Domain", 409, "errorCode")));
+            var comparisonElement = fullCatalog[CropSeasonComparisonValidationCodes.SeasonIdRequired];
+            Assert.That((comparisonElement.Layer, comparisonElement.DefaultHttpStatus, comparisonElement.DefaultLocation),
+                Is.EqualTo(("Application", 400, "validationErrorItem")));
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             Assert.That(fullCatalog.Values.Where(entry => entry.Code.StartsWith("SeasonOperation.", StringComparison.Ordinal))
@@ -134,6 +154,23 @@ public class OpenApiErrorCatalogIntegrityTests
             Assert.That(catalog.Where(entry => phiApplicationCodes.Contains(entry.Code))
                 .Select(entry => (entry.Code, entry.Layer, entry.DefaultHttpStatus, entry.DefaultLocation)),
                 Is.EquivalentTo(phiApplicationCodes.Select(code => (code, "Application", 400, "validationErrorItem"))));
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_DeviationRead_MatchesExactIdentitiesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        var missing = catalog[CarePlanAdjustmentErrors.NotFoundCode];
+        var invalid = catalog[ProtocolComplianceValidationCodes.AdjustmentIdRequired];
+        Assert.Multiple(() =>
+        {
+            Assert.That((missing.Code, missing.Layer, missing.DefaultHttpStatus, missing.DefaultLocation),
+                Is.EqualTo(("CarePlanAdjustment.NotFound", "Domain", 404, "errorCode")));
+            Assert.That((invalid.Code, invalid.Layer, invalid.DefaultHttpStatus, invalid.DefaultLocation),
+                Is.EqualTo(("CarePlanAdjustment.AdjustmentId.Required", "Application", 400, "validationErrorItem")));
+            Assert.That(missing.Conditions, Is.Not.Empty);
+            Assert.That(invalid.Conditions, Is.Not.Empty);
         });
     }
 
@@ -531,6 +568,7 @@ public class OpenApiErrorCatalogIntegrityTests
             [
                 "MemberOrchard.OwnerInactive",
                 "MemberOrchard.OwnerAlreadyAssigned",
+                "MemberOrchard.SelectionRequired",
                 "MemberOrchard.CodeAlreadyExists",
                 "MemberOrchard.NameAlreadyExists",
                 "MemberOrchard.NotFound",
@@ -546,7 +584,8 @@ public class OpenApiErrorCatalogIntegrityTests
                 "MemberOrchard.OrchardInactive",
                 "MemberOrchard.NotFoundForOwner",
                 "MemberOrchard.NotAvailableForSupply",
-                "MemberOrchard.BoundaryRequiredForRelocation"
+                "MemberOrchard.BoundaryRequiredForRelocation",
+                "MemberOrchard.BoundaryOverlapsAnotherOrchard"
             ],
             [("Application", "FruitType")] =
             [

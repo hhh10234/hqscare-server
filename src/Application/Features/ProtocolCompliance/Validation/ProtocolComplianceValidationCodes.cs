@@ -6,6 +6,14 @@ namespace HQSCare.Application.Features.ProtocolCompliance.Validation;
 public static class ProtocolComplianceValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "Adjustment identifier is required.",
+        Conditions = "The route adjustment identifier is an empty GUID.",
+        Distinctions = "Field-level validation for read-only protocol deviation detail.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string AdjustmentIdRequired = "CarePlanAdjustment.AdjustmentId.Required";
+
+    [ValidationCodeMetadata(
         Description = "Orchard identifier is required.",
         Conditions = "The route orchard identifier is empty GUID.",
         Distinctions = "Field-level validation error for orchard compliance detail lookup.",
@@ -28,4 +36,20 @@ public static class ProtocolComplianceValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string PeriodEndBeforeStart = "ProtocolCompliance.PeriodEnd.BeforeStart";
+
+    [ValidationCodeMetadata(
+        Description = "Protocol version identifier must not be empty.",
+        Conditions = "The optional protocol version identifier is an empty GUID.",
+        Distinctions = "Selects a lifecycle version rather than a non-unique version number.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string VarietyLifecycleIdInvalidValue = "ProtocolCompliance.VarietyLifecycleId.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Variety identifier must not be empty.",
+        Conditions = "The optional variety identifier is an empty GUID.",
+        Distinctions = "Applies consistently to report and orchard detail filters.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string VarietyIdInvalidValue = "ProtocolCompliance.VarietyId.InvalidValue";
 }

@@ -16,7 +16,29 @@ public sealed record SafeRecordDetailResponse(
     SafeSeasonProductionSummaryDetailResponse? SeasonProductionSummary = null,
     SafeContractAllocationDetailResponse? ContractAllocation = null,
     SafeSupplyRequestDetailResponse? OrchardSupplyRequest = null,
-    SafeDeliveryLotDetailResponse? DeliveryLot = null);
+    SafeDeliveryLotDetailResponse? DeliveryLot = null,
+    SafeProtocolDetailResponse? VarietyLifecycle = null,
+    SafeProtocolExceptionDetailResponse? ProtocolException = null,
+    SafeProtocolCareObligationDetailResponse? ProtocolCareObligation = null,
+    SafeOutputCommitmentDetailResponse? OutputCommitment = null);
+
+public sealed record SafeProtocolDetailResponse(
+    Guid Id, Guid VarietyId, string ProtocolCode, string ProtocolName, int Version,
+    string Status, DateOnly EffectiveDate, string StandardCode, string StandardVersion,
+    string? TechnicalReference, string? ChangeSummary);
+
+public sealed record SafeProtocolExceptionDetailResponse(
+    Guid Id, Guid CropSeasonId, string SeasonName, Guid MemberOrchardId, string OrchardName,
+    Guid CareActionId, string CareType, string BaselineRuleSnapshot, string OriginalRule,
+    string AdjustedRule, string Reason, DateOnly EffectiveDate, string ApprovalStatus,
+    string AdjustmentStatus, string? ReviewerCredentialRef, string? ReviewDecisionNote,
+    DateTimeOffset? ReviewedAt);
+
+public sealed record SafeProtocolCareObligationDetailResponse(
+    Guid Id, Guid CropSeasonId, string SeasonName, Guid MemberOrchardId, string OrchardName,
+    Guid? VarietyLifecycleId, string CareType, string? VietGapCriterionCode,
+    string StageName, string EnforcementLevel, DateOnly DueWindowStart,
+    DateOnly DueWindowEnd, string ComplianceStatus, int OccurrenceNumber);
 
 public sealed record SafeSupplyRequestDetailResponse(Guid Id, string RequestCode, string Status, DateOnly? PublishedDate);
 
@@ -97,7 +119,14 @@ public sealed record SafeExpectedCareDetailResponse(
     string CareType,
     DateOnly ExpectedDate,
     string? StageName,
-    Guid CropSeasonId);
+    Guid CropSeasonId,
+    string EnforcementLevel,
+    DateOnly DueWindowStart,
+    DateOnly DueWindowEnd,
+    string ComplianceStatus,
+    int OccurrenceNumber,
+    Guid? LinkedCareTaskId,
+    string? LinkedCareTaskStatus);
 
 public sealed record SafeInputCampaignDetailResponse(
     Guid Id,
@@ -124,8 +153,17 @@ public sealed record SafeOutputContractDetailResponse(
     string ContractCode,
     string Status,
     DateOnly DeliveryDeadline,
-    decimal TotalQuantity,
-    decimal AcceptedQuantity);
+    ContractProgressResponse Progress);
+
+public sealed record SafeOutputCommitmentDetailResponse(
+    Guid Id,
+    Guid MemberOrchardId,
+    Guid SupplyRequestItemId,
+    Guid ContractItemId,
+    Guid UnitId,
+    decimal CommittedQuantity,
+    DateOnly CommitmentDate,
+    DateTimeOffset? DeletedAt);
 
 public sealed record SafeSupplementaryRequestDetailResponse(
     Guid Id,

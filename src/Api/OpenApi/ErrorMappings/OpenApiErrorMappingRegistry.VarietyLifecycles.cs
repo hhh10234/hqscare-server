@@ -42,6 +42,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyLifecycleValidationCodes.IdRequired,
                     VarietyLifecycleValidationCodes.AdoptionOrchardIdInvalid);
                 mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.SelectionRequired.Code);
+                mapping.AddOperationErrors(
                     StatusCodes.Status404NotFound,
                     ErrorPayloadLocation.ErrorCode,
                     MemberOrchardErrors.NotFoundCode,

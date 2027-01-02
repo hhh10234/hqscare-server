@@ -15,7 +15,7 @@ internal sealed class SpatialTransactionManager(ApplicationDbContext context) : 
 
         try
         {
-            var isAcquired = await AcquireAppLockAsync(transaction, orchardId, ct);
+            var isAcquired = await AcquireAppLockAsync(transaction, $"Orchard_Spatial_{orchardId:N}", ct);
             if (!isAcquired)
             {
                 await transaction.RollbackAsync(CancellationToken.None);
@@ -35,9 +35,9 @@ internal sealed class SpatialTransactionManager(ApplicationDbContext context) : 
         }
     }
 
-    private static async Task<bool> AcquireAppLockAsync(
+    internal static async Task<bool> AcquireAppLockAsync(
         IDbContextTransaction transaction,
-        Guid orchardId,
+        string resource,
         CancellationToken ct)
     {
         var dbTransaction = transaction.GetDbTransaction();
@@ -55,7 +55,7 @@ internal sealed class SpatialTransactionManager(ApplicationDbContext context) : 
 
         var resourceParam = command.CreateParameter();
         resourceParam.ParameterName = "@Resource";
-        resourceParam.Value = $"Orchard_Spatial_{orchardId:N}";
+        resourceParam.Value = resource;
         command.Parameters.Add(resourceParam);
 
         var lockModeParam = command.CreateParameter();

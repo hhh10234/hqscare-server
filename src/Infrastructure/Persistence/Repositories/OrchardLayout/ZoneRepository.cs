@@ -158,27 +158,35 @@ internal sealed class ZoneRepository(ApplicationDbContext context)
     // Read-side (IOrchardMapQueries)
     public async Task<OrchardMapHeaderResponse?> GetOrchardByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
     {
-        // OwnerId has a filtered unique index, so an owner has at most one orchard; filtering by the caller is the data-isolation boundary.
-        var orchard = await context.MemberOrchards
-            .AsNoTracking()
-            .Where(o => o.OwnerId == ownerId)
-            .Select(o => new
-            {
-                o.Id,
-                o.OrchardName,
-                o.Status,
-                o.Boundary
-            })
-            .FirstOrDefaultAsync(ct);
+        var headers = await GetOwnedHeadersAsync(ownerId, null, ct);
+        return headers.Count == 1 ? headers[0] : null;
+    }
 
-        if (orchard is null)
+    public async Task<IReadOnlyList<OrchardMapHeaderResponse>> GetOwnedHeadersAsync(
+        Guid ownerId, Guid? orchardId, CancellationToken ct = default)
+    {
+        var query = context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == ownerId);
+        if (orchardId.HasValue)
         {
-            return null;
+            query = query.Where(o => o.Id == orchardId.Value);
         }
 
-        // Geometry is converted after materialization because SQL Server cannot produce GeoJSON.
-        var boundary = orchard.Boundary is null ? null : GeoJsonGeometryMapper.ToGeoJson(orchard.Boundary);
-        return new OrchardMapHeaderResponse(orchard.Id, orchard.OrchardName, orchard.Status, boundary);
+        if (!orchardId.HasValue)
+        {
+            var legacyId = await LegacyOwnerOrchard.ResolveIdAsync(context, ownerId, ct);
+            if (legacyId.HasValue)
+            {
+                query = query.Where(o => o.Id == legacyId.Value);
+            }
+        }
+
+        // Keep ambiguity visible when historical evidence cannot identify a legacy orchard.
+        var orchards = await query.OrderBy(o => o.Id).Take(2)
+            .Select(o => new { o.Id, o.OrchardName, o.Status, o.Boundary })
+            .ToListAsync(ct);
+        return orchards.Select(o => new OrchardMapHeaderResponse(
+            o.Id, o.OrchardName, o.Status,
+            o.Boundary is null ? null : GeoJsonGeometryMapper.ToGeoJson(o.Boundary))).ToArray();
     }
 
     public async Task<OrchardMapLayersResponse> GetMapLayersAsync(

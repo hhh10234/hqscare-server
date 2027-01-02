@@ -40,7 +40,7 @@ public class RegisterMemberOrchardCommandTests
             _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock);
 #else
         _handler = new RegisterMemberOrchardCommandHandler(
-            _orchards, _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock);
+            _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock);
 #endif
     }
 
@@ -133,7 +133,7 @@ public class RegisterMemberOrchardCommandTests
         var secondCode = $"BRIDGED_{candidates.Last():N}".ToUpperInvariant();
         await _orchards.AddAsync(MemberOrchard.Create("Existing", "Address"), firstCode, CancellationToken.None);
         var handler = new RegisterMemberOrchardCommandHandler(
-            _orchards, _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock, candidates.Dequeue);
+            _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock, candidates.Dequeue);
         var command = new RegisterMemberOrchardCommand("New", "Address", null, null, _owner.Id);
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -164,7 +164,7 @@ public class RegisterMemberOrchardCommandTests
         }
 
         var handler = new RegisterMemberOrchardCommandHandler(
-            _orchards, _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock, NextGuid);
+            _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock, NextGuid);
         var command = new RegisterMemberOrchardCommand("New", "Address", null, null, _owner.Id);
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -213,7 +213,6 @@ public class RegisterMemberOrchardCommandTests
     [TestCase("deleted")]
     [TestCase("wrong-role")]
     [TestCase("inactive")]
-    [TestCase("assigned")]
     public async Task Handle_WhenTargetIneligible_RejectsWithoutOrchardOrHistory(string state)
     {
         var targetId = _owner.Id;
@@ -236,11 +235,6 @@ public class RegisterMemberOrchardCommandTests
                 _owner.Deactivate(_clock.GetUtcNow());
                 expected = MemberOrchardErrors.OwnerInactive;
                 break;
-            case "assigned":
-                await _orchards.AddAsync(MemberOrchard.Create("Existing", "Address", ownerId: targetId),
-                    CancellationToken.None);
-                expected = MemberOrchardErrors.OwnerAlreadyAssigned;
-                break;
         }
 
         var beforeCount = _orchards.Orchards.Count;
@@ -253,6 +247,38 @@ public class RegisterMemberOrchardCommandTests
             Assert.That(result.Error, Is.EqualTo(expected));
             Assert.That(_orchards.Orchards, Has.Count.EqualTo(beforeCount));
             Assert.That(_histories.Histories, Is.Empty);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Handle_WhenOwnerAlreadyHasOrchard_AddsAnotherWithoutChangingExisting(bool inactive)
+    {
+        var existing = MemberOrchard.Create("Existing", "Original address", ownerId: _owner.Id);
+        if (inactive)
+        {
+            existing.Deactivate("No current production.");
+        }
+        await _orchards.AddAsync(existing, CancellationToken.None);
+
+        var result = await _handler.Handle(
+            new RegisterMemberOrchardCommand("Second", "Another address", null, null, _owner.Id),
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var created = _orchards.Orchards.Single(o => o.Id == result.Value.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_orchards.Orchards, Has.Count.EqualTo(2));
+            Assert.That(created.OwnerId, Is.EqualTo(_owner.Id));
+            Assert.That(created.Id, Is.Not.EqualTo(existing.Id));
+            Assert.That(created.Boundary, Is.Null);
+            Assert.That(existing.OrchardName, Is.EqualTo("Existing"));
+            Assert.That(existing.Address, Is.EqualTo("Original address"));
+            Assert.That(existing.Status, Is.EqualTo(inactive ? OrchardStatus.Inactive : OrchardStatus.Active));
+            Assert.That(_histories.Histories, Has.Count.EqualTo(1));
+            Assert.That(_histories.Histories.Single().EntityId, Is.EqualTo(created.Id));
+            Assert.That(_histories.Histories.Single().ChangedBy, Is.EqualTo(_actorId));
         });
     }
 

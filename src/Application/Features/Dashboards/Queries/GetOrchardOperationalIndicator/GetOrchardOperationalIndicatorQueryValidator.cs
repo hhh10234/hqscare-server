@@ -9,6 +9,11 @@ public sealed class GetOrchardOperationalIndicatorQueryValidator : PaginatedQuer
 {
     public GetOrchardOperationalIndicatorQueryValidator()
     {
+        RuleFor(x => x.OrchardId)
+            .NotEqual(Guid.Empty)
+                .WithErrorCode(DashboardValidationCodes.OrchardIdInvalid)
+                .WithMessage("Orchard ID must not be empty when provided.");
+
         RuleFor(x => x.Indicator)
             .NotEmpty()
                 .WithErrorCode(DashboardValidationCodes.IndicatorInvalid)

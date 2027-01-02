@@ -808,6 +808,10 @@ public class MaterialStockReceiptCommandTests
         public Task<MemberOrchard?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default) =>
             throw new NotImplementedException();
 
+        public Task<bool> HasConflictingBoundaryAsync(
+            Guid excludedOrchardId, NetTopologySuite.Geometries.Polygon candidateBoundary, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion) =>
             throw new NotImplementedException();
 

@@ -41,7 +41,9 @@ internal sealed class InspectDeliveryLotCommandHandler(IDeliveryLotRepository lo
         var rejectedQuantity = command.RejectedQuantity!.Value;
         var disposition = InspectDeliveryLotCommand.Disposition(command.DowngradedQuantity, command.ReturnedQuantity,
             command.DestroyedQuantity, command.DestructionReason);
-        var hasDowngradedPrice = lot.SupplyRequestItem.DowngradedMemberPrice.HasValue;
+        // GBR-124: a lot recorded before the item had a substandard price takes the one in force at its inspection.
+        lot.AgreeDowngradedPrice(lot.SupplyRequestItem.DowngradedMemberPrice);
+        var hasDowngradedPrice = lot.AgreedDowngradedPrice.HasValue;
         var validation = lot.ValidateInspection(acceptedQuantity, rejectedQuantity,
             command.QualityResult, command.RejectionReason, disposition, hasDowngradedPrice);
         if (validation.IsFailure)

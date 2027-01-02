@@ -79,6 +79,16 @@ internal sealed class DeliveryLotConfiguration : IEntityTypeConfiguration<Delive
 
         builder.Property(x => x.CancelledAt);
 
+        builder.Property(x => x.AgreedMemberPurchasePrice)
+            .HasPrecision(18, 2);
+
+        builder.Property(x => x.AgreedDowngradedPrice)
+            .HasPrecision(18, 2);
+
+        builder.Property(x => x.AgreedServiceFeePerUnit)
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
+
         builder.Property(x => x.ReceivedQuantity)
             .HasPrecision(18, 4);
 

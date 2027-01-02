@@ -353,6 +353,26 @@ public sealed class SupplyRequestChangesIntegrationTests
         });
     }
 
+    // GBR-131: a higher price needs no reconfirmation and reaches the commitment at once.
+    [Test]
+    public async Task HigherPrice_WithCommitment_AppliesWithoutReconfirmation()
+    {
+        var seed = await SeedAsync(withCommitment: true);
+        using var change = await _client.PostAsJsonAsync($"/api/supply-requests/{seed.RequestId}/changes", new
+        {
+            rowVersion = await RowVersionAsync(seed.RequestId), reason = Reason, items = new[] { new { id = seed.SupplyItemId, memberPurchasePrice = 15_000m } }
+        });
+        Assert.That(change.StatusCode, Is.EqualTo(HttpStatusCode.OK), await change.Content.ReadAsStringAsync());
+
+        using var detail = JsonDocument.Parse(await _owner.GetStringAsync($"/api/orchards/{seed.OrchardId}/output-commitments/{seed.CommitmentId}"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail.RootElement.GetProperty("needsReconfirmation").GetBoolean(), Is.False);
+            Assert.That(detail.RootElement.GetProperty("acceptedTermsVersion").GetInt32(), Is.EqualTo(1));
+            Assert.That(detail.RootElement.GetProperty("acceptedMemberPurchasePrice").GetDecimal(), Is.EqualTo(15_000m));
+        });
+    }
+
     // AMENDMENT-v0.6 AC-W1-07, F3, F4: on a Closed request a commitment awaiting reconfirmation may only be lowered.
     [Test]
     public async Task ClosedRequest_AwaitingCommitment_ReconfirmsOnlyLowerQuantity()

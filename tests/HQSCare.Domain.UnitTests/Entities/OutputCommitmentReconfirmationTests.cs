@@ -55,6 +55,36 @@ public class OutputCommitmentReconfirmationTests
         });
     }
 
+    // GBR-131: a higher price or a lower fee needs no reconfirmation, so it reaches a commitment that is up to date by itself.
+    [Test]
+    public void TakeBetterTerms_WhenUpToDate_AppliesPriceAndFee()
+    {
+        var commitment = Committed();
+        commitment.TakeBetterTerms(new CommitmentTerms(1, "Grade A", 15_000m, 100m));
+        Assert.Multiple(() =>
+        {
+            Assert.That(commitment.AcceptedMemberPurchasePrice, Is.EqualTo(15_000m));
+            Assert.That(commitment.AcceptedServiceFeePerUnit, Is.EqualTo(100m));
+            Assert.That(commitment.AcceptedTermsVersion, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void TakeBetterTerms_WhenAwaitingReconfirmationOrWithdrawn_KeepsAcceptedTerms()
+    {
+        var awaiting = Committed();
+        awaiting.TakeBetterTerms(_v3);
+        var withdrawn = Committed();
+        withdrawn.Withdraw(_beforeDeadline, _now, _deadline);
+        withdrawn.TakeBetterTerms(new CommitmentTerms(1, "Grade A", 15_000m));
+        Assert.Multiple(() =>
+        {
+            Assert.That(awaiting.AcceptedMemberPurchasePrice, Is.EqualTo(12_000m));
+            Assert.That(awaiting.AcceptedTermsVersion, Is.EqualTo(1));
+            Assert.That(withdrawn.AcceptedMemberPurchasePrice, Is.EqualTo(12_000m));
+        });
+    }
+
     [Test]
     public void Reconfirm_PresentedVersionStale_FailsTermsChanged()
     {

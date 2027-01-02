@@ -5,7 +5,7 @@ using HQSCare.Domain.Errors;
 
 namespace HQSCare.Domain.Services;
 
-// One inspected lot of the orchard. Prices are the ones the orchard agreed to when it committed (D2).
+// One inspected lot of the orchard. Prices are the ones in force when the orchard recorded the lot (GBR-124).
 public sealed record SettlementLot(Guid LotId, string LotCode, DateOnly DeliveryDate, Guid ContractItemId, string ItemName, decimal Accepted,
     decimal Substandard, decimal Shipped, decimal Returned, decimal UnsettledReturn, decimal? MemberPrice, decimal? SubstandardPrice, decimal ServiceFeePerUnit);
 

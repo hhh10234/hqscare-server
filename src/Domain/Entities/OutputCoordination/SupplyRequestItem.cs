@@ -170,5 +170,10 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         MemberPurchasePrice = terms.MemberPurchasePrice;
         DowngradedMemberPrice = terms.DowngradedMemberPrice;
         ServiceFeePerUnit = terms.ServiceFeePerUnit;
+        // GBR-131: a higher price or a lower fee keeps the version, so commitments that are up to date follow it at once.
+        foreach (var commitment in _commitments)
+        {
+            commitment.TakeBetterTerms(CurrentCommitmentTerms);
+        }
     }
 }

@@ -256,6 +256,59 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
         Assert.That((await StatementsAsync(second)).Single(s => s.OrchardId == first.A.Id).Payable, Is.EqualTo(a1.Payable));
     }
 
+    // GBR-124, GBR-149: every lot is paid at the prices in force when the orchard recorded it.
+    [Test]
+    public async Task Statement_PricesChangedAfterDelivery_PaysEachLotAtItsOwnPrices()
+    {
+        var seed = await SeedAsync();
+        await ChangePricesAsync(seed, new { memberPurchasePrice = 25_000m, serviceFeePerUnit = 200m });
+        var later = await AddLotAsync(seed, 10m);
+        await ChangePricesAsync(seed, new { downgradedMemberPrice = 1_000m });
+        await OkAsync(await ShipAsync(seed, "GH-PRICE", [(seed.A.LotId, 60m), (seed.B.LotId, 40m), (later, 10m)]));
+        await CompleteAsync(seed);
+        Assert.That((await _coop.PostAsync(seed.Contract + "/settlement-statements/prepare", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
+        using var json = await GetAsync(_coop, seed.Contract + "/settlement-statements");
+        var statements = json.RootElement.EnumerateArray().ToDictionary(s => s.GetProperty("memberOrchardId").GetGuid());
+        Assert.Multiple(() =>
+        {
+            Assert.That(Prices(statements[seed.A.Id], "lines", "Sale"), Is.EquivalentTo([(60m, 20_000m), (10m, 25_000m)]));
+            Assert.That(Prices(statements[seed.A.Id], "deductions", "ServiceFee"), Is.EquivalentTo([(60m, 500m), (10m, 200m)]));
+            Assert.That(Prices(statements[seed.B.Id], "lines", "Substandard"), Is.EquivalentTo([(4m, 5_000m)]));
+        });
+
+        static (decimal, decimal)[] Prices(JsonElement statement, string list, string kind) => statement.GetProperty(list).EnumerateArray()
+            .Where(l => l.GetProperty("kind").GetString() == kind)
+            .Select(l => (l.GetProperty("quantity").GetDecimal(), l.GetProperty("unitPrice").GetDecimal())).ToArray();
+    }
+
+    private async Task ChangePricesAsync(Seed seed, object change)
+    {
+        using var request = await GetAsync(_coop, $"/api/supply-requests/{seed.RequestId}");
+        var item = JsonSerializer.SerializeToNode(change)!.AsObject();
+        item["id"] = request.RootElement.GetProperty("items").EnumerateArray().Single().GetProperty("id").GetGuid();
+        await OkAsync(await _coop.PostAsJsonAsync($"/api/supply-requests/{seed.RequestId}/changes",
+            new { rowVersion = request.RootElement.GetProperty("rowVersion").GetString(), reason = "New market price", items = new[] { item } }));
+    }
+
+    // Another inspected lot of orchard A, recorded under the terms in force now.
+    private async Task<Guid> AddLotAsync(Seed seed, decimal quantity)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var now = TimeProvider.System.GetUtcNow();
+        var season = await db.CropSeasons.Include(s => s.Zone).SingleAsync(s => s.Id == seed.A.SeasonId);
+        var supply = await db.SupplyRequestItems.Include(i => i.ContractItem).ThenInclude(i => i!.OutputContract).SingleAsync(i => i.OrchardSupplyRequestId == seed.RequestId);
+        var allocation = await db.ContractAllocations.SingleAsync(a => a.SupplyRequestItemId == supply.Id && a.MemberOrchardId == seed.A.Id);
+        var lot = DeliveryLot.Create($"LOT-{Guid.NewGuid():N}"[..20], seed.A.Id, supply.Id, season.Id, season.ZoneId, seed.Today, quantity, now, season,
+            season.Zone!, supply.ContractItem!.OutputContract!, supply, supply.ContractItem, "Collection point", allocation).Value;
+        Assert.That(lot.Receive(quantity, null, now, _coopId).IsSuccess, Is.True);
+        Assert.That(lot.Inspect(quantity, 0m, "Checked", now, _coopId).IsSuccess, Is.True);
+        await db.AddAsync(lot);
+        await db.SaveChangesAsync();
+        return lot.Id;
+    }
+
     [Test]
     public async Task Prepare_ContractEndedBeforeShipmentsExisted_IsRefused()
     {

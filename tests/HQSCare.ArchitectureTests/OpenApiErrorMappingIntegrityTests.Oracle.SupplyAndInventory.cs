@@ -1297,7 +1297,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("OrchardSupplyRequest.Notes.TooLong", "validationErrorItem"), ("OrchardSupplyRequest.Items.Required", "validationErrorItem"),
                     ("OrchardSupplyRequest.Items.InvalidValue", "validationErrorItem"), ("SupplyRequestItem.ResponseDeadline.ExceedsDelivery", "validationErrorItem"), ("SupplyRequestItem.DeliveryDeadlineExceedsContract", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("OutputContract.NotFound", "errorCode")],
-                [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"), ("Common.UniqueConstraintViolation", "errorCode")],
+                [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"), ("OrchardSupplyRequest.CodeAlreadyExists", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
@@ -1319,6 +1319,24 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("OrchardSupplyRequest.InvalidStatusTransition", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("OrchardSupplyRequest.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+
+        ["SupplyRequests_Delete"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SupplyRequestsController),
+            ActionMethodName = nameof(SupplyRequestsController.DeleteAsync),
+            OperationId = "SupplyRequests_Delete",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OrchardSupplyRequest.Id.Required", "validationErrorItem"),
+                    ("OrchardSupplyRequest.RowVersion.Required", "validationErrorItem"), ("OrchardSupplyRequest.RowVersion.InvalidValue", "validationErrorItem"),
+                    ("OrchardSupplyRequest.InvalidStatusTransition", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("OrchardSupplyRequest.NotFound", "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")]
             }
         },
 

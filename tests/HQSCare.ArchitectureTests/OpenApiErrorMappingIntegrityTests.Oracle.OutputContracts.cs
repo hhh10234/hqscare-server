@@ -132,7 +132,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                 [404] = [("MemberOrchard.NotFound", "errorCode"), ("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode"), ("DeliveryLot.PhiViolation", "errorCode"), ("DeliveryLot.PhiEvidenceInsufficient", "errorCode"),
-                    ("DeliveryLot.TermsReconfirmationRequired", "errorCode"), ("DeliveryLot.AllocationNotAccepted", "errorCode"), ("DeliveryLot.SupplementaryNotAccepted", "errorCode"), ("DeliveryHold.Active", "errorCode")],
+                    ("DeliveryLot.TermsReconfirmationRequired", "errorCode"), ("DeliveryLot.AllocationNotAccepted", "errorCode"), ("DeliveryLot.SupplementaryNotAccepted", "errorCode"), ("DeliveryHold.Active", "errorCode"), ("DeliveryLot.CodeAlreadyExists", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },

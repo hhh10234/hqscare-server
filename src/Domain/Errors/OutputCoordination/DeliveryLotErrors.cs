@@ -254,4 +254,10 @@ public static class DeliveryLotErrors
         Conditions = "Correcting an inspection to an accepted quantity below the quantity shipped to the buyer from this lot.",
         Distinctions = "Record a buyer return when shipped goods come back.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error AcceptedBelowShipped = Error.Conflict(AcceptedBelowShippedCode, "The accepted quantity cannot be lower than the quantity already shipped from this lot.");
+
+    public const string CodeAlreadyExistsCode = "DeliveryLot.CodeAlreadyExists";
+    [ErrorMetadata(CodeAlreadyExistsCode, Description = "The lot code is already used.",
+        Conditions = "Another delivery lot, of any orchard, has the same lot code (not case-sensitive).",
+        Distinctions = "Distinct from Common.UniqueConstraintViolation, so the form can point at the code.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CodeAlreadyExists = Error.Conflict(CodeAlreadyExistsCode, "The lot code is already used.");
 }

@@ -1,5 +1,11 @@
 # API-CHANGELOG
 
+## 2026-12-29 · Xóa bản nháp và mã trùng
+
+- ➕ **ADDED** — `DELETE /api/supply-requests/{id}?rowVersion=` xóa bản nháp, trả 204. Thông báo đã phát hành trả 400 `OrchardSupplyRequest.InvalidStatusTransition`, hãy đóng nó.
+- 🔧 **CHANGED** — Trùng mã trả 409 `OrchardSupplyRequest.CodeAlreadyExists` hoặc `DeliveryLot.CodeAlreadyExists` thay cho `Common.UniqueConstraintViolation`.
+- 🔧 **CHANGED** — Giá mua của xã viên phải lớn hơn 0.
+
 ## 2026-12-29 · Đơn vị và ngày của hợp đồng đầu ra
 
 - 🔧 **CHANGED** — Mặt hàng mới của hợp đồng, hoặc mặt hàng đổi đơn vị, chỉ nhận kg, tạ hoặc tấn: 400 `OutputContract.Items.UnitNotMass`.

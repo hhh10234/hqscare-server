@@ -95,10 +95,11 @@ public class OpenApiErrorCatalogIntegrityTests
             // delivery schedule and supply capacity (+27 Domain: 29 new, 2 buyer delivery codes removed; +5 Application: 7 new, 2 removed).
             // allocation and supplementary requests to orchards nobody can answer for (+1 Domain),
             // mass units and dates of a contract, its supply requests and lots (+2 Domain, +6 Application),
+            // used request and lot codes named by their own error (+2 Domain),
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1428), "Merged error catalog must contain 1428 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1417), "Non-G6, non-staging error catalog must contain 1417 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(613), "Non-G6, non-staging Domain layer must declare 613 error codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1430), "Merged error catalog must contain 1430 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1419), "Non-G6, non-staging error catalog must contain 1419 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(615), "Non-G6, non-staging Domain layer must declare 615 error codes.");
             Assert.That(appCount, Is.EqualTo(792), "Application layer must declare 792 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
@@ -294,6 +295,8 @@ public class OpenApiErrorCatalogIntegrityTests
         (Error Error, ErrorType Type, int Status)[] expected =
         [
             (DeliveryLotErrors.NotEditable, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.CodeAlreadyExists, ErrorType.Conflict, 409),
+            (OrchardSupplyRequestErrors.CodeAlreadyExists, ErrorType.Conflict, 409),
             (DeliveryLotErrors.NoChanges, ErrorType.Validation, 400),
             (DeliveryLotErrors.DeliveryTripReferenceTooLong, ErrorType.Validation, 400),
             (DeliveryLotErrors.AllocationExceededConfirmationRequired, ErrorType.Validation, 400),

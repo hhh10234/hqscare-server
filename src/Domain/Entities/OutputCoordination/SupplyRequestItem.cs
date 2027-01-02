@@ -144,7 +144,7 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
     }
 
     public static bool IsValidMemberPurchasePrice(decimal price) =>
-        price >= 0 && price <= MaxMemberPurchasePrice && decimal.Round(price, 2) == price;
+        price > 0 && price <= MaxMemberPurchasePrice && decimal.Round(price, 2) == price;
 
     // The substandard price is positive, has at most 2 decimals and stays below the member purchase price when both are set.
     public static bool IsValidDowngradedPrice(decimal? downgradedPrice, decimal? memberPurchasePrice) =>

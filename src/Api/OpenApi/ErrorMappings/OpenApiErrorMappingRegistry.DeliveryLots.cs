@@ -93,7 +93,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
                 OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code,
                 DeliveryLotErrors.PhiViolationCode, DeliveryLotErrors.PhiEvidenceInsufficientCode, DeliveryLotErrors.TermsReconfirmationRequiredCode,
-                OfferResponseErrors.AllocationNotAcceptedCode, OfferResponseErrors.SupplementaryNotAcceptedCode, DeliveryHoldErrors.Active.Code);
+                OfferResponseErrors.AllocationNotAcceptedCode, OfferResponseErrors.SupplementaryNotAcceptedCode, DeliveryHoldErrors.Active.Code,
+                DeliveryLotErrors.CodeAlreadyExistsCode);
         });
 
         ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.UpdateAsync), "DeliveryLots_Update", mapping =>

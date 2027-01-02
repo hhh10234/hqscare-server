@@ -59,7 +59,6 @@ public class Phase1PersistenceIntegrationTests
         "CropSeasonStages",
         "ExpectedCares",
         "FindingObservations",
-        "HarvestGradeQuantities",
         "InputDemands",
         "InputHandoverLines",
         "LifecycleStages",
@@ -68,7 +67,6 @@ public class Phase1PersistenceIntegrationTests
         "PlantingRows",
         "ProgressUpdates",
         "RefreshTokens",
-        "SeasonProductionSummaryGrades",
         "SeasonalCarePlans",
         "SeasonalStages",
         "StageReviews",
@@ -96,7 +94,7 @@ public class Phase1PersistenceIntegrationTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlRawAsync(
-                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
             await initialiser.SeedAsync();
         }
@@ -951,7 +949,7 @@ public class Phase1PersistenceIntegrationTests
 
         var expectedForeignKeys = new List<(string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)>
         {
-            // CASCADE actions (26)
+            // CASCADE actions (24)
             ("FK_CampaignItems_InputCampaigns_InputCampaignId", "CampaignItems", "InputCampaignId", "InputCampaigns", "Id", "CASCADE"),
             ("FK_CareActions_SeasonalStages_SeasonalStageId", "CareActions", "SeasonalStageId", "SeasonalStages", "Id", "CASCADE"),
             ("FK_CarePlanAdjustments_SeasonalCarePlans_SeasonalCarePlanId", "CarePlanAdjustments", "SeasonalCarePlanId", "SeasonalCarePlans", "Id", "CASCADE"),
@@ -961,7 +959,6 @@ public class Phase1PersistenceIntegrationTests
             ("FK_CropSeasonStages_CropSeasons_CropSeasonId", "CropSeasonStages", "CropSeasonId", "CropSeasons", "Id", "CASCADE"),
             ("FK_ExpectedCares_CropSeasonStages_CropSeasonStageId", "ExpectedCares", "CropSeasonStageId", "CropSeasonStages", "Id", "CASCADE"),
             ("FK_FindingObservations_Findings_FindingId", "FindingObservations", "FindingId", "Findings", "Id", "CASCADE"),
-            ("FK_HarvestGradeQuantities_HarvestRecords_HarvestRecordId", "HarvestGradeQuantities", "HarvestRecordId", "HarvestRecords", "Id", "CASCADE"),
             ("FK_InputDemands_CampaignItems_CampaignItemId", "InputDemands", "CampaignItemId", "CampaignItems", "Id", "CASCADE"),
             ("FK_InputHandoverLines_InputHandovers_InputHandoverId", "InputHandoverLines", "InputHandoverId", "InputHandovers", "Id", "CASCADE"),
             ("FK_LifecycleStages_VarietyLifecycles_VarietyLifecycleId", "LifecycleStages", "VarietyLifecycleId", "VarietyLifecycles", "Id", "CASCADE"),
@@ -970,7 +967,6 @@ public class Phase1PersistenceIntegrationTests
             ("FK_PlantingRows_Zones_ZoneId", "PlantingRows", "ZoneId", "Zones", "Id", "CASCADE"),
             ("FK_ProgressUpdates_CareTasks_CareTaskId", "ProgressUpdates", "CareTaskId", "CareTasks", "Id", "CASCADE"),
             ("FK_RefreshTokens_Users_UserId", "RefreshTokens", "UserId", "Users", "Id", "CASCADE"),
-            ("FK_SeasonProductionSummaryGrades_SeasonProductionSummaries_SeasonProductionSummaryId", "SeasonProductionSummaryGrades", "SeasonProductionSummaryId", "SeasonProductionSummaries", "Id", "CASCADE"),
             ("FK_SeasonalCarePlans_CropSeasons_CropSeasonId", "SeasonalCarePlans", "CropSeasonId", "CropSeasons", "Id", "CASCADE"),
             ("FK_SeasonalStages_LifecycleStages_LifecycleStageId", "SeasonalStages", "LifecycleStageId", "LifecycleStages", "Id", "CASCADE"),
             ("FK_StageReviews_CropSeasonStages_CropSeasonStageId", "StageReviews", "CropSeasonStageId", "CropSeasonStages", "Id", "CASCADE"),
@@ -1026,9 +1022,6 @@ public class Phase1PersistenceIntegrationTests
             ("FK_Findings_PlantingRows_AffectedRowId", "Findings", "AffectedRowId", "PlantingRows", "Id", "NO_ACTION"),
             ("FK_Findings_Zones_AffectedZoneId", "Findings", "AffectedZoneId", "Zones", "Id", "NO_ACTION"),
             ("FK_Findings_MemberOrchards_MemberOrchardId", "Findings", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
-            ("FK_HarvestGrades_MemberOrchards_MemberOrchardId", "HarvestGrades", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
-            ("FK_HarvestGrades_Varieties_VarietyId", "HarvestGrades", "VarietyId", "Varieties", "Id", "NO_ACTION"),
-            ("FK_HarvestGradeQuantities_HarvestGrades_HarvestGradeId", "HarvestGradeQuantities", "HarvestGradeId", "HarvestGrades", "Id", "NO_ACTION"),
             ("FK_HarvestRecords_CropSeasons_CropSeasonId", "HarvestRecords", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
             ("FK_HarvestRecords_Units_MeasurementUnitId", "HarvestRecords", "MeasurementUnitId", "Units", "Id", "NO_ACTION"),
             ("FK_HarvestRecords_Zones_ZoneId", "HarvestRecords", "ZoneId", "Zones", "Id", "NO_ACTION"),
@@ -1055,13 +1048,11 @@ public class Phase1PersistenceIntegrationTests
             ("FK_Plants_Varieties_VarietyId", "Plants", "VarietyId", "Varieties", "Id", "NO_ACTION"),
             ("FK_ProgressUpdates_Workers_WorkerId", "ProgressUpdates", "WorkerId", "Workers", "Id", "NO_ACTION"),
             ("FK_RevenueTransactions_CropSeasons_CropSeasonId", "RevenueTransactions", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
-            ("FK_RevenueTransactions_HarvestGrades_HarvestGradeId", "RevenueTransactions", "HarvestGradeId", "HarvestGrades", "Id", "NO_ACTION"),
             ("FK_RevenueTransactions_Zones_ZoneId", "RevenueTransactions", "ZoneId", "Zones", "Id", "NO_ACTION"),
             ("FK_SeasonOperations_CropSeasons_CropSeasonId", "SeasonOperations", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
             ("FK_SeasonOperations_Users_RecordedBy", "SeasonOperations", "RecordedBy", "Users", "Id", "NO_ACTION"),
             ("FK_SeasonProductionSummaries_CropSeasons_CropSeasonId", "SeasonProductionSummaries", "CropSeasonId", "CropSeasons", "Id", "NO_ACTION"),
             ("FK_SeasonProductionSummaries_Users_PublishedByUserId", "SeasonProductionSummaries", "PublishedByUserId", "Users", "Id", "NO_ACTION"),
-            ("FK_SeasonProductionSummaryGrades_HarvestGrades_HarvestGradeId", "SeasonProductionSummaryGrades", "HarvestGradeId", "HarvestGrades", "Id", "NO_ACTION"),
             ("FK_SupplementaryRequests_MemberOrchards_MemberOrchardId", "SupplementaryRequests", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
             ("FK_SupplierDeliveries_InputCampaigns_InputCampaignId", "SupplierDeliveries", "InputCampaignId", "InputCampaigns", "Id", "NO_ACTION"),
             ("FK_SupplierDeliveryLines_CampaignItems_CampaignItemId", "SupplierDeliveryLines", "CampaignItemId", "CampaignItems", "Id", "NO_ACTION"),
@@ -1102,7 +1093,7 @@ public class Phase1PersistenceIntegrationTests
         Assert.Multiple(() =>
         {
             // The historical contract stays fixed; independently approved deltas are checked in full, not ignored.
-            Assert.That(expectedForeignKeys, Has.Count.EqualTo(115));
+            Assert.That(expectedForeignKeys, Has.Count.EqualTo(108));
             Assert.That(foreignKeys.Where(IsOrchardLayoutVersionForeignKey), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));
             var orchardLayoutModelForeignKeys = allModelForeignKeys.Where(fk => IsOrchardLayoutVersionForeignKey(GetForeignKeyDefinition(fk))).ToList();
             Assert.That(orchardLayoutModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedOrchardLayoutVersionForeignKeys));

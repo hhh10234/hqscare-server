@@ -55,11 +55,9 @@ public class HarvestRecordQueryTests
             5m,
             5m,
             null,
-            0m,
             null,
             false,
-            new byte[8],
-            []);
+            new byte[8]);
 
     [Test]
     public async Task GetList_OwnerMatches_ReturnsPageFromQueries()

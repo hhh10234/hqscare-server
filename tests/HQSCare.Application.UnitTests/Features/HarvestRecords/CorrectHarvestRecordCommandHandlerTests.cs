@@ -3,7 +3,6 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.HarvestRecords.Commands.CorrectHarvestRecord;
 using HQSCare.Application.Features.HarvestRecords.Common;
 using HQSCare.Application.UnitTests.Common;
-using HQSCare.Application.UnitTests.Features.HarvestGrades;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -30,7 +29,6 @@ public class CorrectHarvestRecordCommandHandlerTests
     private FakeZoneRepository _zoneRepository = null!;
     private FakeMemberOrchardRepository _orchardRepository = null!;
     private FakeUnitRepository _unitRepository = null!;
-    private FakeHarvestGradeRepository _gradeRepository = null!;
     private FakeHarvestRecordRepository _recordRepository = null!;
     private FakeChangeHistoryRepository _historyRepository = null!;
     private FakeHarvestUsageQueries _harvestUsage = null!;
@@ -45,8 +43,6 @@ public class CorrectHarvestRecordCommandHandlerTests
     private Unit _kg = null!;
     private Unit _ta = null!;
     private Unit _bag = null!;
-    private HarvestGrade _gradeA = null!;
-    private HarvestGrade _gradeB = null!;
     private HarvestRecord _record = null!;
 
     private CorrectHarvestRecordCommandHandler _handler = null!;
@@ -74,7 +70,6 @@ public class CorrectHarvestRecordCommandHandlerTests
         _zoneRepository = new FakeZoneRepository();
         _orchardRepository = new FakeMemberOrchardRepository();
         _unitRepository = new FakeUnitRepository();
-        _gradeRepository = new FakeHarvestGradeRepository();
         _recordRepository = new FakeHarvestRecordRepository();
         _historyRepository = new FakeChangeHistoryRepository();
         _harvestUsage = new FakeHarvestUsageQueries();
@@ -110,11 +105,6 @@ public class CorrectHarvestRecordCommandHandlerTests
         _unitRepository.Units.Add(_ta);
         _unitRepository.Units.Add(_bag);
 
-        _gradeA = HarvestGrade.Create(_orchard.Id, _varietyId, "Grade A", 1).Value;
-        _gradeB = HarvestGrade.Create(_orchard.Id, _varietyId, "Grade B", 2).Value;
-        _gradeRepository.Grades.Add(_gradeA);
-        _gradeRepository.Grades.Add(_gradeB);
-
         var recordResult = HarvestRecord.Create(
             _season.Id,
             _zone.Id,
@@ -123,8 +113,7 @@ public class CorrectHarvestRecordCommandHandlerTests
             new DateOnly(2026, 11, 20),
             500m,
             _season,
-            20m,
-            [(_gradeA, 300m), (_gradeB, 180m)]);
+            20m);
         Assert.That(recordResult.IsSuccess, Is.True);
         _record = recordResult.Value;
         FakeHarvestRecordRepository.SetRowVersion(_record, InitialRowVersion);
@@ -140,7 +129,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _orchardRepository,
             _recordRepository,
             _unitRepository,
-            _gradeRepository,
             _historyRepository,
             currentUser ?? _currentUser,
             _clientIpProvider,
@@ -155,7 +143,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _kg.Id,
             520m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Re-weighed",
             InitialRowVersion.ToArray());
 
@@ -167,20 +154,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             Assert.That(_recordRepository.TrackCorrectionCallCount, Is.EqualTo(0));
             Assert.That(_record.EnteredQuantity, Is.EqualTo(500m));
             Assert.That(_record.CorrectionReason, Is.Null);
-        });
-    }
-
-    private void AssertGradeQuantitiesUnchanged()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(_record.GradeQuantities, Has.Count.EqualTo(2));
-            var lineA = _record.GradeQuantities.FirstOrDefault(g => g.HarvestGradeId == _gradeA.Id);
-            var lineB = _record.GradeQuantities.FirstOrDefault(g => g.HarvestGradeId == _gradeB.Id);
-            Assert.That(lineA, Is.Not.Null);
-            Assert.That(lineA!.Quantity, Is.EqualTo(300m));
-            Assert.That(lineB, Is.Not.Null);
-            Assert.That(lineB!.Quantity, Is.EqualTo(180m));
         });
     }
 
@@ -201,7 +174,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             Assert.That(_recordRepository.LastOriginalRowVersion, Is.EqualTo(InitialRowVersion));
             Assert.That(_recordRepository.TrackCorrectionCallCount, Is.EqualTo(1));
             Assert.That(_recordRepository.TrackedRecord, Is.SameAs(_record));
-            Assert.That(_recordRepository.TrackedAddedGradeIds, Is.Empty);
             Assert.That(_historyRepository.Histories, Has.Count.EqualTo(1));
         });
 
@@ -246,79 +218,6 @@ public class CorrectHarvestRecordCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_AddGradeAndRemoveGrade_TracksAddedGradeIds()
-    {
-        var gradeCResult = HarvestGrade.Create(_orchard.Id, _varietyId, "Grade C", 3);
-        Assert.That(gradeCResult.IsSuccess, Is.True);
-        var gradeC = gradeCResult.Value;
-        _gradeRepository.Grades.Add(gradeC);
-
-        var command = new CorrectHarvestRecordCommand(
-            _season.Id,
-            _record.Id,
-            _kg.Id,
-            500m,
-            null,
-            [new(_gradeA.Id, 300m), new(gradeC.Id, 100m)],
-            "Add C remove B",
-            InitialRowVersion.ToArray());
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.That(result.IsSuccess, Is.True);
-        Assert.Multiple(() =>
-        {
-            Assert.That(_recordRepository.TrackedAddedGradeIds, Is.EquivalentTo([gradeC.Id]));
-            Assert.That(_record.GradeQuantities, Has.Count.EqualTo(2));
-            Assert.That(_record.GradeQuantities.Any(g => g.HarvestGradeId == _gradeA.Id), Is.True);
-            Assert.That(_record.GradeQuantities.Any(g => g.HarvestGradeId == gradeC.Id), Is.True);
-            Assert.That(_record.GradeQuantities.Any(g => g.HarvestGradeId == _gradeB.Id), Is.False);
-        });
-    }
-
-    [Test]
-    public async Task Handle_KeepExistingRetiredGrade_Succeeds()
-    {
-        var retireResult = _gradeB.Retire();
-        Assert.That(retireResult.IsSuccess, Is.True);
-
-        var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
-
-        Assert.That(result.IsSuccess, Is.True);
-    }
-
-    [Test]
-    public async Task Handle_AddNewRetiredGrade_ReturnsRetiredGradeNotAllowed()
-    {
-        var gradeCResult = HarvestGrade.Create(_orchard.Id, _varietyId, "Grade C", 3);
-        Assert.That(gradeCResult.IsSuccess, Is.True);
-        var gradeC = gradeCResult.Value;
-        var retireResult = gradeC.Retire();
-        Assert.That(retireResult.IsSuccess, Is.True);
-        _gradeRepository.Grades.Add(gradeC);
-
-        var command = new CorrectHarvestRecordCommand(
-            _season.Id,
-            _record.Id,
-            _kg.Id,
-            500m,
-            null,
-            [new(_gradeA.Id, 300m), new(gradeC.Id, 50m)],
-            "Add retired C",
-            InitialRowVersion.ToArray());
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.RetiredGradeNotAllowedForNewSelectionCode));
-        });
-        AssertNothingChanged();
-        AssertGradeQuantitiesUnchanged();
-    }
-
-    [Test]
     public async Task Handle_KeepInactiveCurrentUnit_Succeeds()
     {
         var retireResult = _kg.Retire();
@@ -341,7 +240,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _ta.Id,
             5.2m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Change to inactive unit",
             InitialRowVersion.ToArray());
 
@@ -364,7 +262,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _ta.Id,
             5.2m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Change to TA unit",
             InitialRowVersion.ToArray());
 
@@ -389,7 +286,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _kg.Id,
             520m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Re-weighed",
             InitialRowVersion.ToArray());
 
@@ -428,7 +324,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _kg.Id,
             520m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Re-weighed",
             InitialRowVersion.ToArray());
 
@@ -468,7 +363,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _kg.Id,
             520m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Re-weighed",
             InitialRowVersion.ToArray());
 
@@ -492,7 +386,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _kg.Id,
             520m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Re-weighed",
             staleRowVersion);
 
@@ -517,7 +410,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             missingUnitId,
             520m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Re-weighed",
             InitialRowVersion.ToArray());
 
@@ -558,7 +450,6 @@ public class CorrectHarvestRecordCommandHandlerTests
             _bag.Id,
             520m,
             10m,
-            [new(_gradeA.Id, 320m), new(_gradeB.Id, 180m)],
             "Re-weighed",
             InitialRowVersion.ToArray());
 
@@ -570,70 +461,17 @@ public class CorrectHarvestRecordCommandHandlerTests
             Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.InvalidMassUnitCode));
         });
         AssertNothingChanged();
-        AssertGradeQuantitiesUnchanged();
     }
 
     [Test]
-    public async Task Handle_GradeOfAnotherOrchard_ReturnsGradeNotFound()
-    {
-        var foreignOrchardId = Guid.NewGuid();
-        var foreignGrade = HarvestGrade.Create(foreignOrchardId, _varietyId, "Grade Foreign", 3).Value;
-        _gradeRepository.Grades.Add(foreignGrade);
-
-        var command = new CorrectHarvestRecordCommand(
-            _season.Id,
-            _record.Id,
-            _kg.Id,
-            520m,
-            10m,
-            [new(_gradeA.Id, 320m), new(foreignGrade.Id, 180m)],
-            "Re-weighed",
-            InitialRowVersion.ToArray());
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(HarvestGradeErrors.NotFoundCode));
-        });
-        AssertNothingChanged();
-    }
-
-    [Test]
-    public async Task Handle_UnknownGrade_ReturnsGradeNotFound()
-    {
-        var missingGradeId = Guid.NewGuid();
-        var command = new CorrectHarvestRecordCommand(
-            _season.Id,
-            _record.Id,
-            _kg.Id,
-            520m,
-            10m,
-            [new(_gradeA.Id, 320m), new(missingGradeId, 180m)],
-            "Re-weighed",
-            InitialRowVersion.ToArray());
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(HarvestGradeErrors.NotFoundCode));
-        });
-        AssertNothingChanged();
-    }
-
-    [Test]
-    public async Task Handle_GradedAboveTotal_ReturnsExceedsTotalHarvested()
+    public async Task Handle_DiscardedAboveTotal_ReturnsExceedsTotalHarvested()
     {
         var command = new CorrectHarvestRecordCommand(
             _season.Id,
             _record.Id,
             _kg.Id,
             100m,
-            null,
-            [new(_gradeA.Id, 150m)],
+            100.5m,
             "Re-weighed",
             InitialRowVersion.ToArray());
 
@@ -645,6 +483,5 @@ public class CorrectHarvestRecordCommandHandlerTests
             Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.ExceedsTotalHarvestedCode));
         });
         AssertNothingChanged();
-        AssertGradeQuantitiesUnchanged();
     }
 }

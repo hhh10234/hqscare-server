@@ -35,8 +35,6 @@ internal sealed class RevenueTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.Quantity)
             .HasPrecision(18, 4);
 
-        builder.Property(x => x.HarvestGradeId);
-
         builder.Property(x => x.UnitPrice)
             .HasPrecision(18, 2);
 
@@ -63,9 +61,6 @@ internal sealed class RevenueTransactionConfiguration : IEntityTypeConfiguration
         builder.HasIndex(x => x.ZoneId)
             .HasDatabaseName("IX_RevenueTransactions_ZoneId");
 
-        builder.HasIndex(x => x.HarvestGradeId)
-            .HasDatabaseName("IX_RevenueTransactions_HarvestGradeId");
-
         builder.HasOne(x => x.CropSeason)
             .WithMany()
             .HasForeignKey(x => x.CropSeasonId)
@@ -75,11 +70,5 @@ internal sealed class RevenueTransactionConfiguration : IEntityTypeConfiguration
             .WithMany()
             .HasForeignKey(x => x.ZoneId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(x => x.HarvestGrade)
-            .WithMany()
-            .HasForeignKey(x => x.HarvestGradeId)
-            .OnDelete(DeleteBehavior.Restrict)
-            .IsRequired(false);
     }
 }

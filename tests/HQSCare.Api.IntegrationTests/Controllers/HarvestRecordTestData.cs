@@ -30,9 +30,7 @@ internal static class HarvestRecordTestData
         DateOnly SeasonStartDate,
         Guid KgUnitId,
         Guid TaUnitId,
-        Guid TanUnitId,
-        Guid GradeAId,
-        Guid GradeBId);
+        Guid TanUnitId);
 
     public static async Task<SeededHarvest> SeedAsync(CustomWebApplicationFactory factory, Guid ownerId)
     {
@@ -44,15 +42,6 @@ internal static class HarvestRecordTestData
         var taUnit = await EnsureUnitAsync(db, "TA", "Ta");
         var tanUnit = await EnsureUnitAsync(db, "TAN", "Tan");
 
-        var gradeARes = HarvestGrade.Create(orchard.Id, variety.Id, "Grade A", 1);
-        Assert.That(gradeARes.IsSuccess, Is.True, $"Create grade A must succeed: {gradeARes.Error?.Description}");
-        var gradeBRes = HarvestGrade.Create(orchard.Id, variety.Id, "Grade B", 2);
-        Assert.That(gradeBRes.IsSuccess, Is.True, $"Create grade B must succeed: {gradeBRes.Error?.Description}");
-
-        db.HarvestGrades.Add(gradeARes.Value);
-        db.HarvestGrades.Add(gradeBRes.Value);
-        await db.SaveChangesAsync();
-
         return new SeededHarvest(
             orchard.Id,
             variety.Id,
@@ -61,9 +50,7 @@ internal static class HarvestRecordTestData
             season.StartDate,
             kgUnit.Id,
             taUnit.Id,
-            tanUnit.Id,
-            gradeARes.Value.Id,
-            gradeBRes.Value.Id);
+            tanUnit.Id);
     }
 
     private static async Task<Unit> EnsureUnitAsync(ApplicationDbContext db, string code, string name)
@@ -98,25 +85,6 @@ internal static class HarvestRecordTestData
         return unit.Id;
     }
 
-    public static Task<Guid> SeedGradeAsync(
-        CustomWebApplicationFactory factory,
-        Guid orchardId,
-        Guid varietyId,
-        string name,
-        int order,
-        bool retired = false) =>
-        HarvestGradeTestData.SeedGradeAsync(factory, orchardId, varietyId, name, order, retired);
-
-    public static async Task RetireGradeAsync(CustomWebApplicationFactory factory, Guid gradeId)
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var grade = await db.HarvestGrades.SingleAsync(g => g.Id == gradeId);
-        var res = grade.Retire();
-        Assert.That(res.IsSuccess, Is.True, $"Grade retire must succeed: {res.Error?.Description}");
-        await db.SaveChangesAsync();
-    }
-
     public static async Task CloseSeasonAsync(CustomWebApplicationFactory factory, Guid seasonId)
     {
         using var scope = factory.Services.CreateScope();
@@ -135,7 +103,6 @@ internal static class HarvestRecordTestData
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var record = await db.HarvestRecords
             .AsNoTracking()
-            .Include(r => r.GradeQuantities)
             .SingleOrDefaultAsync(r => r.Id == recordId);
 
         var history = await db.ChangeHistories
@@ -148,7 +115,7 @@ internal static class HarvestRecordTestData
         return (record, history);
     }
 
-    public static async Task<(int Records, int GradeLines, int Histories)> CountWritesAsync(
+    public static async Task<(int Records, int Histories)> CountWritesAsync(
         CustomWebApplicationFactory factory,
         Guid seasonId,
         Guid ownerId)
@@ -159,15 +126,11 @@ internal static class HarvestRecordTestData
             .AsNoTracking()
             .CountAsync(r => r.CropSeasonId == seasonId);
 
-        var gradeLines = await db.HarvestGradeQuantities
-            .AsNoTracking()
-            .CountAsync(q => q.HarvestRecord!.CropSeasonId == seasonId);
-
         var histories = await db.ChangeHistories
             .AsNoTracking()
             .CountAsync(h => h.EntityType == "HarvestRecord" && h.ChangedBy == ownerId);
 
-        return (records, gradeLines, histories);
+        return (records, histories);
     }
 
     public static Task<HttpResponseMessage> PostAsync(HttpClient client, Guid seasonId, object body) =>
@@ -198,18 +161,12 @@ internal static class HarvestRecordTestData
         DateOnly? date = null,
         decimal entered = 500m,
         Guid? unitId = null,
-        decimal? discardedKg = 20m,
-        object[]? lines = null) =>
+        decimal? discardedKg = 20m) =>
         new
         {
             harvestDate = date ?? VietnamToday().AddDays(-1),
             measurementUnitId = unitId ?? s.KgUnitId,
             enteredQuantity = entered,
-            estimatedDiscardedQuantityKg = discardedKg,
-            gradeQuantities = lines ??
-            [
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            ]
+            estimatedDiscardedQuantityKg = discardedKg
         };
 }

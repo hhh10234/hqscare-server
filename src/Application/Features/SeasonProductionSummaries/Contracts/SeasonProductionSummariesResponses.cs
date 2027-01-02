@@ -12,15 +12,7 @@ public sealed record SeasonProductionSummaryResponse(
     DateOnly PublicationDate,
     DateTimeOffset PublishedAt,
     Guid PublishedByUserId,
-    bool IsPublished,
-    IReadOnlyList<SeasonProductionSummaryGradeItemResponse> SummaryGrades);
-
-public sealed record SeasonProductionSummaryGradeItemResponse(
-    Guid Id,
-    Guid HarvestGradeId,
-    string GradeName,
-    decimal Quantity,
-    decimal Percentage);
+    bool IsPublished);
 
 public sealed record SeasonProductionSummaryPreviewResponse(
     Guid CropSeasonId,
@@ -30,11 +22,4 @@ public sealed record SeasonProductionSummaryPreviewResponse(
     Guid OrchardId,
     string OrchardName,
     decimal TotalYield,
-    int HarvestRecordsCount,
-    IReadOnlyList<SeasonProductionSummaryPreviewGradeResponse> SummaryGrades);
-
-public sealed record SeasonProductionSummaryPreviewGradeResponse(
-    Guid HarvestGradeId,
-    string GradeName,
-    decimal Quantity,
-    decimal Percentage);
+    int HarvestRecordsCount);

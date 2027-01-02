@@ -362,7 +362,7 @@ public class DeliveryHarvestLimitIntegrationTests
         HarvestRecordTestData.PutAsync(_owner, _hierarchy.SeasonId, harvestId, new
         {
             measurementUnitId = unitId, enteredQuantity = kilograms, estimatedDiscardedQuantityKg = (decimal?)null,
-            gradeQuantities = Array.Empty<object>(), correctionReason = "Re-weighed", rowVersion
+            correctionReason = "Re-weighed", rowVersion
         });
 
     private static async Task<(Guid Id, string RowVersion)> ReadLotAsync(HttpResponseMessage response, HttpStatusCode expected)

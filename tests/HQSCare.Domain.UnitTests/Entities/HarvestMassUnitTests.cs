@@ -93,28 +93,6 @@ public class HarvestMassUnitTests
         Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.NormalizedQuantityOverflowCode));
     }
 
-    [Test]
-    public void CalculateSafeTotal_AccumulationOverflow_ShouldReturnErrorWithoutThrowing()
-    {
-        decimal[] quantities = [decimal.MaxValue - 10m, 20m];
-
-        var result = HarvestMassUnit.CalculateSafeTotal(quantities, null);
-
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.AccumulationOverflowCode));
-    }
-
-    [Test]
-    public void CalculateSafeTotal_WithDiscardedQuantity_ShouldAccumulateCorrectly()
-    {
-        decimal[] quantities = [100.5m, 200.25m];
-
-        var result = HarvestMassUnit.CalculateSafeTotal(quantities, 15.25m);
-
-        Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.Value, Is.EqualTo(316.00m));
-    }
-
     [TestCase("KG", "0.0001", "0.0001")]
     [TestCase("TA", "0.0001", "0.0100")]
     [TestCase("TAN", "0.0001", "0.1000")]
@@ -128,14 +106,5 @@ public class HarvestMassUnitTests
         var result = HarvestMassUnit.NormalizeToKg(unit, input);
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(result.Value, Is.EqualTo(expectedKg));
-    }
-
-    [Test]
-    public void CalculateSafeTotal_DiscardedQuantity_DecimalMaxValue_ShouldReturnOverflowError()
-    {
-        decimal[] quantities = [100m];
-        var result = HarvestMassUnit.CalculateSafeTotal(quantities, decimal.MaxValue);
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.AccumulationOverflowCode));
     }
 }

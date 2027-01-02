@@ -104,11 +104,6 @@ public class SeasonProductionSummaryIntegrationTests
             var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "PRV_OK");
             seasonId = season.Id;
 
-            // Seed harvest grade and record
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
-
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var record = HarvestRecord.Create(
                 season.Id,
@@ -118,8 +113,7 @@ public class SeasonProductionSummaryIntegrationTests
                 today,
                 500m,
                 season,
-                estimatedDiscardedQuantity: 0m,
-                gradeBreakdowns: [(grade, 500m)]).Value;
+                estimatedDiscardedQuantity: 0m).Value;
 
             db.HarvestRecords.Add(record);
             await db.SaveChangesAsync();
@@ -135,8 +129,6 @@ public class SeasonProductionSummaryIntegrationTests
             Assert.That(preview!.CropSeasonId, Is.EqualTo(seasonId));
             Assert.That(preview.TotalYield, Is.EqualTo(500m));
             Assert.That(preview.HarvestRecordsCount, Is.EqualTo(1));
-            Assert.That(preview.SummaryGrades, Has.Count.EqualTo(1));
-            Assert.That(preview.SummaryGrades[0].GradeName, Is.EqualTo("Loai 1"));
         });
     }
 
@@ -153,10 +145,6 @@ public class SeasonProductionSummaryIntegrationTests
             var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "PUB_OK");
             seasonId = season.Id;
 
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
-
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var record = HarvestRecord.Create(
                 season.Id,
@@ -166,8 +154,7 @@ public class SeasonProductionSummaryIntegrationTests
                 today,
                 750m,
                 season,
-                estimatedDiscardedQuantity: 0m,
-                gradeBreakdowns: [(grade, 750m)]).Value;
+                estimatedDiscardedQuantity: 0m).Value;
 
             db.HarvestRecords.Add(record);
             await db.SaveChangesAsync();
@@ -186,7 +173,6 @@ public class SeasonProductionSummaryIntegrationTests
             Assert.That(summary!.CropSeasonId, Is.EqualTo(seasonId));
             Assert.That(summary.TotalYield, Is.EqualTo(750m));
             Assert.That(summary.IsPublished, Is.True);
-            Assert.That(summary.SummaryGrades, Has.Count.EqualTo(1));
         });
 
         // Publishing again returns 409 Conflict
@@ -209,10 +195,6 @@ public class SeasonProductionSummaryIntegrationTests
             var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "PUB_CONC");
             seasonId = season.Id;
 
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
-
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var record = HarvestRecord.Create(
                 season.Id,
@@ -222,8 +204,7 @@ public class SeasonProductionSummaryIntegrationTests
                 today,
                 1000m,
                 season,
-                estimatedDiscardedQuantity: 0m,
-                gradeBreakdowns: [(grade, 1000m)]).Value;
+                estimatedDiscardedQuantity: 0m).Value;
 
             db.HarvestRecords.Add(record);
             await db.SaveChangesAsync();
@@ -257,10 +238,6 @@ public class SeasonProductionSummaryIntegrationTests
             var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "PUB_BARRIER");
             seasonId = season.Id;
 
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
-
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var record = HarvestRecord.Create(
                 season.Id,
@@ -270,8 +247,7 @@ public class SeasonProductionSummaryIntegrationTests
                 today,
                 800m,
                 season,
-                estimatedDiscardedQuantity: 0m,
-                gradeBreakdowns: [(grade, 800m)]).Value;
+                estimatedDiscardedQuantity: 0m).Value;
 
             db.HarvestRecords.Add(record);
             await db.SaveChangesAsync();
@@ -283,8 +259,8 @@ public class SeasonProductionSummaryIntegrationTests
 
         _factory.PublicationInterceptor.Reset();
 
-        // Hold Publisher A before grade query, after harvest records have been materialized
-        _factory.PublicationInterceptor.OnPublisherBeforeGradesQueryAsync = async (cmd) =>
+        // Hold Publisher A before it writes the summary, after harvest records have been materialized
+        _factory.PublicationInterceptor.OnPublisherBeforeSummaryInsertAsync = async (cmd) =>
         {
             publisherAReachedBarrier.Release();
             // Fail-safe timeout to prevent hanging test; throw explicitly on timeout
@@ -352,19 +328,16 @@ public class SeasonProductionSummaryIntegrationTests
             Assert.That(problem, Is.Not.Null);
             Assert.That(problem!.Extensions["errorCode"]?.ToString(), Is.EqualTo(SeasonProductionSummaryErrors.AlreadyPublishedCode));
 
-            // Verify database state: exactly 1 root and matching children, total consistent
+            // Verify database state: exactly 1 summary with the total read under the lock
             using var verifyScope = _factory.Services.CreateScope();
             var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var summaries = await verifyDb.SeasonProductionSummaries
-                .Include(s => s.SummaryGrades)
                 .Where(s => s.CropSeasonId == seasonId)
                 .ToListAsync();
 
             Assert.That(summaries.Count, Is.EqualTo(1), "Exactly 1 root SeasonProductionSummary must be persisted.");
             var published = summaries[0];
             Assert.That(published.TotalYield, Is.EqualTo(800m));
-            Assert.That(published.SummaryGrades.Count, Is.EqualTo(1));
-            Assert.That(published.SummaryGrades.Sum(g => g.Quantity), Is.EqualTo(published.TotalYield), "Child grades sum must equal root TotalYield.");
         }
         finally
         {
@@ -434,7 +407,6 @@ public class SeasonProductionSummaryIntegrationTests
             measurementUnitId = seeded.KgUnitId,
             enteredQuantity = 1200m,
             estimatedDiscardedQuantityKg = 0m,
-            gradeQuantities = new[] { new { harvestGradeId = seeded.GradeAId, quantityKg = 1200m } },
             correctionReason = "Concurrent harvest auditing correction",
             rowVersion = originalRowVersion,
         };
@@ -444,14 +416,14 @@ public class SeasonProductionSummaryIntegrationTests
         Task<HttpResponseMessage>? correctionTask = null;
         try
         {
-            if (await Task.WhenAny(observer.PublisherAtGrades.Task, publishTask).WaitAsync(ct) == publishTask)
+            if (await Task.WhenAny(observer.PublisherAtInsert.Task, publishTask).WaitAsync(ct) == publishTask)
             {
                 await WriteHttpOutcomeAsync("publish", await publishTask, ct);
-                Assert.Fail("Publish returned before reaching the grade read barrier.");
+                Assert.Fail("Publish returned before reaching the summary insert barrier.");
             }
 
-            var publisher = await observer.PublisherAtGrades.Task.WaitAsync(ct);
-            await TestContext.Out.WriteLineAsync($"Publish grade read SQL session {publisher.SessionId}, isolation {publisher.Isolation}, trace {publisher.TraceId}");
+            var publisher = await observer.PublisherAtInsert.Task.WaitAsync(ct);
+            await TestContext.Out.WriteLineAsync($"Publish insert SQL session {publisher.SessionId}, isolation {publisher.Isolation}, trace {publisher.TraceId}");
             Assert.That(publisher.Isolation, Is.EqualTo(IsolationLevel.Serializable));
 
             correctionTask = correctionClient.PutAsJsonAsync(harvestUrl, correctionBody, HarvestRecordTestData.JsonOptions);
@@ -490,13 +462,11 @@ public class SeasonProductionSummaryIntegrationTests
                 if (responses[0].StatusCode == HttpStatusCode.Created)
                 {
                     Assert.That(summaryDto?.TotalYield, Is.EqualTo(800m));
-                    Assert.That(summaryDto?.SummaryGrades.Sum(g => g.Quantity), Is.EqualTo(800m));
                 }
 
                 if (responses[1].StatusCode == HttpStatusCode.OK)
                 {
                     Assert.That(updatedRecord?.TotalHarvestedQuantityKg, Is.EqualTo(1200m));
-                    Assert.That(updatedRecord?.GradeQuantities.Sum(g => g.QuantityKg), Is.EqualTo(1200m));
                     Assert.That(updatedRecord?.RowVersion, Has.Length.EqualTo(8));
                     Assert.That(updatedRecord?.RowVersion, Is.Not.EqualTo(originalRowVersion));
                 }
@@ -567,15 +537,14 @@ public class SeasonProductionSummaryIntegrationTests
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var originalRowVersion = await db.HarvestRecords.Where(r => r.Id == recordId).Select(r => r.RowVersion).SingleAsync(ct);
         var season = await db.CropSeasons.Include(s => s.Zone).SingleAsync(s => s.Id == seeded.SeasonId, ct);
-        var grade = await db.HarvestGrades.SingleAsync(g => g.Id == seeded.GradeAId, ct);
 
         async Task TrackCorrectionAsync(decimal quantity)
         {
             var record = await repository.GetForCorrectionAsync(recordId, originalRowVersion, ct);
             Assert.That(record, Is.Not.Null);
-            var correction = record!.Correct(seeded.KgUnitId, "KG", quantity, 0m, [(grade, quantity)], "Audited harvest", season);
+            var correction = record!.Correct(seeded.KgUnitId, "KG", quantity, 0m, "Audited harvest", season);
             Assert.That(correction.IsSuccess, Is.True);
-            repository.TrackCorrection(record, []);
+            repository.TrackCorrection(record);
         }
 
         await TrackCorrectionAsync(1200m);
@@ -591,11 +560,10 @@ public class SeasonProductionSummaryIntegrationTests
 
         async Task AssertQuantitiesAsync(decimal expected)
         {
-            var record = await db.HarvestRecords.AsNoTracking().Include(r => r.GradeQuantities).SingleAsync(r => r.Id == recordId, ct);
+            var record = await db.HarvestRecords.AsNoTracking().SingleAsync(r => r.Id == recordId, ct);
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(record.TotalHarvestedQuantity, Is.EqualTo(expected));
-                Assert.That(record.GradeQuantities.Single().Quantity, Is.EqualTo(expected));
             }
         }
 
@@ -658,7 +626,7 @@ public class SeasonProductionSummaryIntegrationTests
     private async Task<Guid> CreateHarvestForTransactionTestAsync(HarvestRecordTestData.SeededHarvest seeded)
     {
         using var response = await HarvestRecordTestData.PostAsync(_client, seeded.SeasonId, HarvestRecordTestData.RecordBody(
-            seeded, entered: 800m, discardedKg: 0m, lines: [new { harvestGradeId = seeded.GradeAId, quantityKg = 800m }]));
+            seeded, entered: 800m, discardedKg: 0m));
         var diagnostics = response.StatusCode != HttpStatusCode.Created
             ? await _factory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(response)
             : null;
@@ -705,7 +673,7 @@ public class SeasonProductionSummaryIntegrationTests
     private sealed class PublishCorrectionSqlObserver(
         IHttpContextAccessor httpContextAccessor, PathString publishPath, PathString correctionPath) : DbCommandInterceptor
     {
-        public TaskCompletionSource<RequestSqlSession> PublisherAtGrades { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<RequestSqlSession> PublisherAtInsert { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<RequestSqlSession> CorrectionBeforeLockWait { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ResumePublisher { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public ConcurrentQueue<string> SqlFailures { get; } = new();
@@ -714,12 +682,10 @@ public class SeasonProductionSummaryIntegrationTests
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
             var context = httpContextAccessor.HttpContext;
-            // The publisher materializes harvest totals before running this separate grade query.
+            // The publisher reads the harvests under its lock before it writes the summary.
             if (GetOperation(context) == "publish" && command.Connection is SqlConnection connection &&
-                command.CommandText.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) &&
-                command.CommandText.Contains("[HarvestGradeQuantities]", StringComparison.OrdinalIgnoreCase) &&
-                command.CommandText.Contains("[CropSeasonId]", StringComparison.OrdinalIgnoreCase) &&
-                PublisherAtGrades.TrySetResult(new(connection.ServerProcessId, command.Transaction?.IsolationLevel, context.GetTraceId())))
+                command.CommandText.Contains("INSERT INTO [SeasonProductionSummaries]", StringComparison.OrdinalIgnoreCase) &&
+                PublisherAtInsert.TrySetResult(new(connection.ServerProcessId, command.Transaction?.IsolationLevel, context.GetTraceId())))
             {
                 await ResumePublisher.Task.WaitAsync(cancellationToken);
             }
@@ -752,8 +718,7 @@ public class SeasonProductionSummaryIntegrationTests
             var context = httpContextAccessor.HttpContext;
             if (GetOperation(context) == "correct" && command.Connection is SqlConnection connection &&
                 (command.CommandText.Contains("FROM CropSeasons WITH (UPDLOCK, HOLDLOCK)", StringComparison.OrdinalIgnoreCase) ||
-                 command.CommandText.Contains("UPDATE [HarvestRecords]", StringComparison.OrdinalIgnoreCase) ||
-                 command.CommandText.Contains("UPDATE [HarvestGradeQuantities]", StringComparison.OrdinalIgnoreCase)))
+                 command.CommandText.Contains("UPDATE [HarvestRecords]", StringComparison.OrdinalIgnoreCase)))
             {
                 CorrectionBeforeLockWait.TrySetResult(new(connection.ServerProcessId, command.Transaction?.IsolationLevel, context.GetTraceId()));
             }
@@ -788,10 +753,6 @@ public class SeasonProductionSummaryIntegrationTests
             var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "PUB_ROLLBACK");
             seasonId = season.Id;
 
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
-
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var record = HarvestRecord.Create(
                 season.Id,
@@ -801,8 +762,7 @@ public class SeasonProductionSummaryIntegrationTests
                 today,
                 500m,
                 season,
-                estimatedDiscardedQuantity: 0m,
-                gradeBreakdowns: [(grade, 500m)]).Value;
+                estimatedDiscardedQuantity: 0m).Value;
 
             db.HarvestRecords.Add(record);
             await db.SaveChangesAsync();
@@ -810,10 +770,9 @@ public class SeasonProductionSummaryIntegrationTests
 
         bool callbackReached = false;
         int rootCountInTx = -1;
-        int gradeCountInTx = -1;
         Exception? captureException = null;
 
-        // Simulate failure in transaction AFTER SaveChangesAsync has written root and children, but BEFORE CommitAsync
+        // Simulate failure in transaction AFTER SaveChangesAsync has written the summary, but BEFORE CommitAsync
         _factory.PublicationInterceptor.Reset();
         _factory.PublicationInterceptor.OnTransactionCommittingAsync = async (tx) =>
         {
@@ -830,9 +789,6 @@ public class SeasonProductionSummaryIntegrationTests
                     param.Value = seasonId;
                     cmd.Parameters.Add(param);
                     rootCountInTx = Convert.ToInt32(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
-
-                    cmd.CommandText = "SELECT COUNT(1) FROM SeasonProductionSummaryGrades g INNER JOIN SeasonProductionSummaries s ON g.SeasonProductionSummaryId = s.Id WHERE s.CropSeasonId = @cid";
-                    gradeCountInTx = Convert.ToInt32(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
                 }
             }
             catch (Exception ex)
@@ -856,18 +812,14 @@ public class SeasonProductionSummaryIntegrationTests
             Assert.That(captureException, Is.Null, $"Reading transaction counts failed with: {captureException?.Message}");
             Assert.That(callbackReached, Is.True, "TransactionCommitting callback must be reached before commit.");
             Assert.That(rootCountInTx, Is.EqualTo(1), "Root SeasonProductionSummary must exist in database inside transaction prior to commit failure.");
-            Assert.That(gradeCountInTx, Is.EqualTo(1), "Child SeasonProductionSummaryGrades must exist in database inside transaction prior to commit failure.");
 
-            // Verify atomic rollback: 0 root and 0 child records remain in database
+            // Verify atomic rollback: no summary remains in database
             using var verifyScope = _factory.Services.CreateScope();
             var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
             var rootsCount = await verifyDb.SeasonProductionSummaries.CountAsync(s => s.CropSeasonId == seasonId);
-            var childrenCount = await verifyDb.SeasonProductionSummaryGrades
-                .CountAsync(g => g.SeasonProductionSummary!.CropSeasonId == seasonId);
 
             Assert.That(rootsCount, Is.EqualTo(0), "No residual root SeasonProductionSummary should exist after rollback.");
-            Assert.That(childrenCount, Is.EqualTo(0), "No residual child SeasonProductionSummaryGrades should exist after rollback.");
         }
         finally
         {
@@ -876,22 +828,16 @@ public class SeasonProductionSummaryIntegrationTests
     }
 
     [Test]
-    public async Task Publish_SubsequentHarvestCorrectionOrGradeRename_ShouldNotAlterPublishedSnapshot()
+    public async Task Publish_LaterHarvest_ShouldNotAlterPublishedSnapshot()
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
 
         Guid seasonId;
-        Guid gradeId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "PUB_IMMUT");
             seasonId = season.Id;
-
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Original Grade Name", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
-            gradeId = grade.Id;
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var record = HarvestRecord.Create(
@@ -902,8 +848,7 @@ public class SeasonProductionSummaryIntegrationTests
                 today,
                 600m,
                 season,
-                estimatedDiscardedQuantity: 0m,
-                gradeBreakdowns: [(grade, 600m)]).Value;
+                estimatedDiscardedQuantity: 0m).Value;
 
             db.HarvestRecords.Add(record);
             await db.SaveChangesAsync();
@@ -916,16 +861,10 @@ public class SeasonProductionSummaryIntegrationTests
         var publishResponse = await client.PostAsync($"/api/crop-seasons/{seasonId}/production-summary/publish", null);
         Assert.That(publishResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        // 2. Perform subsequent domain modifications:
-        //    - Rename harvest grade
-        //    - Add new harvest record to season
+        // 2. Add a new harvest record to the season
         using (var editScope = _factory.Services.CreateScope())
         {
             var editDb = editScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            // Rename grade
-            var liveGrade = await editDb.HarvestGrades.FirstAsync(g => g.Id == gradeId);
-            liveGrade.Update("Renamed Grade Special", 2, "Updated description");
 
             // Add new harvest record to the season (e.g. late entry)
             var liveSeason = await editDb.CropSeasons.FirstAsync(s => s.Id == seasonId);
@@ -939,8 +878,7 @@ public class SeasonProductionSummaryIntegrationTests
                 DateOnly.FromDateTime(DateTime.UtcNow),
                 400m,
                 liveSeason,
-                estimatedDiscardedQuantity: 0m,
-                gradeBreakdowns: [(liveGrade, 400m)]).Value;
+                estimatedDiscardedQuantity: 0m).Value;
             editDb.HarvestRecords.Add(extraRecord);
 
             await editDb.SaveChangesAsync();
@@ -955,11 +893,6 @@ public class SeasonProductionSummaryIntegrationTests
 
         // Frozen TotalYield must be 600m (NOT 1000m)
         Assert.That(summaryDto!.TotalYield, Is.EqualTo(600m), "Published snapshot TotalYield must remain strictly immutable.");
-
-        // Frozen Grade name must be "Original Grade Name" (NOT "Renamed Grade Special")
-        Assert.That(summaryDto.SummaryGrades.Count, Is.EqualTo(1));
-        Assert.That(summaryDto.SummaryGrades[0].GradeName, Is.EqualTo("Original Grade Name"), "Published snapshot GradeName must remain strictly frozen at publication time.");
-        Assert.That(summaryDto.SummaryGrades[0].Quantity, Is.EqualTo(600m));
     }
 
     [Test]
@@ -985,10 +918,6 @@ public class SeasonProductionSummaryIntegrationTests
             var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "PUB_ACC");
             seasonId = season.Id;
 
-            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "Loai 1", 1).Value;
-            db.HarvestGrades.Add(grade);
-            await db.SaveChangesAsync();
-
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var record = HarvestRecord.Create(
                 season.Id,
@@ -998,8 +927,7 @@ public class SeasonProductionSummaryIntegrationTests
                 today,
                 1200m,
                 season,
-                estimatedDiscardedQuantity: 0m,
-                gradeBreakdowns: [(grade, 1200m)]).Value;
+                estimatedDiscardedQuantity: 0m).Value;
 
             db.HarvestRecords.Add(record);
             await db.SaveChangesAsync();

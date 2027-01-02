@@ -21,21 +21,9 @@ internal sealed class HarvestRecordQueries(ApplicationDbContext context, IPhiCom
         r.EnteredQuantity,
         r.TotalHarvestedQuantity,
         r.EstimatedDiscardedQuantity,
-        r.GradeQuantities.Sum(g => (decimal?)g.Quantity) ?? 0m,
         r.CorrectionReason,
         r.CorrectionReason != null,
-        r.RowVersion,
-        r.GradeQuantities
-            .OrderBy(g => g.HarvestGrade!.GradeOrder)
-            .ThenBy(g => g.HarvestGrade!.GradeName)
-            .ThenBy(g => g.HarvestGradeId)
-            .Select(g => new HarvestRecordGradeQuantityResponse(
-                g.HarvestGradeId,
-                g.HarvestGrade!.GradeName,
-                g.HarvestGrade!.GradeOrder,
-                g.HarvestGrade!.Status,
-                g.Quantity))
-            .ToList());
+        r.RowVersion);
 
     public async Task<PaginatedList<HarvestRecordResponse>> GetListAsync(
         Guid cropSeasonId,

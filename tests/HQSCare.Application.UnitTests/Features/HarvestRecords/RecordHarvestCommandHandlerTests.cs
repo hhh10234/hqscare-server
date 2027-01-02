@@ -3,7 +3,6 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.HarvestRecords.Commands.RecordHarvest;
 using HQSCare.Application.Features.HarvestRecords.Common;
 using HQSCare.Application.UnitTests.Common;
-using HQSCare.Application.UnitTests.Features.HarvestGrades;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -29,7 +28,6 @@ public class RecordHarvestCommandHandlerTests
     private FakeZoneRepository _zoneRepository = null!;
     private FakeMemberOrchardRepository _orchardRepository = null!;
     private FakeUnitRepository _unitRepository = null!;
-    private FakeHarvestGradeRepository _gradeRepository = null!;
     private FakeHarvestRecordRepository _recordRepository = null!;
     private FakeChangeHistoryRepository _historyRepository = null!;
 
@@ -40,8 +38,6 @@ public class RecordHarvestCommandHandlerTests
     private Unit _kg = null!;
     private Unit _ta = null!;
     private Unit _bag = null!;
-    private HarvestGrade _gradeA = null!;
-    private HarvestGrade _gradeB = null!;
 
     private RecordHarvestCommandHandler _handler = null!;
 
@@ -68,7 +64,6 @@ public class RecordHarvestCommandHandlerTests
         _zoneRepository = new FakeZoneRepository();
         _orchardRepository = new FakeMemberOrchardRepository();
         _unitRepository = new FakeUnitRepository();
-        _gradeRepository = new FakeHarvestGradeRepository();
         _recordRepository = new FakeHarvestRecordRepository();
         _historyRepository = new FakeChangeHistoryRepository();
 
@@ -103,11 +98,6 @@ public class RecordHarvestCommandHandlerTests
         _unitRepository.Units.Add(_ta);
         _unitRepository.Units.Add(_bag);
 
-        _gradeA = HarvestGrade.Create(_orchard.Id, _varietyId, "Grade A", 1).Value;
-        _gradeB = HarvestGrade.Create(_orchard.Id, _varietyId, "Grade B", 2).Value;
-        _gradeRepository.Grades.Add(_gradeA);
-        _gradeRepository.Grades.Add(_gradeB);
-
         _handler = CreateHandler();
     }
 
@@ -117,7 +107,6 @@ public class RecordHarvestCommandHandlerTests
             _zoneRepository,
             _orchardRepository,
             _unitRepository,
-            _gradeRepository,
             _recordRepository,
             _historyRepository,
             currentUser ?? _currentUser,
@@ -131,8 +120,7 @@ public class RecordHarvestCommandHandlerTests
             new DateOnly(2026, 11, 20),
             _kg.Id,
             500m,
-            20m,
-            [new(_gradeA.Id, 300m), new(_gradeB.Id, 180m)]);
+            20m);
 
     private void AssertNothingPersisted()
     {
@@ -162,7 +150,6 @@ public class RecordHarvestCommandHandlerTests
             Assert.That(record.MeasurementUnitId, Is.EqualTo(_kg.Id));
             Assert.That(record.TotalHarvestedQuantity, Is.EqualTo(500m));
             Assert.That(record.EstimatedDiscardedQuantity, Is.EqualTo(20m));
-            Assert.That(record.GradeQuantities, Has.Count.EqualTo(2));
 
             Assert.That(_historyRepository.Histories, Has.Count.EqualTo(1));
         });
@@ -188,7 +175,7 @@ public class RecordHarvestCommandHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(root.GetProperty("TotalHarvestedQuantity").GetDecimal(), Is.EqualTo(500m));
-            Assert.That(root.GetProperty("GradeQuantities").GetArrayLength(), Is.EqualTo(2));
+            Assert.That(root.TryGetProperty("GradeQuantities", out _), Is.False);
         });
     }
 
@@ -200,8 +187,7 @@ public class RecordHarvestCommandHandlerTests
             new DateOnly(2026, 11, 20),
             _ta.Id,
             2.5m,
-            null,
-            [new(_gradeA.Id, 200m)]);
+            null);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -216,29 +202,6 @@ public class RecordHarvestCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_NoGradeLines_Succeeds()
-    {
-        var command = new RecordHarvestCommand(
-            _season.Id,
-            new DateOnly(2026, 11, 20),
-            _kg.Id,
-            500m,
-            20m,
-            null);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.That(result.IsSuccess, Is.True);
-        Assert.That(_recordRepository.Added, Has.Count.EqualTo(1));
-        var record = _recordRepository.Added[0];
-        Assert.Multiple(() =>
-        {
-            Assert.That(record.GradeQuantities, Has.Count.EqualTo(0));
-            Assert.That(_historyRepository.Histories, Has.Count.EqualTo(1));
-        });
-    }
-
-    [Test]
     public async Task Handle_SeasonNotFound_ReturnsCropSeasonNotFound()
     {
         var command = new RecordHarvestCommand(
@@ -246,8 +209,7 @@ public class RecordHarvestCommandHandlerTests
             new DateOnly(2026, 11, 20),
             _kg.Id,
             500m,
-            20m,
-            [new(_gradeA.Id, 300m)]);
+            20m);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -321,8 +283,7 @@ public class RecordHarvestCommandHandlerTests
             new DateOnly(2026, 11, 20),
             Guid.NewGuid(),
             500m,
-            20m,
-            [new(_gradeA.Id, 300m)]);
+            20m);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -340,8 +301,7 @@ public class RecordHarvestCommandHandlerTests
             new DateOnly(2026, 11, 20),
             missingUnitId,
             500m,
-            20m,
-            [new(_gradeA.Id, 300m)]);
+            20m);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -375,8 +335,7 @@ public class RecordHarvestCommandHandlerTests
             new DateOnly(2026, 11, 20),
             _bag.Id,
             500m,
-            20m,
-            [new(_gradeA.Id, 300m)]);
+            20m);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -386,104 +345,14 @@ public class RecordHarvestCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_UnknownGrade_ReturnsGradeNotFoundForFirstInvalidLine()
-    {
-        var missing1 = Guid.NewGuid();
-        var missing2 = Guid.NewGuid();
-        var command = new RecordHarvestCommand(
-            _season.Id,
-            new DateOnly(2026, 11, 20),
-            _kg.Id,
-            500m,
-            20m,
-            [new(_gradeA.Id, 100m), new(missing1, 50m), new(missing2, 50m)]);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(HarvestGradeErrors.NotFoundCode));
-            Assert.That(result.Error.Description, Does.Contain(missing1.ToString()));
-        });
-        AssertNothingPersisted();
-    }
-
-    [Test]
-    public async Task Handle_GradeOfAnotherOrchard_ReturnsGradeNotFound()
-    {
-        var foreignOrchardId = Guid.NewGuid();
-        var foreignGrade = HarvestGrade.Create(foreignOrchardId, _varietyId, "Grade Foreign", 3).Value;
-        _gradeRepository.Grades.Add(foreignGrade);
-
-        var command = new RecordHarvestCommand(
-            _season.Id,
-            new DateOnly(2026, 11, 20),
-            _kg.Id,
-            500m,
-            20m,
-            [new(foreignGrade.Id, 300m)]);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(HarvestGradeErrors.NotFoundCode));
-        AssertNothingPersisted();
-    }
-
-    [Test]
-    public async Task Handle_GradeOfAnotherVariety_ReturnsGradeVarietyMismatch()
-    {
-        var otherVarietyId = Guid.NewGuid();
-        var mismatchGrade = HarvestGrade.Create(_orchard.Id, otherVarietyId, "Grade Other Variety", 4).Value;
-        _gradeRepository.Grades.Add(mismatchGrade);
-
-        var command = new RecordHarvestCommand(
-            _season.Id,
-            new DateOnly(2026, 11, 20),
-            _kg.Id,
-            500m,
-            20m,
-            [new(mismatchGrade.Id, 300m)]);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeVarietyMismatchCode));
-        AssertNothingPersisted();
-    }
-
-    [Test]
-    public async Task Handle_RetiredGrade_ReturnsRetiredGradeNotAllowed()
-    {
-        var retireResult = _gradeB.Retire();
-        Assert.That(retireResult.IsSuccess, Is.True);
-
-        var command = new RecordHarvestCommand(
-            _season.Id,
-            new DateOnly(2026, 11, 20),
-            _kg.Id,
-            500m,
-            20m,
-            [new(_gradeB.Id, 300m)]);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.RetiredGradeNotAllowedForNewSelectionCode));
-        AssertNothingPersisted();
-    }
-
-    [Test]
-    public async Task Handle_GradedPlusDiscardedAboveTotal_ReturnsExceedsTotalHarvested()
+    public async Task Handle_DiscardedAboveTotal_ReturnsExceedsTotalHarvested()
     {
         var command = new RecordHarvestCommand(
             _season.Id,
             new DateOnly(2026, 11, 20),
             _kg.Id,
             100m,
-            10m,
-            [new(_gradeA.Id, 95m)]);
+            100.5m);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -500,8 +369,7 @@ public class RecordHarvestCommandHandlerTests
             new DateOnly(2025, 12, 31),
             _kg.Id,
             500m,
-            20m,
-            [new(_gradeA.Id, 300m)]);
+            20m);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 

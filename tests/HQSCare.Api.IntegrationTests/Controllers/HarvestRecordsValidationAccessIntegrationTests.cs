@@ -297,11 +297,6 @@ public class HarvestRecordsValidationAccessIntegrationTests
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
             estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            },
             correctionReason = "Attempt cross-season update",
             rowVersion = Convert.ToBase64String(initialRecord!.RowVersion)
         };
@@ -316,64 +311,6 @@ public class HarvestRecordsValidationAccessIntegrationTests
         var (reloaded, _) = await HarvestRecordTestData.ReloadAsync(_factory, recordId);
         Assert.That(reloaded!.RowVersion, Is.EqualTo(initialRecord.RowVersion));
         Assert.That(reloaded.CorrectionReason, Is.EqualTo(initialRecord.CorrectionReason));
-    }
-
-    [Test]
-    public async Task Create_GradeOfAnotherOrchard_Returns404()
-    {
-        var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
-            _factory, _client, _disposables, Roles.OrchardOwner);
-        var s = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
-
-        var (_, ownerBId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
-            _factory, _client, _disposables, Roles.OrchardOwner);
-        var sB = await HarvestRecordTestData.SeedAsync(_factory, ownerBId);
-
-        var beforeWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-
-        var body = HarvestRecordTestData.RecordBody(
-            s,
-            entered: 500m,
-            lines:
-            [
-                new { harvestGradeId = sB.GradeAId, quantityKg = 480m }
-            ]);
-
-        using var response = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
-        using var doc = await AssertProblemAsync(response, HttpStatusCode.NotFound, "HarvestGrade.NotFound");
-        Assert.That(doc, Is.Not.Null);
-
-        var afterWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-        Assert.That(afterWrites, Is.EqualTo(beforeWrites));
-    }
-
-    [Test]
-    public async Task Create_GradeOfAnotherVariety_Returns400()
-    {
-        var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
-            _factory, _client, _disposables, Roles.OrchardOwner);
-        var s = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
-
-        var otherVarietyId = await HarvestGradeTestData.SeedVarietyAsync(_factory);
-        var gradeOtherVarietyId = await HarvestGradeTestData.SeedGradeAsync(
-            _factory, s.OrchardId, otherVarietyId, "Other Variety Grade", 1);
-
-        var beforeWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-
-        var body = HarvestRecordTestData.RecordBody(
-            s,
-            entered: 500m,
-            lines:
-            [
-                new { harvestGradeId = gradeOtherVarietyId, quantityKg = 480m }
-            ]);
-
-        using var response = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
-        using var doc = await AssertProblemAsync(response, HttpStatusCode.BadRequest, "HarvestRecord.GradeVarietyMismatch");
-        Assert.That(doc, Is.Not.Null);
-
-        var afterWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-        Assert.That(afterWrites, Is.EqualTo(beforeWrites));
     }
 
     [Test]
@@ -490,11 +427,11 @@ public class HarvestRecordsValidationAccessIntegrationTests
         Assert.That(record!.HarvestDate, Is.EqualTo(s.SeasonStartDate));
 
         var afterWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-        Assert.That(afterWrites, Is.EqualTo((beforeWrites.Records + 1, beforeWrites.GradeLines + 2, beforeWrites.Histories + 1)));
+        Assert.That(afterWrites, Is.EqualTo((beforeWrites.Records + 1, beforeWrites.Histories + 1)));
     }
 
     [Test]
-    public async Task Create_GradedPlusDiscardedAboveTotal_Returns400()
+    public async Task Create_DiscardedAboveTotal_Returns400()
     {
         var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
             _factory, _client, _disposables, Roles.OrchardOwner);
@@ -505,11 +442,7 @@ public class HarvestRecordsValidationAccessIntegrationTests
         var body = HarvestRecordTestData.RecordBody(
             s,
             entered: 100m,
-            discardedKg: 10m,
-            lines:
-            [
-                new { harvestGradeId = s.GradeAId, quantityKg = 95m }
-            ]);
+            discardedKg: 100.0001m);
 
         using var response = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
         using var doc = await AssertProblemAsync(response, HttpStatusCode.BadRequest, "HarvestRecord.ExceedsTotalHarvested");
@@ -528,7 +461,7 @@ public class HarvestRecordsValidationAccessIntegrationTests
 
         var beforeWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
 
-        var body = HarvestRecordTestData.RecordBody(s, entered: 0m, discardedKg: null, lines: []);
+        var body = HarvestRecordTestData.RecordBody(s, entered: 0m, discardedKg: null);
         using var response = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
         using var doc = await AssertProblemAsync(response, HttpStatusCode.BadRequest, "HarvestRecord.EnteredQuantityMustBePositive");
         Assert.That(doc, Is.Not.Null);
@@ -546,7 +479,7 @@ public class HarvestRecordsValidationAccessIntegrationTests
 
         var beforeWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
 
-        var body = HarvestRecordTestData.RecordBody(s, entered: 1.12345m, discardedKg: null, lines: []);
+        var body = HarvestRecordTestData.RecordBody(s, entered: 1.12345m, discardedKg: null);
         using var response = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
         using var doc = await AssertProblemAsync(response, HttpStatusCode.BadRequest, "HarvestRecord.EnteredQuantityScaleExceeded");
         Assert.That(doc, Is.Not.Null);
@@ -564,39 +497,10 @@ public class HarvestRecordsValidationAccessIntegrationTests
 
         var beforeWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
 
-        var body = HarvestRecordTestData.RecordBody(s, discardedKg: -1m, lines: []);
+        var body = HarvestRecordTestData.RecordBody(s, discardedKg: -1m);
         using var response = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
         using var doc = await AssertProblemAsync(response, HttpStatusCode.BadRequest, "HarvestRecord.DiscardedQuantityMustBeNonNegative");
         Assert.That(doc, Is.Not.Null);
-
-        var afterWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-        Assert.That(afterWrites, Is.EqualTo(beforeWrites));
-    }
-
-    [Test]
-    public async Task Create_DuplicateGradeLines_Returns400()
-    {
-        var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
-            _factory, _client, _disposables, Roles.OrchardOwner);
-        var s = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
-
-        var beforeWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-
-        var body = new
-        {
-            harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-1),
-            measurementUnitId = s.KgUnitId,
-            enteredQuantity = 150m,
-            estimatedDiscardedQuantityKg = (decimal?)null,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 100m },
-                new { harvestGradeId = s.GradeAId, quantityKg = 50m }
-            }
-        };
-
-        using var response = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
-        await AssertValidationCodeAsync(response, "gradeQuantities[1]", "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate");
 
         var afterWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
         Assert.That(afterWrites, Is.EqualTo(beforeWrites));
@@ -622,7 +526,7 @@ public class HarvestRecordsValidationAccessIntegrationTests
     }
 
     [Test]
-    public async Task InvalidCreateAndCorrection_PreserveOrderedErrorsForBothDuplicateGradeLines()
+    public async Task InvalidCreateAndCorrection_PreserveOrderedErrors()
     {
         var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
             _factory, _client, _disposables, Roles.OrchardOwner);
@@ -632,10 +536,7 @@ public class HarvestRecordsValidationAccessIntegrationTests
         var recordId = await HarvestRecordTestData.ReadCreatedIdAsync(saved);
         var before = await HarvestRecordTestData.CountWritesAsync(_factory, seeded.SeasonId, ownerId);
 
-        var invalidBody = new
-        {
-            gradeQuantities = new[] { new { harvestGradeId = seeded.GradeAId }, new { harvestGradeId = seeded.GradeAId } }
-        };
+        var invalidBody = new { };
 
         using var create = await HarvestRecordTestData.PostAsync(client, seeded.SeasonId, invalidBody);
         using var update = await HarvestRecordTestData.PutAsync(client, seeded.SeasonId, recordId, invalidBody);
@@ -645,11 +546,7 @@ public class HarvestRecordsValidationAccessIntegrationTests
         (string Field, string Code)[] common =
         [
             ("measurementUnitId", "HarvestRecord.MeasurementUnitId.Required"),
-            ("enteredQuantity", "HarvestRecord.EnteredQuantity.Required"),
-            ("gradeQuantities[0]", "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate"),
-            ("gradeQuantities[1]", "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate"),
-            ("gradeQuantities[0].quantityKg", "HarvestRecord.GradeQuantitiesQuantityKg.Required"),
-            ("gradeQuantities[1].quantityKg", "HarvestRecord.GradeQuantitiesQuantityKg.Required")
+            ("enteredQuantity", "HarvestRecord.EnteredQuantity.Required")
         ];
         (string Field, string Code)[] createExpected = [("harvestDate", "HarvestRecord.HarvestDate.Required"), .. common];
         (string Field, string Code)[] updateExpected =
@@ -674,34 +571,6 @@ public class HarvestRecordsValidationAccessIntegrationTests
     }
 
     [Test]
-    public async Task Create_GradeLineWithoutQuantity_Returns400()
-    {
-        var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
-            _factory, _client, _disposables, Roles.OrchardOwner);
-        var s = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
-
-        var beforeWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-
-        var body = new
-        {
-            harvestDate = HarvestRecordTestData.VietnamToday().AddDays(-1),
-            measurementUnitId = s.KgUnitId,
-            enteredQuantity = 100m,
-            estimatedDiscardedQuantityKg = (decimal?)null,
-            gradeQuantities = new object[]
-            {
-                new { harvestGradeId = s.GradeAId }
-            }
-        };
-
-        using var response = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
-        await AssertValidationCodeAsync(response, "gradeQuantities[0].quantityKg", "HarvestRecord.GradeQuantitiesQuantityKg.Required");
-
-        var afterWrites = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
-        Assert.That(afterWrites, Is.EqualTo(beforeWrites));
-    }
-
-    [Test]
     public async Task Correct_MissingReason_Returns400()
     {
         var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
@@ -722,11 +591,6 @@ public class HarvestRecordsValidationAccessIntegrationTests
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
             estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            },
             rowVersion = Convert.ToBase64String(initialRecord!.RowVersion)
         };
 
@@ -762,11 +626,6 @@ public class HarvestRecordsValidationAccessIntegrationTests
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
             estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            },
             correctionReason = new string('a', 501),
             rowVersion = Convert.ToBase64String(initialRecord!.RowVersion)
         };
@@ -803,11 +662,6 @@ public class HarvestRecordsValidationAccessIntegrationTests
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
             estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            },
             correctionReason = "Reason for correction"
         };
 
@@ -845,11 +699,6 @@ public class HarvestRecordsValidationAccessIntegrationTests
             measurementUnitId = inactiveUnitId,
             enteredQuantity = 500m,
             estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            },
             correctionReason = "Attempt to switch to inactive unit",
             rowVersion = Convert.ToBase64String(initialRecord!.RowVersion)
         };
@@ -900,11 +749,6 @@ public class HarvestRecordsValidationAccessIntegrationTests
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
             estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            },
             zoneId = fakeZoneId,
             ownerId = fakeOwnerId,
             userId = fakeUserId,

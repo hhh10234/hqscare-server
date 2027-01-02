@@ -127,8 +127,6 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<FindingObservation> FindingObservations => Set<FindingObservation>();
 
-    public DbSet<HarvestGrade> HarvestGrades => Set<HarvestGrade>();
-
     public DbSet<HarvestRecord> HarvestRecords => Set<HarvestRecord>();
 
     public DbSet<PhiEvidenceDocument> PhiEvidenceDocuments => Set<PhiEvidenceDocument>();
@@ -138,13 +136,9 @@ public class ApplicationDbContext : DbContext
     internal HashSet<HarvestRecord> PendingHarvestCorrections { get; } = new(ReferenceEqualityComparer.Instance);
     internal Guid? CarePlanTransactionId { get; set; }
 
-    public DbSet<HarvestGradeQuantity> HarvestGradeQuantities => Set<HarvestGradeQuantity>();
-
     public DbSet<RevenueTransaction> RevenueTransactions => Set<RevenueTransaction>();
 
     public DbSet<SeasonProductionSummary> SeasonProductionSummaries => Set<SeasonProductionSummary>();
-
-    public DbSet<SeasonProductionSummaryGrades> SeasonProductionSummaryGrades => Set<SeasonProductionSummaryGrades>();
 
     public DbSet<InputCampaign> InputCampaigns => Set<InputCampaign>();
 

@@ -10,7 +10,6 @@ using HQSCare.Application.Features.DeliveryLots;
 using HQSCare.Application.Features.Findings;
 using HQSCare.Application.Features.FruitTypes;
 using HQSCare.Application.Features.Fulfillment;
-using HQSCare.Application.Features.HarvestGrades;
 using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Application.Features.InputCoordination;
 using HQSCare.Application.Features.InputProducts;
@@ -191,8 +190,6 @@ public static partial class DependencyInjection
         services.AddScoped<ICareActionRepository, CareActionRepository>();
         services.AddScoped<IInspectionQueries, InspectionQueries>();
         services.AddScoped<IFindingQueries, FindingQueries>();
-        services.AddScoped<IHarvestGradeRepository, HarvestGradeRepository>();
-        services.AddScoped<IHarvestGradeQueries, HarvestGradeQueries>();
         services.AddScoped<IHarvestRecordRepository, HarvestRecordRepository>();
         services.AddScoped<IHarvestRecordQueries, HarvestRecordQueries>();
         services.AddScoped<IHarvestUsageQueries, HarvestUsageQueries>();

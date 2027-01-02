@@ -69,15 +69,11 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
 
         var state = await PreviewAsync(s, clock.GetUtcNow().ToVietnamDate(), ct);
         var entries = await HistoryAsync(seasonId, ct);
-        var orchard = s.Zone.MemberOrchardId;
         List<HarvestRecord> harvests = Cooperative ? [] : await db.Set<HarvestRecord>().Where(h => h.CropSeasonId == seasonId).ToListAsync(ct);
         var deliveries = await db.Set<DeliveryLot>().Include(l => l.HarvestRecord).Where(l => l.CropSeasonId == seasonId
             && l.Status != DeliveryLotStatus.Cancelled).ToListAsync(ct);
         var blocked = await HeldAsync(db, [seasonId], ct);
         var report = await TraceReportAsync(s.Id, ct);
-        List<OperationOption> grades = Cooperative ? [] : await db.Set<HarvestGrade>().Where(g => g.MemberOrchardId == orchard
-            && g.VarietyId == s.VarietyId && g.Status == HarvestGradeStatus.Active)
-            .Select(g => new OperationOption(g.Id, g.GradeName)).ToListAsync(ct);
         string Material(CareAction? action)
         {
             if (action?.DefaultInputProductId is not Guid product || action.DefaultQuantity is not decimal quantity)
@@ -133,7 +129,7 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
             actions, tasks, Cooperative ? await Reviewers.Select(u => new OperationOption(u.Id, u.FullName)).ToListAsync(ct) : [],
             harvests.Select(h => new OperationOption(h.Id, $"{h.HarvestDate:yyyy-MM-dd} · {h.TotalHarvestedQuantity} kg")).ToList(),
             deliveries.Select(l => new OperationOption(l.Id, $"{l.LotCode} · {l.DeliveredQuantity} kg")).ToList(),
-            grades, Cooperative ? await db.Set<InputProduct>().Select(p => new OperationOption(p.Id, p.ProductName)).ToListAsync(ct) : [],
+            Cooperative ? await db.Set<InputProduct>().Select(p => new OperationOption(p.Id, p.ProductName)).ToListAsync(ct) : [],
             history, Cooperative ? null : await db.Set<RevenueTransaction>().Where(t => t.CropSeasonId == seasonId)
                 .SumAsync(t => t.Amount, ct), blocked.Contains(seasonId)
                 || await db.Set<DeliveryHold>().AnyAsync(h => h.CropSeasonId == seasonId && h.ReleasedAt == null, ct),
@@ -211,7 +207,7 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
         var parent = entries.Find(e => e.Id == input.ParentId);
         string? outcome = input.Kind switch
         {
-            "sale" => await SaleAsync(s, input, today, ct),
+            "sale" => RecordSale(s, input, today),
             "propose" or "approve" or "execute" => await TransitionAsync(s, input, entries, parent, now, ct),
             "group" or "enroll" or "narrow" or "certificate" or "suspend" or "confirm" or "assess" => await CertificateAsync(s, input, entries, parent, ct),
             "register" or "authorize" or "criterion" or "evidence" or "publish" => Catalog(s, input, entries, parent, today),
@@ -234,19 +230,18 @@ internal sealed partial class SeasonOperations(ApplicationDbContext db, ICurrent
     private static Result<OperationReceipt> Receipt(SeasonOperation row) =>
         Result.Success(new OperationReceipt(row.RequestId, row.Kind, row.RecordedAt, row.Snapshot));
 
-    private async Task<string?> SaleAsync(CropSeason s, OperationInput x, DateOnly today, CancellationToken ct)
+    private string? RecordSale(CropSeason s, OperationInput x, DateOnly today)
     {
         if (s.Status != CropSeasonStatus.Active || x.From is not DateOnly day || day < s.StartDate
             || day > s.EndDate || day > today || x.Amount is not decimal amount
             || !Enum.TryParse<RevenueSource>(x.Code, out var source) || !Enum.IsDefined(source)
-            || source.ToString() != x.Code || x.SubjectId == Guid.Empty)
+            || source.ToString() != x.Code)
         {
             return null;
         }
 
-        var grade = x.SubjectId is Guid id ? await db.Set<HarvestGrade>().SingleOrDefaultAsync(g => g.Id == id, ct) : null;
         var result = RevenueTransaction.Create(s.Id, s.ZoneId, source, amount, day, s,
-            x.Kilograms, x.SubjectId, x.UnitPrice, x.Reference, x.Detail, grade);
+            x.Kilograms, x.UnitPrice, x.Reference, x.Detail);
         if (result.IsFailure)
         {
             return null;

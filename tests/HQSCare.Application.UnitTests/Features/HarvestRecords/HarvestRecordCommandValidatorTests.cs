@@ -28,8 +28,7 @@ public class HarvestRecordCommandValidatorTests
             new DateOnly(2026, 11, 20),
             Guid.NewGuid(),
             5m,
-            0.5m,
-            [new HarvestGradeQuantityInput(Guid.NewGuid(), 3m)]);
+            0.5m);
 
     private static CorrectHarvestRecordCommand ValidCorrect() =>
         new(
@@ -38,50 +37,13 @@ public class HarvestRecordCommandValidatorTests
             Guid.NewGuid(),
             5m,
             null,
-            [new HarvestGradeQuantityInput(Guid.NewGuid(), 3m)],
             "Re-weighed at the warehouse",
             new byte[8]);
-
-    [Test]
-    public void RecordAndCorrect_WhenMixedGradeLinesInvalid_PreserveOrderedIndexedFailures()
-    {
-        var duplicateId = Guid.NewGuid();
-        HarvestGradeQuantityInput?[] gradeLines =
-        [
-            new(duplicateId, null), null, new(duplicateId, 1m), new(Guid.Empty, 1m),
-        ];
-
-        (string, string, string)[] expected =
-        [
-            ("GradeQuantities[1]", HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired, "Harvest grade identifier is required."),
-            ("GradeQuantities[0]", HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate, "Each harvest grade can appear in only one grade line."),
-            ("GradeQuantities[2]", HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate, "Each harvest grade can appear in only one grade line."),
-            ("GradeQuantities[0].QuantityKg", HarvestRecordValidationCodes.GradeQuantitiesQuantityKgRequired, "Grade quantity in kilograms is required."),
-            ("GradeQuantities[3].HarvestGradeId", HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired, "Harvest grade identifier is required."),
-        ];
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(_recordValidator.Validate(ValidRecord() with { GradeQuantities = gradeLines }).Errors
-                .Select(e => (e.PropertyName, e.ErrorCode, e.ErrorMessage)), Is.EqualTo(expected));
-            Assert.That(_correctValidator.Validate(ValidCorrect() with { GradeQuantities = gradeLines }).Errors
-                .Select(e => (e.PropertyName, e.ErrorCode, e.ErrorMessage)), Is.EqualTo(expected));
-        });
-    }
 
     [Test]
     public void Record_ValidCommand_HasNoErrors()
     {
         var command = ValidRecord();
-        var result = _recordValidator.TestValidate(command);
-        result.ShouldNotHaveAnyValidationErrors();
-    }
-
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Record_NullOrEmptyGradeQuantities_HasNoErrors(bool useNull)
-    {
-        var command = ValidRecord() with { GradeQuantities = useNull ? null : [] };
         var result = _recordValidator.TestValidate(command);
         result.ShouldNotHaveAnyValidationErrors();
     }
@@ -164,101 +126,15 @@ public class HarvestRecordCommandValidatorTests
         var command = ValidRecord() with
         {
             EnteredQuantity = 0m,
-            EstimatedDiscardedQuantityKg = -1m,
-            GradeQuantities = [new HarvestGradeQuantityInput(Guid.NewGuid(), -2m)]
+            EstimatedDiscardedQuantityKg = -1m
         };
         _recordValidator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
-    }
-
-    [Test]
-    public void Record_FiftyGradeLines_HasNoTooManyError()
-    {
-        var lines = Enumerable.Range(0, 50)
-            .Select(_ => new HarvestGradeQuantityInput(Guid.NewGuid(), 1m))
-            .ToList();
-        var command = ValidRecord() with { GradeQuantities = lines };
-        _recordValidator.TestValidate(command).ShouldNotHaveValidationErrorFor(x => x.GradeQuantities);
-    }
-
-    [Test]
-    public void Record_FiftyOneGradeLines_HasTooManyCode()
-    {
-        var lines = Enumerable.Range(0, 51)
-            .Select(_ => new HarvestGradeQuantityInput(Guid.NewGuid(), 1m))
-            .ToList();
-        var command = ValidRecord() with { GradeQuantities = lines };
-        _recordValidator.TestValidate(command)
-            .ShouldHaveValidationErrorFor(x => x.GradeQuantities)
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesTooMany);
-    }
-
-    [Test]
-    public void Record_NullGradeLine_HasHarvestGradeIdRequiredCode()
-    {
-        var command = ValidRecord() with { GradeQuantities = [null] };
-        _recordValidator.TestValidate(command)
-            .ShouldHaveValidationErrorFor("GradeQuantities[0]")
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired);
-    }
-
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Record_GradeLineMissingHarvestGradeId_HasRequiredCode(bool useNull)
-    {
-        var input = new HarvestGradeQuantityInput(useNull ? null : Guid.Empty, 3m);
-        var command = ValidRecord() with { GradeQuantities = [input] };
-        var result = _recordValidator.TestValidate(command);
-        result.ShouldHaveValidationErrorFor("GradeQuantities[0].HarvestGradeId")
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired);
-        Assert.That(result.Errors.Select(e => e.ErrorCode), Does.Not.Contain(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate));
-    }
-
-    [Test]
-    public void Record_GradeLineMissingQuantityKg_HasRequiredCode()
-    {
-        var input = new HarvestGradeQuantityInput(Guid.NewGuid(), null);
-        var command = ValidRecord() with { GradeQuantities = [input] };
-        _recordValidator.TestValidate(command)
-            .ShouldHaveValidationErrorFor("GradeQuantities[0].QuantityKg")
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesQuantityKgRequired);
-    }
-
-    [Test]
-    public void Record_DuplicateHarvestGrade_HasDuplicateCodeOnBothLines()
-    {
-        var dupId = Guid.NewGuid();
-        var otherId = Guid.NewGuid();
-        var command = ValidRecord() with
-        {
-            GradeQuantities =
-            [
-                new HarvestGradeQuantityInput(dupId, 1m),
-                new HarvestGradeQuantityInput(dupId, 2m),
-                new HarvestGradeQuantityInput(otherId, 3m)
-            ]
-        };
-        var result = _recordValidator.TestValidate(command);
-        Assert.Multiple(() =>
-        {
-            result.ShouldHaveValidationErrorFor("GradeQuantities[0]")
-                .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate);
-            result.ShouldHaveValidationErrorFor("GradeQuantities[1]")
-                .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate);
-            result.ShouldNotHaveValidationErrorFor("GradeQuantities[2]");
-        });
     }
 
     [Test]
     public void Correct_ValidCommand_HasNoErrors()
     {
         var command = ValidCorrect();
-        _correctValidator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
-    }
-
-    [Test]
-    public void Correct_NullGradeQuantities_HasNoErrors()
-    {
-        var command = ValidCorrect() with { GradeQuantities = null };
         _correctValidator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
     }
 
@@ -351,46 +227,5 @@ public class HarvestRecordCommandValidatorTests
         _correctValidator.TestValidate(command)
             .ShouldHaveValidationErrorFor(x => x.RowVersion)
             .WithErrorCode(HarvestRecordValidationCodes.RowVersionInvalidFormat);
-    }
-
-    [Test]
-    public void Correct_FiftyOneGradeLines_HasTooManyCode()
-    {
-        var lines = Enumerable.Range(0, 51)
-            .Select(_ => new HarvestGradeQuantityInput(Guid.NewGuid(), 1m))
-            .ToList();
-        var command = ValidCorrect() with { GradeQuantities = lines };
-        _correctValidator.TestValidate(command)
-            .ShouldHaveValidationErrorFor(x => x.GradeQuantities)
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesTooMany);
-    }
-
-    [Test]
-    public void Correct_DuplicateHarvestGrade_HasDuplicateCode()
-    {
-        var id = Guid.NewGuid();
-        var command = ValidCorrect() with
-        {
-            GradeQuantities =
-            [
-                new HarvestGradeQuantityInput(id, 1m),
-                new HarvestGradeQuantityInput(id, 2m)
-            ]
-        };
-        _correctValidator.TestValidate(command)
-            .ShouldHaveValidationErrorFor("GradeQuantities[1]")
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate);
-    }
-
-    [Test]
-    public void Correct_GradeLineMissingQuantityKg_HasRequiredCode()
-    {
-        var command = ValidCorrect() with
-        {
-            GradeQuantities = [new HarvestGradeQuantityInput(Guid.NewGuid(), null)]
-        };
-        _correctValidator.TestValidate(command)
-            .ShouldHaveValidationErrorFor("GradeQuantities[0].QuantityKg")
-            .WithErrorCode(HarvestRecordValidationCodes.GradeQuantitiesQuantityKgRequired);
     }
 }

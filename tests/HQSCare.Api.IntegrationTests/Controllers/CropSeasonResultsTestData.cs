@@ -34,8 +34,7 @@ internal static class CropSeasonResultsTestData
         string unitCode,
         decimal enteredQuantity,
         DateOnly harvestDate,
-        decimal? discardedKg,
-        IReadOnlyList<(Guid GradeId, decimal QuantityKg)> lines)
+        decimal? discardedKg)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -46,15 +45,6 @@ internal static class CropSeasonResultsTestData
 
         var unit = await EnsureUnitAsync(db, unitCode, unitCode);
 
-        var gradeIds = lines.Select(l => l.GradeId).Distinct().ToList();
-        var grades = await db.HarvestGrades
-            .Where(g => gradeIds.Contains(g.Id))
-            .ToListAsync();
-
-        var gradeBreakdowns = lines
-            .Select(l => (grades.Single(g => g.Id == l.GradeId), l.QuantityKg))
-            .ToList();
-
         var recordRes = HarvestRecord.Create(
             season.Id,
             season.ZoneId,
@@ -63,8 +53,7 @@ internal static class CropSeasonResultsTestData
             harvestDate,
             enteredQuantity,
             season,
-            discardedKg,
-            gradeBreakdowns);
+            discardedKg);
 
         Assert.That(recordRes.IsSuccess, Is.True, $"HarvestRecord.Create must succeed: {recordRes.Error?.Description}");
         var record = recordRes.Value;

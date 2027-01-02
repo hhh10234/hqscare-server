@@ -61,10 +61,7 @@ public class CropSeasonResultsIntegrationTests
 
             Assert.That(result.Yield.HarvestRecordCount, Is.EqualTo(0));
             Assert.That(result.Yield.TotalYieldKg, Is.EqualTo(0m));
-            Assert.That(result.Yield.GradedQuantityKg, Is.EqualTo(0m));
             Assert.That(result.Yield.EstimatedDiscardedQuantityKg, Is.EqualTo(0m));
-            Assert.That(result.Yield.UngradedQuantityKg, Is.EqualTo(0m));
-            Assert.That(result.Yield.Grades, Has.Count.EqualTo(0));
 
             Assert.That(result.Financials.RecordedRevenue, Is.EqualTo(0m));
             Assert.That(result.Financials.RevenueTransactionCount, Is.EqualTo(0));
@@ -94,17 +91,11 @@ public class CropSeasonResultsIntegrationTests
         var (seasonId, stageId) = await OperationalCostSummaryTestData.SeedSeasonAsync(_factory, o);
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var gradeA = await HarvestGradeTestData.SeedGradeAsync(_factory, o.OrchardId, o.VarietyId, "Grade A", 1);
-        var gradeB = await HarvestGradeTestData.SeedGradeAsync(_factory, o.OrchardId, o.VarietyId, "Grade B", 2);
-        await HarvestGradeTestData.SeedGradeAsync(_factory, o.OrchardId, o.VarietyId, "Grade C", 3);
+        await CropSeasonResultsTestData.SeedHarvestAsync(
+            _factory, seasonId, "KG", 100m, today.AddDays(-10), discardedKg: 10m);
 
         await CropSeasonResultsTestData.SeedHarvestAsync(
-            _factory, seasonId, "KG", 100m, today.AddDays(-10), discardedKg: 10m, [(gradeA, 40m), (gradeB, 30m)]);
-
-        await CropSeasonResultsTestData.SeedHarvestAsync(
-            _factory, seasonId, "TA", 1.5m, today.AddDays(-8), discardedKg: null, [(gradeA, 100m)]);
-
-        await HarvestRecordTestData.RetireGradeAsync(_factory, gradeB);
+            _factory, seasonId, "TA", 1.5m, today.AddDays(-8), discardedKg: null);
 
         await CropSeasonResultsTestData.SeedRevenueAsync(_factory, seasonId, 1000000m, today.AddDays(-7));
         await CropSeasonResultsTestData.SeedRevenueAsync(_factory, seasonId, 250000.50m, today.AddDays(-6));
@@ -140,26 +131,7 @@ public class CropSeasonResultsIntegrationTests
 
             Assert.That(result.Yield.HarvestRecordCount, Is.EqualTo(2));
             Assert.That(result.Yield.TotalYieldKg, Is.EqualTo(250m));
-            Assert.That(result.Yield.GradedQuantityKg, Is.EqualTo(170m));
             Assert.That(result.Yield.EstimatedDiscardedQuantityKg, Is.EqualTo(10m));
-            Assert.That(result.Yield.UngradedQuantityKg, Is.EqualTo(70m));
-
-            Assert.That(result.Yield.Grades, Has.Count.EqualTo(2));
-            var ga = result.Yield.Grades[0];
-            Assert.That(ga.HarvestGradeId, Is.EqualTo(gradeA));
-            Assert.That(ga.GradeName, Is.EqualTo("Grade A"));
-            Assert.That(ga.GradeOrder, Is.EqualTo(1));
-            Assert.That(ga.GradeStatus, Is.EqualTo(HarvestGradeStatus.Active));
-            Assert.That(ga.QuantityKg, Is.EqualTo(140m));
-            Assert.That(ga.PercentageOfTotalYield, Is.EqualTo(56.00m));
-
-            var gb = result.Yield.Grades[1];
-            Assert.That(gb.HarvestGradeId, Is.EqualTo(gradeB));
-            Assert.That(gb.GradeName, Is.EqualTo("Grade B"));
-            Assert.That(gb.GradeOrder, Is.EqualTo(2));
-            Assert.That(gb.GradeStatus, Is.EqualTo(HarvestGradeStatus.Retired));
-            Assert.That(gb.QuantityKg, Is.EqualTo(30m));
-            Assert.That(gb.PercentageOfTotalYield, Is.EqualTo(12.00m));
 
             Assert.That(result.Financials.RecordedRevenue, Is.EqualTo(1250000.50m));
             Assert.That(result.Financials.RevenueTransactionCount, Is.EqualTo(2));

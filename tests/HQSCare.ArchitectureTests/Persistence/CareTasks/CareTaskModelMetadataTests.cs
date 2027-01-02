@@ -230,12 +230,9 @@ public class CareTaskModelMetadataTests
     {
         Type[] batch6EntityTypes =
         [
-            typeof(HarvestGrade),
             typeof(HarvestRecord),
-            typeof(HarvestGradeQuantity),
             typeof(RevenueTransaction),
             typeof(SeasonProductionSummary),
-            typeof(SeasonProductionSummaryGrades),
             typeof(InputCampaign),
             typeof(CampaignItem),
             typeof(InputDemand),

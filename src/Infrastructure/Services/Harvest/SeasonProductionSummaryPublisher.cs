@@ -50,17 +50,6 @@ internal sealed class SeasonProductionSummaryPublisher(
             return Result.Failure<SeasonProductionSummaryResponse>(SeasonProductionSummaryErrors.NoHarvestRecords);
         }
 
-        // 4. Aggregate grade quantities
-        var gradeQuantities = await context.HarvestGradeQuantities
-            .Include(g => g.HarvestGrade)
-            .Where(g => g.HarvestRecord!.CropSeasonId == cropSeasonId)
-            .ToListAsync(ct);
-
-        var gradeList = gradeQuantities
-            .GroupBy(g => new { g.HarvestGradeId, GradeName = g.HarvestGrade != null ? g.HarvestGrade.GradeName : "Standard" })
-            .Select(grp => (grp.Key.HarvestGradeId, grp.Key.GradeName, Quantity: grp.Sum(g => g.Quantity)))
-            .ToList();
-
         var publicationDate = timeProvider.GetVietnamToday();
         var publishedAt = timeProvider.GetUtcNow();
 
@@ -70,7 +59,6 @@ internal sealed class SeasonProductionSummaryPublisher(
             publicationDate,
             publishedAt,
             publisherUserId,
-            gradeList,
             hasHarvestRecords: true);
 
         if (summaryResult.IsFailure)
@@ -82,14 +70,6 @@ internal sealed class SeasonProductionSummaryPublisher(
         await context.SeasonProductionSummaries.AddAsync(summary, ct);
 
         // Note: Changes will be committed by UnitOfWorkBehaviour in the MediatR pipeline within the publication transaction scope.
-
-        var gradesDto = summary.SummaryGrades.Select(g => new SeasonProductionSummaryGradeItemResponse(
-            g.Id,
-            g.HarvestGradeId,
-            g.GradeName,
-            g.Quantity,
-            totalYield > 0m ? Math.Round((g.Quantity / totalYield) * 100m, 2) : 0m))
-            .ToList();
 
         var resultDto = new SeasonProductionSummaryResponse(
             summary.Id,
@@ -103,8 +83,7 @@ internal sealed class SeasonProductionSummaryPublisher(
             summary.PublicationDate,
             summary.PublishedAt,
             summary.PublishedByUserId,
-            summary.IsPublished,
-            gradesDto);
+            summary.IsPublished);
 
         return Result.Success(resultDto);
     }

@@ -9,12 +9,11 @@ public class SeasonProductionSummaryEntityTests
 {
     private static readonly Guid _seasonId = Guid.NewGuid();
     private static readonly Guid _userId = Guid.NewGuid();
-    private static readonly Guid _gradeId = Guid.NewGuid();
     private static readonly DateOnly _pubDate = new(2026, 10, 24);
     private static readonly DateTimeOffset _pubTime = DateTimeOffset.UtcNow;
 
     [Test]
-    public void Create_ValidParameters_ShouldFreezeSummaryAndChildGrades()
+    public void Create_ValidParameters_ShouldFreezeSummary()
     {
         var result = SeasonProductionSummary.Create(
             _seasonId,
@@ -22,7 +21,6 @@ public class SeasonProductionSummaryEntityTests
             _pubDate,
             _pubTime,
             _userId,
-            summaryGrades: [(_gradeId, "Loai 1", 10_000m), (Guid.NewGuid(), "Loai 2", 5_000.5000m)],
             hasHarvestRecords: true);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -32,8 +30,6 @@ public class SeasonProductionSummaryEntityTests
         {
             Assert.That(summary.TotalYield, Is.EqualTo(15_000.5000m));
             Assert.That(summary.IsPublished, Is.True);
-            Assert.That(summary.SummaryGrades, Has.Count.EqualTo(2));
-            Assert.That(summary.SummaryGrades.First().GradeName, Is.EqualTo("Loai 1"));
         });
     }
 
@@ -46,7 +42,6 @@ public class SeasonProductionSummaryEntityTests
             _pubDate,
             _pubTime,
             _userId,
-            summaryGrades: [],
             hasHarvestRecords: false);
 
         Assert.That(result.IsFailure, Is.True);
@@ -62,7 +57,6 @@ public class SeasonProductionSummaryEntityTests
             _pubDate,
             _pubTime,
             _userId,
-            summaryGrades: [],
             hasHarvestRecords: true);
 
         Assert.That(result.IsFailure, Is.True);
@@ -78,7 +72,6 @@ public class SeasonProductionSummaryEntityTests
             _pubDate,
             _pubTime,
             Guid.Empty,
-            summaryGrades: [],
             hasHarvestRecords: true);
 
         Assert.That(result.IsFailure, Is.True);
@@ -95,7 +88,6 @@ public class SeasonProductionSummaryEntityTests
             _pubDate,
             _pubTime,
             _userId,
-            summaryGrades: [],
             hasHarvestRecords: true);
 
         Assert.That(result.IsFailure, Is.True);
@@ -111,7 +103,6 @@ public class SeasonProductionSummaryEntityTests
             _pubDate,
             _pubTime,
             _userId,
-            summaryGrades: [],
             hasHarvestRecords: true);
 
         Assert.That(result.IsFailure, Is.True);

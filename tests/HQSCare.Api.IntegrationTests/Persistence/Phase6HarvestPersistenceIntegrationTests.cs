@@ -170,14 +170,7 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         var loadedSeason = await db.CropSeasons.Include(s => s.Zone).FirstAsync(s => s.Id == seasonId);
 
-        // 2. Create HarvestGrade
-        var gradeResult = HarvestGrade.Create(orchardId, varietyId, "Hạng 1", 1, "Loại xuất khẩu");
-        Assert.That(gradeResult.IsSuccess, Is.True);
-        var grade = gradeResult.Value;
-        db.HarvestGrades.Add(grade);
-        await db.SaveChangesAsync();
-
-        // 3. Create HarvestRecord with child HarvestGradeQuantity
+        // 2. Create HarvestRecord
         var recordResult = HarvestRecord.Create(
             seasonId,
             zoneId,
@@ -186,14 +179,13 @@ public class Phase6HarvestPersistenceIntegrationTests
             _today,
             150.0000m,
             loadedSeason,
-            estimatedDiscardedQuantity: 10.0000m,
-            gradeBreakdowns: [(grade, 120.0000m)]);
+            estimatedDiscardedQuantity: 10.0000m);
         Assert.That(recordResult.IsSuccess, Is.True);
         var record = recordResult.Value;
         db.HarvestRecords.Add(record);
         await db.SaveChangesAsync();
 
-        // 4. Create RevenueTransaction
+        // 3. Create RevenueTransaction
         var revenueResult = RevenueTransaction.Create(
             seasonId,
             zoneId,
@@ -202,48 +194,32 @@ public class Phase6HarvestPersistenceIntegrationTests
             _today,
             loadedSeason,
             quantity: 120.0000m,
-            harvestGradeId: grade.Id,
             unitPrice: 40000.00m,
             reference: "HD-001",
-            note: "Bán buôn đợt 1",
-            harvestGrade: grade);
+            note: "Bán buôn đợt 1");
         Assert.That(revenueResult.IsSuccess, Is.True);
         var revenue = revenueResult.Value;
         db.RevenueTransactions.Add(revenue);
         await db.SaveChangesAsync();
 
-        // 5. Create SeasonProductionSummary with child SeasonProductionSummaryGrades
+        // 4. Create SeasonProductionSummary
         var summaryResult = SeasonProductionSummary.Create(
             seasonId,
             150.0000m,
             _today,
             _now,
             userId,
-            summaryGrades: [(grade.Id, grade.GradeName, 120.0000m)],
             hasHarvestRecords: true);
         Assert.That(summaryResult.IsSuccess, Is.True);
         var summary = summaryResult.Value;
         db.SeasonProductionSummaries.Add(summary);
         await db.SaveChangesAsync();
 
-        // 6. Query and assert round-trip graph integrity across all six Batch 6 entities
+        // 5. Query and assert round-trip integrity across the Batch 6 entities
         db.ChangeTracker.Clear();
 
-        // 6.1 Reload HarvestGrade
-        var queriedGrade = await db.HarvestGrades.FindAsync(grade.Id);
-        Assert.That(queriedGrade, Is.Not.Null);
-        Assert.Multiple(() =>
-        {
-            Assert.That(queriedGrade!.MemberOrchardId, Is.EqualTo(orchardId));
-            Assert.That(queriedGrade.VarietyId, Is.EqualTo(varietyId));
-            Assert.That(queriedGrade.GradeName, Is.EqualTo("Hạng 1"));
-            Assert.That(queriedGrade.GradeOrder, Is.EqualTo(1));
-            Assert.That(queriedGrade.Status, Is.EqualTo(HarvestGradeStatus.Active));
-        });
-
-        // 6.2 Reload HarvestRecord and 6.3 HarvestGradeQuantity
+        // 5.1 Reload HarvestRecord
         var queriedRecord = await db.HarvestRecords
-            .Include(r => r.GradeQuantities)
             .FirstOrDefaultAsync(r => r.Id == record.Id);
 
         Assert.That(queriedRecord, Is.Not.Null);
@@ -256,22 +232,15 @@ public class Phase6HarvestPersistenceIntegrationTests
             Assert.That(queriedRecord.TotalHarvestedQuantity, Is.EqualTo(150.0000m));
             Assert.That(queriedRecord.EstimatedDiscardedQuantity, Is.EqualTo(10.0000m));
             Assert.That(queriedRecord.HarvestDate, Is.EqualTo(_today));
-            Assert.That(queriedRecord.GradeQuantities, Has.Count.EqualTo(1));
-
-            var queriedHgq = queriedRecord.GradeQuantities.First();
-            Assert.That(queriedHgq.HarvestRecordId, Is.EqualTo(record.Id));
-            Assert.That(queriedHgq.HarvestGradeId, Is.EqualTo(grade.Id));
-            Assert.That(queriedHgq.Quantity, Is.EqualTo(120.0000m));
         });
 
-        // 6.4 Reload RevenueTransaction
+        // 5.2 Reload RevenueTransaction
         var queriedRevenue = await db.RevenueTransactions.FindAsync(revenue.Id);
         Assert.That(queriedRevenue, Is.Not.Null);
         Assert.Multiple(() =>
         {
             Assert.That(queriedRevenue!.CropSeasonId, Is.EqualTo(seasonId));
             Assert.That(queriedRevenue.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(queriedRevenue.HarvestGradeId, Is.EqualTo(grade.Id));
             Assert.That(queriedRevenue.Source, Is.EqualTo(RevenueSource.DirectWholesale));
             Assert.That(queriedRevenue.Amount, Is.EqualTo(5000000.00m));
             Assert.That(queriedRevenue.Quantity, Is.EqualTo(120.0000m));
@@ -281,9 +250,8 @@ public class Phase6HarvestPersistenceIntegrationTests
             Assert.That(queriedRevenue.TransactionDate, Is.EqualTo(_today));
         });
 
-        // 6.5 Reload SeasonProductionSummary and 6.6 SeasonProductionSummaryGrades
+        // 5.3 Reload SeasonProductionSummary
         var queriedSummary = await db.SeasonProductionSummaries
-            .Include(s => s.SummaryGrades)
             .FirstOrDefaultAsync(s => s.Id == summary.Id);
         Assert.That(queriedSummary, Is.Not.Null);
         Assert.Multiple(() =>
@@ -294,22 +262,14 @@ public class Phase6HarvestPersistenceIntegrationTests
             Assert.That(queriedSummary.PublishedAt, Is.EqualTo(_now));
             Assert.That(queriedSummary.PublishedByUserId, Is.EqualTo(userId));
             Assert.That(queriedSummary.IsPublished, Is.True);
-            Assert.That(queriedSummary.SummaryGrades, Has.Count.EqualTo(1));
-
-            var queriedSummaryGrade = queriedSummary.SummaryGrades.First();
-            Assert.That(queriedSummaryGrade.SeasonProductionSummaryId, Is.EqualTo(summary.Id));
-            Assert.That(queriedSummaryGrade.HarvestGradeId, Is.EqualTo(grade.Id));
-            Assert.That(queriedSummaryGrade.GradeName, Is.EqualTo(grade.GradeName));
-            Assert.That(queriedSummaryGrade.Quantity, Is.EqualTo(120.0000m));
         });
 
-        // 7. Verify Correction update
+        // 6. Verify Correction update
         var correctResult = queriedRecord!.Correct(
             unitId,
             "KG",
             160.0000m,
             estimatedDiscardedQuantity: 10.0000m,
-            gradeBreakdowns: [(grade, 130.0000m)],
             correctionReason: "Điều chỉnh cân lại thực tế",
             cropSeason: loadedSeason);
 
@@ -320,74 +280,12 @@ public class Phase6HarvestPersistenceIntegrationTests
         var reQueriedRecord = await db.HarvestRecords.FindAsync(record.Id);
         Assert.That(reQueriedRecord!.TotalHarvestedQuantity, Is.EqualTo(160.0000m));
 
-        // 8. Delete RevenueTransaction
+        // 7. Delete RevenueTransaction
         var revenueToDelete = await db.RevenueTransactions.FindAsync(revenue.Id);
         db.RevenueTransactions.Remove(revenueToDelete!);
         await db.SaveChangesAsync();
 
         Assert.That(await db.RevenueTransactions.FindAsync(revenue.Id), Is.Null);
-    }
-
-    [Test]
-    public async Task Phase6_CompositeUnique_HarvestGrades()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        var orchardId = Guid.NewGuid();
-        var varietyId = Guid.NewGuid();
-
-        await SeedRuntimeCatalogAsync(db, orchardId, varietyId, "Vườn UQ", 1000m, "ORC-UQ1", "FT-UQ1", "VAR-UQ1");
-
-        var grade1 = HarvestGrade.Create(orchardId, varietyId, "Loại Đặc Biệt", 1).Value;
-        var grade2 = HarvestGrade.Create(orchardId, varietyId, "Loại Đặc Biệt", 2).Value;
-
-        db.HarvestGrades.Add(grade1);
-        await db.SaveChangesAsync();
-
-        db.HarvestGrades.Add(grade2);
-        var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
-        Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
-        Assert.That(ex.InnerException!.Message, Does.Contain("UQ_HarvestGrades_Orchard_Variety_Name"));
-    }
-
-    [Test]
-    public async Task Phase6_CompositeUnique_HarvestGradeQuantities()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        var recordId = Guid.NewGuid();
-        var gradeId = Guid.NewGuid();
-
-        var orchardId = Guid.NewGuid();
-        var varietyId = Guid.NewGuid();
-        var zoneId = Guid.NewGuid();
-        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, zoneId, "UQ2");
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @unitId uniqueidentifier = NEWID();
-            INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@unitId, 'KG-UQ2', N'Kilogram', N'kg', 'Active');
-            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng UQ', 1, 'Active');
-            INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
-            VALUES ({recordId}, {seasonId}, {zoneId}, @unitId, '2026-10-26', 100.0000, 100.0000);
-            """);
-
-        var child1Result = HarvestGradeQuantity.Create(recordId, gradeId, 50.0000m);
-        Assert.That(child1Result.IsSuccess, Is.True);
-        var child1 = child1Result.Value;
-
-        var child2Result = HarvestGradeQuantity.Create(recordId, gradeId, 50.0000m);
-        Assert.That(child2Result.IsSuccess, Is.True);
-        var child2 = child2Result.Value;
-
-        db.HarvestGradeQuantities.Add(child1);
-        await db.SaveChangesAsync();
-
-        db.HarvestGradeQuantities.Add(child2);
-        var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
-        Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
-        Assert.That(ex.InnerException!.Message, Does.Contain("UQ_HarvestGradeQuantities_Record_Grade"));
     }
 
     [Test]
@@ -405,8 +303,8 @@ public class Phase6HarvestPersistenceIntegrationTests
             VALUES ({userId}, 'user_uq3', 'user_uq3@test.com', 'pwd_hash', N'User UQ3', 'OrchardOwner', 1, 0, {_now});
             """);
 
-        var summary1 = SeasonProductionSummary.Create(seasonId, 100.0000m, _today, _now, userId, [], true).Value;
-        var summary2 = SeasonProductionSummary.Create(seasonId, 120.0000m, _today, _now, userId, [], true).Value;
+        var summary1 = SeasonProductionSummary.Create(seasonId, 100.0000m, _today, _now, userId, true).Value;
+        var summary2 = SeasonProductionSummary.Create(seasonId, 120.0000m, _today, _now, userId, true).Value;
 
         db.SeasonProductionSummaries.Add(summary1);
         await db.SaveChangesAsync();
@@ -415,40 +313,6 @@ public class Phase6HarvestPersistenceIntegrationTests
         var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
         Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
         Assert.That(ex.InnerException!.Message, Does.Contain("UQ_SeasonProductionSummaries_CropSeason"));
-    }
-
-    [Test]
-    public async Task Phase6_CompositeUnique_SummaryGrades()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        var summaryId = Guid.NewGuid();
-        var gradeId = Guid.NewGuid();
-
-        var orchardId = Guid.NewGuid();
-        var varietyId = Guid.NewGuid();
-        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, Guid.NewGuid(), "UQ4");
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @userId uniqueidentifier = NEWID();
-            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng UQ4', 1, 'Active');
-            INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
-            VALUES (@userId, 'user_uq4', 'user_uq4@test.com', 'pwd_hash', N'User UQ4', 'OrchardOwner', 1, 0, '2026-10-26');
-            INSERT INTO SeasonProductionSummaries (Id, CropSeasonId, TotalYield, PublicationDate, PublishedAt, PublishedByUserId, IsPublished)
-            VALUES ({summaryId}, {seasonId}, 100.0000, '2026-10-26', SYSDATETIMEOFFSET(), @userId, 1);
-            """);
-
-        var child1 = SeasonProductionSummaryGrades.Create(summaryId, gradeId, "Hạng A", 50.0000m).Value;
-        var child2 = SeasonProductionSummaryGrades.Create(summaryId, gradeId, "Hạng A", 50.0000m).Value;
-
-        db.SeasonProductionSummaryGrades.Add(child1);
-        await db.SaveChangesAsync();
-
-        db.SeasonProductionSummaryGrades.Add(child2);
-        var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
-        Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
-        Assert.That(ex.InnerException!.Message, Does.Contain("UQ_SeasonProductionSummaryGrades_Summary_Grade"));
     }
 
     [Test]
@@ -470,113 +334,6 @@ public class Phase6HarvestPersistenceIntegrationTests
                 @"INSERT INTO RevenueTransactions (Id, CropSeasonId, ZoneId, Source, Amount, TransactionDate)
                   VALUES (NEWID(), NEWID(), NEWID(), 'DirectWholesale', 0.00, '2026-10-26');"));
         Assert.That(exAmount!.Message, Does.Contain("CHK_RevenueTransactions_Amount"));
-
-        // 3. CHK_HarvestGrades_Status
-        var exStatus = Assert.ThrowsAsync<SqlException>(async () =>
-            await db.Database.ExecuteSqlRawAsync(
-                @"INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-                  VALUES (NEWID(), NEWID(), NEWID(), 'Grade Invalid', 1, 'Archived');"));
-        Assert.That(exStatus!.Message, Does.Contain("CHK_HarvestGrades_Status"));
-    }
-
-    [Test]
-    public async Task Phase6_CascadeDeletion_HarvestRecords()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        var recordId = Guid.NewGuid();
-        var gradeId = Guid.NewGuid();
-
-        var orchardId = Guid.NewGuid();
-        var varietyId = Guid.NewGuid();
-        var zoneId = Guid.NewGuid();
-        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, zoneId, "Cas1");
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @unitId uniqueidentifier = NEWID();
-            INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@unitId, 'KG-CAS1', N'Kilogram', N'kg', 'Active');
-            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng Cas1', 1, 'Active');
-            INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
-            VALUES ({recordId}, {seasonId}, {zoneId}, @unitId, '2026-10-26', 100.0000, 100.0000);
-            INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
-            VALUES (NEWID(), {recordId}, {gradeId}, 80.0000);
-            """);
-
-        var record = await db.HarvestRecords.FindAsync(recordId);
-        Assert.That(record, Is.Not.Null);
-
-        db.HarvestRecords.Remove(record!);
-        await db.SaveChangesAsync();
-
-        var childCount = await db.HarvestGradeQuantities.CountAsync(g => g.HarvestRecordId == recordId);
-        Assert.That(childCount, Is.EqualTo(0), "HarvestGradeQuantities must be deleted via Cascade.");
-    }
-
-    [Test]
-    public async Task Phase6_CascadeDeletion_SeasonSummaries()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        var summaryId = Guid.NewGuid();
-        var gradeId = Guid.NewGuid();
-
-        var orchardId = Guid.NewGuid();
-        var varietyId = Guid.NewGuid();
-        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, Guid.NewGuid(), "Cas2");
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @userId uniqueidentifier = NEWID();
-            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng Cas2', 1, 'Active');
-            INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
-            VALUES (@userId, 'user_cas2', 'user_cas2@test.com', 'pwd_hash', N'User Cas2', 'OrchardOwner', 1, 0, '2026-10-26');
-            INSERT INTO SeasonProductionSummaries (Id, CropSeasonId, TotalYield, PublicationDate, PublishedAt, PublishedByUserId, IsPublished)
-            VALUES ({summaryId}, {seasonId}, 100.0000, '2026-10-26', SYSDATETIMEOFFSET(), @userId, 1);
-            INSERT INTO SeasonProductionSummaryGrades (Id, SeasonProductionSummaryId, HarvestGradeId, GradeName, Quantity)
-            VALUES (NEWID(), {summaryId}, {gradeId}, N'Hạng Cas2', 75.0000);
-            """);
-
-        var summary = await db.SeasonProductionSummaries.FindAsync(summaryId);
-        Assert.That(summary, Is.Not.Null);
-
-        db.SeasonProductionSummaries.Remove(summary!);
-        await db.SaveChangesAsync();
-
-        var childCount = await db.SeasonProductionSummaryGrades.CountAsync(g => g.SeasonProductionSummaryId == summaryId);
-        Assert.That(childCount, Is.EqualTo(0), "SeasonProductionSummaryGrades must be deleted via Cascade.");
-    }
-
-    [Test]
-    public async Task Phase6_RestrictDeletion_HarvestGrades()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        var gradeId = Guid.NewGuid();
-
-        var orchardId = Guid.NewGuid();
-        var varietyId = Guid.NewGuid();
-        var zoneId = Guid.NewGuid();
-        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, zoneId, "Res1");
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @unitId uniqueidentifier = NEWID(), @recordId uniqueidentifier = NEWID();
-            INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@unitId, 'KG-RES1', N'Kilogram', N'kg', 'Active');
-            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng Res1', 1, 'Active');
-            INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
-            VALUES (@recordId, {seasonId}, {zoneId}, @unitId, '2026-10-26', 100.0000, 100.0000);
-            INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
-            VALUES (NEWID(), @recordId, {gradeId}, 50.0000);
-            """);
-
-        var grade = await db.HarvestGrades.FindAsync(gradeId);
-        Assert.That(grade, Is.Not.Null);
-
-        db.HarvestGrades.Remove(grade!);
-        var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
-        Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
-        Assert.That(ex.InnerException!.Message, Does.Contain("FK_HarvestGradeQuantities_HarvestGrades_HarvestGradeId"));
     }
 
     [Test]
@@ -591,17 +348,14 @@ public class Phase6HarvestPersistenceIntegrationTests
         var zoneId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
-        var gradeId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
         await SeedRuntimeCatalogAsync(db, orchardId, varietyId, "Vườn Aud1", 1000m,
             "ORC-AUD1", "FT-AUD1", "VAR-AUD1", zoneId, "Khu Aud1", "Z-AUD1");
         await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-              VALUES (@p2, @p0, @p1, N'Hạng Aud1', 1, 'Active');
-              INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@p4, 'KG-AUD1', N'Kilogram', N'kg', 'Active');
+            @"INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@p3, 'KG-AUD1', N'Kilogram', N'kg', 'Active');
               INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
-              VALUES (@p5, 'user_aud1', 'user_aud1@test.com', 'pwd_hash', N'Auditor User', 'OrchardOwner', 1, 0, @p6);
+              VALUES (@p4, 'user_aud1', 'user_aud1@test.com', 'pwd_hash', N'Auditor User', 'OrchardOwner', 1, 0, @p5);
               INSERT INTO VarietyLifecycles (Id, VarietyId, ProtocolCode, ProtocolName, EffectiveDate, Version, IsCurrent, Status, StandardCode, StandardVersion, ScopeType)
               VALUES (NEWID(), @p1, 'VG-' + LEFT(CONVERT(varchar(36), NEWID()), 18), N'Quy trình VietGAP Aud1', '2026-01-01', 1, 1, 'Published', 'TCVN 11892-1:2017', '2017', 'AllVarietyOrchards');
               INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
@@ -609,23 +363,20 @@ public class Phase6HarvestPersistenceIntegrationTests
               INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
               SELECT NEWID(), ls.Id, 1, N'Mùa Aud1' FROM LifecycleStages ls JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id WHERE vl.VarietyId = @p1;
               INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
-              SELECT @p7, @p3, @p1, N'Vụ Aud1', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
+              SELECT @p6, @p2, @p1, N'Vụ Aud1', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
               FROM VarietyLifecycles vl
               JOIN LifecycleStages ls ON ls.VarietyLifecycleId = vl.Id
               JOIN SeasonalStages ss ON ss.LifecycleStageId = ls.Id
               WHERE vl.VarietyId = @p1;
               INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
-              VALUES (@p8, @p7, @p3, @p4, '2026-10-26', 100.0000, 100.0000);
-              INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
-              VALUES (NEWID(), @p8, @p2, 80.0000);",
-            orchardId, varietyId, gradeId, zoneId, unitId, userId, _now, seasonId, recordId);
+              VALUES (@p7, @p6, @p2, @p3, '2026-10-26', 100.0000, 100.0000);",
+            orchardId, varietyId, zoneId, unitId, userId, _now, seasonId, recordId);
 
         var loadedSeason = await db.CropSeasons.Include(s => s.Zone).FirstAsync(s => s.Id == seasonId);
-        var loadedGrade = await db.HarvestGrades.FirstAsync(g => g.Id == gradeId);
-        var loadedRecord = await db.HarvestRecords.Include(r => r.GradeQuantities).FirstAsync(r => r.Id == recordId);
+        var loadedRecord = await db.HarvestRecords.FirstAsync(r => r.Id == recordId);
 
         // ---------------------------------------------------------------------
-        // Branch 1: Successful update with structured root + child ChangeHistory audit snapshot
+        // Branch 1: Successful update with structured ChangeHistory audit snapshot
         // ---------------------------------------------------------------------
         HarvestRecordCorrectionSnapshot snapshot;
         await using (var tx = await db.Database.BeginTransactionAsync())
@@ -635,7 +386,6 @@ public class Phase6HarvestPersistenceIntegrationTests
                 HarvestMassUnit.KgCode,
                 120.0000m,
                 null,
-                [(loadedGrade, 100.0000m)],
                 "Cập nhật sản lượng đợt 1",
                 loadedSeason);
             Assert.That(correctResult.IsSuccess, Is.True);
@@ -643,20 +393,18 @@ public class Phase6HarvestPersistenceIntegrationTests
 
             var oldPayload = new
             {
-                Scalars = snapshot.OldScalars,
-                Grades = snapshot.ModifiedGrades.Select(g => new { g.HarvestGradeId, Quantity = g.OldQuantity }).ToList()
+                Scalars = snapshot.OldScalars
             };
             var newPayload = new
             {
-                Scalars = snapshot.NewScalars,
-                Grades = snapshot.ModifiedGrades.Select(g => new { g.HarvestGradeId, Quantity = g.NewQuantity }).ToList()
+                Scalars = snapshot.NewScalars
             };
 
             var audit = ChangeHistory.Create(
                 nameof(HarvestRecord),
                 loadedRecord.Id,
                 "Update",
-                "TotalHarvestedQuantity,GradeQuantities",
+                "TotalHarvestedQuantity",
                 JsonSerializer.Serialize(oldPayload),
                 JsonSerializer.Serialize(newPayload),
                 snapshot.CorrectionReason,
@@ -670,10 +418,8 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         db.ChangeTracker.Clear();
         var committedRecord = await db.HarvestRecords
-            .Include(r => r.GradeQuantities)
             .FirstAsync(r => r.Id == recordId);
         Assert.That(committedRecord.TotalHarvestedQuantity, Is.EqualTo(120.0000m), "HarvestRecord must be updated on commit.");
-        Assert.That(committedRecord.GradeQuantities.First().Quantity, Is.EqualTo(100.0000m));
 
         var auditRecord = await db.ChangeHistories.FirstOrDefaultAsync(c => c.EntityId == recordId);
         Assert.That(auditRecord, Is.Not.Null, "ChangeHistory must be persisted on commit.");
@@ -689,15 +435,9 @@ public class Phase6HarvestPersistenceIntegrationTests
 
             var oldScalars = oldDoc.RootElement.GetProperty("Scalars");
             Assert.That(oldScalars.GetProperty("TotalHarvestedQuantity").GetDecimal(), Is.EqualTo(100.0000m));
-            var oldGrades = oldDoc.RootElement.GetProperty("Grades");
-            Assert.That(oldGrades[0].GetProperty("HarvestGradeId").GetGuid(), Is.EqualTo(loadedGrade.Id));
-            Assert.That(oldGrades[0].GetProperty("Quantity").GetDecimal(), Is.EqualTo(80.0000m));
 
             var newScalars = newDoc.RootElement.GetProperty("Scalars");
             Assert.That(newScalars.GetProperty("TotalHarvestedQuantity").GetDecimal(), Is.EqualTo(120.0000m));
-            var newGrades = newDoc.RootElement.GetProperty("Grades");
-            Assert.That(newGrades[0].GetProperty("HarvestGradeId").GetGuid(), Is.EqualTo(loadedGrade.Id));
-            Assert.That(newGrades[0].GetProperty("Quantity").GetDecimal(), Is.EqualTo(100.0000m));
         });
 
         // ---------------------------------------------------------------------
@@ -711,7 +451,6 @@ public class Phase6HarvestPersistenceIntegrationTests
                 HarvestMassUnit.KgCode,
                 150.0000m,
                 null,
-                [(loadedGrade, 130.0000m)],
                 "Cập nhật thử nghiệm rollback",
                 loadedSeason);
             Assert.That(correctResult.IsSuccess, Is.True);
@@ -724,7 +463,7 @@ public class Phase6HarvestPersistenceIntegrationTests
                 nameof(HarvestRecord),
                 recordId,
                 "InvalidAction",
-                "TotalHarvestedQuantity,GradeQuantities",
+                "TotalHarvestedQuantity",
                 null,
                 null,
                 "Cập nhật thử nghiệm rollback",
@@ -742,11 +481,9 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         db.ChangeTracker.Clear();
         var postRollbackRecord = await db.HarvestRecords
-            .Include(r => r.GradeQuantities)
             .FirstAsync(r => r.Id == recordId);
         Assert.That(postRollbackRecord.TotalHarvestedQuantity, Is.EqualTo(120.0000m),
             "HarvestRecord must remain at pre-transaction value (120kg) when audit save fails and rolls back.");
-        Assert.That(postRollbackRecord.GradeQuantities.First().Quantity, Is.EqualTo(100.0000m));
 
         var postRollbackAuditCount = await db.ChangeHistories.CountAsync(c => c.EntityId == recordId);
         Assert.That(postRollbackAuditCount, Is.EqualTo(preRollbackAuditCount),
@@ -794,10 +531,10 @@ public class Phase6HarvestPersistenceIntegrationTests
         var r1 = await db1.HarvestRecords.FirstAsync(r => r.Id == recordId);
         var r2 = await db2.HarvestRecords.FirstAsync(r => r.Id == recordId);
 
-        var res1 = r1.Correct(unitId, HarvestMassUnit.KgCode, 110.0000m, null, [], "Update từ user 1", season1);
+        var res1 = r1.Correct(unitId, HarvestMassUnit.KgCode, 110.0000m, null, "Update từ user 1", season1);
         Assert.That(res1.IsSuccess, Is.True);
 
-        var res2 = r2.Correct(unitId, HarvestMassUnit.KgCode, 120.0000m, null, [], "Update từ user 2", season2);
+        var res2 = r2.Correct(unitId, HarvestMassUnit.KgCode, 120.0000m, null, "Update từ user 2", season2);
         Assert.That(res2.IsSuccess, Is.True);
 
         await db1.SaveChangesAsync();
@@ -1012,7 +749,7 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         var allForeignKeys = db.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        // 1. Strict Allowlist of all 31 legitimate CASCADE foreign keys (17 baseline + 2 Batch 6 + 7 Batch 7 + 5 buyer shipment and settlement)
+        // 1. Strict Allowlist of all 29 legitimate CASCADE foreign keys (17 baseline + 7 Batch 7 + 5 buyer shipment and settlement)
         string[] expectedCascadePairs =
         [
             "BuyerReturnLine -> BuyerReturn",
@@ -1027,7 +764,6 @@ public class Phase6HarvestPersistenceIntegrationTests
             "CropSeasonStage -> CropSeason",
             "ExpectedCare -> CropSeasonStage",
             "FindingObservation -> Finding",
-            "HarvestGradeQuantity -> HarvestRecord",
             "InputDemand -> CampaignItem",
             "InputHandoverLine -> InputHandover",
             "LifecycleStage -> VarietyLifecycle",
@@ -1036,7 +772,6 @@ public class Phase6HarvestPersistenceIntegrationTests
             "PlantingRow -> Zone",
             "ProgressUpdate -> CareTask",
             "RefreshToken -> User",
-            "SeasonProductionSummaryGrades -> SeasonProductionSummary",
             "SeasonalCarePlan -> CropSeason",
             "SeasonalStage -> LifecycleStage",
             "SettlementDeduction -> SettlementStatement",
@@ -1056,18 +791,12 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(actualCascadeFks, Has.Count.EqualTo(31),
-                "System must declare exactly 31 CASCADE foreign keys across the entire model (17 baseline + 2 Batch 6 + 7 Batch 7 + 5 buyer shipment and settlement).");
+            Assert.That(actualCascadeFks, Has.Count.EqualTo(29),
+                "System must declare exactly 29 CASCADE foreign keys across the entire model (17 baseline + 7 Batch 7 + 5 buyer shipment and settlement).");
             Assert.That(actualCascadePairs, Is.EqualTo(expectedCascadePairs.OrderBy(p => p).ToList()),
-                "System CASCADE foreign keys must match the exact 31-pair allowlist.");
+                "System CASCADE foreign keys must match the exact 29-pair allowlist.");
 
-            // 2. Identity check: exactly two Batch 6 cascade foreign keys must be internal child-to-parent cascades
-            Assert.That(actualCascadePairs, Does.Contain($"{nameof(HarvestGradeQuantity)} -> {nameof(HarvestRecord)}"),
-                "Batch 6 must cascade delete HarvestGradeQuantity from HarvestRecord.");
-            Assert.That(actualCascadePairs, Does.Contain($"{nameof(SeasonProductionSummaryGrades)} -> {nameof(SeasonProductionSummary)}"),
-                "Batch 6 must cascade delete SeasonProductionSummaryGrades from SeasonProductionSummary.");
-
-            // 3. Verify no cross-root foreign keys use Cascade delete
+            // 2. Verify no cross-root foreign keys use Cascade delete
             var nonAllowlistCascades = allForeignKeys.Where(fk =>
                 fk.DeleteBehavior == DeleteBehavior.Cascade &&
                 !expectedCascadePairs.Contains($"{fk.DeclaringEntityType.ClrType.Name} -> {fk.PrincipalEntityType.ClrType.Name}")

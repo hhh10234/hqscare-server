@@ -13,7 +13,6 @@ public sealed class FakeHarvestRecordRepository : IHarvestRecordRepository
     public byte[]? LastOriginalRowVersion { get; private set; }
     public int TrackCorrectionCallCount { get; private set; }
     public HarvestRecord? TrackedRecord { get; private set; }
-    public IReadOnlyCollection<Guid>? TrackedAddedGradeIds { get; private set; }
 
     public Task<HarvestRecord?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
@@ -31,11 +30,10 @@ public sealed class FakeHarvestRecordRepository : IHarvestRecordRepository
         return Task.FromResult(Records.FirstOrDefault(r => r.Id == id));
     }
 
-    public void TrackCorrection(HarvestRecord record, IReadOnlyCollection<Guid> addedGradeIds)
+    public void TrackCorrection(HarvestRecord record)
     {
         TrackCorrectionCallCount++;
         TrackedRecord = record;
-        TrackedAddedGradeIds = addedGradeIds;
     }
 
     public Task<bool> HasRecordsForSeasonAsync(Guid cropSeasonId, CancellationToken ct = default)

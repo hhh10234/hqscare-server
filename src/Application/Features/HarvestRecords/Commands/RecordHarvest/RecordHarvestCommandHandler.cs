@@ -16,7 +16,6 @@ internal sealed class RecordHarvestCommandHandler(
     IZoneRepository zoneRepository,
     IMemberOrchardRepository orchardRepository,
     IUnitRepository unitRepository,
-    IHarvestGradeRepository gradeRepository,
     IHarvestRecordRepository recordRepository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
@@ -34,7 +33,7 @@ internal sealed class RecordHarvestCommandHandler(
             return Result.Failure<RecordHarvestResponse>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
-        // Loading the zone resolves ownership and lets the tracked season expose its Zone to the domain grade checks.
+        // Loading the zone resolves ownership and lets the tracked season expose its Zone to the domain checks.
         var zone = await zoneRepository.GetByIdWithoutRowsAsync(season.ZoneId, cancellationToken);
         if (zone is null)
         {
@@ -68,31 +67,6 @@ internal sealed class RecordHarvestCommandHandler(
             return Result.Failure<RecordHarvestResponse>(HarvestRecordErrors.MeasurementUnitInactive);
         }
 
-        var lines = request.GradeQuantities ?? [];
-        var gradeIds = lines
-            .Select(l => (l ?? throw new InvalidOperationException("Grade quantity input must be validated before the handler runs.")).HarvestGradeId
-                         ?? throw new InvalidOperationException("Harvest grade ID must be validated before the handler runs."))
-            .Distinct()
-            .ToList();
-
-        var grades = await gradeRepository.GetByIdsAsync(gradeIds, cancellationToken);
-        var gradeLookup = grades.ToDictionary(g => g.Id);
-
-        var breakdowns = new List<(HarvestGrade Grade, decimal Quantity)>(lines.Count);
-        foreach (var line in lines)
-        {
-            var item = line ?? throw new InvalidOperationException("Grade quantity input must be validated before the handler runs.");
-            var gradeId = item.HarvestGradeId ?? throw new InvalidOperationException("Harvest grade ID must be validated before the handler runs.");
-            var quantityKg = item.QuantityKg ?? throw new InvalidOperationException("Quantity in kg must be validated before the handler runs.");
-
-            if (!gradeLookup.TryGetValue(gradeId, out var grade) || grade.MemberOrchardId != zone.MemberOrchardId)
-            {
-                return Result.Failure<RecordHarvestResponse>(HarvestGradeErrors.NotFound(gradeId));
-            }
-
-            breakdowns.Add((grade, quantityKg));
-        }
-
         var createResult = HarvestRecord.Create(
             season.Id,
             season.ZoneId,
@@ -101,8 +75,7 @@ internal sealed class RecordHarvestCommandHandler(
             harvestDate,
             enteredQuantity,
             season,
-            request.EstimatedDiscardedQuantityKg,
-            breakdowns);
+            request.EstimatedDiscardedQuantityKg);
 
         if (createResult.IsFailure)
         {

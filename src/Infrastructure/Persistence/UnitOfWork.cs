@@ -126,11 +126,6 @@ internal sealed class UnitOfWork(
             await RollbackActiveStageLockAsync(activeStageLockTx);
             return Result.Failure(InputProductErrors.InUse);
         }
-        catch (DbUpdateException ex) when (UnitOfWorkConflictResolver.IsHarvestGradeDeleteReferenceViolation(ex))
-        {
-            await RollbackActiveStageLockAsync(activeStageLockTx);
-            return Result.Failure(HarvestGradeErrors.CannotDeleteReferenced);
-        }
         catch
         {
             await RollbackActiveStageLockAsync(activeStageLockTx);

@@ -59,13 +59,5 @@ internal sealed class SeasonProductionSummaryConfiguration : IEntityTypeConfigur
             .WithMany()
             .HasForeignKey(x => x.PublishedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasMany(x => x.SummaryGrades)
-            .WithOne(x => x.SeasonProductionSummary)
-            .HasForeignKey(x => x.SeasonProductionSummaryId)
-            .OnDelete(DeleteBehavior.Cascade);
-
-        builder.Navigation(x => x.SummaryGrades)
-            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

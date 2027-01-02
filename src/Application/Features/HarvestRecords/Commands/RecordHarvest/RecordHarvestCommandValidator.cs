@@ -29,6 +29,6 @@ internal sealed class RecordHarvestCommandValidator : AbstractValidator<RecordHa
             .WithErrorCode(HarvestRecordValidationCodes.HarvestDateInFuture)
             .WithMessage("Harvest date cannot be in the future.");
 
-        HarvestRecordRules.AddQuantityRules(this, x => x.MeasurementUnitId, x => x.EnteredQuantity, x => x.GradeQuantities);
+        HarvestRecordRules.AddQuantityRules(this, x => x.MeasurementUnitId, x => x.EnteredQuantity);
     }
 }

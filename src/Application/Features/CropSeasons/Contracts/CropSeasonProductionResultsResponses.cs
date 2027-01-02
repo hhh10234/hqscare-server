@@ -25,18 +25,7 @@ public sealed record CropSeasonProductionResultsResponse(
 public sealed record CropSeasonYieldResultsResponse(
     int HarvestRecordCount,
     decimal TotalYieldKg,
-    decimal GradedQuantityKg,
-    decimal EstimatedDiscardedQuantityKg,
-    decimal UngradedQuantityKg,
-    IReadOnlyList<CropSeasonGradeYieldResponse> Grades);
-
-public sealed record CropSeasonGradeYieldResponse(
-    Guid HarvestGradeId,
-    string GradeName,
-    int GradeOrder,
-    HarvestGradeStatus GradeStatus,
-    decimal QuantityKg,
-    decimal PercentageOfTotalYield);
+    decimal EstimatedDiscardedQuantityKg);
 
 /// <summary>
 /// EstimatedMargin = RecordedRevenue − EstimatedOperationalCost; an operational estimate, not accounting profit; both null while some cost is unknown.

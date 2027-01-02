@@ -6,8 +6,6 @@ namespace HQSCare.Domain.Entities;
 
 public sealed class SeasonProductionSummary : BaseEntity
 {
-    private readonly List<SeasonProductionSummaryGrades> _summaryGrades = [];
-
     private SeasonProductionSummary()
     {
     }
@@ -47,15 +45,12 @@ public sealed class SeasonProductionSummary : BaseEntity
 
     public User? PublishedByUser { get; private set; }
 
-    public IReadOnlyCollection<SeasonProductionSummaryGrades> SummaryGrades => _summaryGrades.AsReadOnly();
-
     public static Result<SeasonProductionSummary> Create(
         Guid cropSeasonId,
         decimal totalYield,
         DateOnly publicationDate,
         DateTimeOffset publishedAt,
         Guid publishedByUserId,
-        IEnumerable<(Guid HarvestGradeId, string GradeName, decimal Quantity)> summaryGrades,
         bool hasHarvestRecords)
     {
         if (!hasHarvestRecords)
@@ -88,7 +83,6 @@ public sealed class SeasonProductionSummary : BaseEntity
             return Result.Failure<SeasonProductionSummary>(SeasonProductionSummaryErrors.TotalYieldExceedsAllowedRange);
         }
 
-        var gradeList = summaryGrades.ToList();
         var summary = new SeasonProductionSummary(
             Guid.NewGuid(),
             cropSeasonId,
@@ -96,17 +90,6 @@ public sealed class SeasonProductionSummary : BaseEntity
             publicationDate,
             publishedAt,
             publishedByUserId);
-
-        foreach (var (gradeId, gradeName, qty) in gradeList)
-        {
-            var childResult = SeasonProductionSummaryGrades.Create(summary.Id, gradeId, gradeName, qty);
-            if (childResult.IsFailure)
-            {
-                return Result.Failure<SeasonProductionSummary>(childResult.Error);
-            }
-
-            summary._summaryGrades.Add(childResult.Value);
-        }
 
         return Result.Success(summary);
     }

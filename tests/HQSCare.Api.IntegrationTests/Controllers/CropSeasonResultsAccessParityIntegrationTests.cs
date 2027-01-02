@@ -140,13 +140,11 @@ public class CropSeasonResultsAccessParityIntegrationTests
         var (season2, stage2) = await OperationalCostSummaryTestData.SeedSubsequentSeasonAsync(_factory, o);
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var gradeA = await HarvestGradeTestData.SeedGradeAsync(_factory, o.OrchardId, o.VarietyId, "Grade A", 1);
-        var gradeB = await HarvestGradeTestData.SeedGradeAsync(_factory, o.OrchardId, o.VarietyId, "Grade B", 2);
 
         await CropSeasonResultsTestData.SeedHarvestAsync(
-            _factory, season2, "KG", 120m, today.AddDays(-9), discardedKg: 5m, [(gradeA, 60m), (gradeB, 25m)]);
+            _factory, season2, "KG", 120m, today.AddDays(-9), discardedKg: 5m);
         await CropSeasonResultsTestData.SeedHarvestAsync(
-            _factory, season2, "TAN", 0.2m, today.AddDays(-7), discardedKg: null, [(gradeA, 150m)]);
+            _factory, season2, "TAN", 0.2m, today.AddDays(-7), discardedKg: null);
 
         await CropSeasonResultsTestData.SeedRevenueAsync(_factory, season2, 800000m, today.AddDays(-6));
         await CropSeasonResultsTestData.SeedRevenueAsync(_factory, season2, 123456.78m, today.AddDays(-5));
@@ -174,14 +172,6 @@ public class CropSeasonResultsAccessParityIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(results.Yield.TotalYieldKg, Is.EqualTo(uc085.YieldMetrics.TotalActualYieldKg));
-
-            Assert.That(results.Yield.Grades, Has.Count.EqualTo(uc085.YieldMetrics.GradeDistributions.Count));
-            foreach (var g in uc085.YieldMetrics.GradeDistributions)
-            {
-                var match = results.Yield.Grades.Single(r => r.HarvestGradeId == g.GradeId);
-                Assert.That(match.QuantityKg, Is.EqualTo(g.TotalKg));
-                Assert.That(match.PercentageOfTotalYield, Is.EqualTo(g.Percentage));
-            }
 
             var f = uc085.FinancialMetrics;
             Assert.That(results.Financials.RecordedRevenue, Is.EqualTo(f.TotalRecordedRevenue));
@@ -213,7 +203,7 @@ public class CropSeasonResultsAccessParityIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         await CropSeasonResultsTestData.SeedHarvestAsync(
-            _factory, seasonId, "KG", 50m, today.AddDays(-5), discardedKg: null, []);
+            _factory, seasonId, "KG", 50m, today.AddDays(-5), discardedKg: null);
         await CropSeasonResultsTestData.SeedRevenueAsync(_factory, seasonId, 100000m, today.AddDays(-4));
 
         byte[] initialRowVersion;

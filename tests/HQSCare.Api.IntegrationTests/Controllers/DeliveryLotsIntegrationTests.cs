@@ -212,7 +212,6 @@ public class DeliveryLotsIntegrationTests
         await SubmitAsync(merge);
         var view = (await _client.GetFromJsonAsync<SeasonWorkspace>(other))!;
         Assert.That(view.Harvests, Is.Empty);
-        Assert.That(view.Grades, Is.Empty);
         var blend = view.Trace.Single(n => n.Id == branch.RequestId);
         Assert.That(blend.Sources, Is.EquivalentTo((Guid[])[first.Lot, second.Lot]));
         Assert.That(blend.AvailableKg, Is.EqualTo(7m));

@@ -6,8 +6,6 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.HarvestRecords.Contracts;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
-using HQSCare.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NUnit.Framework;
@@ -76,11 +74,7 @@ public class HarvestRecordsSafetyIntegrationTests
             _factory, _client, _disposables, Roles.OrchardOwner);
         var s = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
 
-        var createBody = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m, lines:
-        [
-            new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-            new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-        ]);
+        var createBody = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m);
         using var createRes = await HarvestRecordTestData.PostAsync(client, s.SeasonId, createBody);
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
@@ -93,12 +87,7 @@ public class HarvestRecordsSafetyIntegrationTests
         {
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
-            estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 310m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 170m }
-            },
+            estimatedDiscardedQuantityKg = 30m,
             correctionReason = "First",
             rowVersion = rv1
         };
@@ -114,12 +103,7 @@ public class HarvestRecordsSafetyIntegrationTests
         {
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
-            estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 320m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 160m }
-            },
+            estimatedDiscardedQuantityKg = 40m,
             correctionReason = "Second",
             rowVersion = rv1
         };
@@ -131,8 +115,7 @@ public class HarvestRecordsSafetyIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(record, Is.Not.Null);
-            var lineA = record!.GradeQuantities.First(g => g.HarvestGradeId == s.GradeAId);
-            Assert.That(lineA.Quantity, Is.EqualTo(310m));
+            Assert.That(record!.EstimatedDiscardedQuantity, Is.EqualTo(30m));
             Assert.That(record.CorrectionReason, Is.EqualTo("First"));
             Assert.That(record.RowVersion, Is.EqualTo(winningDto.RowVersion));
 
@@ -141,26 +124,19 @@ public class HarvestRecordsSafetyIntegrationTests
             Assert.That(history[1].Action, Is.EqualTo("Update"));
             Assert.That(history[1].Reason, Is.EqualTo("First"));
             using var auditSnapshot = JsonDocument.Parse(history[1].NewValues!);
-            var auditGradeQuantities = auditSnapshot.RootElement.GetProperty("GradeQuantities")
-                .EnumerateArray()
-                .Select(line => (line.GetProperty("HarvestGradeId").GetGuid(), line.GetProperty("Quantity").GetDecimal()))
-                .ToArray();
-            Assert.That(auditGradeQuantities, Is.EquivalentTo(((Guid, decimal)[])[(s.GradeAId, 310m), (s.GradeBId, 170m)]));
+            Assert.That(auditSnapshot.RootElement.GetProperty("EstimatedDiscardedQuantity").GetDecimal(), Is.EqualTo(30m));
+            Assert.That(auditSnapshot.RootElement.TryGetProperty("GradeQuantities", out _), Is.False);
         });
     }
 
     [Test]
-    public async Task Correct_GradeOnlyChangesFromSameRowVersion_SecondReturns409()
+    public async Task Correct_SameTotalFromSameRowVersion_SecondReturns409()
     {
         var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
             _factory, _client, _disposables, Roles.OrchardOwner);
         var s = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
 
-        var createBody = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m, lines:
-        [
-            new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-            new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-        ]);
+        var createBody = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m);
         using var createRes = await HarvestRecordTestData.PostAsync(client, s.SeasonId, createBody);
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
@@ -172,12 +148,7 @@ public class HarvestRecordsSafetyIntegrationTests
         {
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
-            estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 310m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 150m }
-            },
+            estimatedDiscardedQuantityKg = 30m,
             correctionReason = "Same reason",
             rowVersion = initialDto.RowVersion
         };
@@ -192,12 +163,7 @@ public class HarvestRecordsSafetyIntegrationTests
         {
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
-            estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 320m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 150m }
-            },
+            estimatedDiscardedQuantityKg = 40m,
             correctionReason = "Same reason",
             rowVersion = rv2
         };
@@ -208,97 +174,25 @@ public class HarvestRecordsSafetyIntegrationTests
         {
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
-            estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 330m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 150m }
-            },
+            estimatedDiscardedQuantityKg = 50m,
             correctionReason = "Same reason",
             rowVersion = rv2
         };
         using var put2Res = await HarvestRecordTestData.PutAsync(client, s.SeasonId, id, put2Body);
         using var doc = await AssertProblemAsync(put2Res, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
 
-        // proves that a correction changing only grade lines still bumps and checks the root row version (D10)
+        // a correction that keeps the total and the reason still bumps and checks the row version (D10)
         var (record, _) = await HarvestRecordTestData.ReloadAsync(_factory, id);
         Assert.Multiple(() =>
         {
             Assert.That(record, Is.Not.Null);
-            var lineA = record!.GradeQuantities.First(g => g.HarvestGradeId == s.GradeAId);
-            Assert.That(lineA.Quantity, Is.EqualTo(320m));
+            Assert.That(record!.EstimatedDiscardedQuantity, Is.EqualTo(40m));
         });
 
         var dtoAfterPut1 = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
             client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
         var rvAfterPut1 = Convert.ToBase64String(dtoAfterPut1.RowVersion);
         Assert.That(rvAfterPut1, Is.Not.EqualTo(rv2));
-    }
-
-    [Test]
-    public async Task Correct_AddAndRemoveLines_LeavesNoOrphanRows()
-    {
-        var (client, ownerId) = await TaskLaborCostTestData.CreateSignedInClientAsync(
-            _factory, _client, _disposables, Roles.OrchardOwner);
-        var s = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
-
-        var createBody = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m, lines:
-        [
-            new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-            new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-        ]);
-        using var createRes = await HarvestRecordTestData.PostAsync(client, s.SeasonId, createBody);
-        Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
-
-        var initialDto = await HarvestRecordTestData.GetAsync<HarvestRecordResponse>(
-            client, HarvestRecordTestData.HarvestUrl(s.SeasonId, id));
-
-        var gradeCId = await HarvestRecordTestData.SeedGradeAsync(_factory, s.OrchardId, s.VarietyId, "Grade C", 3);
-
-        var putBody = new
-        {
-            measurementUnitId = s.KgUnitId,
-            enteredQuantity = 500m,
-            estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = gradeCId, quantityKg = 100m }
-            },
-            correctionReason = "Add C Remove B",
-            rowVersion = initialDto.RowVersion
-        };
-
-        using var putRes = await HarvestRecordTestData.PutAsync(client, s.SeasonId, id, putBody);
-        Assert.That(putRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var gradeLines = await db.HarvestGradeQuantities
-            .AsNoTracking()
-            .Where(q => q.HarvestRecordId == id)
-            .OrderBy(q => q.HarvestGradeId)
-            .ToListAsync();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(gradeLines, Has.Count.EqualTo(2));
-            Assert.That(gradeLines.Select(l => l.HarvestGradeId), Is.EquivalentTo((Guid[])[s.GradeAId, gradeCId]));
-
-            var hasGradeB = gradeLines.Any(l => l.HarvestGradeId == s.GradeBId);
-            Assert.That(hasGradeB, Is.False, "Grade B line must be removed from HarvestGradeQuantities.");
-        });
-
-        var directGradeBCount = await db.HarvestGradeQuantities
-            .AsNoTracking()
-            .CountAsync(q => q.HarvestRecordId == id && q.HarvestGradeId == s.GradeBId);
-        Assert.That(directGradeBCount, Is.EqualTo(0));
-
-        var directTotalCount = await db.HarvestGradeQuantities
-            .AsNoTracking()
-            .CountAsync(q => q.HarvestRecordId == id);
-        Assert.That(directTotalCount, Is.EqualTo(2));
     }
 
     [Test]
@@ -309,11 +203,7 @@ public class HarvestRecordsSafetyIntegrationTests
             _factory, _client, _disposables, Roles.OrchardOwner);
         var s = await HarvestRecordTestData.SeedAsync(_factory, ownerId);
 
-        var createBody = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m, lines:
-        [
-            new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-            new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-        ]);
+        var createBody = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m);
         using var createRes = await HarvestRecordTestData.PostAsync(client, s.SeasonId, createBody);
         Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var id = await HarvestRecordTestData.ReadCreatedIdAsync(createRes);
@@ -353,12 +243,7 @@ public class HarvestRecordsSafetyIntegrationTests
         {
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
-            estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 310m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 170m }
-            },
+            estimatedDiscardedQuantityKg = 30m,
             correctionReason = "Fault",
             rowVersion = initialDto.RowVersion
         };
@@ -379,8 +264,7 @@ public class HarvestRecordsSafetyIntegrationTests
             Assert.Multiple(() =>
             {
                 Assert.That(record, Is.Not.Null);
-                var lineA = record!.GradeQuantities.First(g => g.HarvestGradeId == s.GradeAId);
-                Assert.That(lineA.Quantity, Is.EqualTo(300m));
+                Assert.That(record!.EstimatedDiscardedQuantity, Is.EqualTo(20m));
                 Assert.That(record.CorrectionReason, Is.Null);
                 Assert.That(history, Has.Count.EqualTo(1));
                 Assert.That(history[0].Action, Is.EqualTo("Create"));
@@ -397,12 +281,7 @@ public class HarvestRecordsSafetyIntegrationTests
         {
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
-            estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 310m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 170m }
-            },
+            estimatedDiscardedQuantityKg = 30m,
             correctionReason = "Fault retry",
             rowVersion = currentDto.RowVersion
         };
@@ -414,8 +293,7 @@ public class HarvestRecordsSafetyIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(finalRecord, Is.Not.Null);
-            var lineA = finalRecord!.GradeQuantities.First(g => g.HarvestGradeId == s.GradeAId);
-            Assert.That(lineA.Quantity, Is.EqualTo(310m));
+            Assert.That(finalRecord!.EstimatedDiscardedQuantity, Is.EqualTo(30m));
             Assert.That(finalRecord.CorrectionReason, Is.EqualTo("Fault retry"));
             Assert.That(finalHistory, Has.Count.EqualTo(2));
         });
@@ -457,11 +335,7 @@ public class HarvestRecordsSafetyIntegrationTests
             return Task.CompletedTask;
         };
 
-        var body = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m, lines:
-        [
-            new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-            new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-        ]);
+        var body = HarvestRecordTestData.RecordBody(s, entered: 500m, discardedKg: 20m);
 
         try
         {
@@ -475,11 +349,10 @@ public class HarvestRecordsSafetyIntegrationTests
                 Assert.That(faultTriggered, Is.True, "Fault must have been triggered prior to transaction commit.");
             });
 
-            var (records, gradeLines, histories) = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
+            var (records, histories) = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
             Assert.Multiple(() =>
             {
                 Assert.That(records, Is.EqualTo(0), "No HarvestRecords must be written after rollback.");
-                Assert.That(gradeLines, Is.EqualTo(0), "No HarvestGradeQuantities must be written after rollback.");
                 Assert.That(histories, Is.EqualTo(0), "No ChangeHistories must be written after rollback.");
             });
         }
@@ -491,11 +364,10 @@ public class HarvestRecordsSafetyIntegrationTests
         using var retryResponse = await HarvestRecordTestData.PostAsync(client, s.SeasonId, body);
         Assert.That(retryResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        var (finalRecords, finalGradeLines, finalHistories) = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
+        var (finalRecords, finalHistories) = await HarvestRecordTestData.CountWritesAsync(_factory, s.SeasonId, ownerId);
         Assert.Multiple(() =>
         {
             Assert.That(finalRecords, Is.EqualTo(1));
-            Assert.That(finalGradeLines, Is.EqualTo(2));
             Assert.That(finalHistories, Is.EqualTo(1));
         });
     }
@@ -531,11 +403,6 @@ public class HarvestRecordsSafetyIntegrationTests
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 500m,
             estimatedDiscardedQuantityKg = 20m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 300m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            },
             userId = fakeUserId,
             changedBy = fakeChangedBy,
             ownerId = fakeOwnerId,
@@ -561,11 +428,6 @@ public class HarvestRecordsSafetyIntegrationTests
             measurementUnitId = s.KgUnitId,
             enteredQuantity = 520m,
             estimatedDiscardedQuantityKg = 10m,
-            gradeQuantities = new[]
-            {
-                new { harvestGradeId = s.GradeAId, quantityKg = 320m },
-                new { harvestGradeId = s.GradeBId, quantityKg = 180m }
-            },
             correctionReason = "Audit check",
             rowVersion = createdDto.RowVersion,
             userId = fakeUserId,
@@ -597,7 +459,7 @@ public class HarvestRecordsSafetyIntegrationTests
             Assert.That(createEntry.ChangedAt, Is.GreaterThanOrEqualTo(beforePost));
             Assert.That(createEntry.ChangedAt, Is.LessThanOrEqualTo(afterPost));
             Assert.That(createEntry.ClientIp, Is.EqualTo(expectedIp));
-            Assert.That(createEntry.ChangedFields, Is.EqualTo("HarvestDate,MeasurementUnitId,EnteredQuantity,TotalHarvestedQuantity,EstimatedDiscardedQuantity,GradeQuantities"));
+            Assert.That(createEntry.ChangedFields, Is.EqualTo("HarvestDate,MeasurementUnitId,EnteredQuantity,TotalHarvestedQuantity,EstimatedDiscardedQuantity"));
             Assert.That(createEntry.OldValues, Is.Null);
             Assert.That(createEntry.Reason, Is.Null);
             Assert.That(createEntry.NewValues, Does.Not.Contain(expectedIp));
@@ -614,7 +476,7 @@ public class HarvestRecordsSafetyIntegrationTests
             Assert.That(updateEntry.ChangedAt, Is.GreaterThanOrEqualTo(beforePut));
             Assert.That(updateEntry.ChangedAt, Is.LessThanOrEqualTo(afterPut));
             Assert.That(updateEntry.ClientIp, Is.EqualTo(expectedIp));
-            Assert.That(updateEntry.ChangedFields, Is.EqualTo("HarvestDate,MeasurementUnitId,EnteredQuantity,TotalHarvestedQuantity,EstimatedDiscardedQuantity,GradeQuantities"));
+            Assert.That(updateEntry.ChangedFields, Is.EqualTo("HarvestDate,MeasurementUnitId,EnteredQuantity,TotalHarvestedQuantity,EstimatedDiscardedQuantity"));
             Assert.That(updateEntry.OldValues, Is.Not.Null);
             Assert.That(updateEntry.Reason, Is.EqualTo("Audit check"));
             Assert.That(updateEntry.NewValues, Does.Not.Contain(expectedIp));

@@ -21,7 +21,6 @@ public sealed class RevenueTransaction : BaseEntity
         Guid zoneId,
         RevenueSource source,
         decimal? quantity,
-        Guid? harvestGradeId,
         decimal? unitPrice,
         decimal amount,
         DateOnly transactionDate,
@@ -33,7 +32,6 @@ public sealed class RevenueTransaction : BaseEntity
         ZoneId = zoneId;
         Source = source;
         Quantity = quantity;
-        HarvestGradeId = harvestGradeId;
         UnitPrice = unitPrice;
         Amount = amount;
         TransactionDate = transactionDate;
@@ -48,8 +46,6 @@ public sealed class RevenueTransaction : BaseEntity
     public RevenueSource Source { get; private set; }
 
     public decimal? Quantity { get; private set; }
-
-    public Guid? HarvestGradeId { get; private set; }
 
     public decimal? UnitPrice { get; private set; }
 
@@ -67,8 +63,6 @@ public sealed class RevenueTransaction : BaseEntity
 
     public Zone? Zone { get; private set; }
 
-    public HarvestGrade? HarvestGrade { get; private set; }
-
     // FE-02 AMENDMENT-v0.9 D8, D9 (GBR-152): recorded by the system when a member settlement is paid. Goods the buyer returned after
     // payment lower the revenue, so only this source may hold a negative amount.
     public static RevenueTransaction FromSettlement(CropSeason cropSeason, decimal amount, DateOnly paymentDate, string statementNumber)
@@ -76,7 +70,7 @@ public sealed class RevenueTransaction : BaseEntity
         ArgumentNullException.ThrowIfNull(cropSeason);
         ArgumentException.ThrowIfNullOrWhiteSpace(statementNumber);
         ArgumentOutOfRangeException.ThrowIfZero(amount);
-        return new RevenueTransaction(Guid.NewGuid(), cropSeason.Id, cropSeason.ZoneId, RevenueSource.CooperativeContract, null, null, null,
+        return new RevenueTransaction(Guid.NewGuid(), cropSeason.Id, cropSeason.ZoneId, RevenueSource.CooperativeContract, null, null,
             amount, paymentDate, statementNumber, null);
     }
 
@@ -88,11 +82,9 @@ public sealed class RevenueTransaction : BaseEntity
         DateOnly transactionDate,
         CropSeason cropSeason,
         decimal? quantity = null,
-        Guid? harvestGradeId = null,
         decimal? unitPrice = null,
         string? reference = null,
-        string? note = null,
-        HarvestGrade? harvestGrade = null)
+        string? note = null)
     {
         if (cropSeason is null)
         {
@@ -180,44 +172,6 @@ public sealed class RevenueTransaction : BaseEntity
             }
         }
 
-        if (harvestGradeId.HasValue && harvestGradeId.Value != Guid.Empty)
-        {
-            if (harvestGrade is null)
-            {
-                return Result.Failure<RevenueTransaction>(RevenueTransactionErrors.HarvestGradeRequired);
-            }
-
-            if (harvestGrade.Id != harvestGradeId.Value)
-            {
-                return Result.Failure<RevenueTransaction>(RevenueTransactionErrors.HarvestGradeIdMismatch);
-            }
-
-            if (harvestGrade.Status != HarvestGradeStatus.Active)
-            {
-                return Result.Failure<RevenueTransaction>(RevenueTransactionErrors.GradeRetiredOrNotFound);
-            }
-
-            if (cropSeason.Zone is null)
-            {
-                return Result.Failure<RevenueTransaction>(RevenueTransactionErrors.ZoneContextRequired);
-            }
-
-            if (cropSeason.Zone.Id != zoneId)
-            {
-                return Result.Failure<RevenueTransaction>(RevenueTransactionErrors.ZoneMismatchCropSeason);
-            }
-
-            if (harvestGrade.MemberOrchardId != cropSeason.Zone.MemberOrchardId)
-            {
-                return Result.Failure<RevenueTransaction>(RevenueTransactionErrors.GradeRetiredOrNotFound);
-            }
-
-            if (harvestGrade.VarietyId != cropSeason.VarietyId)
-            {
-                return Result.Failure<RevenueTransaction>(RevenueTransactionErrors.GradeRetiredOrNotFound);
-            }
-        }
-
         var trimmedReference = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim();
         if (trimmedReference is not null && trimmedReference.Length > MaxReferenceLength)
         {
@@ -236,7 +190,6 @@ public sealed class RevenueTransaction : BaseEntity
             zoneId,
             source,
             quantity,
-            harvestGradeId,
             unitPrice,
             amount,
             transactionDate,

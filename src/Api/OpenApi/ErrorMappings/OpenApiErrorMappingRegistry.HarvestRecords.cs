@@ -75,11 +75,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     HarvestRecordValidationCodes.HarvestDateRequired,
                     HarvestRecordValidationCodes.HarvestDateInFuture,
                     HarvestRecordValidationCodes.MeasurementUnitIdRequired,
-                    HarvestRecordValidationCodes.EnteredQuantityRequired,
-                    HarvestRecordValidationCodes.GradeQuantitiesTooMany,
-                    HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired,
-                    HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate,
-                    HarvestRecordValidationCodes.GradeQuantitiesQuantityKgRequired);
+                    HarvestRecordValidationCodes.EnteredQuantityRequired);
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ErrorCode,
@@ -89,16 +85,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                     HarvestRecordErrors.EnteredQuantityScaleExceededCode,
                     HarvestRecordErrors.EnteredQuantityExceedsAllowedRangeCode,
                     HarvestRecordErrors.NormalizedQuantityOverflowCode,
-                    HarvestRecordErrors.GradeQuantityMustBePositiveCode,
-                    HarvestRecordErrors.GradeQuantityScaleExceededCode,
-                    HarvestRecordErrors.GradeQuantityExceedsAllowedRangeCode,
                     HarvestRecordErrors.DiscardedQuantityMustBeNonNegativeCode,
                     HarvestRecordErrors.DiscardedQuantityScaleExceededCode,
                     HarvestRecordErrors.DiscardedQuantityExceedsAllowedRangeCode,
-                    HarvestRecordErrors.AccumulationOverflowCode,
-                    HarvestRecordErrors.ExceedsTotalHarvestedCode,
-                    HarvestRecordErrors.GradeVarietyMismatchCode,
-                    HarvestRecordErrors.RetiredGradeNotAllowedForNewSelectionCode);
+                    HarvestRecordErrors.ExceedsTotalHarvestedCode);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     CropSeasonErrors.NotFoundCode,
@@ -109,11 +99,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     UnitErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The measurement unit does not exist.");
-                mapping.AddOperationError(
-                    StatusCodes.Status404NotFound,
-                    HarvestGradeErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode,
-                    "A harvest grade was not found or does not belong to the orchard of the crop season.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     HarvestRecordErrors.SeasonClosedCode,
@@ -144,10 +129,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     HarvestRecordValidationCodes.IdRequired,
                     HarvestRecordValidationCodes.MeasurementUnitIdRequired,
                     HarvestRecordValidationCodes.EnteredQuantityRequired,
-                    HarvestRecordValidationCodes.GradeQuantitiesTooMany,
-                    HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdRequired,
-                    HarvestRecordValidationCodes.GradeQuantitiesHarvestGradeIdDuplicate,
-                    HarvestRecordValidationCodes.GradeQuantitiesQuantityKgRequired,
                     HarvestRecordValidationCodes.CorrectionReasonRequired,
                     HarvestRecordValidationCodes.CorrectionReasonTooLong,
                     HarvestRecordValidationCodes.RowVersionRequired,
@@ -160,16 +141,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                     HarvestRecordErrors.EnteredQuantityScaleExceededCode,
                     HarvestRecordErrors.EnteredQuantityExceedsAllowedRangeCode,
                     HarvestRecordErrors.NormalizedQuantityOverflowCode,
-                    HarvestRecordErrors.GradeQuantityMustBePositiveCode,
-                    HarvestRecordErrors.GradeQuantityScaleExceededCode,
-                    HarvestRecordErrors.GradeQuantityExceedsAllowedRangeCode,
                     HarvestRecordErrors.DiscardedQuantityMustBeNonNegativeCode,
                     HarvestRecordErrors.DiscardedQuantityScaleExceededCode,
                     HarvestRecordErrors.DiscardedQuantityExceedsAllowedRangeCode,
-                    HarvestRecordErrors.AccumulationOverflowCode,
-                    HarvestRecordErrors.ExceedsTotalHarvestedCode,
-                    HarvestRecordErrors.GradeVarietyMismatchCode,
-                    HarvestRecordErrors.RetiredGradeNotAllowedForNewSelectionCode);
+                    HarvestRecordErrors.ExceedsTotalHarvestedCode);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     CropSeasonErrors.NotFoundCode,
@@ -185,11 +160,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     UnitErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The measurement unit does not exist.");
-                mapping.AddOperationError(
-                    StatusCodes.Status404NotFound,
-                    HarvestGradeErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode,
-                    "A harvest grade was not found or does not belong to the orchard of the crop season.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     HarvestRecordErrors.MeasurementUnitInactiveCode,

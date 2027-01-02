@@ -51,38 +51,14 @@ internal sealed partial class CropSeasonQueries
                 return null;
             }
 
-            // 1. Yield & Grade distribution
+            // 1. Yield
             var harvestRecords = await context.HarvestRecords.AsNoTracking()
                 .Where(hr => hr.CropSeasonId == season.Id)
                 .ToListAsync(ct);
 
             var totalActualYield = harvestRecords.Sum(hr => hr.TotalHarvestedQuantity);
 
-            var gradeQuantities = await context.HarvestGradeQuantities.AsNoTracking()
-                .Include(hgq => hgq.HarvestGrade)
-                .Where(hgq => hgq.HarvestRecord!.CropSeasonId == season.Id)
-                .ToListAsync(ct);
-
-            var gradeGroups = gradeQuantities
-                .GroupBy(g => new { g.HarvestGradeId, GradeName = g.HarvestGrade != null ? g.HarvestGrade.GradeName : "Unknown" })
-                .Select(grp => new
-                {
-                    grp.Key.HarvestGradeId,
-                    grp.Key.GradeName,
-                    TotalKg = grp.Sum(g => g.Quantity)
-                })
-                .ToList();
-
-            var gradeDistributions = gradeGroups.OrderBy(g => g.HarvestGradeId).Select(g => new CropSeasonGradeDistributionResponse(
-                g.HarvestGradeId,
-                g.GradeName,
-                g.TotalKg,
-                totalActualYield > 0 ? Math.Round((g.TotalKg / totalActualYield) * 100m, 2) : 0m))
-                .ToList();
-
-            var yieldMetrics = new CropSeasonYieldComparisonResponse(
-                totalActualYield,
-                gradeDistributions);
+            var yieldMetrics = new CropSeasonYieldComparisonResponse(totalActualYield);
 
             var figures = financials[season.Id];
 

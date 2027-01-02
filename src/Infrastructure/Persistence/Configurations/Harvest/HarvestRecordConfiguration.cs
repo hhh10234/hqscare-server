@@ -80,13 +80,5 @@ internal sealed class HarvestRecordConfiguration : IEntityTypeConfiguration<Harv
             .WithMany()
             .HasForeignKey(x => x.MeasurementUnitId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasMany(x => x.GradeQuantities)
-            .WithOne(x => x.HarvestRecord)
-            .HasForeignKey(x => x.HarvestRecordId)
-            .OnDelete(DeleteBehavior.Cascade);
-
-        builder.Navigation(x => x.GradeQuantities)
-            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

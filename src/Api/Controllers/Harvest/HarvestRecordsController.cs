@@ -63,8 +63,7 @@ public sealed class HarvestRecordsController : ApiControllerBase
             request.HarvestDate,
             request.MeasurementUnitId,
             request.EnteredQuantity,
-            request.EstimatedDiscardedQuantityKg,
-            ToInputs(request.GradeQuantities));
+            request.EstimatedDiscardedQuantityKg);
         var result = await Sender.Send(command, ct);
         var location = result.IsSuccess ? $"/api/crop-seasons/{cropSeasonId}/harvests/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
@@ -90,12 +89,8 @@ public sealed class HarvestRecordsController : ApiControllerBase
             request.MeasurementUnitId,
             request.EnteredQuantity,
             request.EstimatedDiscardedQuantityKg,
-            ToInputs(request.GradeQuantities),
             request.CorrectionReason,
             request.RowVersion);
         return HandleResult(await Sender.Send(command, ct));
     }
-
-    private static List<HarvestGradeQuantityInput?>? ToInputs(IReadOnlyList<HarvestGradeQuantityRequest?>? lines) =>
-        lines?.Select(line => line is null ? null : new HarvestGradeQuantityInput(line.HarvestGradeId, line.QuantityKg)).ToList();
 }

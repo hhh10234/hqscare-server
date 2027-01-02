@@ -19,7 +19,7 @@ internal sealed class CorrectHarvestRecordCommandValidator : AbstractValidator<C
             .WithErrorCode(HarvestRecordValidationCodes.IdRequired)
             .WithMessage("Harvest record identifier is required.");
 
-        HarvestRecordRules.AddQuantityRules(this, x => x.MeasurementUnitId, x => x.EnteredQuantity, x => x.GradeQuantities);
+        HarvestRecordRules.AddQuantityRules(this, x => x.MeasurementUnitId, x => x.EnteredQuantity);
 
         RuleFor(x => x.CorrectionReason)
             .Must(v => !string.IsNullOrWhiteSpace(v))

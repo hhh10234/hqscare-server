@@ -89,6 +89,7 @@ internal static class OpenApiContractValidator
             ["post /api/output-contracts/{contractId}/supplementary-requests/{id}/close"] = new("post", "/api/output-contracts/{contractId}/supplementary-requests/{id}/close", true, 204, false),
             ["delete /api/variety-lifecycles/{id}/draft"] = new("delete", "/api/variety-lifecycles/{id}/draft", true, 204, false),
             ["put /api/output-contracts/{id}"] = new("put", "/api/output-contracts/{id}", true, 200, true),
+            ["get /api/output-contracts"] = new("get", "/api/output-contracts", false, 200, true),
             ["get /api/output-contracts/{id}/amendments"] = new("get", "/api/output-contracts/{id}/amendments", false, 200, true),
             ["get /api/output-contracts/{id}/allocations"] = new("get", "/api/output-contracts/{id}/allocations", false, 200, true),
             ["put /api/output-contracts/{id}/allocations"] = new("put", "/api/output-contracts/{id}/allocations", true, 200, true),

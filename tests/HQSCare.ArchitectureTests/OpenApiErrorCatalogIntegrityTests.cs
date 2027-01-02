@@ -96,10 +96,10 @@ public class OpenApiErrorCatalogIntegrityTests
             // mass units and dates of a contract, its supply requests and lots (+2 Domain, +6 Application),
             // used request and lot codes named by their own error (+2 Domain),
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1381), "Merged error catalog must contain 1381 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1370), "Non-G6, non-staging error catalog must contain 1370 unique codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1384), "Merged error catalog must contain 1384 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1373), "Non-G6, non-staging error catalog must contain 1373 unique codes.");
             Assert.That(domainCount, Is.EqualTo(581), "Non-G6, non-staging Domain layer must declare 581 error codes.");
-            Assert.That(appCount, Is.EqualTo(777), "Application layer must declare 777 validation codes.");
+            Assert.That(appCount, Is.EqualTo(780), "Application layer must declare 780 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
             Assert.That(fullCatalog.Values.Where(entry => entry.Code.StartsWith("SeasonOperation.", StringComparison.Ordinal))

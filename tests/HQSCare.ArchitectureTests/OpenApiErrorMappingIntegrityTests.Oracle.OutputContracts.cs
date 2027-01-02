@@ -567,6 +567,24 @@ public partial class OpenApiErrorMappingIntegrityTests
             }
         },
 
+        ["OutputContracts_GetList"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OutputContractsController),
+            ActionMethodName = nameof(OutputContractsController.GetListAsync),
+            OperationId = "OutputContracts_GetList",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.SearchTerm.TooLong", "validationErrorItem"),
+                    ("OutputContract.Status.InvalidValue", "validationErrorItem"), ("OutputContract.SignedTo.BeforeSignedFrom", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"), ("Common.PageSize.OutOfRange", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
+
         ["OutputContracts_GetAmendments"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(OutputContractsController),

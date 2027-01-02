@@ -11,7 +11,9 @@ using HQSCare.Application.Features.OutputContracts.Queries.GetContractAmendments
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContract;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContractAttachmentContent;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContractAttachments;
+using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContracts;
 using HQSCare.Domain.Constants;
+using HQSCare.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
@@ -46,6 +48,16 @@ public sealed class OutputContractsController : ApiControllerBase
             ct);
         return HandleCreatedResult(result, result.IsSuccess ? $"/api/output-contracts/{result.Value.Id}" : null);
     }
+
+    [HttpGet("/api/output-contracts")]
+    [ProducesResponseType<PaginatedList<OutputContractSummaryResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetListAsync([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20, [FromQuery] string? searchTerm = null,
+        [FromQuery] OutputContractStatus? status = null, [FromQuery] DateOnly? signedFrom = null, [FromQuery] DateOnly? signedTo = null,
+        CancellationToken ct = default) =>
+        HandleResult(await Sender.Send(new GetOutputContractsQuery(pageNumber, pageSize, searchTerm, status, signedFrom, signedTo), ct));
 
     [HttpGet("/api/output-contracts/{id:guid}")]
     [ProducesResponseType<OutputContractDetailResponse>(StatusCodes.Status200OK)]

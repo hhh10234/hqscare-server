@@ -33,7 +33,7 @@
 - Hạn giao trong thông báo nhu cầu không được sau hạn giao của mặt hàng hợp đồng (tạo, sửa nháp, phát hành) → 400 `SupplyRequestItem.DeliveryDeadlineExceedsContract`.
   Sửa hợp đồng chỉ so hạn giao khi hạn giao có đổi.
 - Ngày ký không sau hôm nay (`OutputContract.SigningDate.InFuture`); hạn giao không sau ngày hết hạn (`OutputContract.DeliveryDeadline.ExceedsExpiry`);
-  ngày bàn giao không trước ngày ký (`OutputContract.HandoverDate.BeforeSigning`); hạn yêu cầu bổ sung không sau ngày hết hạn (`SupplementaryRequest.DeliveryDeadline.ExceedsExpiry`);
+  ngày bàn giao không trước ngày ký (`OutputContract.HandoverDate.BeforeSigning`, thay giả định A36 của SPEC); hạn yêu cầu bổ sung không sau ngày hết hạn (`SupplementaryRequest.DeliveryDeadline.ExceedsExpiry`);
   ngày giao của lô không sau hôm nay (`DeliveryLot.DeliveryDate.InFuture`); đợt giao mới hoặc đổi hạn không ở quá khứ (`ContractItem.ScheduleDeadlineInPast`).
 - Khi sửa hợp đồng, các ngày chỉ kiểm lại khi có đổi, để hợp đồng cũ không bị khóa. **(D20)**
 

@@ -84,7 +84,7 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
-                DeliveryLotValidationCodes.FieldRequired, DeliveryLotValidationCodes.FieldInvalidValue);
+                DeliveryLotValidationCodes.FieldRequired, DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.DeliveryDateInFuture);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.CropSeasonVarietyMismatchCode,
                 DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.OrchardNotEligibleForDeliveryCode,
                 DeliveryLotErrors.SupplementaryRequestMismatchCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode,
@@ -101,7 +101,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired,
-                DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong);
+                DeliveryLotValidationCodes.FieldInvalidValue, DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong,
+                DeliveryLotValidationCodes.DeliveryDateInFuture);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NoChangesCode,
                 DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.AllocationExceededConfirmationRequiredCode,
                 DeliveryLotErrors.ExceedsHarvestRemainingCode);

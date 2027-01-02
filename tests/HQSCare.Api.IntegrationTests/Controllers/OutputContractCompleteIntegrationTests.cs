@@ -214,10 +214,13 @@ public sealed class OutputContractCompleteIntegrationTests
         await AssertValidationAsync(empty, "OutputContract.FinalUploadIds.Required");
         using var future = await PostCompleteAsync(seed.ContractId, Body(seed, [upload], upload.Id, seed.Today.AddDays(1)));
         await AssertValidationAsync(future, "OutputContract.HandoverDate.InFuture");
+        // GBR-158 replaces A36: goods are not handed over before the contract is signed; the signing day itself is allowed.
+        using var beforeSigning = await PostCompleteAsync(seed.ContractId, Body(seed, [upload], upload.Id, seed.SigningDate.AddDays(-1)));
+        await AssertValidationAsync(beforeSigning, "OutputContract.HandoverDate.BeforeSigning");
         await AssertStillOpenAsync(seed, upload.Id);
 
-        using var beforeSigning = await PostCompleteAsync(seed.ContractId, Body(seed, [upload], upload.Id, seed.SigningDate.AddDays(-3)));
-        Assert.That(beforeSigning.StatusCode, Is.EqualTo(HttpStatusCode.OK), "A handover before signing is not blocked (A36).");
+        using var signingDay = await PostCompleteAsync(seed.ContractId, Body(seed, [upload], upload.Id, seed.SigningDate));
+        Assert.That(signingDay.StatusCode, Is.EqualTo(HttpStatusCode.OK), await signingDay.Content.ReadAsStringAsync());
     }
 
     [Test]

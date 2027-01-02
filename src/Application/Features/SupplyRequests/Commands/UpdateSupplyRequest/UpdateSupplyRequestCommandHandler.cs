@@ -35,6 +35,10 @@ internal sealed class UpdateSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         {
             return Result.Failure<SupplyRequestMutationResponse>(CommonErrors.ConcurrencyConflict);
         }
+        if (command.Items.Any(i => i.DeliveryDeadline > contract.ContractItems.Single(c => c.Id == i.ContractItemId).DeliveryDeadline))
+        {
+            return Result.Failure<SupplyRequestMutationResponse>(SupplyRequestItemErrors.DeliveryDeadlineExceedsContract);
+        }
         var previous = JsonSerializer.Serialize(new { request.Notes, Items = request.SupplyRequestItems.Select(i => new { i.Id, i.ContractItemId,
             i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline, i.MemberPurchasePrice, i.DowngradedMemberPrice,
                 i.ServiceFeePerUnit }) });

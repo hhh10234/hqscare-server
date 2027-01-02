@@ -377,6 +377,38 @@ public class SupplyRequestsIntegrationTests
             .AnyAsync(r => r.RequestCode == code), Is.False);
     }
 
+    // GBR-122: the orchards never get a deadline that is later than the one the cooperative owes the buyer.
+    [Test]
+    public async Task Draft_DeliveryDeadlineAfterTheContractItem_IsRefusedEverywhere()
+    {
+        await LoginAsync(Roles.CooperativeRepresentative);
+        var id = await SeedAsync(false);
+        using var detail = JsonDocument.Parse(await _client.GetStringAsync($"/api/supply-requests/{id}"));
+        var token = detail.RootElement.GetProperty("rowVersion").GetString();
+        var row = detail.RootElement.GetProperty("items")[0];
+        var contractItemId = row.GetProperty("contractItemId").GetGuid();
+        var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(new FixtureClock());
+        const string code = "SupplyRequestItem.DeliveryDeadlineExceedsContract";
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var contractId = await db.OrchardSupplyRequests.Where(r => r.Id == id).Select(r => r.OutputContractId).SingleAsync();
+
+        object Line(Guid? lineId, int days) => new { id = lineId, contractItemId, quantityNeeded = 10m, qualityCriteria = "Grade A",
+            responseDeadline = day.AddDays(2), deliveryDeadline = day.AddDays(days), memberPurchasePrice = 9_000m };
+        async Task RefusedAsync(HttpResponseMessage response)
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), await response.Content.ReadAsStringAsync());
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain(code));
+        }
+
+        await RefusedAsync(await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/supply-requests",
+            new { requestCode = $"LATE-{Guid.NewGuid():N}", items = new[] { Line(null, 11) } }));
+        await RefusedAsync(await _client.PutAsJsonAsync($"/api/supply-requests/{id}", new { rowVersion = token, items = new[] { Line(row.GetProperty("id").GetGuid(), 11) } }));
+        // A draft saved before this rule is stopped when it is published.
+        await db.ContractItems.Where(i => i.Id == contractItemId).ExecuteUpdateAsync(u => u.SetProperty(i => i.DeliveryDeadline, day.AddDays(9)));
+        await RefusedAsync(await _client.PostAsJsonAsync($"/api/supply-requests/{id}/publish", new { rowVersion = token }));
+    }
+
     [Test]
     public async Task UpdateDraft_ForeignItemAndDuplicateIds_DoNotChangeToken()
     {

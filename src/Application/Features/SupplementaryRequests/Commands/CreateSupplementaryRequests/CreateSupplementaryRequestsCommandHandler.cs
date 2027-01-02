@@ -38,6 +38,12 @@ internal sealed class CreateSupplementaryRequestsCommandHandler(ISupplementaryRe
                 [new ValidationErrorItem("deliveryDeadline", SupplementaryRequestValidationCodes.FieldInvalidValue,
                     "Delivery deadline must not be in the past.")]));
         }
+        if (command.DeliveryDeadline.Value > loaded.Contract.ExpiryDate)
+        {
+            return Result.Failure<SupplementaryBatchResultResponse>(ValidationError.FromItems(
+                [new ValidationErrorItem("deliveryDeadline", SupplementaryRequestValidationCodes.DeliveryDeadlineExceedsExpiry,
+                    "Delivery deadline must not be after the contract expires.")]));
+        }
         var totals = SupplementaryReservationCalculator.Calculate(loaded.Item.RequiredQuantity, loaded.AcceptedQuantity,
             loaded.Reservations.Select(r => new SupplementaryReservationSnapshot(r.AdditionalQuantity, r.DeliveredQuantity,
                 r.PendingInspectionQuantity, r.DeliveryDeadline, r.IsOpen)).ToArray(), today);

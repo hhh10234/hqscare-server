@@ -21,7 +21,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue,
                 SupplyRequestValidationCodes.NotesTooLong, SupplyRequestValidationCodes.ItemsRequired,
                 SupplyRequestValidationCodes.ItemsInvalidValue, SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
+                SupplyRequestItemErrors.DeliveryDeadlineExceedsContractCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code);
@@ -37,7 +38,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
                 SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
-                OrchardSupplyRequestErrors.ResponseDeadlineExpiredCode, SupplyRequestItemErrors.MemberPurchasePriceRequiredCode);
+                OrchardSupplyRequestErrors.ResponseDeadlineExpiredCode, SupplyRequestItemErrors.MemberPurchasePriceRequiredCode,
+                SupplyRequestItemErrors.DeliveryDeadlineExceedsContractCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code);
@@ -90,6 +92,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 SupplyRequestValidationCodes.RequestCodeRequired, SupplyRequestValidationCodes.RequestCodeTooLong,
                 SupplyRequestValidationCodes.NotesTooLong, SupplyRequestValidationCodes.ItemsRequired,
                 SupplyRequestValidationCodes.ItemsInvalidValue, SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, SupplyRequestItemErrors.DeliveryDeadlineExceedsContractCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code, CommonErrors.UniqueConstraintViolation.Code);

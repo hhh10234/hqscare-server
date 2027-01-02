@@ -1,5 +1,13 @@
 # API-CHANGELOG
 
+## 2026-12-29 · Đơn vị và ngày của hợp đồng đầu ra
+
+- 🔧 **CHANGED** — Mặt hàng mới của hợp đồng, hoặc mặt hàng đổi đơn vị, chỉ nhận kg, tạ hoặc tấn: 400 `OutputContract.Items.UnitNotMass`.
+- 🔧 **CHANGED** — Tạo và sửa hợp đồng trả 400 `OutputContract.SigningDate.InFuture`, `OutputContract.DeliveryDeadline.ExceedsExpiry`, `ContractItem.ScheduleDeadlineInPast`. Khi sửa, chỉ ngày thay đổi mới bị kiểm tra.
+- 🔧 **CHANGED** — Hoàn thành hợp đồng trả 400 `OutputContract.HandoverDate.BeforeSigning`.
+- 🔧 **CHANGED** — Hạn giao của thông báo nhu cầu không được sau hạn giao của mặt hàng trong hợp đồng: 400 `SupplyRequestItem.DeliveryDeadlineExceedsContract`. Hạn giao của yêu cầu bổ sung không được sau ngày hết hạn hợp đồng: 400 `SupplementaryRequest.DeliveryDeadline.ExceedsExpiry`.
+- 🔧 **CHANGED** — Ghi hoặc sửa lô với ngày giao sau hôm nay trả 400 `DeliveryLot.DeliveryDate.InFuture`.
+
 ## 2026-12-29 · Yêu cầu giảm cam kết kết thúc cùng hợp đồng
 
 - ➕ **ADDED** — `status` của yêu cầu giảm cam kết có thêm giá trị `Cancelled`: hợp đồng kết thúc hoặc vườn rút cam kết trước khi HTX quyết định.

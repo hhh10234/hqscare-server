@@ -1,11 +1,27 @@
 using System.Linq.Expressions;
 using FluentValidation;
 using HQSCare.Domain.Entities;
+using HQSCare.Application.Common.Validation;
+using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.OutputContracts.Validation;
 
 internal static class OutputContractItemRules
 {
+    // Checked by the handlers, because an amendment leaves an item alone when it changes neither its unit nor its dates.
+    public static Error? CheckUnitAndExpiry(int index, Guid? unitId, DateOnly? deliveryDeadline, DateOnly expiryDate, OutputContractReferences references)
+    {
+        if (unitId is { } unit && references.NonMassUnitIds?.Contains(unit) == true)
+        {
+            return ValidationError.FromItems([new ValidationErrorItem($"items[{index}].unitId", OutputContractValidationCodes.ItemsUnitNotMass,
+                "The unit must be kg, quintal or tonne.")]);
+        }
+        return deliveryDeadline > expiryDate
+            ? ValidationError.FromItems([new ValidationErrorItem($"items[{index}].deliveryDeadline", OutputContractValidationCodes.DeliveryDeadlineExceedsExpiry,
+                "Delivery deadline must not be after the contract expires.")])
+            : null;
+    }
+
     public static void Register<TItem>(
         AbstractValidator<TItem> validator,
         Expression<Func<TItem, Guid?>> fruitTypeId,

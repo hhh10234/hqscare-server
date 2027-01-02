@@ -5,6 +5,7 @@ using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.Features.OutputContracts.Mapping;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -40,10 +41,11 @@ internal sealed class OutputContractQueries(ApplicationDbContext db) : IOutputCo
         IReadOnlyList<Guid> unitIds, IReadOnlyList<Guid> varietyIds, CancellationToken ct)
     {
         var fruits = await db.FruitTypes.AsNoTracking().Where(f => fruitIds.Contains(f.Id)).Select(f => f.Id).ToListAsync(ct);
-        var units = await db.Units.AsNoTracking().Where(u => unitIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
+        var units = await db.Units.AsNoTracking().Where(u => unitIds.Contains(u.Id)).Select(u => new { u.Id, u.Code }).ToListAsync(ct);
         var varieties = await db.Varieties.AsNoTracking().Where(v => varietyIds.Contains(v.Id))
             .Select(v => new { v.Id, v.FruitTypeId }).ToDictionaryAsync(v => v.Id, v => v.FruitTypeId, ct);
-        return new OutputContractReferences(fruits, units, varieties);
+        return new OutputContractReferences(fruits, units.Select(u => u.Id).ToArray(), varieties,
+            units.Where(u => HarvestMassUnit.GetConversionFactor(u.Code) is null).Select(u => u.Id).ToArray());
     }
 
     public async Task<OutputContractCompletionState> GetCompletionStateAsync(Guid contractId, CancellationToken ct)

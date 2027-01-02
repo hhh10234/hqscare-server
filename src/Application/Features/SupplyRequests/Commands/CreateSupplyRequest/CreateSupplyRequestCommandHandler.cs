@@ -30,6 +30,10 @@ internal sealed class CreateSupplyRequestCommandHandler(IOutputContractRepositor
         {
             return Result.Failure<SupplyRequestMutationResponse>(OutputContractErrors.NotFound(contract.Id));
         }
+        if (command.Items.Any(i => i.DeliveryDeadline > contract.ContractItems.Single(c => c.Id == i.ContractItemId).DeliveryDeadline))
+        {
+            return Result.Failure<SupplyRequestMutationResponse>(SupplyRequestItemErrors.DeliveryDeadlineExceedsContract);
+        }
         var created = OrchardSupplyRequest.Create(contract.Id, command.RequestCode, command.Notes);
         if (created.IsFailure)
         {

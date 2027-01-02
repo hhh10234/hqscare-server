@@ -1159,6 +1159,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.Validation", "validationErrorItem"),
                     ("Common.ValidationFailed", "errorCode"),
                     ("SupplementaryRequest.Field.InvalidValue", "validationErrorItem"),
+                    ("SupplementaryRequest.DeliveryDeadline.ExceedsExpiry", "validationErrorItem"),
                     ("SupplementaryRequest.QuantityExceedsRemaining", "errorCode")
                 ],
                 [401] =
@@ -1242,7 +1243,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             StatusErrors = new()
             {
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
-                    ("OutputContract.Id.Required", "validationErrorItem"), ("ContractItem.Id.Required", "validationErrorItem"), ("SupplementaryRequest.Field.Required", "validationErrorItem"), ("SupplementaryRequest.Field.InvalidValue", "validationErrorItem"),
+                    ("OutputContract.Id.Required", "validationErrorItem"), ("ContractItem.Id.Required", "validationErrorItem"), ("SupplementaryRequest.Field.Required", "validationErrorItem"), ("SupplementaryRequest.Field.InvalidValue", "validationErrorItem"), ("SupplementaryRequest.DeliveryDeadline.ExceedsExpiry", "validationErrorItem"),
                     ("SupplementaryRequest.QuantityExceedsRemaining", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("OutputContract.NotFound", "errorCode"), ("MemberOrchard.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"), ("MemberOrchard.NotAvailableForSupply", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
@@ -1294,7 +1295,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"),
                     ("OrchardSupplyRequest.RequestCode.Required", "validationErrorItem"), ("OrchardSupplyRequest.RequestCode.TooLong", "validationErrorItem"),
                     ("OrchardSupplyRequest.Notes.TooLong", "validationErrorItem"), ("OrchardSupplyRequest.Items.Required", "validationErrorItem"),
-                    ("OrchardSupplyRequest.Items.InvalidValue", "validationErrorItem"), ("SupplyRequestItem.ResponseDeadline.ExceedsDelivery", "validationErrorItem")],
+                    ("OrchardSupplyRequest.Items.InvalidValue", "validationErrorItem"), ("SupplyRequestItem.ResponseDeadline.ExceedsDelivery", "validationErrorItem"), ("SupplyRequestItem.DeliveryDeadlineExceedsContract", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("OutputContract.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"), ("Common.UniqueConstraintViolation", "errorCode")],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
@@ -1314,7 +1315,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OrchardSupplyRequest.Id.Required", "validationErrorItem"),
                     ("OrchardSupplyRequest.RowVersion.Required", "validationErrorItem"), ("OrchardSupplyRequest.RowVersion.InvalidValue", "validationErrorItem"),
                     ("OrchardSupplyRequest.Notes.TooLong", "validationErrorItem"), ("OrchardSupplyRequest.Items.Required", "validationErrorItem"),
-                    ("OrchardSupplyRequest.Items.InvalidValue", "validationErrorItem"), ("SupplyRequestItem.ResponseDeadline.ExceedsDelivery", "validationErrorItem"),
+                    ("OrchardSupplyRequest.Items.InvalidValue", "validationErrorItem"), ("SupplyRequestItem.ResponseDeadline.ExceedsDelivery", "validationErrorItem"), ("SupplyRequestItem.DeliveryDeadlineExceedsContract", "errorCode"),
                     ("OrchardSupplyRequest.InvalidStatusTransition", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("OrchardSupplyRequest.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
@@ -1334,7 +1335,7 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OrchardSupplyRequest.Id.Required", "validationErrorItem"),
                     ("OrchardSupplyRequest.RowVersion.Required", "validationErrorItem"), ("OrchardSupplyRequest.RowVersion.InvalidValue", "validationErrorItem"),
                     ("OrchardSupplyRequest.InvalidStatusTransition", "errorCode"), ("OrchardSupplyRequest.ResponseDeadlineExpired", "errorCode"),
-                    ("SupplyRequestItem.MemberPurchasePriceRequired", "errorCode")],
+                    ("SupplyRequestItem.MemberPurchasePriceRequired", "errorCode"), ("SupplyRequestItem.DeliveryDeadlineExceedsContract", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("OrchardSupplyRequest.NotFound", "errorCode")],
                 [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }

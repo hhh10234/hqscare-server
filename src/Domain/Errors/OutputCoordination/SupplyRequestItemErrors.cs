@@ -26,6 +26,13 @@ public static class SupplyRequestItemErrors
     public static readonly Error ResponseDeadlineExceedsDelivery =
         Error.Validation(ResponseDeadlineExceedsDeliveryCode, "Response deadline cannot be later than the delivery deadline.");
 
+    public const string DeliveryDeadlineExceedsContractCode = "SupplyRequestItem.DeliveryDeadlineExceedsContract";
+    [ErrorMetadata(DeliveryDeadlineExceedsContractCode, Description = "The orchards may not deliver later than the cooperative owes the buyer.",
+        Conditions = "Creating, editing or publishing a draft whose item has a delivery deadline after the one of its contract item.",
+        Distinctions = "GBR-122; equal dates are allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DeliveryDeadlineExceedsContract =
+        Error.Validation(DeliveryDeadlineExceedsContractCode, "The delivery deadline of an item cannot be later than the one of its contract item.");
+
     [ErrorMetadata(
         Description = "Quality criteria is mandatory and cannot be empty.",
         Conditions = "Supply request item quality criteria is null, empty, or whitespace.",

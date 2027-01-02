@@ -39,6 +39,19 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
             command.Items.Select(i => i.UnitId!.Value).Distinct().ToArray(),
             command.Items.Where(i => i.VarietyId.HasValue).Select(i => i.VarietyId!.Value).Distinct().ToArray(), ct);
         var today = clock.GetVietnamToday();
+        if (command.SigningDate != contract.SigningDate && command.SigningDate > today)
+        {
+            return Result.Failure<OutputContractDetailResponse>(ValidationError.FromItems([new ValidationErrorItem(
+                "signingDate", OutputContractValidationCodes.SigningDateInFuture, "Signing date must not be after today in Vietnam.")]));
+        }
+        var expiry = command.ExpiryDate!.Value;
+        var expiryChanged = expiry != contract.ExpiryDate;
+        var sent = command.Items.Select(i => i.Id).ToHashSet();
+        if (expiryChanged && contract.ContractItems.Any(i => !sent.Contains(i.Id) && !command.RemovedItemIds.Contains(i.Id) && i.DeliveryDeadline > expiry))
+        {
+            return Result.Failure<OutputContractDetailResponse>(ValidationError.FromItems([new ValidationErrorItem(
+                "expiryDate", OutputContractValidationCodes.DeliveryDeadlineExceedsExpiry, "Delivery deadline must not be after the contract expires.")]));
+        }
         var current = contract.ContractItems.ToDictionary(i => i.Id);
         for (var index = 0; index < command.Items.Count; index++)
         {
@@ -55,8 +68,13 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
             {
                 return Result.Failure<OutputContractDetailResponse>(VarietyErrors.NotFound(item.VarietyId.Value));
             }
-            if (item.Id is { } id && current.TryGetValue(id, out var existing) && existing.DeliveryDeadline != item.DeliveryDeadline &&
-                item.DeliveryDeadline < today)
+            var existing = item.Id is { } id ? current.GetValueOrDefault(id) : null;
+            if (OutputContractItemRules.CheckUnitAndExpiry(index, existing?.UnitId == item.UnitId ? null : item.UnitId,
+                    expiryChanged || existing?.DeliveryDeadline != item.DeliveryDeadline ? item.DeliveryDeadline : null, expiry, references) is { } invalid)
+            {
+                return Result.Failure<OutputContractDetailResponse>(invalid);
+            }
+            if (existing is not null && existing.DeliveryDeadline != item.DeliveryDeadline && item.DeliveryDeadline < today)
             {
                 return Result.Failure<OutputContractDetailResponse>(ValidationError.FromItems([new ValidationErrorItem(
                     $"items[{index}].deliveryDeadline", OutputContractValidationCodes.DeliveryDeadlineInPast, "Delivery deadline must not be in the past.")]));

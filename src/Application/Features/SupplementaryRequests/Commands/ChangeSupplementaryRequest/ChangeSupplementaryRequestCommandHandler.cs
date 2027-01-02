@@ -86,6 +86,12 @@ internal sealed class ChangeSupplementaryRequestCommandHandler(
         {
             return Result.Failure(SupplementaryRequestErrors.NotFound(request.Id));
         }
+        if (correction.DeliveryDeadline > loaded.Contract.ExpiryDate)
+        {
+            return Result.Failure(ValidationError.FromItems([
+                new ValidationErrorItem("deliveryDeadline", SupplementaryRequestValidationCodes.DeliveryDeadlineExceedsExpiry,
+                    "Delivery deadline must not be after the contract expires.")]));
+        }
         var totals = SupplementaryReservationCalculator.Calculate(loaded.Item.RequiredQuantity, loaded.AcceptedQuantity,
             loaded.Reservations.Where(row => row.Id != request.Id).Select(row => new SupplementaryReservationSnapshot(
                 row.AdditionalQuantity, row.DeliveredQuantity, row.PendingInspectionQuantity, row.DeliveryDeadline, row.IsOpen)).ToArray(), today);

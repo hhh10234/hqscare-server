@@ -33,6 +33,7 @@ public class CreateOutputContractCommandValidatorTests
     [TestCase("items", "OutputContract.Items.Required")]
     [TestCase("signing", "OutputContract.SigningDate.Required")]
     [TestCase("expiry", "OutputContract.ExpiryDate.Required")]
+    [TestCase("signing-future", "OutputContract.SigningDate.InFuture")]
     [TestCase("expiry-before", "OutputContract.ExpiryDate.PrecedesSigning")]
     [TestCase("deadline", "OutputContract.DeliveryDeadline.InPast")]
     [TestCase("quantity", "OutputContract.Items.InvalidValue")]
@@ -52,6 +53,7 @@ public class CreateOutputContractCommandValidatorTests
             "items" => command with { Items = [] },
             "signing" => command with { SigningDate = null },
             "expiry" => command with { ExpiryDate = null },
+            "signing-future" => command with { SigningDate = new DateOnly(2026, 11, 18), ExpiryDate = new DateOnly(2027, 11, 18) },
             "expiry-before" => command with { ExpiryDate = new DateOnly(2026, 11, 15) },
             "deadline" => command with { Items = [command.Items[0] with { DeliveryDeadline = new DateOnly(2026, 11, 16) }] },
             "quantity" => command with { Items = [command.Items[0] with { RequiredQuantity = 0m }] },

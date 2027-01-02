@@ -42,7 +42,7 @@ public sealed class OutputContractAmendmentIntegrationTests
     }
 
     private sealed record Seed(string OwnerToken, Guid OwnerId, Guid ContractId, Guid ItemId, Guid FruitTypeId, Guid VarietyId, Guid UnitId, DateOnly Today,
-        string ContractCode, string RequestCode);
+        string ContractCode, string RequestCode, Guid CountUnitId);
 
     private async Task<Seed> SeedAsync()
     {
@@ -50,6 +50,8 @@ public sealed class OutputContractAmendmentIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "AMEND");
+        var countUnit = unit;
+        unit = await db.Units.SingleOrDefaultAsync(u => u.Code == "KG") ?? db.Units.Add(Unit.Create("KG", "Kilogram")).Entity;
         var day = VietnamTime.GetVietnamToday(TimeProvider.System);
         var suffix = Guid.NewGuid().ToString("N");
         var contract = OutputContract.Create($"AM-{suffix}", "Buyer", day, day.AddMonths(2)).Value;
@@ -65,7 +67,7 @@ public sealed class OutputContractAmendmentIntegrationTests
         await db.AddRangeAsync(contract, request, allocation, lot);
         await db.SaveChangesAsync();
         return new Seed(ownerToken, ownerId, contract.Id, item.Id, variety.FruitTypeId, variety.Id, unit.Id, day, contract.ContractCode,
-            request.RequestCode);
+            request.RequestCode, countUnit.Id);
     }
 
     private void As(string token) => _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -90,11 +92,11 @@ public sealed class OutputContractAmendmentIntegrationTests
         items, removedItemIds = removed ?? [], appendixUploadId = appendix, uploadRowVersions = versions ?? []
     };
 
-    private Task<HttpResponseMessage> PutAsync(Seed s, object body)
+    private Task<HttpResponseMessage> PutAsync(Seed s, object body, DateOnly? signing = null, DateOnly? expiry = null)
     {
         var json = JsonSerializer.SerializeToNode(body, _web)!.AsObject();
-        json["signingDate"] = s.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        json["expiryDate"] = s.Today.AddMonths(2).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        json["signingDate"] = (signing ?? s.Today).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        json["expiryDate"] = (expiry ?? s.Today.AddMonths(2)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         return _client.PutAsJsonAsync($"/api/output-contracts/{s.ContractId}", json);
     }
 
@@ -264,6 +266,33 @@ public sealed class OutputContractAmendmentIntegrationTests
 
         As(s.OwnerToken);
         Assert.That((await _client.GetAsync($"/api/output-contracts/{s.ContractId}/amendments")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    // UC-088 Step 6 (GBR-133, GBR-158): only what the amendment changes is checked, so an older contract with other units or dates stays editable.
+    [Test]
+    public async Task Amend_OldUnitAndDates_StayUntilTheyAreChanged()
+    {
+        var s = await SeedAsync();
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        As(token);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.ContractItems.Where(i => i.Id == s.ItemId).ExecuteUpdateAsync(u => u.SetProperty(i => i.UnitId, s.CountUnitId)
+                .SetProperty(i => i.DeliveryDeadline, s.Today.AddMonths(3)));
+        }
+        var old = s with { UnitId = s.CountUnitId };
+        var late = s.Today.AddMonths(3);
+        var version = await RowVersionAsync(s.ContractId);
+        using var kept = await PutAsync(s, Body(version, [Item(old, deadline: late)], buyer: "Renamed buyer"));
+        Assert.That(kept.StatusCode, Is.EqualTo(HttpStatusCode.OK), await kept.Content.ReadAsStringAsync());
+
+        version = await RowVersionAsync(s.ContractId);
+        await AssertProblemAsync(await PutAsync(s, Body(version, [Item(old, deadline: late), Item(old, keepId: false)])), HttpStatusCode.BadRequest, "OutputContract.Items.UnitNotMass");
+        await AssertProblemAsync(await PutAsync(s, Body(version, [Item(old, deadline: late.AddDays(1))])), HttpStatusCode.BadRequest, "OutputContract.DeliveryDeadline.ExceedsExpiry");
+        await AssertProblemAsync(await PutAsync(s, Body(version, [Item(old, deadline: late)]), signing: s.Today.AddDays(1)), HttpStatusCode.BadRequest, "OutputContract.SigningDate.InFuture");
+        await AssertProblemAsync(await PutAsync(s, Body(version, [Item(s, keepId: false)]), expiry: s.Today.AddMonths(1)), HttpStatusCode.BadRequest, "OutputContract.DeliveryDeadline.ExceedsExpiry");
+        Assert.That(await RowVersionAsync(s.ContractId), Is.EqualTo(version));
     }
 
     // UC-088 Steps 6.3 and 6.4 (MSG-13, MSG-73).

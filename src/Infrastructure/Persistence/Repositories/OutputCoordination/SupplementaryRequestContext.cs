@@ -12,8 +12,9 @@ internal sealed class SupplementaryRequestContext(ApplicationDbContext db) : ISu
     {
         var item = await db.ContractItems.Include(i => i.OutputContract).SingleOrDefaultAsync(i => i.Id == itemId && i.OutputContractId == contractId, ct);
         if (item?.OutputContract is null) { return null; }
-        var owners = await db.MemberOrchards.AsNoTracking().Where(o => orchardIds.Contains(o.Id) && o.Status == OrchardStatus.Active && o.OwnerId != null)
-            .ToDictionaryAsync(o => o.Id, o => o.OwnerId!.Value, ct);
+        var owners = await AllocationPreviewService.Available(db).Where(o => orchardIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.OwnerId!.Value, ct);
+        var unavailable = (await db.MemberOrchards.AsNoTracking().Where(o => orchardIds.Contains(o.Id)).Select(o => o.Id).ToListAsync(ct))
+            .Where(id => !owners.ContainsKey(id)).ToHashSet();
         var accepted = await db.DeliveryLots.Where(l => l.SupplyRequestItem!.ContractItemId == itemId && l.Status == DeliveryLotStatus.Inspected)
             .SumAsync(l => l.AcceptedQuantity, ct) ?? 0m;
         var reservations = await db.SupplementaryRequests.AsNoTracking().Where(s => s.ContractItemId == itemId)
@@ -26,7 +27,7 @@ internal sealed class SupplementaryRequestContext(ApplicationDbContext db) : ISu
                     : s.ResponseStatus == OfferResponseStatus.Pending && s.ResponseDeadline < s.DeliveryDeadline ? s.ResponseDeadline!.Value
                     : s.DeliveryDeadline,
                 s.Id, s.Status == SupplementaryRequestStatus.Open)).ToListAsync(ct);
-        return new SupplementaryItemContext(item, item.OutputContract, accepted, reservations, owners);
+        return new SupplementaryItemContext(item, item.OutputContract, accepted, reservations, owners, unavailable);
     }
     public Task<SupplementaryRequest?> GetForChangeAsync(Guid contractId, Guid id, CancellationToken ct) =>
         db.SupplementaryRequests.AsTracking()

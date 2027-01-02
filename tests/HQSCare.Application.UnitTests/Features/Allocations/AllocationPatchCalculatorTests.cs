@@ -40,6 +40,18 @@ public class AllocationPatchCalculatorTests
         Assert.That(result.FinalPairs.Single().Quantity, Is.EqualTo(60m));
     }
 
+    // AMENDMENT-v0.10 §2: the buyer takes at most the required quantity plus the tolerance, so more than that warns.
+    [TestCase(110, false)]
+    [TestCase(110.0001, true)]
+    public void Calculate_AboveTargetPlusTolerance_Warns(decimal quantity, bool warns)
+    {
+        var item = Guid.NewGuid();
+        var supply = Guid.NewGuid();
+        var pair = new AllocationPair(supply, Guid.NewGuid(), quantity);
+        var result = AllocationPatchCalculator.Calculate([], [pair], [pair], [new AllocationSupplyItem(supply, item)], [new AllocationItemTarget(item, 100m, 10m)]);
+        Assert.That(result.Warnings, Is.EqualTo(warns ? (AllocationWarning[])[new(AllocationPatchCalculator.AboveTarget, item, null, null)] : []));
+    }
+
     // AMENDMENT-v0.6 §3: positive allocations to a commitment awaiting reconfirmation warn; zero allocations do not.
     [Test]
     public void Calculate_AwaitingReconfirmation_WarnsOnlyForPositivePairs()

@@ -19,7 +19,7 @@ public sealed class AllocationsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ApplyAsync(Guid id, ApplyAllocationRequest body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new ApplyAllocationCommand(id, body.Pairs, body.SnapshotToken, body.RowVersion,
-            body.ConfirmBelowTarget, body.ConfirmAboveCommitment, body.Reason), ct));
+            body.ConfirmBelowTarget, body.ConfirmAboveCommitment, body.Reason, body.ConfirmAboveTarget), ct));
 
     [HttpPost("/api/output-contracts/{id:guid}/allocations/preview")]
     [ProducesResponseType<AllocationPreviewResponse>(StatusCodes.Status200OK)]

@@ -25,7 +25,12 @@ internal sealed class CreateSupplementaryRequestsCommandHandler(ISupplementaryRe
         if (loaded is null) { return Result.Failure<SupplementaryBatchResultResponse>(OutputContractErrors.NotFound(command.OutputContractId)); }
         if (loaded.Contract.Status != OutputContractStatus.Open) { return Result.Failure<SupplementaryBatchResultResponse>(OutputContract.NotOpenError(loaded.Contract.Status)); }
         var missing = command.Recipients.FirstOrDefault(r => !loaded.Owners.ContainsKey(r.MemberOrchardId));
-        if (missing is not null) { return Result.Failure<SupplementaryBatchResultResponse>(MemberOrchardErrors.NotFound(missing.MemberOrchardId)); }
+        if (missing is not null)
+        {
+            return Result.Failure<SupplementaryBatchResultResponse>(loaded.UnavailableOrchards?.Contains(missing.MemberOrchardId) == true
+                ? OfferResponseErrors.OrchardNotAvailable
+                : MemberOrchardErrors.NotFound(missing.MemberOrchardId));
+        }
         var today = clock.GetVietnamToday();
         if (command.DeliveryDeadline!.Value < today)
         {

@@ -19,7 +19,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode, OfferResponseErrors.RegistrationOpenCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
-                CommonErrors.ConcurrencyConflict.Code, ContractAllocationErrors.SnapshotStaleCode, ContractAllocationErrors.ConfirmationRequiredCode);
+                CommonErrors.ConcurrencyConflict.Code, ContractAllocationErrors.SnapshotStaleCode, ContractAllocationErrors.ConfirmationRequiredCode,
+                OfferResponseErrors.OrchardNotAvailableCode);
         });
 
         ForAction<AllocationsController>(nameof(AllocationsController.PreviewAsync), "Allocations_Preview", mapping =>
@@ -30,7 +31,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                 AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ContractAllocationErrors.BelowDeliveredQuantityCode, OfferResponseErrors.RegistrationOpenCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
-            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                OfferResponseErrors.OrchardNotAvailableCode);
         });
     }
 }

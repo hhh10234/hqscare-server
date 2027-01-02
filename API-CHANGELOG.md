@@ -1,5 +1,11 @@
 # API-CHANGELOG
 
+## 2026-12-29 · Phân bổ vượt hợp đồng và vườn đã ngừng hoạt động
+
+- ➕ **ADDED** — `PUT /api/output-contracts/{id}/allocations` nhận thêm `confirmAboveTarget` (tùy chọn). Xem trước trả cảnh báo mới `ContractAllocation.AboveTarget` khi tổng phân bổ của một mặt hàng vượt số lượng hợp đồng cộng dung sai.
+- 🔧 **CHANGED** — Có cảnh báo `AboveTarget` mà không gửi `confirmAboveTarget = true` thì trả 409 `ContractAllocation.ConfirmationRequired`.
+- ➕ **ADDED** — 409 `MemberOrchard.NotAvailableForSupply` khi tăng phân bổ hoặc gửi yêu cầu bổ sung cho vườn đã ngừng hoạt động hoặc có tài khoản chủ vườn đã bị khóa. Giảm phân bổ của vườn đó vẫn được.
+
 ## 2026-12-24 · Season operations safety
 
 GET operations adds trace[].phiStatus (PhiAssessmentStatus) independently of held. Only eligible

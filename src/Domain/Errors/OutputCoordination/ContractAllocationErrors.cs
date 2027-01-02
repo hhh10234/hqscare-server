@@ -9,7 +9,7 @@ public static class ContractAllocationErrors
         Distinctions = "Re-preview and confirm the current allocation state.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error SnapshotStale = Error.Conflict(SnapshotStaleCode, "The allocation preview snapshot is stale or invalid.");
     public const string ConfirmationRequiredCode = "ContractAllocation.ConfirmationRequired";
-    [ErrorMetadata(Description = "Allocation warnings require explicit confirmation.", Conditions = "Below-target or above-commitment warning is not confirmed.",
+    [ErrorMetadata(Description = "Allocation warnings require explicit confirmation.", Conditions = "Below-target, above-target or above-commitment warning is not confirmed.",
         Distinctions = "No allocation, audit or notification is saved without the required confirmation.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ConfirmationRequired = Error.Conflict(ConfirmationRequiredCode, "Allocation warnings require explicit confirmation.");
     public const string BelowDeliveredQuantityCode = "ContractAllocation.BelowDeliveredQuantity";

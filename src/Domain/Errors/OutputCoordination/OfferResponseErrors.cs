@@ -11,6 +11,12 @@ public static class OfferResponseErrors
         Distinctions = "Close registration first or wait until the response deadline has passed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error RegistrationOpen = Error.Validation(RegistrationOpenCode, "Registration of the supply request is still open.");
 
+    public const string OrchardNotAvailableCode = "MemberOrchard.NotAvailableForSupply";
+    [ErrorMetadata(OrchardNotAvailableCode, Description = "The orchard or its owner's account is inactive, so nobody can answer.",
+        Conditions = "Raising an allocation or sending a supplementary request to an orchard that is inactive, has no owner, or whose owner's account is deactivated.",
+        Distinctions = "Lowering an allocation of such an orchard is still allowed.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OrchardNotAvailable = Error.Conflict(OrchardNotAvailableCode, "The orchard or its owner's account is inactive, so nobody can answer.");
+
     public const string RegistrationAlreadyClosedCode = "OrchardSupplyRequest.RegistrationAlreadyClosed";
     [ErrorMetadata(RegistrationAlreadyClosedCode, Description = "Registration of the supply request is already closed.",
         Conditions = "Closing registration twice.", Distinctions = "The request itself stays published.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]

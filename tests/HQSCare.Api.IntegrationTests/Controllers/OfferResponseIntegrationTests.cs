@@ -488,6 +488,45 @@ public class OfferResponseIntegrationTests
         Assert.That(await db.Notifications.CountAsync(n => n.UserId == s.Owner && n.EventType == "AllocationOffered" && n.ReferenceRecordId == allocation.Id), Is.EqualTo(1));
     }
 
+    // UC-027 Step 5, UC-030 Step 6: nobody can answer for a deactivated owner, so the orchard gets nothing new but can still be lowered.
+    [Test]
+    public async Task InactiveOwner_GetsNothingNew_ButCanBeLowered()
+    {
+        var s = await SeedAsync("OFFER-INACTIVE");
+        await CommitAsync(s, 30m);
+        await CloseAndAllocateAsync(s, 20m);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.Where(u => u.Id == s.Owner)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.IsActive, false));
+        }
+        await AssertErrorAsync(await _client.PostAsJsonAsync($"/api/output-contracts/{s.ContractId}/allocations/preview",
+            new { pairs = new[] { new AllocationPair(s.SupplyItemId, s.OrchardId, 21m) } }), HttpStatusCode.Conflict, "MemberOrchard.NotAvailableForSupply");
+        await AssertErrorAsync(await AskAsync(s, await ContractItemIdAsync(s), 1m), HttpStatusCode.Conflict, "MemberOrchard.NotAvailableForSupply");
+        await AllocateAsync(s, 5m);
+        using var check = _factory.Services.CreateScope();
+        Assert.That(await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().ContractAllocations.Where(a => a.SupplyRequestItemId == s.SupplyItemId)
+            .Select(a => a.AllocatedQuantity).SingleAsync(), Is.EqualTo(5m));
+    }
+
+    // UC-027 Step 6.1, GBR-146: the cooperative pays for what it allocates, so more than the buyer takes needs its own confirmation.
+    [Test]
+    public async Task Allocation_AboveTheContract_NeedsConfirmation()
+    {
+        var s = await SeedAsync("OFFER-TARGET");
+        await CommitAsync(s, 150m);
+        await CloseAndAllocateAsync(s, 100m);
+        var pairs = new[] { new AllocationPair(s.SupplyItemId, s.OrchardId, 150m) };
+        var path = $"/api/output-contracts/{s.ContractId}/allocations";
+        var preview = await (await _client.PostAsJsonAsync(path + "/preview", new { pairs })).Content.ReadFromJsonAsync<AllocationPreviewResponse>();
+        Assert.That(preview!.Warnings.Select(w => w.Code), Is.EqualTo(["ContractAllocation.AboveTarget"]));
+        await AssertErrorAsync(await _client.PutAsJsonAsync(path, new { pairs, preview.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true }),
+            HttpStatusCode.Conflict, "ContractAllocation.ConfirmationRequired");
+        var applied = await _client.PutAsJsonAsync(path,
+            new { pairs, preview.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true, confirmAboveTarget = true });
+        Assert.That(applied.StatusCode, Is.EqualTo(HttpStatusCode.OK), await applied.Content.ReadAsStringAsync());
+    }
+
     // UC-094 Steps 2.1 and 4.1: one open request at a time; a rejection changes neither the commitment nor the allocation.
     [Test]
     public async Task Adjustment_SecondRequestIsRefused_AndARejectionChangesNothing()

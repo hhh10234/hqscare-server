@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.CropSeasons.Contracts;
 
@@ -13,5 +14,6 @@ public sealed record CloseCropSeasonResponse(Guid LayoutVersionId);
 
 public sealed record CancelCropSeasonRequest(string Reason, string RowVersion);
 
-// FE-02 AMENDMENT-v0.9 §6: all three values, or none of them to clear the estimate.
-public sealed record SetExpectedYieldRequest(decimal? ExpectedYieldKg, DateOnly? HarvestFrom, DateOnly? HarvestTo, string? RowVersion);
+// FE-02 AMENDMENT-v0.14: everything together, or nothing to clear the estimate. PreviousYieldKg is used only when the system holds no earlier season
+// of the zone and variety.
+public sealed record SetExpectedYieldRequest(YieldOutlook? Outlook, decimal? PreviousYieldKg, DateOnly? HarvestFrom, DateOnly? HarvestTo, string? RowVersion);

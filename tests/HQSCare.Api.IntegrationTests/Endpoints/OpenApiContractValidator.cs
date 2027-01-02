@@ -57,6 +57,7 @@ internal static class OpenApiContractValidator
             ["get /api/care-tasks/{id}/progress-updates"] = new("get", "/api/care-tasks/{id}/progress-updates", false, 200, true),
             ["patch /api/crop-seasons/{id}"] = new("patch", "/api/crop-seasons/{id}", true, 204, false),
             ["put /api/crop-seasons/{id}"] = new("put", "/api/crop-seasons/{id}", true, 204, false),
+            ["get /api/crop-seasons/{id}/yield-history"] = new("get", "/api/crop-seasons/{id}/yield-history", false, 200, true),
             ["put /api/crop-seasons/{id}/expected-yield"] = new("put", "/api/crop-seasons/{id}/expected-yield", true, 204, false),
             ["post /api/crop-seasons/{id}/close"] = new("post", "/api/crop-seasons/{id}/close", true, 200, true),
             ["post /api/crop-seasons/{id}/cancel"] = new("post", "/api/crop-seasons/{id}/cancel", true, 204, false),

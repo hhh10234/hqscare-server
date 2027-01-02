@@ -14284,6 +14284,136 @@
         ]
       }
     },
+    "/api/crop-seasons/{id}/yield-history": {
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_GetYieldHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YieldHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season identifier is missing, null, or empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/crop-seasons/{id}/expected-yield": {
       "put": {
         "tags": [
@@ -14316,7 +14446,7 @@
             "description": "No Content"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.ExpectedYieldInvalid` (location: `errorCode`): The expected yield is invalid. Conditions: Only part of quantity, start and end is given, the quantity is not positive with at most four decimals, the period ends before it starts, starts before the season or is longer than one year.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.\n- `CropSeason.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CropSeason.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when applying a seasonal care plan.\n- `CropSeason.SeasonNotActive` (location: `errorCode`): Operation requires an active crop season. Conditions: Attempting to apply care plans, adjust tasks, or review stages on a closed season.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.ExpectedYieldInvalid` (location: `errorCode`): The expected yield is invalid. Conditions: Only part of the outlook, the previous yield, start and end is given, the previous yield is not positive with at most two decimals, the period ends before it starts, starts before the season or is longer than one year.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.\n- `CropSeason.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CropSeason.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when applying a seasonal care plan.\n- `CropSeason.SeasonNotActive` (location: `errorCode`): Operation requires an active crop season. Conditions: Attempting to apply care plans, adjust tasks, or review stages on a closed season.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14359,7 +14489,7 @@
                 "code": "CropSeason.ExpectedYieldInvalid",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "Only part of quantity, start and end is given, the quantity is not positive with at most four decimals, the period ends before it starts, starts before the season or is longer than one year."
+                "conditions": "Only part of the outlook, the previous yield, start and end is given, the previous yield is not positive with at most two decimals, the period ends before it starts, starts before the season or is longer than one year."
               },
               {
                 "code": "CropSeason.Id.Required",
@@ -52635,15 +52765,7 @@
             }
           },
           {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
+            "name": "deliverBy",
             "in": "query",
             "schema": {
               "type": "string",
@@ -52663,7 +52785,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `SupplyCapacity.Filter.InvalidValue` (location: `validationErrorItem`): The supply capacity filter is invalid. Conditions: The fruit type or period is missing, an identifier is empty, the period ends before it starts or covers more than 24 months.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `SupplyCapacity.Filter.InvalidValue` (location: `validationErrorItem`): The supply capacity filter is invalid. Conditions: The fruit type is missing, an identifier is empty, or the delivery day is in the past.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -52700,7 +52822,7 @@
                 "code": "SupplyCapacity.Filter.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "The fruit type or period is missing, an identifier is empty, the period ends before it starts or covers more than 24 months."
+                "conditions": "The fruit type is missing, an identifier is empty, or the delivery day is in the past."
               }
             ],
             "x-applied-profiles": [
@@ -84458,7 +84580,31 @@
           "canClose": {
             "type": "boolean"
           },
-          "expectedYieldKg": {
+          "yieldOutlook": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/YieldOutlook"
+              }
+            ]
+          },
+          "previousYieldKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "expectedYieldLowKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "expectedYieldHighKg": {
             "type": [
               "null",
               "number"
@@ -90208,6 +90354,22 @@
           }
         }
       },
+      "OrchardWithoutEstimateResponse": {
+        "required": [
+          "memberOrchardId",
+          "orchardName"
+        ],
+        "type": "object",
+        "properties": {
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          }
+        }
+      },
       "OtherDeductionBody": {
         "required": [
           "description",
@@ -93174,6 +93336,37 @@
           "count": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "PreviousSeasonYieldResponse": {
+        "required": [
+          "cropSeasonId",
+          "seasonName",
+          "harvestedKg",
+          "harvestFrom",
+          "harvestTo"
+        ],
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "harvestedKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "harvestFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "harvestTo": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -97097,14 +97290,25 @@
       },
       "SetExpectedYieldRequest": {
         "required": [
-          "expectedYieldKg",
+          "outlook",
+          "previousYieldKg",
           "harvestFrom",
           "harvestTo",
           "rowVersion"
         ],
         "type": "object",
         "properties": {
-          "expectedYieldKg": {
+          "outlook": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/YieldOutlook"
+              }
+            ]
+          },
+          "previousYieldKg": {
             "type": [
               "null",
               "number"
@@ -98450,14 +98654,36 @@
           }
         }
       },
+      "SupplyCapacityByDeadlineResponse": {
+        "required": [
+          "deliverBy",
+          "availableLowKg",
+          "availableHighKg"
+        ],
+        "type": "object",
+        "properties": {
+          "deliverBy": {
+            "type": "string",
+            "format": "date"
+          },
+          "availableLowKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "availableHighKg": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "SupplyCapacityMonthResponse": {
         "required": [
           "month",
-          "expectedKg",
-          "committedKg",
-          "deliveredKg",
-          "availableKg",
-          "orchards"
+          "supplyLowKg",
+          "supplyHighKg",
+          "promisedKg",
+          "availableLowKg",
+          "availableHighKg"
         ],
         "type": "object",
         "properties": {
@@ -98465,27 +98691,25 @@
             "type": "string",
             "format": "date"
           },
-          "expectedKg": {
+          "supplyLowKg": {
             "type": "number",
             "format": "double"
           },
-          "committedKg": {
+          "supplyHighKg": {
             "type": "number",
             "format": "double"
           },
-          "deliveredKg": {
+          "promisedKg": {
             "type": "number",
             "format": "double"
           },
-          "availableKg": {
+          "availableLowKg": {
             "type": "number",
             "format": "double"
           },
-          "orchards": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SupplyCapacityOrchardResponse"
-            }
+          "availableHighKg": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -98493,10 +98717,13 @@
         "required": [
           "memberOrchardId",
           "orchardName",
-          "expectedKg",
-          "committedKg",
-          "deliveredKg",
-          "availableKg"
+          "harvestFrom",
+          "harvestTo",
+          "supplyLowKg",
+          "supplyHighKg",
+          "acceptedKg",
+          "freeLowKg",
+          "freeHighKg"
         ],
         "type": "object",
         "properties": {
@@ -98507,19 +98734,31 @@
           "orchardName": {
             "type": "string"
           },
-          "expectedKg": {
+          "harvestFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "harvestTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "supplyLowKg": {
             "type": "number",
             "format": "double"
           },
-          "committedKg": {
+          "supplyHighKg": {
             "type": "number",
             "format": "double"
           },
-          "deliveredKg": {
+          "acceptedKg": {
             "type": "number",
             "format": "double"
           },
-          "availableKg": {
+          "freeLowKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "freeHighKg": {
             "type": "number",
             "format": "double"
           }
@@ -98527,14 +98766,18 @@
       },
       "SupplyCapacityResponse": {
         "required": [
-          "hasExpectedYield",
+          "overdueKg",
           "hasUnconvertible",
-          "months"
+          "months",
+          "byDeadline",
+          "orchards",
+          "orchardsWithoutEstimate"
         ],
         "type": "object",
         "properties": {
-          "hasExpectedYield": {
-            "type": "boolean"
+          "overdueKg": {
+            "type": "number",
+            "format": "double"
           },
           "hasUnconvertible": {
             "type": "boolean"
@@ -98543,6 +98786,28 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SupplyCapacityMonthResponse"
+            }
+          },
+          "byDeadline": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SupplyCapacityByDeadlineResponse"
+              }
+            ]
+          },
+          "orchards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplyCapacityOrchardResponse"
+            }
+          },
+          "orchardsWithoutEstimate": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardWithoutEstimateResponse"
             }
           }
         }
@@ -102170,6 +102435,57 @@
           }
         }
       },
+      "YieldHistoryResponse": {
+        "required": [
+          "seasons",
+          "averageKg",
+          "suggestedHarvestFrom",
+          "suggestedHarvestTo",
+          "marginPercent"
+        ],
+        "type": "object",
+        "properties": {
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviousSeasonYieldResponse"
+            }
+          },
+          "averageKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "suggestedHarvestFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "suggestedHarvestTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "marginPercent": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "YieldOutlook": {
+        "enum": [
+          "Less",
+          "Same",
+          "More",
+          null
+        ]
+      },
       "ZoneMapListResponse": {
         "required": [
           "items"
@@ -103426,8 +103742,8 @@
         "defaultHttpStatus": 400,
         "defaultLocation": "errorCode",
         "description": "The expected yield is invalid.",
-        "conditions": "Only part of quantity, start and end is given, the quantity is not positive with at most four decimals, the period ends before it starts, starts before the season or is longer than one year.",
-        "distinctions": "Leaving all three values empty clears the estimate."
+        "conditions": "Only part of the outlook, the previous yield, start and end is given, the previous yield is not positive with at most two decimals, the period ends before it starts, starts before the season or is longer than one year.",
+        "distinctions": "Leaving all values empty clears the estimate."
       },
       "CropSeason.NotFound": {
         "code": "CropSeason.NotFound",
@@ -108934,8 +109250,8 @@
         "defaultHttpStatus": 400,
         "defaultLocation": "validationErrorItem",
         "description": "The supply capacity filter is invalid.",
-        "conditions": "The fruit type or period is missing, an identifier is empty, the period ends before it starts or covers more than 24 months.",
-        "distinctions": "An unknown fruit type simply returns zero capacity."
+        "conditions": "The fruit type is missing, an identifier is empty, or the delivery day is in the past.",
+        "distinctions": "An unknown fruit type simply returns no capacity."
       },
       "SupplementaryRequest.Field.Required": {
         "code": "SupplementaryRequest.Field.Required",

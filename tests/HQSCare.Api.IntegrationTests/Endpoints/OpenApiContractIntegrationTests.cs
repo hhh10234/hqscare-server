@@ -47,6 +47,7 @@ public class OpenApiContractIntegrationTests
         ["get /api/care-tasks/{id}/progress-updates"] = "CareTasks_GetProgressUpdates",
         ["patch /api/crop-seasons/{id}"] = "CropSeasons_Rename",
         ["put /api/crop-seasons/{id}"] = "CropSeasons_Update",
+        ["get /api/crop-seasons/{id}/yield-history"] = "CropSeasons_GetYieldHistory",
         ["put /api/crop-seasons/{id}/expected-yield"] = "CropSeasons_SetExpectedYield",
         ["post /api/crop-seasons/{id}/close"] = "CropSeasons_Close",
         ["post /api/crop-seasons/{id}/cancel"] = "CropSeasons_Cancel",

@@ -10,7 +10,7 @@ using MediatR;
 
 namespace HQSCare.Application.Features.CropSeasons.Commands.SetExpectedYield;
 
-internal sealed class SetExpectedYieldCommandHandler(ICropSeasonRepository seasons, IChangeHistoryRepository histories, ICurrentUser actor,
+internal sealed class SetExpectedYieldCommandHandler(ICropSeasonRepository seasons, IYieldHistoryQueries yields, IChangeHistoryRepository histories, ICurrentUser actor,
     IClientIpProvider ip, TimeProvider clock) : IRequestHandler<SetExpectedYieldCommand, Result>
 {
     public async Task<Result> Handle(SetExpectedYieldCommand command, CancellationToken ct)
@@ -25,16 +25,19 @@ internal sealed class SetExpectedYieldCommandHandler(ICropSeasonRepository seaso
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
         var before = Snapshot(season);
-        var set = season.SetExpectedYield(command.ExpectedYieldKg, command.HarvestFrom, command.HarvestTo);
+        // GBR-153: what the system recorded in earlier seasons wins over the figure the owner remembers.
+        var previous = command.Outlook is null ? command.PreviousYieldKg : (await yields.GetAsync(season.Id, actor.Id, ct))?.AverageKg ?? command.PreviousYieldKg;
+        var set = season.SetExpectedYield(command.Outlook, previous, command.HarvestFrom, command.HarvestTo);
         if (set.IsFailure || Snapshot(season) == before)
         {
             return set;
         }
-        await histories.AddAsync(ChangeHistory.Create("CropSeason", season.Id, "Update", "ExpectedYieldKg,ExpectedHarvestFrom,ExpectedHarvestTo",
+        await histories.AddAsync(ChangeHistory.Create("CropSeason", season.Id, "Update", "YieldOutlook,PreviousYieldKg,ExpectedYieldKg,ExpectedHarvestFrom,ExpectedHarvestTo",
             before, Snapshot(season), null, actor.Id, ActorType.User, clock.GetUtcNow(), clientIp: ip.ClientIp), ct);
         return Result.Success();
     }
 
     private static string Snapshot(CropSeason season) =>
-        JsonSerializer.Serialize(new { season.ExpectedYieldKg, season.ExpectedHarvestFrom, season.ExpectedHarvestTo });
+        JsonSerializer.Serialize(new { YieldOutlook = season.YieldOutlook?.ToString(), season.PreviousYieldKg, season.ExpectedYieldKg, season.ExpectedHarvestFrom,
+            season.ExpectedHarvestTo });
 }

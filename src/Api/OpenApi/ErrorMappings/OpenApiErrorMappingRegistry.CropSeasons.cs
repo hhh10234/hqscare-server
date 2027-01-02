@@ -606,6 +606,15 @@ public sealed partial class OpenApiErrorMappingRegistry
                     "Consistent read snapshot isolation is unavailable.");
             });
 
+        ForAction<CropSeasonsController>(nameof(CropSeasonsController.GetYieldHistoryAsync), "CropSeasons_GetYieldHistory", mapping =>
+        {
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, CropSeasonValidationCodes.IdRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, CropSeasonErrors.NotFoundCode);
+        });
+
         ForAction<CropSeasonsController>(nameof(CropSeasonsController.SetExpectedYieldAsync), "CropSeasons_SetExpectedYield", mapping =>
         {
             mapping.ApplyProfile("common-content-negotiation");

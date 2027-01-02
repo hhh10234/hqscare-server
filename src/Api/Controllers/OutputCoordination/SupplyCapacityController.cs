@@ -16,7 +16,6 @@ public sealed class SupplyCapacityController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetAsync([FromQuery] Guid fruitTypeId, [FromQuery] Guid? varietyId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
-        CancellationToken ct) =>
-        HandleResult(await Sender.Send(new GetSupplyCapacityQuery(fruitTypeId, varietyId, from, to), ct));
+    public async Task<IActionResult> GetAsync([FromQuery] Guid fruitTypeId, [FromQuery] Guid? varietyId, [FromQuery] DateOnly? deliverBy, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new GetSupplyCapacityQuery(fruitTypeId, varietyId, deliverBy), ct));
 }

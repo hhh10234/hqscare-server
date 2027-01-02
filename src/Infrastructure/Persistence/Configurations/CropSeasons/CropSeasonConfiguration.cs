@@ -15,6 +15,9 @@ internal sealed class CropSeasonConfiguration : IEntityTypeConfiguration<CropSea
             // FE-02 AMENDMENT-v0.9 §6: the estimate is complete or absent.
             t.HasCheckConstraint("CK_CropSeasons_ExpectedYield",
                 "([ExpectedYieldKg] IS NULL AND [ExpectedHarvestFrom] IS NULL AND [ExpectedHarvestTo] IS NULL) OR ([ExpectedYieldKg] > 0 AND [ExpectedHarvestTo] >= [ExpectedHarvestFrom])");
+            // FE-02 AMENDMENT-v0.14: what the estimate was based on; absent for estimates entered before it.
+            t.HasCheckConstraint("CK_CropSeasons_YieldOutlook",
+                "([YieldOutlook] IS NULL AND [PreviousYieldKg] IS NULL) OR ([YieldOutlook] IN ('Less', 'Same', 'More') AND [PreviousYieldKg] > 0 AND [ExpectedYieldKg] IS NOT NULL)");
             t.HasCheckConstraint("CK_CropSeasons_Dates", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
         });
 
@@ -55,6 +58,13 @@ internal sealed class CropSeasonConfiguration : IEntityTypeConfiguration<CropSea
 
         builder.Property(x => x.ExpectedYieldKg)
             .HasPrecision(18, 4);
+
+        builder.Property(x => x.PreviousYieldKg)
+            .HasPrecision(18, 4);
+
+        builder.Property(x => x.YieldOutlook)
+            .HasConversion<string>()
+            .HasMaxLength(10);
 
         builder.Property(x => x.RowVersion)
             .IsRowVersion();

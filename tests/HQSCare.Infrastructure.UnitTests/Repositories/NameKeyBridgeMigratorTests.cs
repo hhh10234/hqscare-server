@@ -71,6 +71,7 @@ public sealed class NameKeyBridgeMigratorTests
         "20261228183930_AddCommitmentAdjustmentCancellation",
         "20261231043358_RemoveGradeFromContracts",
         "20261231045312_RemoveHarvestGrades",
+        "20270101044047_AddYieldOutlookToCropSeasons",
     ];
 
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];

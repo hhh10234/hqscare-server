@@ -1,5 +1,12 @@
 # API-CHANGELOG
 
+## 2027-01-01 · Ước tính sản lượng và năng lực cung ứng
+
+- ➕ **ADDED** — `GET /api/crop-seasons/{id}/yield-history` cho chủ vườn: sản lượng các mùa đã đóng cùng khu và giống, trung bình, thời gian hái gợi ý.
+- 💥 **BREAKING** — `PUT /api/crop-seasons/{id}/expected-yield` nhận `outlook` (`Less`, `Same`, `More`) và `previousYieldKg` thay cho `expectedYieldKg`.
+- 💥 **BREAKING** — `GET /api/crop-seasons/{id}` bỏ `expectedYieldKg`, thêm `yieldOutlook`, `previousYieldKg`, `expectedYieldLowKg`, `expectedYieldHighKg`.
+- 💥 **BREAKING** — `GET /api/supply-capacity` bỏ `from`, `to`, nhận `deliverBy`; phản hồi tính theo khoảng, cộng dồn theo tháng và đã trừ phần HTX hứa với người mua.
+
 ## 2027-01-01 · Số thập phân của số lượng
 
 - 🔧 **CHANGED** — Số lượng của hợp đồng, thông báo nhu cầu, cam kết, phân bổ, yêu cầu bổ sung, lô giao và chuyến giao nhận tối đa 2 số thập phân với kg và tạ, 3 với tấn (trước đây 4). Vượt thì trả 400 với mã lỗi đang có của từng yêu cầu.

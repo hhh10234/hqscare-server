@@ -4,6 +4,7 @@ using HQSCare.Application.Features.CropSeasons.Contracts;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Domain.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -35,7 +36,10 @@ internal sealed partial class CropSeasonQueries(
                     Status = x.Status.ToString(),
                     StartDate = x.StartDate,
                     EndDate = x.EndDate,
-                    ExpectedYieldKg = x.ExpectedYieldKg,
+                    YieldOutlook = x.YieldOutlook,
+                    PreviousYieldKg = x.PreviousYieldKg,
+                    ExpectedYieldLowKg = x.ExpectedYieldKg == null ? null : YieldEstimate.Range(x.ExpectedYieldKg.Value).LowKg,
+                    ExpectedYieldHighKg = x.ExpectedYieldKg == null ? null : YieldEstimate.Range(x.ExpectedYieldKg.Value).HighKg,
                     ExpectedHarvestFrom = x.ExpectedHarvestFrom,
                     ExpectedHarvestTo = x.ExpectedHarvestTo,
                     CurrentLifecycleStageId = x.CurrentLifecycleStageId,

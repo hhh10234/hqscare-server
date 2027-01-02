@@ -27,7 +27,7 @@ public static class OutputContractValidationCodes
     public const string NotesTooLong = "OutputContract.Notes.TooLong";
     [ValidationCodeMetadata(Description = "Item field is required.", Conditions = "A required item identifier, criteria, quantity, price or date is missing.", Distinctions = "Required item data; zero price is permitted.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ItemsRequiredField = "OutputContract.Items.RequiredField";
-    [ValidationCodeMetadata(Description = "Item value is outside its valid bounds.", Conditions = "Quantity, price, criteria or grade exceeds its SQL range or length.", Distinctions = "No rounding or truncation.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    [ValidationCodeMetadata(Description = "Item value is outside its valid bounds.", Conditions = "Quantity, price or criteria exceeds its SQL range or length.", Distinctions = "No rounding or truncation.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ItemsInvalidValue = "OutputContract.Items.InvalidValue";
     [ValidationCodeMetadata(Description = "Delivery deadline must not be in the past.", Conditions = "Item deadline precedes the current Vietnam business date.", Distinctions = "Deadline today is allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string DeliveryDeadlineInPast = "OutputContract.DeliveryDeadline.InPast";

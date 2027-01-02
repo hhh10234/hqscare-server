@@ -26,7 +26,6 @@ public sealed class ContractItem : BaseAuditableEntity
         decimal agreedUnitPrice,
         DateOnly deliveryDeadline,
         Guid? varietyId,
-        string? grade,
         decimal tolerancePercent)
         : base(id)
     {
@@ -38,7 +37,6 @@ public sealed class ContractItem : BaseAuditableEntity
         AgreedUnitPrice = agreedUnitPrice;
         DeliveryDeadline = deliveryDeadline;
         VarietyId = varietyId;
-        Grade = grade;
         TolerancePercent = tolerancePercent;
         QuantityDeliveredToBuyer = 0m;
     }
@@ -50,8 +48,6 @@ public sealed class ContractItem : BaseAuditableEntity
     public Guid? VarietyId { get; private set; }
 
     public string QualityCriteria { get; private set; } = string.Empty;
-
-    public string? Grade { get; private set; }
 
     public decimal RequiredQuantity { get; private set; }
 
@@ -94,7 +90,6 @@ public sealed class ContractItem : BaseAuditableEntity
         decimal agreedUnitPrice,
         DateOnly deliveryDeadline,
         Guid? varietyId = null,
-        string? grade = null,
         Guid? id = null,
         decimal tolerancePercent = 0m)
     {
@@ -128,7 +123,6 @@ public sealed class ContractItem : BaseAuditableEntity
             agreedUnitPrice,
             deliveryDeadline,
             varietyId,
-            string.IsNullOrWhiteSpace(grade) ? null : grade.Trim(),
             tolerancePercent);
 
         return Result.Success(item);
@@ -138,7 +132,7 @@ public sealed class ContractItem : BaseAuditableEntity
         input.FruitTypeId != FruitTypeId || input.VarietyId != VarietyId || input.UnitId != UnitId;
 
     internal bool Differs(ContractItemAmendment input) => ChangesIdentity(input) ||
-        input.QualityCriteria.Trim() != QualityCriteria || NormalizeGrade(input.Grade) != Grade ||
+        input.QualityCriteria.Trim() != QualityCriteria ||
         input.RequiredQuantity != RequiredQuantity || input.AgreedUnitPrice != AgreedUnitPrice || input.DeliveryDeadline != DeliveryDeadline ||
         input.TolerancePercent != TolerancePercent;
 
@@ -148,7 +142,6 @@ public sealed class ContractItem : BaseAuditableEntity
         VarietyId = input.VarietyId;
         UnitId = input.UnitId;
         QualityCriteria = input.QualityCriteria.Trim();
-        Grade = NormalizeGrade(input.Grade);
         RequiredQuantity = input.RequiredQuantity;
         AgreedUnitPrice = input.AgreedUnitPrice;
         DeliveryDeadline = input.DeliveryDeadline;
@@ -234,6 +227,4 @@ public sealed class ContractItem : BaseAuditableEntity
         }
         return Result.Success();
     }
-
-    private static string? NormalizeGrade(string? grade) => string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
 }

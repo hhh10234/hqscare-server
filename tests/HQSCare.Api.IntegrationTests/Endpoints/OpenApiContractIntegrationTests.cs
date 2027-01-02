@@ -37,7 +37,6 @@ public class OpenApiContractIntegrationTests
         ["post /api/delivery-lots/{id}/receipt"] = "DeliveryLots_Receive",
         ["post /api/delivery-lots/{id}/receipt-corrections"] = "DeliveryLots_CorrectReceipt",
         ["post /api/delivery-lots/{id}/receipt-response"] = "DeliveryLots_RespondToReceipt",
-        ["get /api/grade-suggestions"] = "GradeSuggestions_Get",
         ["post /api/supply-requests/{id}/close-registration"] = "OfferResponses_CloseRegistration",
         ["get /api/orchards/{orchardId}/allocations"] = "OfferResponses_GetOrchardAllocations",
         ["post /api/orchards/{orchardId}/allocations/{id}/response"] = "OfferResponses_RespondToAllocation",

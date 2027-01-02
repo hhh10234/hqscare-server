@@ -52,7 +52,7 @@ public sealed record OutputContractDetailResponse
 }
 
 public sealed record OutputContractItemResponse(Guid Id, Guid FruitTypeId, Guid? VarietyId, Guid UnitId,
-    string QualityCriteria, string? Grade, decimal RequiredQuantity, decimal AgreedUnitPrice,
+    string QualityCriteria, decimal RequiredQuantity, decimal AgreedUnitPrice,
     DateOnly DeliveryDeadline, decimal QuantityDeliveredToBuyer, decimal TolerancePercent,
     IReadOnlyList<DeliveryTrancheResponse> DeliveryTranches);
 

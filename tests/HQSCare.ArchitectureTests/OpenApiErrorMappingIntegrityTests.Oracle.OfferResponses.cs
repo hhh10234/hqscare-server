@@ -49,17 +49,6 @@ public partial class OpenApiErrorMappingIntegrityTests
                     ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
-        ["GradeSuggestions_Get"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(GradeSuggestionsController), ActionMethodName = nameof(GradeSuggestionsController.GetAsync),
-            OperationId = "GradeSuggestions_Get", HasRequestBody = false,
-            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
-            StatusErrors = new()
-            {
-                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("HarvestGrade.VarietyId.Required", "validationErrorItem")],
-                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("Variety.NotFound", "errorCode")]
-            }
-        },
         ["OfferResponses_CloseRegistration"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(OfferResponsesController), ActionMethodName = nameof(OfferResponsesController.CloseRegistrationAsync),

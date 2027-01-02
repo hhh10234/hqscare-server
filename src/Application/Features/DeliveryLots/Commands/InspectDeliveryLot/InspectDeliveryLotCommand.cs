@@ -5,7 +5,7 @@ using HQSCare.Application.Features.DeliveryLots.Contracts;
 namespace HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
 
 public sealed record InspectDeliveryLotCommand(Guid DeliveryLotId, byte[] RowVersion, decimal? AcceptedQuantity,
-    decimal? RejectedQuantity, string QualityResult, string? Grade, string? RejectionReason,
+    decimal? RejectedQuantity, string QualityResult, string? RejectionReason,
     decimal? DowngradedQuantity = null, decimal? ReturnedQuantity = null, decimal? DestroyedQuantity = null, string? DestructionReason = null)
     : ICommand<Result<InspectedDeliveryLotResponse>>, IInspectionMutationCommand
 {

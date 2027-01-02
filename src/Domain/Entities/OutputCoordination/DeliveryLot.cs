@@ -31,7 +31,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
         decimal? acceptedQuantity,
         decimal? rejectedQuantity,
         string? qualityResult,
-        string? grade,
         string? rejectionReason,
         DateTimeOffset? inspectedAt,
         Guid? inspectedBy)
@@ -52,7 +51,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
         AcceptedQuantity = acceptedQuantity;
         RejectedQuantity = rejectedQuantity;
         QualityResult = qualityResult;
-        Grade = grade;
         RejectionReason = rejectionReason;
         InspectedAt = inspectedAt;
         InspectedBy = inspectedBy;
@@ -89,8 +87,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
     public decimal? RejectedQuantity { get; private set; }
 
     public string? QualityResult { get; private set; }
-
-    public string? Grade { get; private set; }
 
     public string? RejectionReason { get; private set; }
 
@@ -305,7 +301,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
             deliveredAt,
             deliveryInformation.Trim(),
             DeliveryLotStatus.Delivered,
-            null,
             null,
             null,
             null,
@@ -552,11 +547,9 @@ public sealed class DeliveryLot : BaseAuditableEntity
         string qualityResult,
         DateTimeOffset correctedAt,
         Guid correctedBy,
-        string? grade = null,
         string? rejectionReason = null,
         RejectionDisposition? disposition = null,
         bool itemHasDowngradedPrice = false,
-        string? contractGrade = null,
         decimal shippedQuantity = 0m)
     {
         if (Status != DeliveryLotStatus.Inspected)
@@ -582,7 +575,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
         }
 
         var quality = qualityResult.Trim();
-        var newGrade = NormalizeText(grade) ?? NormalizeText(contractGrade) ?? Grade;
         var newReason = NormalizeText(rejectionReason);
         var kept = rejectedQuantity > 0m && !legacyKept ? disposition : null;
         var changed = new List<string>();
@@ -597,10 +589,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
         if (quality != QualityResult)
         {
             changed.Add(nameof(QualityResult));
-        }
-        if (newGrade != Grade)
-        {
-            changed.Add(nameof(Grade));
         }
         if (newReason != RejectionReason)
         {
@@ -619,7 +607,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
         AcceptedQuantity = acceptedQuantity;
         RejectedQuantity = rejectedQuantity;
         QualityResult = quality;
-        Grade = newGrade;
         RejectionReason = newReason;
         if (!legacyKept)
         {
@@ -728,11 +715,9 @@ public sealed class DeliveryLot : BaseAuditableEntity
         string qualityResult,
         DateTimeOffset inspectedAt,
         Guid inspectedBy,
-        string? grade = null,
         string? rejectionReason = null,
         RejectionDisposition? disposition = null,
-        bool itemHasDowngradedPrice = false,
-        string? contractGrade = null)
+        bool itemHasDowngradedPrice = false)
     {
         var valid = ValidateInspection(acceptedQuantity, rejectedQuantity, qualityResult, rejectionReason, disposition, itemHasDowngradedPrice);
         if (valid.IsFailure)
@@ -744,8 +729,6 @@ public sealed class DeliveryLot : BaseAuditableEntity
         AcceptedQuantity = acceptedQuantity;
         RejectedQuantity = rejectedQuantity;
         QualityResult = qualityResult.Trim();
-        // F1 (a): the accepted quantity is the contract item's grade unless the caller names one.
-        Grade = NormalizeText(grade) ?? NormalizeText(contractGrade);
         RejectionReason = NormalizeText(rejectionReason);
         ApplyDisposition(rejectedQuantity > 0m ? disposition : null);
         InspectedAt = inspectedAt;

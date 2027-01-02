@@ -38,14 +38,14 @@ internal sealed class CorrectInspectionCommandHandler(IDeliveryLotRepository lot
         {
             return Result.Failure<InspectedDeliveryLotResponse>(CommonErrors.ConcurrencyConflict);
         }
-        var before = new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade, lot.RejectionReason,
+        var before = new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.RejectionReason,
             lot.DowngradedQuantity, lot.ReturnedQuantity, lot.DestroyedQuantity, lot.DestructionReason, lot.InspectedAt, lot.InspectedBy };
         var now = clock.GetUtcNow();
         lot.AgreeDowngradedPrice(lot.SupplyRequestItem.DowngradedMemberPrice);
         var corrected = lot.CorrectInspection(command.AcceptedQuantity!.Value, command.RejectedQuantity!.Value, command.QualityResult,
-            now, actor.Id, command.Grade, command.RejectionReason,
+            now, actor.Id, command.RejectionReason,
             InspectDeliveryLotCommand.Disposition(command.DowngradedQuantity, command.ReturnedQuantity, command.DestroyedQuantity, command.DestructionReason),
-            lot.AgreedDowngradedPrice.HasValue, lot.SupplyRequestItem.ContractItem.Grade,
+            lot.AgreedDowngradedPrice.HasValue,
             await context.GetShippedQuantityAsync(lot.Id, ct));
         if (corrected.IsFailure)
         {
@@ -63,7 +63,7 @@ internal sealed class CorrectInspectionCommandHandler(IDeliveryLotRepository lot
 
         await histories.AddAsync(ChangeHistory.Create("DeliveryLot", lot.Id, "Update", string.Join(',', corrected.Value),
             JsonSerializer.Serialize(before),
-            JsonSerializer.Serialize(new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.Grade, lot.RejectionReason,
+            JsonSerializer.Serialize(new { lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult, lot.RejectionReason,
                 lot.DowngradedQuantity, lot.ReturnedQuantity, lot.DestroyedQuantity, lot.DestructionReason, lot.InspectedAt, lot.InspectedBy }), command.Reason!.Trim(), actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
         var ownerId = await context.GetOwnerAsync(lot.MemberOrchardId, ct);
         if (ownerId.HasValue)

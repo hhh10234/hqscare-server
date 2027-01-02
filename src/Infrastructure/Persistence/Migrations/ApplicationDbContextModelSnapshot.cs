@@ -1450,10 +1450,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("FruitTypeId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Grade")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<DateTimeOffset?>("ModifiedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1802,10 +1798,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("DowngradedQuantity")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
-
-                    b.Property<string>("Grade")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
 
                     b.Property<Guid?>("HarvestRecordId")
                         .HasColumnType("uniqueidentifier");

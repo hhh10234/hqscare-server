@@ -8,7 +8,7 @@ public sealed record ShipmentProposalResponse(IReadOnlyList<ShipmentProposalItem
 public sealed record ShipmentProposalItemResponse(Guid ContractItemId, decimal RequiredQuantity, decimal TolerancePercent, decimal NetShippedQuantity,
     decimal RemainingQuantity, IReadOnlyList<ShipmentProposalLineResponse> Lines);
 
-public sealed record ShipmentProposalLineResponse(Guid DeliveryLotId, string LotCode, string OrchardName, string? Grade, DateOnly DeliveryDate,
+public sealed record ShipmentProposalLineResponse(Guid DeliveryLotId, string LotCode, string OrchardName, DateOnly DeliveryDate,
     decimal UnshippedQuantity, decimal ProposedQuantity)
 {
     // The shipment date cannot be before this day: the earlier of the declared delivery and the weighing.
@@ -19,7 +19,7 @@ public sealed record BuyerShipmentResponse(Guid Id, string ShipmentCode, DateOnl
     IReadOnlyList<BuyerShipmentLineResponse> Lines, IReadOnlyList<BuyerReturnResponse> Returns, IReadOnlyList<ShipmentDocumentResponse> Documents);
 
 public sealed record BuyerShipmentLineResponse(Guid Id, Guid DeliveryLotId, string LotCode, Guid ContractItemId, Guid MemberOrchardId, string OrchardName,
-    string? Grade, decimal Quantity, decimal ReturnedQuantity);
+    decimal Quantity, decimal ReturnedQuantity);
 
 public sealed record BuyerReturnResponse(Guid Id, DateOnly ReturnDate, BuyerReturnReason ReasonGroup, string? Note, DateTimeOffset CreatedAt,
     IReadOnlyList<BuyerReturnLineResponse> Lines);

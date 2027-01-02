@@ -41,7 +41,7 @@ internal sealed class BuyerShipmentContext(ApplicationDbContext db) : IBuyerShip
         var items = await db.ContractItems.AsNoTracking().Where(i => i.OutputContractId == contractId).OrderBy(i => i.Id).ToListAsync(ct);
         var lots = await db.DeliveryLots.AsNoTracking()
             .Where(l => l.Status == DeliveryLotStatus.Inspected && l.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
-            .Select(l => new { l.Id, l.LotCode, l.MemberOrchardId, l.MemberOrchard!.OrchardName, l.Grade, l.DeliveryDate, l.ReceivedAt, l.SupplyRequestItem!.ContractItemId,
+            .Select(l => new { l.Id, l.LotCode, l.MemberOrchardId, l.MemberOrchard!.OrchardName, l.DeliveryDate, l.ReceivedAt, l.SupplyRequestItem!.ContractItemId,
                 Accepted = l.AcceptedQuantity ?? 0m,
                 Shipped = db.BuyerShipmentLines.Where(s => s.DeliveryLotId == l.Id).Sum(s => (decimal?)s.Quantity) ?? 0m }).ToListAsync(ct);
         var quotas = await OrchardQuotas.LoadAsync(db, contractId, ct);
@@ -59,7 +59,7 @@ internal sealed class BuyerShipmentContext(ApplicationDbContext db) : IBuyerShip
                 }));
             return new ShipmentProposalItemResponse(item.Id, item.RequiredQuantity, item.TolerancePercent, item.QuantityDeliveredToBuyer, remaining,
                 shippable.OrderBy(l => l.DeliveryDate).ThenBy(l => l.LotCode, StringComparer.Ordinal)
-                    .Select(l => new ShipmentProposalLineResponse(l.Id, l.LotCode, l.OrchardName, l.Grade, l.DeliveryDate, l.Accepted - l.Shipped, proposed[l.Id])
+                    .Select(l => new ShipmentProposalLineResponse(l.Id, l.LotCode, l.OrchardName, l.DeliveryDate, l.Accepted - l.Shipped, proposed[l.Id])
                     {
                         ArrivedOn = LotArrival.On(l.DeliveryDate, l.ReceivedAt)
                     })
@@ -78,7 +78,7 @@ internal sealed class BuyerShipmentContext(ApplicationDbContext db) : IBuyerShip
             .Select(s => new BuyerShipmentResponse(s.Id, s.ShipmentCode, s.ShipmentDate, s.Note, s.CreatedAt,
                 s.Lines.OrderBy(l => l.DeliveryLot!.LotCode).Select(l => new BuyerShipmentLineResponse(l.Id, l.DeliveryLotId, l.DeliveryLot!.LotCode,
                     l.DeliveryLot.SupplyRequestItem!.ContractItemId, l.DeliveryLot.MemberOrchardId, l.DeliveryLot.MemberOrchard!.OrchardName,
-                    l.DeliveryLot.Grade, l.Quantity,
+                    l.Quantity,
                     db.BuyerReturnLines.Where(r => r.BuyerShipmentLineId == l.Id).Sum(r => (decimal?)r.Quantity) ?? 0m)).ToList(),
                 s.Returns.OrderByDescending(r => r.CreatedAt).Select(r => new BuyerReturnResponse(r.Id, r.ReturnDate, r.ReasonGroup, r.Note, r.CreatedAt,
                     r.Lines.Select(l => new BuyerReturnLineResponse(l.BuyerShipmentLineId, l.Quantity)).ToList())).ToList(),

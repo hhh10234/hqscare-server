@@ -94,7 +94,7 @@ internal sealed class OfferResponseContext(ApplicationDbContext db) : IOfferResp
             .Select(a => new OrchardAllocationResponse(a.Id, a.SupplyRequestItemId, a.SupplyRequestItem!.ContractItem!.OutputContractId,
                 a.SupplyRequestItem.ContractItem.OutputContract!.ContractCode, a.SupplyRequestItem.OrchardSupplyRequest!.RequestCode,
                 a.SupplyRequestItem.ContractItem.FruitType!.Name, a.SupplyRequestItem.ContractItem.Variety == null ? null : a.SupplyRequestItem.ContractItem.Variety.Name,
-                a.SupplyRequestItem.ContractItem.Grade, a.SupplyRequestItem.ContractItem.Unit!.Code, a.AllocatedQuantity, a.AcceptedQuantity,
+                a.SupplyRequestItem.ContractItem.Unit!.Code, a.AllocatedQuantity, a.AcceptedQuantity,
                 a.ResponseStatus, a.ResponseDeadline, a.DeclineReason, a.SupplyRequestItem.DeliveryDeadline,
                 db.OutputCommitments.Where(c => c.DeletedAt == null && c.MemberOrchardId == orchardId && c.SupplyRequestItemId == a.SupplyRequestItemId)
                     .Select(c => (Guid?)c.Id).FirstOrDefault(),

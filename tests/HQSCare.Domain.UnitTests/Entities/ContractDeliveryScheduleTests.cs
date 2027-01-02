@@ -84,7 +84,7 @@ public sealed class ContractDeliveryScheduleTests
         var item = contract.AddItem(Guid.NewGuid(), Guid.NewGuid(), "Grade A", 100m, 10m, _deadline).Value;
         Assert.That(item.ReplaceSchedule([T(40m, 20), T(60m, 0)], _today).IsSuccess, Is.True);
         var amended = contract.Amend("Buyer", contract.SigningDate, contract.ExpiryDate, null, [new ContractItemAmendment(item.Id, item.FruitTypeId, null,
-            item.UnitId, "Grade A", null, required, 11m, _deadline.AddDays(deadlineShift))], [], new Dictionary<Guid, ContractItemUsage>(), false);
+            item.UnitId, "Grade A", required, 11m, _deadline.AddDays(deadlineShift))], [], new Dictionary<Guid, ContractItemUsage>(), false);
         Assert.That(amended.IsSuccess, Is.True);
         Assert.That(item.DeliveryTranches, Has.Count.EqualTo(expectedTranches));
     }

@@ -10,7 +10,7 @@ public sealed record SettlementStatementResponse(Guid Id, Guid MemberOrchardId, 
     Guid? PaymentAttachmentId, string? PaymentAttachmentFileName, bool HasUnsettledReturns, IReadOnlyList<SettlementLineResponse> Lines,
     IReadOnlyList<SettlementDeductionResponse> Deductions, byte[] RowVersion);
 
-public sealed record SettlementLineResponse(Guid Id, SettlementLineKind Kind, Guid DeliveryLotId, string LotCode, string ItemName, string? Grade,
+public sealed record SettlementLineResponse(Guid Id, SettlementLineKind Kind, Guid DeliveryLotId, string LotCode, string ItemName,
     string UnitCode, decimal Quantity, decimal UnitPrice, decimal Amount);
 
 public sealed record SettlementDeductionResponse(Guid Id, SettlementDeductionKind Kind, string Description, decimal? Quantity, decimal? UnitPrice,

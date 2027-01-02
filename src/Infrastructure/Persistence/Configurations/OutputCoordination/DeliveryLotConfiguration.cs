@@ -61,9 +61,6 @@ internal sealed class DeliveryLotConfiguration : IEntityTypeConfiguration<Delive
         builder.Property(x => x.QualityResult)
             .HasMaxLength(500);
 
-        builder.Property(x => x.Grade)
-            .HasMaxLength(100);
-
         builder.Property(x => x.RejectionReason)
             .HasMaxLength(500);
 

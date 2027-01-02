@@ -15,7 +15,7 @@ public class CreateOutputContractCommandValidatorTests
     {
         ContractCode = "TEST-CONTRACT", BuyerName = "Test Buyer", SigningDate = new DateOnly(2026, 11, 16),
         ExpiryDate = new DateOnly(2026, 12, 1),
-        Items = [new CreateOutputContractItem(Guid.NewGuid(), null, Guid.NewGuid(), "Grade A", null,
+        Items = [new CreateOutputContractItem(Guid.NewGuid(), null, Guid.NewGuid(), "Grade A",
             1m, 0m, new DateOnly(2026, 11, 17))]
     };
 

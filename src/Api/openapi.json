@@ -48029,151 +48029,6 @@
         ]
       }
     },
-    "/api/grade-suggestions": {
-      "get": {
-        "tags": [
-          "GradeSuggestions"
-        ],
-        "operationId": "GradeSuggestions_Get",
-        "parameters": [
-          {
-            "name": "varietyId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Common.InvalidInput",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
-              },
-              {
-                "code": "Common.InvalidInputType",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
-              },
-              {
-                "code": "Common.Validation",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
-              },
-              {
-                "code": "Common.ValidationFailed",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
-              },
-              {
-                "code": "HarvestGrade.VarietyId.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "The route variety identifier is missing, null, or an empty GUID."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-model-binding-query",
-              "common-validation-behaviour"
-            ]
-          },
-          "401": {
-            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Auth.Unauthorized",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-auth-challenge"
-            ]
-          },
-          "403": {
-            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Auth.Forbidden",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-authz-forbid"
-            ]
-          },
-          "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The requested variety ID does not exist in the database.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Variety.NotFound",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The requested variety ID does not exist in the database."
-              }
-            ],
-            "x-applied-profiles": [ ]
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
     "/api/supply-requests/{id}/close-registration": {
       "post": {
         "tags": [
@@ -49703,7 +49558,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.InvalidFileContent` (location: `errorCode`): The file content is invalid. Conditions: Empty, malformed, incompatible signature or bounded OOXML violation.\n- `Attachment.InvalidUploadPurpose` (location: `errorCode`): The upload purpose is invalid. Conditions: Purpose and target binding do not match the operation.\n- `Attachment.UploadExpired` (location: `errorCode`): The staged upload has expired. Conditions: Expiry is at or before the current UTC instant.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.BuyerName.Required` (location: `validationErrorItem`): Buyer name is required. Conditions: Buyer is blank.\n- `OutputContract.BuyerName.TooLong` (location: `validationErrorItem`): Buyer name must not exceed 200 characters. Conditions: Buyer exceeds 200 characters.\n- `OutputContract.ContractCode.Required` (location: `validationErrorItem`): Contract code is required. Conditions: Code is blank.\n- `OutputContract.ContractCode.TooLong` (location: `validationErrorItem`): Contract code must not exceed 50 characters. Conditions: Code exceeds 50 characters.\n- `OutputContract.DeliveryDeadline.ExceedsExpiry` (location: `validationErrorItem`): Delivery deadline must not be after the contract expires. Conditions: Item deadline is later than the expiry date.\n- `OutputContract.DeliveryDeadline.InPast` (location: `validationErrorItem`): Delivery deadline must not be in the past. Conditions: Item deadline precedes the current Vietnam business date.\n- `OutputContract.ExpiryDate.PrecedesSigning` (location: `validationErrorItem`): Expiry date must not precede signing date. Conditions: Expiry is earlier than signing.\n- `OutputContract.ExpiryDate.Required` (location: `validationErrorItem`): Expiry date is required. Conditions: Expiry date is omitted or null.\n- `OutputContract.Items.InvalidValue` (location: `validationErrorItem`): Item value is outside its valid bounds. Conditions: Quantity, price, criteria or grade exceeds its SQL range or length.\n- `OutputContract.Items.Required` (location: `validationErrorItem`): At least one contract item is required. Conditions: Items are null or empty.\n- `OutputContract.Items.RequiredField` (location: `validationErrorItem`): Item field is required. Conditions: A required item identifier, criteria, quantity, price or date is missing.\n- `OutputContract.Items.UnitNotMass` (location: `validationErrorItem`): The unit must measure mass. Conditions: A new item, or an item whose unit changes, uses a unit other than kg, quintal or tonne.\n- `OutputContract.Notes.TooLong` (location: `validationErrorItem`): Notes must not exceed 1000 characters. Conditions: Notes exceed 1000 characters.\n- `OutputContract.PenaltyTerms.TooLong` (location: `validationErrorItem`): Penalty terms must not exceed 2000 characters. Conditions: Penalty terms exceed 2000 characters.\n- `OutputContract.SigningDate.InFuture` (location: `validationErrorItem`): Signing date must not be in the future. Conditions: Signing date is after the current Vietnam business date.\n- `OutputContract.SigningDate.Required` (location: `validationErrorItem`): Signing date is required. Conditions: Signing date is omitted or null.\n- `OutputContract.UploadRowVersions.InvalidValue` (location: `validationErrorItem`): Upload row versions must match the upload identifier set. Conditions: Upload token keys are missing, extra, duplicated or malformed.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.InvalidFileContent` (location: `errorCode`): The file content is invalid. Conditions: Empty, malformed, incompatible signature or bounded OOXML violation.\n- `Attachment.InvalidUploadPurpose` (location: `errorCode`): The upload purpose is invalid. Conditions: Purpose and target binding do not match the operation.\n- `Attachment.UploadExpired` (location: `errorCode`): The staged upload has expired. Conditions: Expiry is at or before the current UTC instant.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.BuyerName.Required` (location: `validationErrorItem`): Buyer name is required. Conditions: Buyer is blank.\n- `OutputContract.BuyerName.TooLong` (location: `validationErrorItem`): Buyer name must not exceed 200 characters. Conditions: Buyer exceeds 200 characters.\n- `OutputContract.ContractCode.Required` (location: `validationErrorItem`): Contract code is required. Conditions: Code is blank.\n- `OutputContract.ContractCode.TooLong` (location: `validationErrorItem`): Contract code must not exceed 50 characters. Conditions: Code exceeds 50 characters.\n- `OutputContract.DeliveryDeadline.ExceedsExpiry` (location: `validationErrorItem`): Delivery deadline must not be after the contract expires. Conditions: Item deadline is later than the expiry date.\n- `OutputContract.DeliveryDeadline.InPast` (location: `validationErrorItem`): Delivery deadline must not be in the past. Conditions: Item deadline precedes the current Vietnam business date.\n- `OutputContract.ExpiryDate.PrecedesSigning` (location: `validationErrorItem`): Expiry date must not precede signing date. Conditions: Expiry is earlier than signing.\n- `OutputContract.ExpiryDate.Required` (location: `validationErrorItem`): Expiry date is required. Conditions: Expiry date is omitted or null.\n- `OutputContract.Items.InvalidValue` (location: `validationErrorItem`): Item value is outside its valid bounds. Conditions: Quantity, price or criteria exceeds its SQL range or length.\n- `OutputContract.Items.Required` (location: `validationErrorItem`): At least one contract item is required. Conditions: Items are null or empty.\n- `OutputContract.Items.RequiredField` (location: `validationErrorItem`): Item field is required. Conditions: A required item identifier, criteria, quantity, price or date is missing.\n- `OutputContract.Items.UnitNotMass` (location: `validationErrorItem`): The unit must measure mass. Conditions: A new item, or an item whose unit changes, uses a unit other than kg, quintal or tonne.\n- `OutputContract.Notes.TooLong` (location: `validationErrorItem`): Notes must not exceed 1000 characters. Conditions: Notes exceed 1000 characters.\n- `OutputContract.PenaltyTerms.TooLong` (location: `validationErrorItem`): Penalty terms must not exceed 2000 characters. Conditions: Penalty terms exceed 2000 characters.\n- `OutputContract.SigningDate.InFuture` (location: `validationErrorItem`): Signing date must not be in the future. Conditions: Signing date is after the current Vietnam business date.\n- `OutputContract.SigningDate.Required` (location: `validationErrorItem`): Signing date is required. Conditions: Signing date is omitted or null.\n- `OutputContract.UploadRowVersions.InvalidValue` (location: `validationErrorItem`): Upload row versions must match the upload identifier set. Conditions: Upload token keys are missing, extra, duplicated or malformed.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -49812,7 +49667,7 @@
                 "code": "OutputContract.Items.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Quantity, price, criteria or grade exceeds its SQL range or length."
+                "conditions": "Quantity, price or criteria exceeds its SQL range or length."
               },
               {
                 "code": "OutputContract.Items.Required",
@@ -50187,7 +50042,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.InvalidFileContent` (location: `errorCode`): The file content is invalid. Conditions: Empty, malformed, incompatible signature or bounded OOXML violation.\n- `Attachment.InvalidUploadPurpose` (location: `errorCode`): The upload purpose is invalid. Conditions: Purpose and target binding do not match the operation.\n- `Attachment.UploadExpired` (location: `errorCode`): The staged upload has expired. Conditions: Expiry is at or before the current UTC instant.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractItem.RequiredBelowAccepted` (location: `errorCode`): The required quantity cannot be below the quantity already accepted for the contract item (MSG-96). Conditions: An amended contract item has a required quantity lower than the accepted quantity of its inspected lots.\n- `OutputContract.BuyerName.Required` (location: `validationErrorItem`): Buyer name is required. Conditions: Buyer is blank.\n- `OutputContract.BuyerName.TooLong` (location: `validationErrorItem`): Buyer name must not exceed 200 characters. Conditions: Buyer exceeds 200 characters.\n- `OutputContract.DeliveryDeadline.ExceedsExpiry` (location: `validationErrorItem`): Delivery deadline must not be after the contract expires. Conditions: Item deadline is later than the expiry date.\n- `OutputContract.DeliveryDeadline.InPast` (location: `validationErrorItem`): Delivery deadline must not be in the past. Conditions: Item deadline precedes the current Vietnam business date.\n- `OutputContract.ExpiryDate.PrecedesSigning` (location: `validationErrorItem`): Expiry date must not precede signing date. Conditions: Expiry is earlier than signing.\n- `OutputContract.ExpiryDate.Required` (location: `validationErrorItem`): Expiry date is required. Conditions: Expiry date is omitted or null.\n- `OutputContract.Items.InvalidValue` (location: `validationErrorItem`): Item value is outside its valid bounds. Conditions: Quantity, price, criteria or grade exceeds its SQL range or length.\n- `OutputContract.Items.Required` (location: `validationErrorItem`): At least one contract item is required. Conditions: Items are null or empty.\n- `OutputContract.Items.RequiredField` (location: `validationErrorItem`): Item field is required. Conditions: A required item identifier, criteria, quantity, price or date is missing.\n- `OutputContract.Items.UnitNotMass` (location: `validationErrorItem`): The unit must measure mass. Conditions: A new item, or an item whose unit changes, uses a unit other than kg, quintal or tonne.\n- `OutputContract.NoChanges` (location: `errorCode`): The amendment does not change the contract. Conditions: Header, items and removed items equal the current contract and no appendix is attached.\n- `OutputContract.Notes.TooLong` (location: `validationErrorItem`): Notes must not exceed 1000 characters. Conditions: Notes exceed 1000 characters.\n- `OutputContract.PenaltyTerms.TooLong` (location: `validationErrorItem`): Penalty terms must not exceed 2000 characters. Conditions: Penalty terms exceed 2000 characters.\n- `OutputContract.Reason.Required` (location: `validationErrorItem`): A closure reason is required. Conditions: Reason is missing, empty or whitespace when closing short, cancelling or amending.\n- `OutputContract.Reason.TooLong` (location: `validationErrorItem`): The closure reason must not exceed 500 characters. Conditions: Reason exceeds 500 characters.\n- `OutputContract.RowVersion.Required` (location: `validationErrorItem`): Contract row version is required. Conditions: Row version is missing or empty.\n- `OutputContract.SigningDate.InFuture` (location: `validationErrorItem`): Signing date must not be in the future. Conditions: Signing date is after the current Vietnam business date.\n- `OutputContract.SigningDate.Required` (location: `validationErrorItem`): Signing date is required. Conditions: Signing date is omitted or null.\n- `OutputContract.UploadRowVersions.InvalidValue` (location: `validationErrorItem`): Upload row versions must match the upload identifier set. Conditions: Upload token keys are missing, extra, duplicated or malformed.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.InvalidFileContent` (location: `errorCode`): The file content is invalid. Conditions: Empty, malformed, incompatible signature or bounded OOXML violation.\n- `Attachment.InvalidUploadPurpose` (location: `errorCode`): The upload purpose is invalid. Conditions: Purpose and target binding do not match the operation.\n- `Attachment.UploadExpired` (location: `errorCode`): The staged upload has expired. Conditions: Expiry is at or before the current UTC instant.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractItem.RequiredBelowAccepted` (location: `errorCode`): The required quantity cannot be below the quantity already accepted for the contract item (MSG-96). Conditions: An amended contract item has a required quantity lower than the accepted quantity of its inspected lots.\n- `OutputContract.BuyerName.Required` (location: `validationErrorItem`): Buyer name is required. Conditions: Buyer is blank.\n- `OutputContract.BuyerName.TooLong` (location: `validationErrorItem`): Buyer name must not exceed 200 characters. Conditions: Buyer exceeds 200 characters.\n- `OutputContract.DeliveryDeadline.ExceedsExpiry` (location: `validationErrorItem`): Delivery deadline must not be after the contract expires. Conditions: Item deadline is later than the expiry date.\n- `OutputContract.DeliveryDeadline.InPast` (location: `validationErrorItem`): Delivery deadline must not be in the past. Conditions: Item deadline precedes the current Vietnam business date.\n- `OutputContract.ExpiryDate.PrecedesSigning` (location: `validationErrorItem`): Expiry date must not precede signing date. Conditions: Expiry is earlier than signing.\n- `OutputContract.ExpiryDate.Required` (location: `validationErrorItem`): Expiry date is required. Conditions: Expiry date is omitted or null.\n- `OutputContract.Items.InvalidValue` (location: `validationErrorItem`): Item value is outside its valid bounds. Conditions: Quantity, price or criteria exceeds its SQL range or length.\n- `OutputContract.Items.Required` (location: `validationErrorItem`): At least one contract item is required. Conditions: Items are null or empty.\n- `OutputContract.Items.RequiredField` (location: `validationErrorItem`): Item field is required. Conditions: A required item identifier, criteria, quantity, price or date is missing.\n- `OutputContract.Items.UnitNotMass` (location: `validationErrorItem`): The unit must measure mass. Conditions: A new item, or an item whose unit changes, uses a unit other than kg, quintal or tonne.\n- `OutputContract.NoChanges` (location: `errorCode`): The amendment does not change the contract. Conditions: Header, items and removed items equal the current contract and no appendix is attached.\n- `OutputContract.Notes.TooLong` (location: `validationErrorItem`): Notes must not exceed 1000 characters. Conditions: Notes exceed 1000 characters.\n- `OutputContract.PenaltyTerms.TooLong` (location: `validationErrorItem`): Penalty terms must not exceed 2000 characters. Conditions: Penalty terms exceed 2000 characters.\n- `OutputContract.Reason.Required` (location: `validationErrorItem`): A closure reason is required. Conditions: Reason is missing, empty or whitespace when closing short, cancelling or amending.\n- `OutputContract.Reason.TooLong` (location: `validationErrorItem`): The closure reason must not exceed 500 characters. Conditions: Reason exceeds 500 characters.\n- `OutputContract.RowVersion.Required` (location: `validationErrorItem`): Contract row version is required. Conditions: Row version is missing or empty.\n- `OutputContract.SigningDate.InFuture` (location: `validationErrorItem`): Signing date must not be in the future. Conditions: Signing date is after the current Vietnam business date.\n- `OutputContract.SigningDate.Required` (location: `validationErrorItem`): Signing date is required. Conditions: Signing date is omitted or null.\n- `OutputContract.UploadRowVersions.InvalidValue` (location: `validationErrorItem`): Upload row versions must match the upload identifier set. Conditions: Upload token keys are missing, extra, duplicated or malformed.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -50290,7 +50145,7 @@
                 "code": "OutputContract.Items.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Quantity, price, criteria or grade exceeds its SQL range or length."
+                "conditions": "Quantity, price or criteria exceeds its SQL range or length."
               },
               {
                 "code": "OutputContract.Items.Required",
@@ -80011,7 +79866,6 @@
           "contractItemId",
           "memberOrchardId",
           "orchardName",
-          "grade",
           "quantity",
           "returnedQuantity"
         ],
@@ -80038,12 +79892,6 @@
           },
           "orchardName": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "quantity": {
             "type": "number",
@@ -83259,7 +83107,6 @@
           "acceptedQuantity",
           "rejectedQuantity",
           "qualityResult",
-          "grade",
           "rejectionReason"
         ],
         "type": "object",
@@ -83290,12 +83137,6 @@
           },
           "qualityResult": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "rejectionReason": {
             "type": [
@@ -84937,7 +84778,6 @@
           "varietyId",
           "unitId",
           "qualityCriteria",
-          "grade",
           "requiredQuantity",
           "agreedUnitPrice",
           "deliveryDeadline"
@@ -84967,12 +84807,6 @@
           },
           "qualityCriteria": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "requiredQuantity": {
             "type": [
@@ -86676,7 +86510,6 @@
           "acceptedQuantity",
           "rejectedQuantity",
           "qualityResult",
-          "grade",
           "rejectionReason",
           "inspectedAt",
           "inspectedBy",
@@ -86757,12 +86590,6 @@
             "format": "double"
           },
           "qualityResult": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "grade": {
             "type": [
               "null",
               "string"
@@ -88415,7 +88242,6 @@
           "acceptedQuantity",
           "rejectedQuantity",
           "qualityResult",
-          "grade",
           "rejectionReason"
         ],
         "type": "object",
@@ -88440,12 +88266,6 @@
           },
           "qualityResult": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "rejectionReason": {
             "type": [
@@ -90596,7 +90416,6 @@
           "requestCode",
           "fruitTypeName",
           "varietyName",
-          "grade",
           "unitCode",
           "allocatedQuantity",
           "acceptedQuantity",
@@ -90633,12 +90452,6 @@
             "type": "string"
           },
           "varietyName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "grade": {
             "type": [
               "null",
               "string"
@@ -92176,7 +91989,6 @@
           "varietyId",
           "unitId",
           "qualityCriteria",
-          "grade",
           "requiredQuantity",
           "agreedUnitPrice",
           "deliveryDeadline",
@@ -92207,12 +92019,6 @@
           },
           "qualityCriteria": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "requiredQuantity": {
             "type": "number",
@@ -99056,7 +98862,6 @@
           "deliveryLotId",
           "lotCode",
           "itemName",
-          "grade",
           "unitCode",
           "quantity",
           "unitPrice",
@@ -99080,12 +98885,6 @@
           },
           "itemName": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "unitCode": {
             "type": "string"
@@ -99422,7 +99221,6 @@
           "deliveryLotId",
           "lotCode",
           "orchardName",
-          "grade",
           "deliveryDate",
           "unshippedQuantity",
           "proposedQuantity"
@@ -99438,12 +99236,6 @@
           },
           "orchardName": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "deliveryDate": {
             "type": "string",
@@ -100484,7 +100276,6 @@
           "unitId",
           "unitName",
           "unitCode",
-          "grade",
           "termsVersion"
         ],
         "type": "object",
@@ -100548,12 +100339,6 @@
           },
           "unitCode": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "termsVersion": {
             "type": "integer",
@@ -101788,7 +101573,6 @@
           "varietyId",
           "unitId",
           "qualityCriteria",
-          "grade",
           "requiredQuantity",
           "agreedUnitPrice",
           "deliveryDeadline"
@@ -101825,12 +101609,6 @@
           },
           "qualityCriteria": {
             "type": "string"
-          },
-          "grade": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "requiredQuantity": {
             "type": [
@@ -104266,9 +104044,6 @@
     },
     {
       "name": "BuyerShipments"
-    },
-    {
-      "name": "GradeSuggestions"
     },
     {
       "name": "OutputContracts"
@@ -108280,7 +108055,7 @@
         "defaultLocation": "errorCode",
         "description": "The contract item is already used by supply request items or supplementary requests (MSG-14).",
         "conditions": "An amendment removes such an item, changes its fruit type, variety or unit, or moves its delivery deadline before a supply request item's delivery deadline.",
-        "distinctions": "Quality criteria, grade, price, required quantity and a later deadline remain amendable."
+        "distinctions": "Quality criteria, price, required quantity and a later deadline remain amendable."
       },
       "ContractItem.QualityCriteriaRequired": {
         "code": "ContractItem.QualityCriteriaRequired",
@@ -111726,7 +111501,7 @@
         "defaultHttpStatus": 400,
         "defaultLocation": "validationErrorItem",
         "description": "Item value is outside its valid bounds.",
-        "conditions": "Quantity, price, criteria or grade exceeds its SQL range or length.",
+        "conditions": "Quantity, price or criteria exceeds its SQL range or length.",
         "distinctions": "No rounding or truncation."
       },
       "OutputContract.DeliveryDeadline.InPast": {

@@ -149,7 +149,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         {
             var before = await ReadInspectionStateAsync(fixture, delivery.Id);
             using var result = await CorrectInspectionAsync(representative, delivery, accepted, 10m - accepted,
-                qualityResult: $"Recount accepted {accepted.ToString(CultureInfo.InvariantCulture)}", grade: "Grade B");
+                qualityResult: $"Recount accepted {accepted.ToString(CultureInfo.InvariantCulture)}");
             var after = await ReadInspectionStateAsync(fixture, delivery.Id);
             await AssertCorrectionCommittedAsync(result, representative, fixture, delivery, before, after, accepted, 10m - accepted, inspectorId, ownerId);
             delivery = delivery with { Token = after.Lot.Token };
@@ -157,7 +157,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
 
         var latest = await ReadInspectionStateAsync(fixture, delivery.Id);
         using var noOp = await CorrectInspectionAsync(representative, delivery, 0m, 10m,
-            qualityResult: " Recount accepted 0 ", grade: " Grade B ");
+            qualityResult: " Recount accepted 0 ");
         await AssertProblemAsync(noOp, HttpStatusCode.BadRequest, "DeliveryLot.NoChanges");
         Assert.That(await ReadInspectionStateAsync(fixture, delivery.Id), Is.EqualTo(latest));
     }
@@ -340,7 +340,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
 
     private static Task<HttpResponseMessage> CorrectInspectionAsync(HttpClient representative, LegacyDelivery delivery,
         decimal accepted, decimal rejected, string reason = InspectionCorrectionReason, string qualityResult = "Inspection recount",
-        string? grade = null, string? rejectionReason = "Recount disposition", CancellationToken ct = default) =>
+        string? rejectionReason = "Recount disposition", CancellationToken ct = default) =>
         representative.PostAsJsonAsync($"{DeliveryUrl(delivery.Id)}/inspection-corrections", new
         {
             rowVersion = delivery.Token,
@@ -348,7 +348,6 @@ public sealed class PhiHarvestDeliveryIntegrationTests
             rejectedQuantity = rejected,
             reason,
             qualityResult,
-            grade,
             rejectionReason,
             returnedQuantity = rejected > 0m ? rejected : (decimal?)null
         }, ct);
@@ -366,7 +365,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
         var notifications = await db.Notifications.AsNoTracking().Where(n => n.ReferenceRecordId == deliveryId).OrderBy(n => n.Id)
             .Select(n => new { n.Id, n.UserId, n.EventType, n.Content, n.CreatedAt }).ToListAsync();
         return new InspectionState(new InspectionLot(lot.Status, lot.AcceptedQuantity, lot.RejectedQuantity, lot.QualityResult,
-            lot.Grade, lot.RejectionReason, lot.InspectedBy, lot.InspectedAt, Convert.ToBase64String(lot.RowVersion)), total,
+            lot.RejectionReason, lot.InspectedBy, lot.InspectedAt, Convert.ToBase64String(lot.RowVersion)), total,
             histories.Count, JsonSerializer.Serialize(histories), notifications.Count, JsonSerializer.Serialize(notifications));
     }
 
@@ -413,7 +412,7 @@ public sealed class PhiHarvestDeliveryIntegrationTests
     }
 
     private sealed record InspectionLot(DeliveryLotStatus Status, decimal? AcceptedQuantity, decimal? RejectedQuantity,
-        string? QualityResult, string? Grade, string? RejectionReason, Guid? InspectedBy, DateTimeOffset? InspectedAt, string Token);
+        string? QualityResult, string? RejectionReason, Guid? InspectedBy, DateTimeOffset? InspectedAt, string Token);
 
     private sealed record InspectionState(InspectionLot Lot, decimal TotalAccepted, int HistoryCount, string Histories,
         int NotificationCount, string Notifications);

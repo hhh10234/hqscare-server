@@ -70,7 +70,7 @@ public class CreateOutputContractCommandHandlerTests
         {
             ContractCode = "UC023-UNIT", BuyerName = "Private Buyer", SigningDate = new DateOnly(2026, 11, 16),
             ExpiryDate = new DateOnly(2026, 12, 1),
-            Items = [new CreateOutputContractItem(fruit, variety, unit, "Grade A", "A", 100m, 1000m, new DateOnly(2026, 12, 1))]
+            Items = [new CreateOutputContractItem(fruit, variety, unit, "Grade A", 100m, 1000m, new DateOnly(2026, 12, 1))]
         };
     }
 
@@ -112,7 +112,7 @@ public class CreateOutputContractCommandHandlerTests
     [Test]
     public async Task Create_ValidDuplicateVarietyItems_StagesAtomicAggregateAndTrustedAudit()
     {
-        var result = await Handler().Handle(_command with { Items = [_command.Items[0], _command.Items[0] with { Grade = "B" }] }, CancellationToken.None);
+        var result = await Handler().Handle(_command with { Items = [_command.Items[0], _command.Items[0] with { QualityCriteria = "Grade B" }] }, CancellationToken.None);
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {

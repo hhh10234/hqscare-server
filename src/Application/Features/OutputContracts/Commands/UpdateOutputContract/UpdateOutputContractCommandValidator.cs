@@ -30,7 +30,7 @@ public sealed class UpdateOutputContractCommandValidator : AbstractValidator<Upd
             item.RuleFor(x => x.Id).Must(id => id is null || id != Guid.Empty).WithErrorCode(OutputContractValidationCodes.ItemsInvalidValue);
             OutputContractItemRules.Register(item,
                 x => x.FruitTypeId, x => x.UnitId, x => x.VarietyId,
-                x => x.QualityCriteria, x => x.Grade, x => x.RequiredQuantity,
+                x => x.QualityCriteria, x => x.RequiredQuantity,
                 x => x.AgreedUnitPrice, x => x.DeliveryDeadline, x => x.TolerancePercent);
             // Existing items may keep a past deadline; a changed one is checked by the handler.
             item.RuleFor(x => x.DeliveryDeadline).Must(d => d is null || d >= clock.GetVietnamToday())

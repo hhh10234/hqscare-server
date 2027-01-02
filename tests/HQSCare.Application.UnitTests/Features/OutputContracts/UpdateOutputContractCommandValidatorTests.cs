@@ -14,7 +14,7 @@ public sealed class UpdateOutputContractCommandValidatorTests
     private static readonly Guid _itemId = Guid.NewGuid();
 
     private static UpdateOutputContractItem Item(Guid? id, DateOnly deadline) =>
-        new(id, Guid.NewGuid(), null, Guid.NewGuid(), "Grade A", null, 10m, 1000m, deadline);
+        new(id, Guid.NewGuid(), null, Guid.NewGuid(), "Grade A", 10m, 1000m, deadline);
 
     private static UpdateOutputContractCommand Valid() => new()
     {
@@ -50,7 +50,6 @@ public sealed class UpdateOutputContractCommandValidatorTests
             VarietyId = Guid.Empty,
             UnitId = Guid.Empty,
             QualityCriteria = " ",
-            Grade = new string('X', 101),
             RequiredQuantity = 100_000_000_000_000.0000m,
             AgreedUnitPrice = 1.001m
         };
@@ -63,7 +62,6 @@ public sealed class UpdateOutputContractCommandValidatorTests
             ("Items[1].UnitId", OutputContractValidationCodes.ItemsRequiredField),
             ("Items[1].VarietyId", OutputContractValidationCodes.ItemsInvalidValue),
             ("Items[1].QualityCriteria", OutputContractValidationCodes.ItemsRequiredField),
-            ("Items[1].Grade", OutputContractValidationCodes.ItemsInvalidValue),
             ("Items[1].RequiredQuantity", OutputContractValidationCodes.ItemsInvalidValue),
             ("Items[1].AgreedUnitPrice", OutputContractValidationCodes.ItemsInvalidValue),
             ("Items[2].DeliveryDeadline", OutputContractValidationCodes.DeliveryDeadlineInPast)

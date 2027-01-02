@@ -89,7 +89,7 @@ public sealed class ContractAttachmentDownloadLiveTests
                 BuyerName = "Live buyer",
                 SigningDate = day,
                 ExpiryDate = day.AddMonths(1),
-                Items = [new(fruitId, null, unitId, "Live quality", null, 10m, 1m, day.AddDays(1))],
+                Items = [new(fruitId, null, unitId, "Live quality", 10m, 1m, day.AddDays(1))],
                 CommercialUploadIds = [uploadId],
                 UploadRowVersions = new Dictionary<string, string> { [uploadId.ToString("D")] = version }
             });

@@ -18,4 +18,4 @@ public sealed record CreateOutputContractCommand : ICommand<Result<OutputContrac
 }
 
 public sealed record CreateOutputContractItem(Guid? FruitTypeId, Guid? VarietyId, Guid? UnitId,
-    string QualityCriteria, string? Grade, decimal? RequiredQuantity, decimal? AgreedUnitPrice, DateOnly? DeliveryDeadline, decimal TolerancePercent = 0m);
+    string QualityCriteria, decimal? RequiredQuantity, decimal? AgreedUnitPrice, DateOnly? DeliveryDeadline, decimal TolerancePercent = 0m);

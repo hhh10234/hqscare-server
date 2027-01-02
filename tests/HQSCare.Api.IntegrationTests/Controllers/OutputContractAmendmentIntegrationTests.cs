@@ -81,7 +81,7 @@ public sealed class OutputContractAmendmentIntegrationTests
     private static object Item(Seed s, decimal required = 100m, DateOnly? deadline = null, Guid? id = null, bool keepId = true, decimal price = 1000m) => new
     {
         id = keepId ? id ?? s.ItemId : (Guid?)null, fruitTypeId = s.FruitTypeId, varietyId = (Guid?)s.VarietyId, unitId = s.UnitId,
-        qualityCriteria = "Grade A", grade = (string?)null, requiredQuantity = required, agreedUnitPrice = price,
+        qualityCriteria = "Grade A", requiredQuantity = required, agreedUnitPrice = price,
         deliveryDeadline = deadline ?? s.Today.AddDays(20)
     };
 
@@ -153,7 +153,7 @@ public sealed class OutputContractAmendmentIntegrationTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var contract = await db.OutputContracts.Include(c => c.ContractItems).SingleAsync(c => c.Id == s.ContractId);
             var valid = new ContractItemAmendment(null, s.FruitTypeId, s.VarietyId, s.UnitId,
-                "Pending line", null, 20m, 1000m, s.Today.AddDays(20));
+                "Pending line", 20m, 1000m, s.Today.AddDays(20));
             var invalid = invalidPrice ? valid with { AgreedUnitPrice = -1m } : valid with { RequiredQuantity = 0m };
             var usage = new Dictionary<Guid, ContractItemUsage>();
 

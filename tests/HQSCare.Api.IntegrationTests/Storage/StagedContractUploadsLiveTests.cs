@@ -174,7 +174,7 @@ public class StagedContractUploadsLiveTests
                 BuyerName = "QA buyer",
                 SigningDate = today,
                 ExpiryDate = today.AddMonths(1),
-                Items = [new(fruit.Id, null, unit.Id, "QA quality", null, 10m, 1m, today.AddDays(1))],
+                Items = [new(fruit.Id, null, unit.Id, "QA quality", 10m, 1m, today.AddDays(1))],
                 CommercialUploadIds = [id],
                 UploadRowVersions = new Dictionary<string, string> { [id.ToString("D")] = version! }
             };

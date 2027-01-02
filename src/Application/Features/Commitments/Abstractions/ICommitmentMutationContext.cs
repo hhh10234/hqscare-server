@@ -20,6 +20,9 @@ public interface ICommitmentMutationContext
     // C1: tracked allocation of the orchard on the supply request item.
     Task<ContractAllocation?> GetTrackedAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct);
 
+    // GBR-142: tracked adjustment request of the commitment that still waits for a decision.
+    Task<CommitmentAdjustmentRequest?> GetPendingAdjustmentAsync(Guid commitmentId, CancellationToken ct);
+
     // MSG-132: whether this commitment and the orchard's other undelivered ones exceed the expected yield that is left.
     Task<bool> ExceedsExpectedYieldAsync(Guid orchardId, Guid supplyRequestItemId, decimal quantity, Guid? excludedCommitmentId, CancellationToken ct);
 

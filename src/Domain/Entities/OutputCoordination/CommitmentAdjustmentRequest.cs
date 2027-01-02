@@ -94,6 +94,17 @@ public sealed class CommitmentAdjustmentRequest : BaseAuditableEntity
         return Result.Success();
     }
 
+    // GBR-142: an open request ends with its contract or its commitment, so nobody is left with a decision that means nothing.
+    public Result Cancel(Guid cancelledBy, DateTimeOffset now)
+    {
+        if (Status != CommitmentAdjustmentStatus.Pending)
+        {
+            return Result.Failure(CommitmentAdjustmentErrors.NotPending);
+        }
+        Decide(CommitmentAdjustmentStatus.Cancelled, cancelledBy, now, null);
+        return Result.Success();
+    }
+
     private void Decide(CommitmentAdjustmentStatus status, Guid decidedBy, DateTimeOffset now, string? note)
     {
         Status = status;

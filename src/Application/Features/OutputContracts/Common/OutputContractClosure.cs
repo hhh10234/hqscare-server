@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HQSCare.Application.Features.OutputContracts.Contracts;
 using HQSCare.Application.Features.OutputContracts.Mapping;
+using HQSCare.Application.Features.OfferResponses;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -39,6 +40,13 @@ internal static class OutputContractClosure
             }
         }
 
+        foreach (var adjustment in await store.GetPendingAdjustmentsAsync(contract.Id, ct))
+        {
+            if (adjustment.Cancel(actorId, now).IsSuccess)
+            {
+                await histories.AddAsync(CommitmentAdjustmentHistory.Cancelled(adjustment, reason, actorId, clientIp, now), ct);
+            }
+        }
         await store.StageContractEndedRecipientsAsync(contract.Id, actorId, now, ct);
     }
 

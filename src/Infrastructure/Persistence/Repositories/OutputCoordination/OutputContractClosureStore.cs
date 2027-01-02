@@ -13,6 +13,12 @@ internal sealed class OutputContractClosureStore(ApplicationDbContext db) : IOut
             .OrderBy(s => s.Id)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<CommitmentAdjustmentRequest>> GetPendingAdjustmentsAsync(Guid contractId, CancellationToken ct) =>
+        await db.CommitmentAdjustmentRequests
+            .Where(r => r.Status == CommitmentAdjustmentStatus.Pending && r.OutputCommitment!.SupplyRequestItem!.ContractItem!.OutputContractId == contractId)
+            .OrderBy(r => r.Id)
+            .ToListAsync(ct);
+
     public async Task StageContractEndedRecipientsAsync(Guid contractId, Guid actorId, DateTimeOffset occurredAt, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null)

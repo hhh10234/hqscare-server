@@ -1,5 +1,9 @@
 # API-CHANGELOG
 
+## 2026-12-29 · Yêu cầu giảm cam kết kết thúc cùng hợp đồng
+
+- ➕ **ADDED** — `status` của yêu cầu giảm cam kết có thêm giá trị `Cancelled`: hợp đồng kết thúc hoặc vườn rút cam kết trước khi HTX quyết định.
+
 ## 2026-12-29 · Cân nhận không vượt phiếu hái
 
 - 🔧 **CHANGED** — `POST /api/delivery-lots/{id}/receipt` và `/receipt-corrections` trả 400 `DeliveryLot.ExceedsHarvestRemaining` khi số cân lớn hơn phần còn lại của phiếu hái. Vườn sửa phiếu hái trước rồi HTX cân lại.

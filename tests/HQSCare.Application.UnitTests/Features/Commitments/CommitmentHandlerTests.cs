@@ -27,6 +27,7 @@ public class CommitmentHandlerTests
         public Task<Guid?> ResolveSupplyItemAsync(Guid orchardId, Guid commitmentId, Guid actorId, CancellationToken ct) => Task.FromResult<Guid?>(Commitment?.SupplyRequestItemId);
         public Task<IReadOnlyList<SupplyRequestItem>> LoadItemsAsync(IReadOnlyList<Guid> ids, CancellationToken ct) => Task.FromResult(Items);
         public Task AddRangeAsync(IReadOnlyList<OutputCommitment> commitments, CancellationToken ct) { Added.AddRange(commitments); return Task.CompletedTask; }
+        public Task<CommitmentAdjustmentRequest?> GetPendingAdjustmentAsync(Guid commitmentId, CancellationToken ct) => Task.FromResult<CommitmentAdjustmentRequest?>(null);
         public Task<OutputCommitment?> GetByIdAsync(Guid orchardId, Guid id, CancellationToken ct) => Task.FromResult(Commitment);
         public Task<OutputContract?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult<OutputContract?>(Contract);
         public Task<OutputContract?> GetWithDetailsByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult<OutputContract?>(Contract);

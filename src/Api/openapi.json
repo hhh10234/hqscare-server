@@ -81807,7 +81807,8 @@
         "enum": [
           "Pending",
           "Approved",
-          "Rejected"
+          "Rejected",
+          "Cancelled"
         ]
       },
       "CommitmentBatchResultResponse": {

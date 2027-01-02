@@ -7,6 +7,7 @@ namespace HQSCare.Application.UnitTests.Common;
 public sealed class FakeOrchardMapQueries : IOrchardMapQueries
 {
     public Dictionary<Guid, OrchardMapHeaderResponse> OrchardsByOwnerId { get; } = [];
+    public List<(Guid OwnerId, OrchardMapHeaderResponse Header)> AdditionalOrchards { get; } = [];
     public OrchardMapLayersResponse LayersResult { get; set; } = new([], [], [], []);
     public int GetMapLayersCallCount { get; private set; }
     public Guid? LastOrchardId { get; private set; }
@@ -21,6 +22,22 @@ public sealed class FakeOrchardMapQueries : IOrchardMapQueries
     public Task<OrchardMapHeaderResponse?> GetOrchardByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
     {
         return Task.FromResult(OrchardsByOwnerId.GetValueOrDefault(ownerId));
+    }
+
+    public Task<IReadOnlyList<OrchardMapHeaderResponse>> GetOwnedHeadersAsync(
+        Guid ownerId, Guid? orchardId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var owned = AdditionalOrchards.Where(o => o.OwnerId == ownerId).Select(o => o.Header).ToList();
+        if (OrchardsByOwnerId.TryGetValue(ownerId, out var first))
+        {
+            owned.Add(first);
+        }
+
+        IReadOnlyList<OrchardMapHeaderResponse> result = owned
+            .Where(o => !orchardId.HasValue || o.OrchardId == orchardId.Value)
+            .OrderBy(o => o.OrchardId).Take(2).ToArray();
+        return Task.FromResult(result);
     }
 
     public Task<OrchardMapLayersResponse> GetMapLayersAsync(

@@ -28,5 +28,10 @@ public sealed class CompareCropSeasonsQueryValidator : AbstractValidator<Compare
             .Must(list => list is not null && list.Distinct().Count() == list.Count)
                 .WithErrorCode(CropSeasonComparisonValidationCodes.DuplicateSeasonsNotAllowed)
                 .WithMessage("Duplicate crop season identifiers are not allowed in comparison request.");
+
+        RuleForEach(x => x.SeasonIds)
+            .NotEmpty()
+                .WithErrorCode(CropSeasonComparisonValidationCodes.SeasonIdRequired)
+                .WithMessage("Each crop season identifier must be non-empty.");
     }
 }

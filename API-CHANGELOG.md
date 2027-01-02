@@ -1,5 +1,12 @@
 # API-CHANGELOG
 
+## 2027-01-02 · HTX, nhiều vườn, ranh giới và FE07
+
+- Bổ sung GET /api/member-orchards/mine cho chủ vườn hiện tại; map và dashboard nhận OrchardId tường minh, kiểm ownership và giữ tương thích vườn đầu tiên đã lưu ranh giới cho consumer cũ.
+- Từ chối ranh giới có diện tích chồng lấn, bao chứa hoặc bằng ranh giới vườn khác; cho phép chỉ chạm cạnh hoặc điểm.
+- Bổ sung báo cáo chi tiết sai lệch quy trình và các projection dashboard/notification chỉ đọc trong phạm vi FE07. Giữ các thay đổi upstream đã bỏ hạng thu hoạch và hạng hợp đồng; không khôi phục trường Grade.
+- SHA-256 của src/Api/openapi.json: 6BCED7911368A59504A2FDA339297E7BDB99DE656701D349DFC89178C824C0CC
+
 ## 2027-01-02 · Đổi hạn giao sau khi phát hành
 
 - ➕ **ADDED** — `POST /api/supply-requests/{id}/changes` nhận thêm `deliveryDeadline` (tùy chọn) cho từng mặt hàng. Hạn mới được sớm hơn hoặc muộn hơn hạn cũ; không trước hôm nay (400 `SupplyRequestItem.DeliveryDeadlineInPast`), không trước hạn phản hồi (400 `SupplyRequestItem.ResponseDeadlineExceedsDelivery`), không sau hạn giao trong hợp đồng (400 `SupplyRequestItem.DeliveryDeadlineExceedsContract`). Vườn được báo hạn cũ và hạn mới, không phải xác nhận lại cam kết.

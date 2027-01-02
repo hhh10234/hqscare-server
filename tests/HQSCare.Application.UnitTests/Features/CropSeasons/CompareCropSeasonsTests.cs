@@ -51,6 +51,18 @@ public class CompareCropSeasonsTests
             .WithErrorCode(CropSeasonComparisonValidationCodes.SeasonIdsRequired);
     }
 
+    [TestCase(0)]
+    [TestCase(1)]
+    public void Validator_EmptySeasonElement_ShouldRejectIndexedIdentifier(int index)
+    {
+        var ids = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
+        ids[index] = Guid.Empty;
+        var result = _validator.TestValidate(new CompareCropSeasonsQuery(_zoneId, ids));
+
+        result.ShouldHaveValidationErrorFor($"SeasonIds[{index}]")
+            .WithErrorCode(CropSeasonComparisonValidationCodes.SeasonIdRequired);
+    }
+
     [Test]
     public void Validator_SingleSeasonId_ShouldRequireAtLeastTwoSeasons()
     {

@@ -9,6 +9,27 @@ public sealed partial class OpenApiErrorMappingRegistry
 {
     private void RegisterReports()
     {
+        ForAction<ReportsController>(
+            nameof(ReportsController.GetProtocolDeviationDetailAsync),
+            expectedOperationId: "Reports_GetProtocolDeviationDetail",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    ProtocolComplianceValidationCodes.AdjustmentIdRequired,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "The adjustment identifier is required.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CarePlanAdjustmentErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested protocol deviation was not found.");
+            });
+
         // Reports_GetProtocolCompliance (UC-089 summary report)
         ForAction<ReportsController>(
             nameof(ReportsController.GetProtocolComplianceAsync),

@@ -12,8 +12,12 @@ public static class RecordTypeWhitelist
     public const string ExpectedCare = "ExpectedCare";
     public const string InputCampaign = "InputCampaign";
     public const string OutputContract = "OutputContract";
+    public const string OutputCommitment = "OutputCommitment";
     public const string SupplementaryRequest = "SupplementaryRequest";
     public const string SeasonProductionSummary = "SeasonProductionSummary";
+    public const string VarietyLifecycle = "VarietyLifecycle";
+    public const string ProtocolException = "ProtocolException";
+    public const string ProtocolCareObligation = "ProtocolCareObligation";
 
     private static readonly HashSet<string> _allowed = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -27,8 +31,12 @@ public static class RecordTypeWhitelist
         ExpectedCare,
         InputCampaign,
         OutputContract,
+        OutputCommitment,
         SupplementaryRequest,
-        SeasonProductionSummary
+        SeasonProductionSummary,
+        VarietyLifecycle,
+        ProtocolException,
+        ProtocolCareObligation
     };
 
     public static bool IsAllowed(string? recordType) =>

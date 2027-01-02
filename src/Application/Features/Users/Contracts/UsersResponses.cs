@@ -23,7 +23,8 @@ public sealed record OrchardOwnerResponse(
     string? OrchardName,
     string? OrchardAddress,
     string EffectiveStatus,
-    bool EmailVerified);
+    bool EmailVerified,
+    int OrchardCount = 0);
 
 public sealed record UserResponse(
     Guid Id,
@@ -47,4 +48,5 @@ public sealed record UserProfileResponse(
     Guid? OrchardId = null,
     string? OrchardName = null,
     string? OrchardAddress = null,
-    bool EmailVerified = false);
+    bool EmailVerified = false,
+    int OrchardCount = 0);

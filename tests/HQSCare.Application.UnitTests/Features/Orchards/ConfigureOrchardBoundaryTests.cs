@@ -283,6 +283,59 @@ public class ConfigureOrchardBoundaryTests
         });
     }
 
+    [TestCase(105.75, 10.02, 105.85, 10.08, true, false, TestName = "Boundary_PartialOverlap_IsRejected")]
+    [TestCase(105.799999999, 10.02, 105.85, 10.08, true, false, TestName = "Boundary_TinyOverlap_IsRejected")]
+    [TestCase(105.71, 10.01, 105.79, 10.09, true, false, TestName = "Boundary_ContainsOther_IsRejected")]
+    [TestCase(105.69, 9.99, 105.81, 10.11, true, false, TestName = "Boundary_InsideOther_IsRejected")]
+    [TestCase(105.70, 10.00, 105.80, 10.10, true, false, TestName = "Boundary_EqualOther_IsRejected")]
+    [TestCase(105.75, 10.02, 105.85, 10.08, true, true, TestName = "Boundary_InactiveOther_IsRejected")]
+    [TestCase(105.80, 10.00, 105.90, 10.10, false, false, TestName = "Boundary_SharedEdge_IsAllowed")]
+    [TestCase(105.80, 10.10, 105.90, 10.20, false, false, TestName = "Boundary_SharedVertex_IsAllowed")]
+    [TestCase(105.81, 10.00, 105.90, 10.10, false, false, TestName = "Boundary_Disjoint_IsAllowed")]
+    public async Task Handler_ChecksOtherOrchardsBeforeMutation(
+        double minX, double minY, double maxX, double maxY, bool conflict, bool inactive)
+    {
+        var ownerId = Guid.NewGuid();
+        var orchard = MemberOrchard.Create("Target orchard", "Target address");
+        orchard.AssignOwner(ownerId);
+        var original = GeometryFactory.CreatePolygon(
+        [
+            new(105.72, 10.02), new(105.78, 10.02), new(105.78, 10.08),
+            new(105.72, 10.08), new(105.72, 10.02)
+        ]);
+        orchard.UpdateBoundary(original);
+        var other = MemberOrchard.Create("Other orchard", "Other address");
+        other.AssignOwner(Guid.NewGuid());
+        other.UpdateBoundary(GeometryFactory.CreatePolygon(
+        [
+            new(minX, minY), new(maxX, minY), new(maxX, maxY), new(minX, maxY), new(minX, minY)
+        ]));
+        if (inactive)
+        {
+            other.Deactivate("Season paused");
+        }
+
+        var repository = new FakeMemberOrchardRepository();
+        repository.Orchards.AddRange([orchard, other]);
+        var history = new FakeChangeHistoryRepository();
+        var handler = new ConfigureOrchardBoundaryCommandHandler(
+            repository, new FakeZoneRepository(), history, new FakeCurrentUser(ownerId), TimeProvider.System);
+
+        var result = await handler.Handle(new ConfigureOrchardBoundaryCommand(
+            orchard.Id, CreateValidBoundaryDto(), Convert.ToBase64String(new byte[8])), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.EqualTo(conflict));
+            Assert.That(history.Histories.Count, Is.EqualTo(conflict ? 0 : 1));
+            if (conflict)
+            {
+                Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.BoundaryOverlapsAnotherOrchard));
+                Assert.That(orchard.Boundary, Is.SameAs(original));
+            }
+        });
+    }
+
     [Test]
     public async Task Handler_WhenValid_ShouldConfigureBoundaryAndSetOriginalRowVersion()
     {

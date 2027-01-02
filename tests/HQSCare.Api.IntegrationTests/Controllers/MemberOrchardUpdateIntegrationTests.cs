@@ -518,6 +518,10 @@ public class MemberOrchardUpdateIntegrationTests
         public Task AddAsync(MemberOrchard orchard, CancellationToken ct) => inner.AddAsync(orchard, ct);
 #endif
 
+        public Task<bool> HasConflictingBoundaryAsync(
+            Guid excludedOrchardId, NetTopologySuite.Geometries.Polygon candidateBoundary, CancellationToken ct = default)
+            => inner.HasConflictingBoundaryAsync(excludedOrchardId, candidateBoundary, ct);
+
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
             => inner.SetOriginalRowVersion(orchard, rowVersion);
 

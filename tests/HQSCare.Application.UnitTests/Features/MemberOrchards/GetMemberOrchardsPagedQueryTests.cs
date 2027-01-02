@@ -104,6 +104,10 @@ public class GetMemberOrchardsPagedQueryTests
 
     private sealed class RecordingQueries : IMemberOrchardQueries
     {
+        public Task<PaginatedList<OwnedOrchardResponse>> GetOwnedPagedAsync(
+            Guid ownerId, int pageNumber, int pageSize, string? searchTerm,
+            CancellationToken ct = default) => throw new NotSupportedException();
+
         public PaginatedList<MemberOrchardDetailResponse> Page { get; } = new([], 0, 2, 10);
         public GetMemberOrchardsPagedQuery? Request { get; private set; }
         public CancellationToken Cancellation { get; private set; }

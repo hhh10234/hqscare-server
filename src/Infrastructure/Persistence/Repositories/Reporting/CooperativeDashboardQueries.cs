@@ -3,12 +3,13 @@ using HQSCare.Application.Features.Dashboards;
 using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Dashboards.Contracts;
 using HQSCare.Application.Features.VarietyLifecycles.Common;
+using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, OrchardProtocolRollout? protocolRollout = null)
+internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, IPhiComplianceQueries phiComplianceQueries, OrchardProtocolRollout? protocolRollout = null)
     : ICooperativeDashboardQueries
 {
     public async Task<CooperativeCoordinationDashboardResponse> GetDashboardAsync(
@@ -39,7 +40,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, 
                 ic.Id,
                 ic.CampaignName,
                 ic.Status.ToString(),
-                DateOnly.FromDateTime(ic.CreatedAt.DateTime),
+                ic.RegistrationStartDate,
                 ic.RegistrationDeadline,
                 ic.CampaignItems.Count))
             .ToListAsync(ct);
@@ -83,8 +84,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, 
             itemDemands);
 
         // 3. Output contracts & fulfillment strictly from QC AcceptedQuantity (GBR-29)
-        var contractsQuery = context.OutputContracts.AsNoTracking()
-            .Include(oc => oc.ContractItems);
+        var contractsQuery = context.OutputContracts.AsNoTracking();
 
         var contractsCount = await contractsQuery.CountAsync(ct);
         var contractsList = await contractsQuery
@@ -95,14 +95,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, 
 
         var contractIds = contractsList.Select(c => c.Id).ToList();
 
-        var acceptedMap = await context.DeliveryLots.AsNoTracking()
-            .Where(dl => dl.AcceptedQuantity.HasValue
-                         && dl.SupplyRequestItem != null
-                         && dl.SupplyRequestItem.ContractItem != null
-                         && contractIds.Contains(dl.SupplyRequestItem.ContractItem.OutputContractId))
-            .GroupBy(dl => dl.SupplyRequestItem!.ContractItem!.OutputContractId)
-            .Select(g => new { OutputContractId = g.Key, TotalAccepted = g.Sum(dl => dl.AcceptedQuantity!.Value) })
-            .ToDictionaryAsync(x => x.OutputContractId, x => x.TotalAccepted, ct);
+        var progress = await DashboardContractProgressQueries.LoadAsync(context, contractIds, ct);
 
         var contractItems = contractsList.Select(oc => new CooperativeContractSummaryResponse(
             oc.Id,
@@ -111,8 +104,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, 
             oc.Status.ToString(),
             oc.SigningDate,
             oc.ExpiryDate,
-            oc.ContractItems.Sum(ci => ci.RequiredQuantity),
-            acceptedMap.GetValueOrDefault(oc.Id, 0m)))
+            progress[oc.Id]))
             .ToList();
 
         // 4. Open supplementary requests
@@ -212,11 +204,14 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, 
                           && a.Status == CarePlanAdjustmentStatus.Pending,
                 ct);
 
-        var activePhiWarningsCount = await context.HarvestRecords.AsNoTracking()
-            .CountAsync(h => h.HasPhiWarning
-                          && h.CropSeason != null
-                          && h.CropSeason.Status == CropSeasonStatus.Active,
-                ct);
+        var activeHarvests = await context.HarvestRecords.AsNoTracking()
+            .Where(h => h.CropSeason != null && h.CropSeason.Status == CropSeasonStatus.Active)
+            .Select(h => new { h.Id, h.CropSeasonId, h.ZoneId, h.HarvestDate })
+            .ToListAsync(ct);
+        var phiAssessments = await phiComplianceQueries.AssessBatchAsync(activeHarvests
+            .Select(h => new PhiAssessmentTarget(h.CropSeasonId, h.ZoneId, h.Id, null, h.HarvestDate))
+            .ToArray(), ct);
+        var activePhiWarningsCount = phiAssessments.Values.Count(a => a.Status != PhiAssessmentStatus.Compliant);
 
         var protocolGovernance = new ProtocolGovernanceSummaryResponse(
             PublishedProtocolsCount: publishedProtocolsCount,
@@ -361,8 +356,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, 
     private async Task<PaginatedList<CooperativeIndicatorItemResponse>> GetPagedContractsAsync(
         string indicator, int pageNumber, int pageSize, CancellationToken ct)
     {
-        var query = context.OutputContracts.AsNoTracking()
-            .Include(oc => oc.ContractItems);
+        var query = context.OutputContracts.AsNoTracking();
 
         var total = await query.CountAsync(ct);
         var skip = (int)Math.Min((long)(pageNumber - 1) * pageSize, int.MaxValue);
@@ -376,14 +370,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, 
 
         var contractIds = contracts.Select(c => c.Id).ToList();
 
-        var acceptedMap = await context.DeliveryLots.AsNoTracking()
-            .Where(dl => dl.AcceptedQuantity.HasValue
-                         && dl.SupplyRequestItem != null
-                         && dl.SupplyRequestItem.ContractItem != null
-                         && contractIds.Contains(dl.SupplyRequestItem.ContractItem.OutputContractId))
-            .GroupBy(dl => dl.SupplyRequestItem!.ContractItem!.OutputContractId)
-            .Select(g => new { OutputContractId = g.Key, TotalAccepted = g.Sum(dl => dl.AcceptedQuantity!.Value) })
-            .ToDictionaryAsync(x => x.OutputContractId, x => x.TotalAccepted, ct);
+        var progress = await DashboardContractProgressQueries.LoadAsync(context, contractIds, ct);
 
         var items = contracts.Select(oc => new CooperativeIndicatorItemResponse(
             indicator,
@@ -392,7 +379,8 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context, 
             oc.Status.ToString(),
             oc.SigningDate,
             oc.BuyerName,
-            $"Accepted: {acceptedMap.GetValueOrDefault(oc.Id, 0m)} / {oc.ContractItems.Sum(ci => ci.RequiredQuantity)}"))
+            null,
+            ContractProgress: progress[oc.Id]))
             .ToList();
 
         return new PaginatedList<CooperativeIndicatorItemResponse>(items, total, pageNumber, pageSize);

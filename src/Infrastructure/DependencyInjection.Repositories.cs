@@ -150,6 +150,7 @@ public static partial class DependencyInjection
         services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
         services.AddScoped<IOrchardQueries, OrchardQueries>();
         services.AddScoped<ISpatialTransactionManager, SpatialTransactionManager>();
+        services.AddScoped<IOrchardBoundaryLock, OrchardBoundaryLock>();
         services.AddScoped<IPublicationTransactionManager, PublicationTransactionManager>();
         services.AddScoped<IStageLockTransactionManager, StageLockTransactionManager>();
         services.AddScoped<IContractTransactionManager, ContractTransactionManager>();

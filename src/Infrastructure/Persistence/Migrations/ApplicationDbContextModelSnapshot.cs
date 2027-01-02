@@ -3007,9 +3007,7 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrchardCode")
                         .IsUnique();
 
-                    b.HasIndex("OwnerId")
-                        .IsUnique()
-                        .HasFilter("[OwnerId] IS NOT NULL");
+                    b.HasIndex("OwnerId");
 
                     b.ToTable("MemberOrchards", null, t =>
                         {

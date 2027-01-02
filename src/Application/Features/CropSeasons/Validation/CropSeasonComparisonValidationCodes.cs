@@ -22,6 +22,14 @@ public static class CropSeasonComparisonValidationCodes
     public const string SeasonIdsRequired = "CropSeason.SeasonIds.Required";
 
     [ValidationCodeMetadata(
+        Description = "Each crop season identifier must be non-empty.",
+        Conditions = "An element of seasonIds is an empty Guid.",
+        Distinctions = "Indexed element validation occurs before ownership lookup; foreign non-empty IDs remain 404.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string SeasonIdRequired = "CropSeason.SeasonId.Required";
+
+    [ValidationCodeMetadata(
         Description = "At least two distinct crop seasons are required for comparison.",
         Conditions = "The count of distinct season IDs is less than 2.",
         Distinctions = "Enforces comparison minimum bound per GBR-115.",

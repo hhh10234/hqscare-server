@@ -8,5 +8,6 @@ namespace HQSCare.Application.Features.Dashboards.Queries.GetOrchardOperationalI
 public sealed record GetOrchardOperationalIndicatorQuery(
     string Indicator,
     int PageNumber = 1,
-    int PageSize = 20)
+    int PageSize = 20,
+    Guid? OrchardId = null)
     : IQuery<Result<PaginatedList<OrchardIndicatorItemResponse>>>, IPaginatedQuery;

@@ -22,6 +22,15 @@ public static class MemberOrchardErrors
     public static readonly Error OwnerAlreadyAssigned =
         Error.Conflict("MemberOrchard.OwnerAlreadyAssigned", "The selected owner already has an orchard.");
 
+    [ErrorMetadata(
+        Description = "Select an orchard before continuing.",
+        Conditions = "An implicit orchard request is made by an owner with multiple orchards.",
+        Distinctions = "The orchard ID selects a resource; the authenticated caller remains the actor.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error SelectionRequired =
+        Error.Validation("MemberOrchard.SelectionRequired", "Select an orchard before continuing.");
+
     public const string CodeAlreadyExistsCode = "MemberOrchard.CodeAlreadyExists";
 
     [ErrorMetadata(CodeAlreadyExistsCode,
@@ -80,6 +89,15 @@ public static class MemberOrchardErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidBoundarySrid =
         Error.Validation("MemberOrchard.InvalidBoundarySrid", "The boundary geometry must use SRID 4326.");
+
+    [ErrorMetadata(
+        Description = "The orchard boundary shares interior area with another orchard.",
+        Conditions = "Saving or relocating a boundary that intersects another orchard boundary beyond touching, including inactive orchards.",
+        Distinctions = "Containment and equality are conflicts; shared edges and vertices are allowed. No conflicting orchard details are disclosed.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error BoundaryOverlapsAnotherOrchard =
+        Error.Conflict("MemberOrchard.BoundaryOverlapsAnotherOrchard", "The orchard boundary overlaps another orchard. Adjust the boundary and try again.");
 
     [ErrorMetadata(
         Description = "The orchard is already inactive.",

@@ -27,6 +27,8 @@ internal sealed class GetOrchardProtocolComplianceDetailQueryHandler(
             periodEnd,
             lookaheadDays,
             request.SeasonStatus,
+            request.VarietyId,
+            request.VarietyLifecycleId,
             cancellationToken);
 
         return detail is null

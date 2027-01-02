@@ -742,6 +742,10 @@ public sealed class GetCareTaskPhotoQueryHandlerTests
         public Task<MemberOrchard?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default) =>
             Task.FromResult(Orchards.FirstOrDefault(o => o.Id == id));
 
+        public Task<bool> HasConflictingBoundaryAsync(
+            Guid excludedOrchardId, NetTopologySuite.Geometries.Polygon candidateBoundary, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion) { }
 
         public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default) =>

@@ -23,9 +23,10 @@ public sealed class DashboardsController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetOrchardOperationalDashboardAsync(
         [FromQuery] int boundedLimit = 5,
+        [FromQuery] Guid? orchardId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetOrchardOperationalDashboardQuery(boundedLimit);
+        var query = new GetOrchardOperationalDashboardQuery(boundedLimit, orchardId);
         var result = await Sender.Send(query, cancellationToken);
         return HandleResult(result);
     }
@@ -41,9 +42,10 @@ public sealed class DashboardsController : ApiControllerBase
         [FromRoute] string indicator,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] Guid? orchardId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetOrchardOperationalIndicatorQuery(indicator, pageNumber, pageSize);
+        var query = new GetOrchardOperationalIndicatorQuery(indicator, pageNumber, pageSize, orchardId);
         var result = await Sender.Send(query, cancellationToken);
         return HandleResult(result);
     }

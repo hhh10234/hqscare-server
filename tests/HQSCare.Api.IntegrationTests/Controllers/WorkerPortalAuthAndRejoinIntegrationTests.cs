@@ -709,6 +709,8 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
         var joinResp = await _client.PostAsJsonAsync(
             $"/api/worker-portal/tasks/{taskId}/join",
             new { name = "  Nguyen Van Joined  ", phoneNumber = "  0905123456  " });
+        Assert.That(joinResp.StatusCode, Is.EqualTo(HttpStatusCode.Created),
+            await _factory.Services.GetRequiredService<RequestFailureDiagnostics>().DescribeResponseAsync(joinResp));
         var sessionDto = await joinResp.Content.ReadFromJsonAsync<WorkerJoinSessionResponse>(TestJsonOptions.CaseInsensitive);
 
         AssertSecurityHeaders(joinResp);
@@ -1818,8 +1820,10 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
                 {
                     RequestFailureDiagnostics.Register(services, static context =>
                         HttpMethods.IsPost(context.Request.Method)
-                        && context.Request.Path.StartsWithSegments("/api/care-tasks", out var remainder)
-                        && remainder.Value?.EndsWith("/cancel", StringComparison.Ordinal) == true);
+                        && ((context.Request.Path.StartsWithSegments("/api/care-tasks", out var remainder)
+                                && remainder.Value?.EndsWith("/cancel", StringComparison.Ordinal) == true)
+                            || (context.Request.Path.StartsWithSegments("/api/worker-portal/tasks", out var workerRemainder)
+                                && workerRemainder.Value?.EndsWith("/join", StringComparison.Ordinal) == true)));
                     services.AddSingleton<IStartupFilter>(new RemoteIpStartupFilter(IPAddress.Parse("127.0.0.1")));
                     services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
                         .Configure<TimeProvider>((options, tp) =>

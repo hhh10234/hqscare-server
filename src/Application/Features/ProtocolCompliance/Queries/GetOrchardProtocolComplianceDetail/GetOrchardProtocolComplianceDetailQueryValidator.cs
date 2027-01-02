@@ -12,6 +12,16 @@ public sealed class GetOrchardProtocolComplianceDetailQueryValidator
             .NotEmpty()
             .WithErrorCode(ProtocolComplianceValidationCodes.OrchardIdRequired);
 
+        RuleFor(x => x.VarietyLifecycleId)
+            .NotEqual(Guid.Empty)
+            .When(x => x.VarietyLifecycleId.HasValue)
+            .WithErrorCode(ProtocolComplianceValidationCodes.VarietyLifecycleIdInvalidValue);
+
+        RuleFor(x => x.VarietyId)
+            .NotEqual(Guid.Empty)
+            .When(x => x.VarietyId.HasValue)
+            .WithErrorCode(ProtocolComplianceValidationCodes.VarietyIdInvalidValue);
+
         RuleFor(x => x.SeasonStatus)
             .IsInEnum()
             .When(x => x.SeasonStatus.HasValue)

@@ -16578,7 +16578,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.SeasonIds.DuplicateSeasonsNotAllowed` (location: `validationErrorItem`): Duplicate crop season identifiers are not allowed in comparison request. Conditions: Query parameter seasonIds contains duplicate values.\n- `CropSeason.SeasonIds.MaximumSeasonsExceeded` (location: `validationErrorItem`): Cannot compare more than 20 crop seasons at once. Conditions: The count of distinct season IDs exceeds 20.\n- `CropSeason.SeasonIds.MinimumSeasonsRequired` (location: `validationErrorItem`): At least two distinct crop seasons are required for comparison. Conditions: The count of distinct season IDs is less than 2.\n- `CropSeason.SeasonIds.Required` (location: `validationErrorItem`): Season identifiers parameter is required. Conditions: Query parameter seasonIds is missing or empty.\n- `CropSeason.ZoneId.Required` (location: `validationErrorItem`): Zone identifier cannot be empty. Conditions: ZoneId route parameter is empty Guid.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.SeasonId.Required` (location: `validationErrorItem`): Each crop season identifier must be non-empty. Conditions: An element of seasonIds is an empty Guid.\n- `CropSeason.SeasonIds.DuplicateSeasonsNotAllowed` (location: `validationErrorItem`): Duplicate crop season identifiers are not allowed in comparison request. Conditions: Query parameter seasonIds contains duplicate values.\n- `CropSeason.SeasonIds.MaximumSeasonsExceeded` (location: `validationErrorItem`): Cannot compare more than 20 crop seasons at once. Conditions: The count of distinct season IDs exceeds 20.\n- `CropSeason.SeasonIds.MinimumSeasonsRequired` (location: `validationErrorItem`): At least two distinct crop seasons are required for comparison. Conditions: The count of distinct season IDs is less than 2.\n- `CropSeason.SeasonIds.Required` (location: `validationErrorItem`): Season identifiers parameter is required. Conditions: Query parameter seasonIds is missing or empty.\n- `CropSeason.ZoneId.Required` (location: `validationErrorItem`): Zone identifier cannot be empty. Conditions: ZoneId route parameter is empty Guid.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16610,6 +16610,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.SeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "An element of seasonIds is an empty Guid."
               },
               {
                 "code": "CropSeason.SeasonIds.DuplicateSeasonsNotAllowed",
@@ -17455,6 +17461,14 @@
               "format": "int32",
               "default": 5
             }
+          },
+          {
+            "name": "orchardId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -17469,7 +17483,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Dashboard.OrchardId.Invalid` (location: `validationErrorItem`): Orchard ID must not be empty when provided. Conditions: The provided orchard ID is empty.\n- `MemberOrchard.SelectionRequired` (location: `errorCode`): Select an orchard before continuing. Conditions: The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17501,6 +17515,18 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Dashboard.OrchardId.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The provided orchard ID is empty."
+              },
+              {
+                "code": "MemberOrchard.SelectionRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard."
               }
             ],
             "x-applied-profiles": [
@@ -17551,7 +17577,7 @@
             ]
           },
           "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Dashboard.OrchardNotFound` (location: `errorCode`): No member orchard was found for the current user. Conditions: No member orchard was found for the current user.",
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Dashboard.OrchardNotFound` (location: `errorCode`): No member orchard was found for the current user. Conditions: No matching owned orchard was found for the current user.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17564,7 +17590,7 @@
                 "code": "Dashboard.OrchardNotFound",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "No member orchard was found for the current user."
+                "conditions": "No matching owned orchard was found for the current user."
               }
             ],
             "x-applied-profiles": [ ]
@@ -17609,6 +17635,14 @@
               "format": "int32",
               "default": 20
             }
+          },
+          {
+            "name": "orchardId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -17623,7 +17657,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Dashboard.Indicator.Invalid` (location: `validationErrorItem`): Dashboard indicator name is invalid or unsupported. Conditions: Indicator path parameter does not match any allowed indicator.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Dashboard.Indicator.Invalid` (location: `validationErrorItem`): Dashboard indicator name is invalid or unsupported. Conditions: Indicator path parameter does not match any allowed indicator.\n- `Dashboard.OrchardId.Invalid` (location: `validationErrorItem`): Orchard ID must not be empty when provided. Conditions: The provided orchard ID is empty.\n- `MemberOrchard.SelectionRequired` (location: `errorCode`): Select an orchard before continuing. Conditions: The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17673,6 +17707,18 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Indicator path parameter does not match any allowed indicator."
+              },
+              {
+                "code": "Dashboard.OrchardId.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The provided orchard ID is empty."
+              },
+              {
+                "code": "MemberOrchard.SelectionRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard."
               }
             ],
             "x-applied-profiles": [
@@ -17723,7 +17769,7 @@
             ]
           },
           "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Dashboard.OrchardNotFound` (location: `errorCode`): No member orchard was found for the current user. Conditions: No member orchard was found for the current user.",
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Dashboard.OrchardNotFound` (location: `errorCode`): No member orchard was found for the current user. Conditions: No matching owned orchard was found for the current user.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17736,7 +17782,7 @@
                 "code": "Dashboard.OrchardNotFound",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "No member orchard was found for the current user."
+                "conditions": "No matching owned orchard was found for the current user."
               }
             ],
             "x-applied-profiles": [ ]
@@ -39864,7 +39910,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.NameAlreadyExists` (location: `errorCode`): The member orchard name already exists. Conditions: The normalized orchard name is already in use under the enforced name key.\n- `MemberOrchard.OwnerAlreadyAssigned` (location: `errorCode`): The selected owner already has an orchard. Conditions: The selected owner already has an orchard.\n- `MemberOrchard.OwnerInactive` (location: `errorCode`): The selected orchard owner account is inactive. Conditions: The selected orchard owner is inactive.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.NameAlreadyExists` (location: `errorCode`): The member orchard name already exists. Conditions: The normalized orchard name is already in use under the enforced name key.\n- `MemberOrchard.OwnerInactive` (location: `errorCode`): The selected orchard owner account is inactive. Conditions: The selected orchard owner is inactive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -39884,12 +39930,6 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The normalized orchard name is already in use under the enforced name key."
-              },
-              {
-                "code": "MemberOrchard.OwnerAlreadyAssigned",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The selected owner already has an orchard."
               },
               {
                 "code": "MemberOrchard.OwnerInactive",
@@ -39921,6 +39961,156 @@
             ],
             "x-applied-profiles": [
               "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/member-orchards/mine": {
+      "get": {
+        "tags": [
+          "OwnedOrchards"
+        ],
+        "operationId": "OwnedOrchards_GetPaged",
+        "parameters": [
+          {
+            "name": "PageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SearchTerm",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfOwnedOrchardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.SearchTerm.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
             ]
           }
         },
@@ -41707,6 +41897,14 @@
               "type": "number",
               "format": "double"
             }
+          },
+          {
+            "name": "OrchardId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -41721,7 +41919,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OrchardMap.Layers.InvalidValue` (location: `validationErrorItem`): Map layer is not a supported value. Conditions: A layers item is not one of Boundary, Zones, Rows, Positions.\n- `OrchardMap.MaxLatitude.OutOfRange` (location: `validationErrorItem`): Maximum latitude is out of range. Conditions: maxLatitude is outside -90 to 90 or is not greater than minLatitude.\n- `OrchardMap.MaxLatitude.Required` (location: `validationErrorItem`): Maximum latitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but maxLatitude is missing.\n- `OrchardMap.MaxLongitude.OutOfRange` (location: `validationErrorItem`): Maximum longitude is out of range. Conditions: maxLongitude is outside -180 to 180 or is not greater than minLongitude.\n- `OrchardMap.MaxLongitude.Required` (location: `validationErrorItem`): Maximum longitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but maxLongitude is missing.\n- `OrchardMap.MinLatitude.OutOfRange` (location: `validationErrorItem`): Minimum latitude is out of range. Conditions: minLatitude is outside -90 to 90.\n- `OrchardMap.MinLatitude.Required` (location: `validationErrorItem`): Minimum latitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but minLatitude is missing.\n- `OrchardMap.MinLongitude.OutOfRange` (location: `validationErrorItem`): Minimum longitude is out of range. Conditions: minLongitude is outside -180 to 180.\n- `OrchardMap.MinLongitude.Required` (location: `validationErrorItem`): Minimum longitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but minLongitude is missing.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.SelectionRequired` (location: `errorCode`): Select an orchard before continuing. Conditions: The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard.\n- `OrchardMap.Layers.InvalidValue` (location: `validationErrorItem`): Map layer is not a supported value. Conditions: A layers item is not one of Boundary, Zones, Rows, Positions.\n- `OrchardMap.MaxLatitude.OutOfRange` (location: `validationErrorItem`): Maximum latitude is out of range. Conditions: maxLatitude is outside -90 to 90 or is not greater than minLatitude.\n- `OrchardMap.MaxLatitude.Required` (location: `validationErrorItem`): Maximum latitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but maxLatitude is missing.\n- `OrchardMap.MaxLongitude.OutOfRange` (location: `validationErrorItem`): Maximum longitude is out of range. Conditions: maxLongitude is outside -180 to 180 or is not greater than minLongitude.\n- `OrchardMap.MaxLongitude.Required` (location: `validationErrorItem`): Maximum longitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but maxLongitude is missing.\n- `OrchardMap.MinLatitude.OutOfRange` (location: `validationErrorItem`): Minimum latitude is out of range. Conditions: minLatitude is outside -90 to 90.\n- `OrchardMap.MinLatitude.Required` (location: `validationErrorItem`): Minimum latitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but minLatitude is missing.\n- `OrchardMap.MinLongitude.OutOfRange` (location: `validationErrorItem`): Minimum longitude is out of range. Conditions: minLongitude is outside -180 to 180.\n- `OrchardMap.MinLongitude.Required` (location: `validationErrorItem`): Minimum longitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but minLongitude is missing.\n- `OrchardMap.OrchardId.InvalidValue` (location: `validationErrorItem`): Orchard ID must not be empty when provided. Conditions: orchardId is provided as an empty GUID.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -41753,6 +41951,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "MemberOrchard.SelectionRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard."
               },
               {
                 "code": "OrchardMap.Layers.InvalidValue",
@@ -41807,6 +42011,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Another area-of-interest bound is provided but minLongitude is missing."
+              },
+              {
+                "code": "OrchardMap.OrchardId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "orchardId is provided as an empty GUID."
               }
             ],
             "x-applied-profiles": [
@@ -41857,7 +42067,7 @@
             ]
           },
           "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFoundForOwner` (location: `errorCode`): No member orchard is assigned to the current owner. Conditions: The authenticated Orchard Owner has no member orchard assigned.",
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFoundForOwner` (location: `errorCode`): No member orchard is assigned to the current owner. Conditions: The authenticated Orchard Owner has no matching owned orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -41870,7 +42080,7 @@
                 "code": "MemberOrchard.NotFoundForOwner",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "The authenticated Orchard Owner has no member orchard assigned."
+                "conditions": "The authenticated Orchard Owner has no matching owned orchard."
               }
             ],
             "x-applied-profiles": [ ]
@@ -41955,6 +42165,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "OrchardId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -41969,7 +42187,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.FruitType.Unsupported` (location: `validationErrorItem`): The fruit type code filter is no longer supported. Use fruitTypeId instead. Conditions: The obsolete fruit type query key is present on orchard search or spatial summary after ownership is verified.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OrchardMap.LifecycleStatuses.InvalidValue` (location: `validationErrorItem`): Plant lifecycle status is not a supported value. Conditions: A lifecycleStatuses item is not one of Active, Dead, Removed, Ended.\n- `OrchardMap.ObjectTypes.InvalidValue` (location: `validationErrorItem`): Orchard object type is not a supported value. Conditions: An objectTypes item is not one of Zone, Row, Position, Plant.\n- `OrchardMap.SearchTerm.Required` (location: `validationErrorItem`): A search term or at least one search criterion is required. Conditions: searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.FruitType.Unsupported` (location: `validationErrorItem`): The fruit type code filter is no longer supported. Use fruitTypeId instead. Conditions: The obsolete fruit type query key is present on orchard search or spatial summary after ownership is verified.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.SelectionRequired` (location: `errorCode`): Select an orchard before continuing. Conditions: The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard.\n- `OrchardMap.LifecycleStatuses.InvalidValue` (location: `validationErrorItem`): Plant lifecycle status is not a supported value. Conditions: A lifecycleStatuses item is not one of Active, Dead, Removed, Ended.\n- `OrchardMap.ObjectTypes.InvalidValue` (location: `validationErrorItem`): Orchard object type is not a supported value. Conditions: An objectTypes item is not one of Zone, Row, Position, Plant.\n- `OrchardMap.OrchardId.InvalidValue` (location: `validationErrorItem`): Orchard ID must not be empty when provided. Conditions: orchardId is provided as an empty GUID.\n- `OrchardMap.SearchTerm.Required` (location: `validationErrorItem`): A search term or at least one search criterion is required. Conditions: searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42015,6 +42233,12 @@
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
               },
               {
+                "code": "MemberOrchard.SelectionRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard."
+              },
+              {
                 "code": "OrchardMap.LifecycleStatuses.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
@@ -42025,6 +42249,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "An objectTypes item is not one of Zone, Row, Position, Plant."
+              },
+              {
+                "code": "OrchardMap.OrchardId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "orchardId is provided as an empty GUID."
               },
               {
                 "code": "OrchardMap.SearchTerm.Required",
@@ -42081,7 +42311,7 @@
             ]
           },
           "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFoundForOwner` (location: `errorCode`): No member orchard is assigned to the current owner. Conditions: The authenticated Orchard Owner has no member orchard assigned.",
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFoundForOwner` (location: `errorCode`): No member orchard is assigned to the current owner. Conditions: The authenticated Orchard Owner has no matching owned orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42094,7 +42324,7 @@
                 "code": "MemberOrchard.NotFoundForOwner",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "The authenticated Orchard Owner has no member orchard assigned."
+                "conditions": "The authenticated Orchard Owner has no matching owned orchard."
               }
             ],
             "x-applied-profiles": [ ]
@@ -42417,7 +42647,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `MemberOrchard.BoundaryRequiresActiveOrchard` (location: `errorCode`): Orchard must be active to configure boundary. Conditions: Orchard must be active to configure boundary.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `MemberOrchard.BoundaryOverlapsAnotherOrchard` (location: `errorCode`): The orchard boundary shares interior area with another orchard. Conditions: The boundary shares interior area with another orchard; touching is allowed.\n- `MemberOrchard.BoundaryRequiresActiveOrchard` (location: `errorCode`): Orchard must be active to configure boundary. Conditions: Orchard must be active to configure boundary.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42431,6 +42661,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "A concurrency conflict occurred."
+              },
+              {
+                "code": "MemberOrchard.BoundaryOverlapsAnotherOrchard",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The boundary shares interior area with another orchard; touching is allowed."
               },
               {
                 "code": "MemberOrchard.BoundaryRequiresActiveOrchard",
@@ -44583,7 +44819,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `MemberOrchard.BoundaryRequiredForRelocation` (location: `errorCode`): An orchard boundary must be configured before relocating the orchard. Conditions: The member orchard must have a configured boundary before it can be relocated.\n- `MemberOrchard.OrchardInactive` (location: `errorCode`): The member orchard is inactive. Conditions: The member orchard is inactive; its operational data cannot be changed.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `MemberOrchard.BoundaryOverlapsAnotherOrchard` (location: `errorCode`): The orchard boundary shares interior area with another orchard. Conditions: The relocated boundary shares interior area with another orchard; touching is allowed.\n- `MemberOrchard.BoundaryRequiredForRelocation` (location: `errorCode`): An orchard boundary must be configured before relocating the orchard. Conditions: The member orchard must have a configured boundary before it can be relocated.\n- `MemberOrchard.OrchardInactive` (location: `errorCode`): The member orchard is inactive. Conditions: The member orchard is inactive; its operational data cannot be changed.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -44597,6 +44833,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "MemberOrchard.BoundaryOverlapsAnotherOrchard",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The relocated boundary shares interior area with another orchard; touching is allowed."
               },
               {
                 "code": "MemberOrchard.BoundaryRequiredForRelocation",
@@ -59856,6 +60098,151 @@
         ]
       }
     },
+    "/api/reports/protocol-compliance/deviations/{adjustmentId}": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Gets one minor or major protocol deviation by its exact adjustment identifier.",
+        "description": "Read-only technical data, independent of report filters. Does not grant exception review or private season access.",
+        "operationId": "Reports_GetProtocolDeviationDetail",
+        "parameters": [
+          {
+            "name": "adjustmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtocolDeviationSummaryItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CarePlanAdjustment.AdjustmentId.Required` (location: `validationErrorItem`): Adjustment identifier is required. Conditions: The adjustment identifier is required.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CarePlanAdjustment.AdjustmentId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The adjustment identifier is required."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CarePlanAdjustment.NotFound` (location: `errorCode`): The requested protocol deviation was not found. Conditions: The requested protocol deviation was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CarePlanAdjustment.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested protocol deviation was not found."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/reports/protocol-compliance": {
       "get": {
         "tags": [
@@ -59911,6 +60298,14 @@
             "schema": {
               "type": "string",
               "format": "date"
+            }
+          },
+          {
+            "name": "varietyLifecycleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -60046,6 +60441,14 @@
             }
           },
           {
+            "name": "varietyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "seasonStatus",
             "in": "query",
             "schema": {
@@ -60075,6 +60478,14 @@
             "schema": {
               "type": "string",
               "format": "date"
+            }
+          },
+          {
+            "name": "varietyLifecycleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -71473,7 +71884,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `VarietyLifecycle.Id.Required` (location: `validationErrorItem`): Variety lifecycle identifier is required. Conditions: Variety lifecycle identifier is missing, null, or empty GUID.\n- `VarietyLifecycle.OrchardId.Invalid` (location: `validationErrorItem`): Orchard identifier cannot be empty GUID. Conditions: Optional memberOrchardId parameter is provided as empty GUID.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.SelectionRequired` (location: `errorCode`): Select an orchard before continuing. Conditions: An implicit orchard request is made by an owner with multiple orchards.\n- `VarietyLifecycle.Id.Required` (location: `validationErrorItem`): Variety lifecycle identifier is required. Conditions: Variety lifecycle identifier is missing, null, or empty GUID.\n- `VarietyLifecycle.OrchardId.Invalid` (location: `validationErrorItem`): Orchard identifier cannot be empty GUID. Conditions: Optional memberOrchardId parameter is provided as empty GUID.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -71505,6 +71916,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "MemberOrchard.SelectionRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "An implicit orchard request is made by an owner with multiple orchards."
               },
               {
                 "code": "VarietyLifecycle.Id.Required",
@@ -81452,6 +81869,88 @@
           }
         }
       },
+      "ContractItemProgressResponse": {
+        "required": [
+          "contractItemId",
+          "fruitTypeId",
+          "varietyId",
+          "qualityCriteria",
+          "unitId",
+          "unitName",
+          "requiredQuantity",
+          "acceptedQuantity",
+          "shortfallQuantity",
+          "deliveryDeadline"
+        ],
+        "type": "object",
+        "properties": {
+          "contractItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fruitTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "qualityCriteria": {
+            "type": "string"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "requiredQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "acceptedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "shortfallQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "deliveryDeadline": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ContractProgressResponse": {
+        "required": [
+          "totalItemsCount",
+          "fulfilledItemsCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalItemsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fulfilledItemsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractItemProgressResponse"
+            }
+          }
+        }
+      },
       "CooperativeCampaignItemDemandSummaryResponse": {
         "required": [
           "campaignItemId",
@@ -81537,7 +82036,10 @@
             "type": "string"
           },
           "registrationStartDate": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date"
           },
           "registrationEndDate": {
@@ -81558,8 +82060,7 @@
           "status",
           "contractDate",
           "deliveryDeadline",
-          "totalContractedQuantity",
-          "totalAcceptedQuantity"
+          "progress"
         ],
         "type": "object",
         "properties": {
@@ -81584,13 +82085,8 @@
             "type": "string",
             "format": "date"
           },
-          "totalContractedQuantity": {
-            "type": "number",
-            "format": "double"
-          },
-          "totalAcceptedQuantity": {
-            "type": "number",
-            "format": "double"
+          "progress": {
+            "$ref": "#/components/schemas/ContractProgressResponse"
           }
         }
       },
@@ -81691,6 +82187,16 @@
               },
               {
                 "$ref": "#/components/schemas/CooperativeCampaignItemDemandSummaryResponse"
+              }
+            ]
+          },
+          "contractProgress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContractProgressResponse"
               }
             ]
           }
@@ -89209,7 +89715,14 @@
           "expectedDate",
           "stageName",
           "cropSeasonId",
-          "seasonName"
+          "seasonName",
+          "enforcementLevel",
+          "dueWindowStart",
+          "dueWindowEnd",
+          "complianceStatus",
+          "occurrenceNumber",
+          "linkedCareTaskId",
+          "linkedCareTaskStatus"
         ],
         "type": "object",
         "properties": {
@@ -89236,6 +89749,37 @@
           },
           "seasonName": {
             "type": "string"
+          },
+          "enforcementLevel": {
+            "type": "string"
+          },
+          "dueWindowStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueWindowEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "complianceStatus": {
+            "type": "string"
+          },
+          "occurrenceNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linkedCareTaskId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "linkedCareTaskStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -89404,6 +89948,16 @@
               },
               {
                 "$ref": "#/components/schemas/CurrentSeasonZoneSummaryResponse"
+              }
+            ]
+          },
+          "expectedCare": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrchardExpectedCareSummaryResponse"
               }
             ]
           }
@@ -89854,6 +90408,11 @@
           },
           "emailVerified": {
             "type": "boolean"
+          },
+          "orchardCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -89938,6 +90497,20 @@
             "items": {
               "$ref": "#/components/schemas/MandatoryCareOccurrenceResponse"
             }
+          },
+          "varietyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "varietyLifecycleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -90701,6 +91274,34 @@
           }
         }
       },
+      "OwnedOrchardResponse": {
+        "required": [
+          "id",
+          "orchardName",
+          "address",
+          "status",
+          "hasBoundary"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrchardStatus"
+          },
+          "hasBoundary": {
+            "type": "boolean"
+          }
+        }
+      },
       "PagedAdjustmentsResponse": {
         "type": "object",
         "properties": {
@@ -91430,6 +92031,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OutputContractSummaryResponse"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfOwnedOrchardResponse": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnedOrchardResponse"
             }
           },
           "metadata": {
@@ -92523,7 +93142,10 @@
           "zoneId",
           "zoneName",
           "harvestDate",
-          "phiWarningDetails"
+          "phiWarningDetails",
+          "phiStatus",
+          "reasonCodes",
+          "earliestSafeHarvestDate"
         ],
         "type": "object",
         "properties": {
@@ -92558,6 +93180,22 @@
           },
           "phiWarningDetails": {
             "type": "string"
+          },
+          "phiStatus": {
+            "$ref": "#/components/schemas/PhiAssessmentStatus"
+          },
+          "reasonCodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhiReasonCode"
+            }
+          },
+          "earliestSafeHarvestDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -93834,6 +94472,13 @@
           "periodEnd": {
             "type": "string",
             "format": "date"
+          },
+          "varietyLifecycleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -96281,7 +96926,14 @@
           "careType",
           "expectedDate",
           "stageName",
-          "cropSeasonId"
+          "cropSeasonId",
+          "enforcementLevel",
+          "dueWindowStart",
+          "dueWindowEnd",
+          "complianceStatus",
+          "occurrenceNumber",
+          "linkedCareTaskId",
+          "linkedCareTaskStatus"
         ],
         "type": "object",
         "properties": {
@@ -96305,6 +96957,37 @@
           "cropSeasonId": {
             "type": "string",
             "format": "uuid"
+          },
+          "enforcementLevel": {
+            "type": "string"
+          },
+          "dueWindowStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueWindowEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "complianceStatus": {
+            "type": "string"
+          },
+          "occurrenceNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linkedCareTaskId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "linkedCareTaskStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -96439,14 +97122,63 @@
           }
         }
       },
+      "SafeOutputCommitmentDetailResponse": {
+        "required": [
+          "id",
+          "memberOrchardId",
+          "supplyRequestItemId",
+          "contractItemId",
+          "unitId",
+          "committedQuantity",
+          "commitmentDate",
+          "deletedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplyRequestItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "committedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "commitmentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "deletedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "SafeOutputContractDetailResponse": {
         "required": [
           "id",
           "contractCode",
           "status",
           "deliveryDeadline",
-          "totalQuantity",
-          "acceptedQuantity"
+          "progress"
         ],
         "type": "object",
         "properties": {
@@ -96464,13 +97196,235 @@
             "type": "string",
             "format": "date"
           },
-          "totalQuantity": {
-            "type": "number",
-            "format": "double"
+          "progress": {
+            "$ref": "#/components/schemas/ContractProgressResponse"
+          }
+        }
+      },
+      "SafeProtocolCareObligationDetailResponse": {
+        "required": [
+          "id",
+          "cropSeasonId",
+          "seasonName",
+          "memberOrchardId",
+          "orchardName",
+          "varietyLifecycleId",
+          "careType",
+          "vietGapCriterionCode",
+          "stageName",
+          "enforcementLevel",
+          "dueWindowStart",
+          "dueWindowEnd",
+          "complianceStatus",
+          "occurrenceNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "acceptedQuantity": {
-            "type": "number",
-            "format": "double"
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "varietyLifecycleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "careType": {
+            "type": "string"
+          },
+          "vietGapCriterionCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stageName": {
+            "type": "string"
+          },
+          "enforcementLevel": {
+            "type": "string"
+          },
+          "dueWindowStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueWindowEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "complianceStatus": {
+            "type": "string"
+          },
+          "occurrenceNumber": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SafeProtocolDetailResponse": {
+        "required": [
+          "id",
+          "varietyId",
+          "protocolCode",
+          "protocolName",
+          "version",
+          "status",
+          "effectiveDate",
+          "standardCode",
+          "standardVersion",
+          "technicalReference",
+          "changeSummary"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "protocolCode": {
+            "type": "string"
+          },
+          "protocolName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "standardCode": {
+            "type": "string"
+          },
+          "standardVersion": {
+            "type": "string"
+          },
+          "technicalReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changeSummary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SafeProtocolExceptionDetailResponse": {
+        "required": [
+          "id",
+          "cropSeasonId",
+          "seasonName",
+          "memberOrchardId",
+          "orchardName",
+          "careActionId",
+          "careType",
+          "baselineRuleSnapshot",
+          "originalRule",
+          "adjustedRule",
+          "reason",
+          "effectiveDate",
+          "approvalStatus",
+          "adjustmentStatus",
+          "reviewerCredentialRef",
+          "reviewDecisionNote",
+          "reviewedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "careActionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careType": {
+            "type": "string"
+          },
+          "baselineRuleSnapshot": {
+            "type": "string"
+          },
+          "originalRule": {
+            "type": "string"
+          },
+          "adjustedRule": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "approvalStatus": {
+            "type": "string"
+          },
+          "adjustmentStatus": {
+            "type": "string"
+          },
+          "reviewerCredentialRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewDecisionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -96613,6 +97567,46 @@
               },
               {
                 "$ref": "#/components/schemas/SafeDeliveryLotDetailResponse"
+              }
+            ]
+          },
+          "varietyLifecycle": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeProtocolDetailResponse"
+              }
+            ]
+          },
+          "protocolException": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeProtocolExceptionDetailResponse"
+              }
+            ]
+          },
+          "protocolCareObligation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeProtocolCareObligationDetailResponse"
+              }
+            ]
+          },
+          "outputCommitment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeOutputCommitmentDetailResponse"
               }
             ]
           }
@@ -100895,6 +101889,11 @@
             "type": "boolean",
             "description": "True when the current email has been proven by a mailbox code; cleared whenever the email changes.",
             "readOnly": true
+          },
+          "orchardCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -102666,6 +103665,9 @@
       "name": "MemberOrchards"
     },
     {
+      "name": "OwnedOrchards"
+    },
+    {
       "name": "Notifications"
     },
     {
@@ -103286,6 +104288,15 @@
         "description": "The care action was not found.",
         "conditions": "The requested care action ID does not exist in the database or does not belong to the orchard.",
         "distinctions": "Distinct from validation errors; enforces tenant ownership isolation."
+      },
+      "CarePlanAdjustment.NotFound": {
+        "code": "CarePlanAdjustment.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The requested protocol deviation was not found.",
+        "conditions": "The adjustment is missing, is not a reportable deviation, or lacks a valid season and orchard context.",
+        "distinctions": "Read-only cooperative deviation detail; does not imply exception review eligibility."
       },
       "CareSchedule.ConsistentReadUnavailable": {
         "code": "CareSchedule.ConsistentReadUnavailable",
@@ -105483,6 +106494,15 @@
         "conditions": "Registering an orchard for an owner already linked to an active or inactive orchard.",
         "distinctions": "Rejects assigning a second orchard to an existing owner."
       },
+      "MemberOrchard.SelectionRequired": {
+        "code": "MemberOrchard.SelectionRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Select an orchard before continuing.",
+        "conditions": "An implicit orchard request is made by an owner with multiple orchards.",
+        "distinctions": "The orchard ID selects a resource; the authenticated caller remains the actor."
+      },
       "MemberOrchard.NameAlreadyExists": {
         "code": "MemberOrchard.NameAlreadyExists",
         "layer": "Domain",
@@ -105518,6 +106538,15 @@
         "description": "Invalid boundary spatial reference identifier (SRID).",
         "conditions": "The supplied polygon geometry does not use SRID 4326.",
         "distinctions": "Distinct from invalid geometry shape; enforces coordinate system requirement."
+      },
+      "MemberOrchard.BoundaryOverlapsAnotherOrchard": {
+        "code": "MemberOrchard.BoundaryOverlapsAnotherOrchard",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The orchard boundary shares interior area with another orchard.",
+        "conditions": "Saving or relocating a boundary that intersects another orchard boundary beyond touching, including inactive orchards.",
+        "distinctions": "Containment and equality are conflicts; shared edges and vertices are allowed. No conflicting orchard details are disclosed."
       },
       "MemberOrchard.AlreadyInactive": {
         "code": "MemberOrchard.AlreadyInactive",
@@ -109335,6 +110364,15 @@
         "conditions": "CropSeasonId route parameter is empty Guid.",
         "distinctions": "Applied to production summary commands and queries."
       },
+      "CarePlanAdjustment.AdjustmentId.Required": {
+        "code": "CarePlanAdjustment.AdjustmentId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Adjustment identifier is required.",
+        "conditions": "The route adjustment identifier is an empty GUID.",
+        "distinctions": "Field-level validation for read-only protocol deviation detail."
+      },
       "ProtocolCompliance.OrchardId.Required": {
         "code": "ProtocolCompliance.OrchardId.Required",
         "layer": "Application",
@@ -109361,6 +110399,24 @@
         "description": "The report period ends before it starts.",
         "conditions": "The supplied end date precedes the supplied start date.",
         "distinctions": "Field-level date range validation for protocol compliance reports."
+      },
+      "ProtocolCompliance.VarietyLifecycleId.InvalidValue": {
+        "code": "ProtocolCompliance.VarietyLifecycleId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Protocol version identifier must not be empty.",
+        "conditions": "The optional protocol version identifier is an empty GUID.",
+        "distinctions": "Selects a lifecycle version rather than a non-unique version number."
+      },
+      "ProtocolCompliance.VarietyId.InvalidValue": {
+        "code": "ProtocolCompliance.VarietyId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Variety identifier must not be empty.",
+        "conditions": "The optional variety identifier is an empty GUID.",
+        "distinctions": "Applies consistently to report and orchard detail filters."
       },
       "Plant.Id.Required": {
         "code": "Plant.Id.Required",
@@ -110729,6 +111785,15 @@
         "description": "Row version token format is invalid.",
         "conditions": "RowVersion string is not valid base64 or does not decode to exactly 8 bytes.",
         "distinctions": "Field-level validation error for optimistic concurrency token format."
+      },
+      "OrchardMap.OrchardId.InvalidValue": {
+        "code": "OrchardMap.OrchardId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard ID must not be empty when provided.",
+        "conditions": "orchardId is provided as an empty GUID.",
+        "distinctions": "Omitting orchardId supports legacy callers with exactly one owned orchard; an empty ID is not an omission."
       },
       "OrchardMap.Layers.InvalidValue": {
         "code": "OrchardMap.Layers.InvalidValue",
@@ -113340,6 +114405,15 @@
         "conditions": "Delivery date is after the current Vietnam business date when recording or editing a lot.",
         "distinctions": "A lot is recorded once it left the orchard; today is allowed."
       },
+      "Dashboard.OrchardId.Invalid": {
+        "code": "Dashboard.OrchardId.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard ID must not be empty when provided.",
+        "conditions": "orchardId is provided as an empty GUID.",
+        "distinctions": "Applied to orchard operational dashboard and indicator queries; omission is supported only for unambiguous legacy selection."
+      },
       "Dashboard.Indicator.Invalid": {
         "code": "Dashboard.Indicator.Invalid",
         "layer": "Application",
@@ -113483,6 +114557,15 @@
         "description": "Season identifiers parameter is required.",
         "conditions": "Query parameter seasonIds is missing or empty.",
         "distinctions": "Applied to season comparison query."
+      },
+      "CropSeason.SeasonId.Required": {
+        "code": "CropSeason.SeasonId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Each crop season identifier must be non-empty.",
+        "conditions": "An element of seasonIds is an empty Guid.",
+        "distinctions": "Indexed element validation occurs before ownership lookup; foreign non-empty IDs remain 404."
       },
       "CropSeason.SeasonIds.MinimumSeasonsRequired": {
         "code": "CropSeason.SeasonIds.MinimumSeasonsRequired",

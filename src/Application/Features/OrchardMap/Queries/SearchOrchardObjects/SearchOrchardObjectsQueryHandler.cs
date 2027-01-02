@@ -20,8 +20,14 @@ internal sealed class SearchOrchardObjectsQueryHandler(
 
     public async Task<Result<MapSearchResultResponse>> Handle(SearchOrchardObjectsQuery request, CancellationToken cancellationToken)
     {
-        // The orchard is always the caller's own; zone, row and variety ids only filter inside it (GBR-04).
-        var header = await orchardMapQueries.GetOrchardByOwnerIdAsync(currentUser.Id, cancellationToken);
+        var headers = await orchardMapQueries.GetOwnedHeadersAsync(
+            currentUser.Id, request.OrchardId, cancellationToken);
+        if (headers.Count > 1)
+        {
+            return Result.Failure<MapSearchResultResponse>(MemberOrchardErrors.SelectionRequired);
+        }
+
+        var header = headers.SingleOrDefault();
         if (header is null)
         {
             return Result.Failure<MapSearchResultResponse>(MemberOrchardErrors.NotFoundForOwner);

@@ -7,6 +7,9 @@ public interface IOrchardMapQueries
 {
     Task<OrchardMapHeaderResponse?> GetOrchardByOwnerIdAsync(Guid ownerId, CancellationToken ct = default);
 
+    Task<IReadOnlyList<OrchardMapHeaderResponse>> GetOwnedHeadersAsync(
+        Guid ownerId, Guid? orchardId, CancellationToken ct = default);
+
     Task<OrchardMapLayersResponse> GetMapLayersAsync(
         Guid orchardId,
         IReadOnlyCollection<OrchardMapLayer> layers,

@@ -1,3 +1,5 @@
+using HQSCare.Application.Features.HarvestRecords;
+using HQSCare.Application.Features.HarvestRecords.Common;
 using HQSCare.Application.Features.ProtocolCompliance;
 using HQSCare.Application.Features.ProtocolCompliance.Contracts;
 using HQSCare.Application.Features.VarietyLifecycles.Common;
@@ -6,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbContext, OrchardProtocolRollout? protocolRollout = null)
+internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbContext, IPhiComplianceQueries phiComplianceQueries, OrchardProtocolRollout? protocolRollout = null)
     : IProtocolComplianceQueries
 {
     private readonly ApplicationDbContext _dbContext = dbContext;
@@ -19,10 +21,11 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
         Guid? varietyId,
         Guid? memberOrchardId,
         CropSeasonStatus? seasonStatus,
+        Guid? varietyLifecycleId = null,
         CancellationToken cancellationToken = default)
     {
         var (report, _) = await BuildReportAsync(
-            asOfDate, periodStart, periodEnd, lookaheadDays, varietyId, memberOrchardId, seasonStatus, cancellationToken);
+            asOfDate, periodStart, periodEnd, lookaheadDays, varietyId, memberOrchardId, seasonStatus, varietyLifecycleId, cancellationToken);
         return report;
     }
 
@@ -34,6 +37,7 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
         Guid? varietyId,
         Guid? memberOrchardId,
         CropSeasonStatus? seasonStatus,
+        Guid? varietyLifecycleId,
         CancellationToken cancellationToken)
     {
         var lookaheadEndDate = asOfDate.AddDays(lookaheadDays);
@@ -42,7 +46,8 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
         var transitioned = EffectiveProtocolQuery.FinalVarieties(_dbContext);
         var published = EffectiveProtocolQuery.Published(_dbContext, scoped, asOfDate, memberOrchardId);
         var publishedProtocolsCount = await published.AsNoTracking()
-            .Where(v => !varietyId.HasValue || v.VarietyId == varietyId.Value)
+            .Where(v => (!varietyId.HasValue || v.VarietyId == varietyId.Value)
+                     && (!varietyLifecycleId.HasValue || v.Id == varietyLifecycleId.Value))
             .CountAsync(cancellationToken);
 
         var adoptions = await _dbContext.ProtocolAdoptions
@@ -50,6 +55,7 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
             .Where(a => a.VarietyLifecycle != null
                      && a.MemberOrchard != null
                      && (!varietyId.HasValue || a.VarietyLifecycle.VarietyId == varietyId.Value)
+                     && (!varietyLifecycleId.HasValue || a.VarietyLifecycleId == varietyLifecycleId.Value)
                      && (!memberOrchardId.HasValue || a.MemberOrchardId == memberOrchardId.Value))
             .OrderByDescending(a => a.AssignedAt)
             .ThenBy(a => a.MemberOrchard!.OrchardName)
@@ -78,6 +84,7 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
             .Where(s => s.Zone != null
                      && s.Zone.MemberOrchard != null
                      && (!varietyId.HasValue || s.VarietyId == varietyId.Value)
+                     && (!varietyLifecycleId.HasValue || s.BaselineLifecycleId == varietyLifecycleId.Value)
                      && (!memberOrchardId.HasValue || s.Zone.MemberOrchardId == memberOrchardId.Value)
                      && (!seasonStatus.HasValue || s.Status == seasonStatus.Value))
             .Select(s => new SeasonHeaderProjection(
@@ -173,25 +180,31 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
                     a.AppliedAt))
                 .ToListAsync(cancellationToken);
 
-        var phiWarnings = seasonIds.Count == 0
-            ? []
-            : await _dbContext.HarvestRecords
-                .AsNoTracking()
-                .Where(h => h.HasPhiWarning
-                         && seasonIds.Contains(h.CropSeasonId))
-                .OrderByDescending(h => h.HarvestDate)
-                .ThenBy(h => h.Id)
-                .Select(h => new PhiWarningReportItemResponse(
-                    h.Id,
-                    h.CropSeasonId,
-                    h.CropSeason!.SeasonName,
-                    h.CropSeason.Zone!.MemberOrchardId,
-                    h.CropSeason.Zone.MemberOrchard!.OrchardName,
-                    h.ZoneId,
-                    h.Zone != null ? h.Zone.ZoneName : string.Empty,
-                    h.HarvestDate,
-                    h.PhiWarningDetails ?? string.Empty))
-                .ToListAsync(cancellationToken);
+        var harvestCandidates = await _dbContext.HarvestRecords.AsNoTracking()
+            .Where(h => seasonIds.Contains(h.CropSeasonId)
+                     && h.HarvestDate >= periodStart && h.HarvestDate <= periodEnd)
+            .OrderByDescending(h => h.HarvestDate).ThenBy(h => h.Id)
+            .Select(h => new
+            {
+                h.Id,
+                h.CropSeasonId,
+                h.ZoneId,
+                h.HarvestDate,
+                SeasonName = h.CropSeason!.SeasonName,
+                OrchardId = h.CropSeason.Zone!.MemberOrchardId,
+                OrchardName = h.CropSeason.Zone.MemberOrchard!.OrchardName,
+                ZoneName = h.Zone != null ? h.Zone.ZoneName : string.Empty
+            }).ToListAsync(cancellationToken);
+        var assessments = await phiComplianceQueries.AssessBatchAsync(harvestCandidates
+            .Select(h => new PhiAssessmentTarget(h.CropSeasonId, h.ZoneId, h.Id, null, h.HarvestDate))
+            .ToArray(), cancellationToken);
+        var phiWarnings = harvestCandidates.Select(h =>
+        {
+            var assessment = assessments[new PhiAssessmentTarget(h.CropSeasonId, h.ZoneId, h.Id, null, h.HarvestDate)];
+            return new PhiWarningReportItemResponse(h.Id, h.CropSeasonId, h.SeasonName, h.OrchardId,
+                h.OrchardName, h.ZoneId, h.ZoneName, h.HarvestDate, PhiAssessmentPresentation.WarningDetails(assessment) ?? string.Empty,
+                assessment.Status, assessment.ReasonCodes, assessment.EarliestSafeHarvestDate);
+        }).Where(h => h.PhiStatus != PhiAssessmentStatus.Compliant).ToList();
 
         var orchardMeta = new Dictionary<Guid, (string OrchardName, Guid OwnerId, string OwnerName)>();
         foreach (var a in adoptions)
@@ -253,7 +266,8 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
             PhiWarnings: phiWarnings,
             OrchardSummaries: orchardSummaries,
             PeriodStart: periodStart,
-            PeriodEnd: periodEnd);
+            PeriodEnd: periodEnd,
+            VarietyLifecycleId: varietyLifecycleId);
 
         return (report, occurrenceSnapshot);
     }
@@ -265,6 +279,8 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
         DateOnly periodEnd,
         int lookaheadDays,
         CropSeasonStatus? seasonStatus,
+        Guid? varietyId = null,
+        Guid? varietyLifecycleId = null,
         CancellationToken cancellationToken = default)
     {
         var orchard = await _dbContext.MemberOrchards
@@ -291,15 +307,18 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
             periodStart,
             periodEnd,
             lookaheadDays,
-            varietyId: null,
+            varietyId: varietyId,
             memberOrchardId: memberOrchardId,
             seasonStatus: seasonStatus,
+            varietyLifecycleId: varietyLifecycleId,
             cancellationToken: cancellationToken);
 
         var seasonsCount = await _dbContext.CropSeasons
             .AsNoTracking()
             .CountAsync(s => s.Zone != null
                           && s.Zone.MemberOrchardId == memberOrchardId
+                          && (!varietyId.HasValue || s.VarietyId == varietyId.Value)
+                          && (!varietyLifecycleId.HasValue || s.BaselineLifecycleId == varietyLifecycleId.Value)
                           && (!seasonStatus.HasValue || s.Status == seasonStatus.Value),
                 cancellationToken);
 
@@ -310,6 +329,8 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
                      && e.CropSeasonStage.CropSeason != null
                      && e.CropSeasonStage.CropSeason.Zone != null
                      && e.CropSeasonStage.CropSeason.Zone.MemberOrchardId == memberOrchardId
+                     && (!varietyId.HasValue || e.CropSeasonStage.CropSeason.VarietyId == varietyId.Value)
+                     && (!varietyLifecycleId.HasValue || e.CropSeasonStage.CropSeason.BaselineLifecycleId == varietyLifecycleId.Value)
                      && (!seasonStatus.HasValue || e.CropSeasonStage.CropSeason.Status == seasonStatus.Value)
                      && (e.ComplianceStatus == ExpectedCareComplianceStatus.Verified
                          || e.ComplianceStatus == ExpectedCareComplianceStatus.ExceptionApproved
@@ -367,7 +388,9 @@ internal sealed partial class ProtocolComplianceQueries(ApplicationDbContext dbC
             PhiWarnings: report.PhiWarnings,
             PeriodStart: periodStart,
             PeriodEnd: periodEnd,
-            DueMandatoryOccurrences: occurrenceSnapshot.Items.Select(x => x.Occurrence).ToList());
+            DueMandatoryOccurrences: occurrenceSnapshot.Items.Select(x => x.Occurrence).ToList(),
+            VarietyId: varietyId,
+            VarietyLifecycleId: varietyLifecycleId);
     }
 
     private static OrchardProtocolComplianceSummaryResponse BuildOrchardSummary(

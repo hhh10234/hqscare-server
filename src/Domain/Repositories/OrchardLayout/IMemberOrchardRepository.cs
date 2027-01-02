@@ -1,4 +1,5 @@
 using HQSCare.Domain.Entities;
+using NetTopologySuite.Geometries;
 
 namespace HQSCare.Domain.Repositories;
 
@@ -15,6 +16,9 @@ public interface IMemberOrchardRepository
         Guid id, byte[] originalRowVersion, CancellationToken ct = default);
 
     void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion);
+
+    Task<bool> HasConflictingBoundaryAsync(
+        Guid excludedOrchardId, Polygon candidateBoundary, CancellationToken ct = default);
 
     Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default);
 

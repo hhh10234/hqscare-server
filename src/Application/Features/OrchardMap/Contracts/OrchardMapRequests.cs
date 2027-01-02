@@ -9,7 +9,8 @@ public sealed record GetOrchardMapRequest(
     double? MinLongitude,
     double? MinLatitude,
     double? MaxLongitude,
-    double? MaxLatitude);
+    double? MaxLatitude,
+    Guid? OrchardId = null);
 
 // Arrays (not IReadOnlyList) so that repeated query keys (?lifecycleStatuses=Dead&lifecycleStatuses=Removed) bind reliably.
 public sealed record SearchOrchardObjectsRequest(
@@ -20,4 +21,5 @@ public sealed record SearchOrchardObjectsRequest(
     PlantLifecycleStatus[]? LifecycleStatuses,
     OrchardObjectType[]? ObjectTypes,
     bool? IsEmptyPosition = null,
-    Guid? FruitTypeId = null);
+    Guid? FruitTypeId = null,
+    Guid? OrchardId = null);

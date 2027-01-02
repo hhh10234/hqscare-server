@@ -54,6 +54,11 @@ internal sealed class ConfigureOrchardBoundaryCommandHandler(
             return Result.Failure<BoundaryResponse>(coverResult.Error);
         }
 
+        if (await memberOrchardRepository.HasConflictingBoundaryAsync(orchard.Id, newBoundary, ct))
+        {
+            return Result.Failure<BoundaryResponse>(MemberOrchardErrors.BoundaryOverlapsAnotherOrchard);
+        }
+
         var oldBoundaryDto = GeoJsonPolygonParser.FromPolygon(orchard.Boundary);
         var oldValuesJson = oldBoundaryDto is not null ? JsonSerializer.Serialize(oldBoundaryDto) : null;
         var newValuesJson = JsonSerializer.Serialize(request.Boundary);

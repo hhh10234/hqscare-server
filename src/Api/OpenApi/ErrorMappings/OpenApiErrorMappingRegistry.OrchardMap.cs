@@ -23,6 +23,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
+                    OrchardMapValidationCodes.OrchardIdInvalidValue,
                     OrchardMapValidationCodes.LayersInvalidValue,
                     OrchardMapValidationCodes.MinLongitudeRequired,
                     OrchardMapValidationCodes.MinLatitudeRequired,
@@ -33,10 +34,15 @@ public sealed partial class OpenApiErrorMappingRegistry
                     OrchardMapValidationCodes.MaxLongitudeOutOfRange,
                     OrchardMapValidationCodes.MaxLatitudeOutOfRange);
                 mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    MemberOrchardErrors.SelectionRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard.");
+                mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundForOwner.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "The authenticated Orchard Owner has no member orchard assigned.");
+                    "The authenticated Orchard Owner has no matching owned orchard.");
             });
 
         // 31. OrchardMap_Search (UC-042)
@@ -52,16 +58,22 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
+                    OrchardMapValidationCodes.OrchardIdInvalidValue,
                     OrchardMapValidationCodes.SearchTermRequired,
                     CommonValidationCodes.SearchTermTooLong,
                     OrchardMapValidationCodes.LifecycleStatusesInvalidValue,
                     OrchardMapValidationCodes.ObjectTypesInvalidValue,
                     CommonValidationCodes.FruitTypeUnsupported);
                 mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    MemberOrchardErrors.SelectionRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The owner has multiple orchards, no explicit target, and no unambiguous first-boundary orchard.");
+                mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundForOwner.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "The authenticated Orchard Owner has no member orchard assigned.");
+                    "The authenticated Orchard Owner has no matching owned orchard.");
             });
     }
 }

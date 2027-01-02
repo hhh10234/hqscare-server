@@ -568,7 +568,9 @@ public class DashboardsIntegrationTests
         {
             Assert.That(item.ContractDate, Is.EqualTo(signingDate));
             Assert.That(item.DeliveryDeadline, Is.EqualTo(deadline));
-            Assert.That(item.TotalAcceptedQuantity, Is.Zero);
+            Assert.That(item.Progress.TotalItemsCount, Is.Zero);
+            Assert.That(item.Progress.FulfilledItemsCount, Is.Zero);
+            Assert.That(item.Progress.Items, Is.Empty);
         });
     }
 

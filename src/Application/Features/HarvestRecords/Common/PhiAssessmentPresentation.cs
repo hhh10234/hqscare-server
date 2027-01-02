@@ -5,7 +5,7 @@ using HQSCare.Application.Features.HarvestRecords.Contracts;
 
 namespace HQSCare.Application.Features.HarvestRecords.Common;
 
-internal static class PhiAssessmentPresentation
+public static class PhiAssessmentPresentation
 {
     public static PhiAssessmentResponse Unavailable { get; } = new(
         PhiAssessmentStatus.InsufficientEvidence, [PhiReasonCode.MissingHarvestEvidence],

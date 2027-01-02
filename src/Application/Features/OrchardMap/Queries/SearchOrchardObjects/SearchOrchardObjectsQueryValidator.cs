@@ -8,6 +8,11 @@ public sealed class SearchOrchardObjectsQueryValidator : AbstractValidator<Searc
 {
     public SearchOrchardObjectsQueryValidator()
     {
+        RuleFor(x => x.OrchardId)
+            .NotEqual(Guid.Empty)
+                .WithErrorCode(OrchardMapValidationCodes.OrchardIdInvalidValue)
+                .WithMessage("Orchard ID must not be empty when provided.");
+
         RuleFor(x => x.SearchTerm)
             .Must((query, _) => HasAnyCriterion(query))
                 .WithErrorCode(OrchardMapValidationCodes.SearchTermRequired)

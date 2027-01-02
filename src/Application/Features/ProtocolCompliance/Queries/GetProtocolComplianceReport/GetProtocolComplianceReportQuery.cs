@@ -11,4 +11,5 @@ public sealed record GetProtocolComplianceReportQuery(
     CropSeasonStatus? SeasonStatus = null,
     int LookaheadDays = 7,
     DateOnly? PeriodStart = null,
-    DateOnly? PeriodEnd = null) : IQuery<Result<ProtocolComplianceReportResponse>>;
+    DateOnly? PeriodEnd = null,
+    Guid? VarietyLifecycleId = null) : IQuery<Result<ProtocolComplianceReportResponse>>;

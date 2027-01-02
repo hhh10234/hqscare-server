@@ -99,7 +99,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
                 ]
             ]);
 
-    private async Task<(HttpClient Client, MemberOrchard Orchard, Guid OwnerId)> SetupOwnerAndOrchardAsync(bool withBoundary = false)
+    private async Task<(HttpClient Client, MemberOrchard Orchard, Guid OwnerId)> SetupOwnerAndOrchardAsync(bool withBoundary = false, double longitudeOffset = 0)
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         var client = _factory.CreateClient();
@@ -118,7 +118,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
 
         if (withBoundary)
         {
-            orchard.UpdateBoundary(CreateNtsPolygon(105.70, 10.00, 105.80, 10.10));
+            orchard.UpdateBoundary(CreateNtsPolygon(105.70 + longitudeOffset, 10.00, 105.80 + longitudeOffset, 10.10));
         }
 
         db.MemberOrchards.Add(orchard);
@@ -185,7 +185,8 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
         var initialToken = initialDto!.RowVersion;
 
-        var polygonDto = CreateGeoJsonPolygon(105.70, 10.00, 105.80, 10.10);
+        // This success case owns a separate area from the legacy shared boundary fixtures.
+        var polygonDto = CreateGeoJsonPolygon(-50.00, 10.00, -49.90, 10.10);
         var request = new ConfigureBoundaryRequest(polygonDto, initialToken);
 
         // Act
@@ -216,14 +217,14 @@ public class OrchardBoundaryAndZonesIntegrationTests
     [Test]
     public async Task ConfigureBoundary_WhenCorrectionCoversAllExistingZones_Returns200AndUpdatesBoundary()
     {
-        // Arrange
-        var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        // A separate region keeps this correction independent of other owners' seeded boundaries.
+        var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true, longitudeOffset: -160);
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var zoneLegacyCode = "ZN-01";
-            var zone = Zone.Create(orchard.Id, "Khu 1", CreateNtsPolygon(105.72, 10.02, 105.74, 10.04));
+            var zone = Zone.Create(orchard.Id, "Correction zone", CreateNtsPolygon(-54.28, 10.02, -54.26, 10.04));
             db.Zones.Add(zone);
             db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
@@ -232,7 +233,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var initialGet = await client.GetAsync($"/api/orchards/{orchard.Id}/boundary");
         var initialDto = await initialGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
-        var largerPolygon = CreateGeoJsonPolygon(105.69, 9.99, 105.81, 10.11);
+        var largerPolygon = CreateGeoJsonPolygon(-54.31, 9.99, -54.19, 10.11);
         var request = new ConfigureBoundaryRequest(largerPolygon, initialDto!.RowVersion);
 
         // Act
@@ -351,7 +352,8 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: false);
 
         var staleToken = Convert.ToBase64String(new byte[8]);
-        var request = new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.80, 10.10), staleToken);
+        // Isolate the RowVersion assertion from overlaps created by other tests.
+        var request = new ConfigureBoundaryRequest(CreateGeoJsonPolygon(-49.00, 10.00, -48.90, 10.10), staleToken);
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/boundary", request);

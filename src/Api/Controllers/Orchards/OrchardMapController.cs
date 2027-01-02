@@ -25,7 +25,8 @@ public sealed class OrchardMapController : ApiControllerBase
             request.MinLongitude,
             request.MinLatitude,
             request.MaxLongitude,
-            request.MaxLatitude);
+            request.MaxLatitude,
+            request.OrchardId);
 
         var result = await Sender.Send(query, cancellationToken);
         return HandleResult(result);
@@ -50,7 +51,8 @@ public sealed class OrchardMapController : ApiControllerBase
             request.ObjectTypes,
             request.IsEmptyPosition,
             request.FruitTypeId,
-            HasObsoleteFruitTypeQuery: Request.Query.ContainsKey("fruitType"));
+            HasObsoleteFruitTypeQuery: Request.Query.ContainsKey("fruitType"),
+            OrchardId: request.OrchardId);
 
         var result = await Sender.Send(query, cancellationToken);
         return HandleResult(result);

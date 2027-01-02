@@ -414,7 +414,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
                 approximateArea: 5000m,
                 contactInformation: "0901234567",
                 ownerId: ownerId);
-            orchard.UpdateBoundary(CreateNtsPolygon(105.70, 10.00, 105.80, 10.10));
+            orchard.UpdateBoundary(CreateNtsPolygon(-65.30, 10.00, -65.20, 10.10));
             db.MemberOrchards.Add(orchard);
             db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             await db.SaveChangesAsync();
@@ -423,10 +423,10 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         var boundaryGet = await client1.GetAsync($"/api/orchards/{orchard.Id}/boundary");
         var boundaryDto = await boundaryGet.Content.ReadFromJsonAsync<BoundaryResponse>(JsonOptions);
 
-        // Shrink boundary to west half: 105.70 to 105.75
-        var shrinkReq = new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.75, 10.10), boundaryDto!.RowVersion);
-        // Create zone in east half: 105.76 to 105.79
-        var zoneInEastReq = new CreateZoneRequest("Khu Phía Đông", CreateGeoJsonPolygon(105.76, 10.01, 105.79, 10.04));
+        // Shrink the isolated boundary to its west half.
+        var shrinkReq = new ConfigureBoundaryRequest(CreateGeoJsonPolygon(-65.30, 10.00, -65.25, 10.10), boundaryDto!.RowVersion);
+        // Create a zone in the excluded east half.
+        var zoneInEastReq = new CreateZoneRequest("Khu Phía Đông", CreateGeoJsonPolygon(-65.24, 10.01, -65.21, 10.04));
 
         // Act
         var shrinkTask = client1.PostAsJsonAsync($"/api/orchards/{orchard.Id}/boundary", shrinkReq);
@@ -460,7 +460,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
                 Assert.That(createZoneProblem, Is.Not.Null);
                 Assert.That(createZoneProblem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(ZoneErrors.NotWithinOrchardBoundary.Code));
                 Assert.That(finalZones, Is.Empty, "Rejected zone creation must not persist zone in DB.");
-                Assert.That(finalOrchard.Boundary!.EnvelopeInternal.MaxX, Is.EqualTo(105.75), "Boundary must be shrunk to west half with MaxX = 105.75.");
+                Assert.That(finalOrchard.Boundary!.EnvelopeInternal.MaxX, Is.EqualTo(-65.25), "Boundary must be shrunk to the west half.");
                 Assert.That(audits.Any(a => a.EntityType == "MemberOrchard" && a.EntityId == orchard.Id && a.Action == "Update" && a.ChangedFields == "Boundary"), Is.True, "Boundary change must record MemberOrchard Update audit with ChangedFields = Boundary.");
                 Assert.That(audits.Any(a => a.EntityType == "Zone"), Is.False, "Rejected zone creation must not write any audit record.");
             }
@@ -472,7 +472,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
                 Assert.That(shrinkProblem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(MemberOrchardErrors.ZonesOutsideCorrectedBoundary.Code));
                 Assert.That(createZoneResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
                 Assert.That(finalZones, Has.Count.EqualTo(1), "East zone creation persisted successfully.");
-                Assert.That(finalOrchard.Boundary!.EnvelopeInternal.MaxX, Is.EqualTo(105.80), "Original boundary must remain unchanged with MaxX = 105.80.");
+                Assert.That(finalOrchard.Boundary!.EnvelopeInternal.MaxX, Is.EqualTo(-65.20), "Original boundary must remain unchanged.");
                 Assert.That(audits.Any(a => a.EntityType == "Zone" && a.EntityId == finalZones[0].Id && a.Action == "Create"), Is.True, "Created zone must record Zone Create audit.");
                 Assert.That(audits.Any(a => a.EntityType == "MemberOrchard"), Is.False, "Rejected boundary shrink must not write any MemberOrchard audit record.");
             }

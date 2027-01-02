@@ -532,6 +532,10 @@ public sealed class InspectionCommandAndQueryTests
         public Task<MemberOrchard?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default) =>
             _inner.GetForUpdateAsync(id, originalRowVersion, ct);
 
+        public Task<bool> HasConflictingBoundaryAsync(
+            Guid excludedOrchardId, NetTopologySuite.Geometries.Polygon candidateBoundary, CancellationToken ct = default) =>
+            _inner.HasConflictingBoundaryAsync(excludedOrchardId, candidateBoundary, ct);
+
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion) =>
             _inner.SetOriginalRowVersion(orchard, rowVersion);
 

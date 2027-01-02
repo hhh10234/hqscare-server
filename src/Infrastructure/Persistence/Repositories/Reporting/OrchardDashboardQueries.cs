@@ -10,12 +10,25 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IOrchardDashboardQueries
 {
-    public async Task<Guid?> GetOrchardIdByOwnerAsync(Guid ownerId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetOwnedOrchardIdsAsync(
+        Guid ownerId, Guid? orchardId, CancellationToken ct = default)
     {
-        return await context.MemberOrchards.AsNoTracking()
-            .Where(o => o.OwnerId == ownerId)
-            .Select(o => (Guid?)o.Id)
-            .FirstOrDefaultAsync(ct);
+        var query = context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == ownerId);
+        if (orchardId.HasValue)
+        {
+            query = query.Where(o => o.Id == orchardId.Value);
+        }
+
+        if (!orchardId.HasValue)
+        {
+            var legacyId = await LegacyOwnerOrchard.ResolveIdAsync(context, ownerId, ct);
+            if (legacyId.HasValue)
+            {
+                query = query.Where(o => o.Id == legacyId.Value);
+            }
+        }
+
+        return await query.OrderBy(o => o.Id).Select(o => o.Id).Take(2).ToListAsync(ct);
     }
 
     public async Task<OrchardOperationalDashboardResponse?> GetDashboardAsync(
@@ -294,9 +307,11 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
         var expectedCareBaseQuery = context.ExpectedCares.AsNoTracking()
             .Where(ec => ec.CropSeasonStage!.CropSeason!.Zone!.MemberOrchardId == orchardId
                          && ec.CropSeasonStage.CropSeason.Status == CropSeasonStatus.Active
-                         && ec.CropSeasonStage.Status == CropSeasonStageStatus.Active);
+                         && ec.CropSeasonStage.Status == CropSeasonStageStatus.Active
+                         && ec.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+                         && ec.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved);
 
-        var dueCareQuery = expectedCareBaseQuery.Where(ec => ec.ExpectedDate == asOfDate);
+        var dueCareQuery = expectedCareBaseQuery.Where(ec => ec.DueWindowStart <= asOfDate && ec.DueWindowEnd >= asOfDate);
         var dueCareCount = await dueCareQuery.CountAsync(ct);
         var dueCareItems = await dueCareQuery
             .OrderBy(ec => ec.ExpectedDate)
@@ -308,10 +323,29 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
                 ec.ExpectedDate,
                 ec.CropSeasonStage!.SeasonalStage != null ? ec.CropSeasonStage.SeasonalStage.StageName : ec.CropSeasonStage.StageName,
                 ec.CropSeasonStage.CropSeasonId,
-                ec.CropSeasonStage.CropSeason!.SeasonName))
+                ec.CropSeasonStage.CropSeason!.SeasonName,
+                ec.EnforcementLevel.ToString(),
+                ec.DueWindowStart,
+                ec.DueWindowEnd,
+                ec.ComplianceStatus.ToString(),
+                ec.OccurrenceNumber,
+                context.CareTasks.Where(t => t.ExpectedCareId == ec.Id
+                        && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber
+                        && t.CropSeasonId == ec.CropSeasonStage.CropSeasonId
+                        && t.MemberOrchardId == orchardId && t.CropSeasonStageId == ec.CropSeasonStageId
+                        && t.Status != CareTaskStatus.Cancelled)
+                    .OrderByDescending(t => t.Status == CareTaskStatus.PendingScheduling).ThenBy(t => t.Id)
+                    .Select(t => (Guid?)t.Id).FirstOrDefault(),
+                context.CareTasks.Where(t => t.ExpectedCareId == ec.Id
+                        && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber
+                        && t.CropSeasonId == ec.CropSeasonStage.CropSeasonId
+                        && t.MemberOrchardId == orchardId && t.CropSeasonStageId == ec.CropSeasonStageId
+                        && t.Status != CareTaskStatus.Cancelled)
+                    .OrderByDescending(t => t.Status == CareTaskStatus.PendingScheduling).ThenBy(t => t.Id)
+                    .Select(t => t.Status.ToString()).FirstOrDefault()))
             .ToListAsync(ct);
 
-        var overdueCareQuery = expectedCareBaseQuery.Where(ec => ec.ExpectedDate < asOfDate);
+        var overdueCareQuery = expectedCareBaseQuery.Where(ec => ec.DueWindowEnd < asOfDate);
         var overdueCareCount = await overdueCareQuery.CountAsync(ct);
         var overdueCareItems = await overdueCareQuery
             .OrderBy(ec => ec.ExpectedDate)
@@ -323,7 +357,26 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
                 ec.ExpectedDate,
                 ec.CropSeasonStage!.SeasonalStage != null ? ec.CropSeasonStage.SeasonalStage.StageName : ec.CropSeasonStage.StageName,
                 ec.CropSeasonStage.CropSeasonId,
-                ec.CropSeasonStage.CropSeason!.SeasonName))
+                ec.CropSeasonStage.CropSeason!.SeasonName,
+                ec.EnforcementLevel.ToString(),
+                ec.DueWindowStart,
+                ec.DueWindowEnd,
+                ec.ComplianceStatus.ToString(),
+                ec.OccurrenceNumber,
+                context.CareTasks.Where(t => t.ExpectedCareId == ec.Id
+                        && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber
+                        && t.CropSeasonId == ec.CropSeasonStage.CropSeasonId
+                        && t.MemberOrchardId == orchardId && t.CropSeasonStageId == ec.CropSeasonStageId
+                        && t.Status != CareTaskStatus.Cancelled)
+                    .OrderByDescending(t => t.Status == CareTaskStatus.PendingScheduling).ThenBy(t => t.Id)
+                    .Select(t => (Guid?)t.Id).FirstOrDefault(),
+                context.CareTasks.Where(t => t.ExpectedCareId == ec.Id
+                        && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber
+                        && t.CropSeasonId == ec.CropSeasonStage.CropSeasonId
+                        && t.MemberOrchardId == orchardId && t.CropSeasonStageId == ec.CropSeasonStageId
+                        && t.Status != CareTaskStatus.Cancelled)
+                    .OrderByDescending(t => t.Status == CareTaskStatus.PendingScheduling).ThenBy(t => t.Id)
+                    .Select(t => t.Status.ToString()).FirstOrDefault()))
             .ToListAsync(ct);
 
         // UnresolvedFindings
@@ -345,7 +398,8 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
 
         // InventoryShortages
         var shortagesQuery = context.InventoryItems.AsNoTracking()
-            .Where(ii => ii.MemberOrchardId == orchardId && (ii.OnHandQuantity - ii.ReservedQuantity < 0));
+            .Where(ii => ii.MemberOrchardId == orchardId && ii.ItemType == InventoryItemType.ConsumableMaterial &&
+                ii.OnHandQuantity - ii.ReservedQuantity < 0);
         var shortagesCount = await shortagesQuery.CountAsync(ct);
         var shortageItems = await shortagesQuery
             .OrderBy(ii => ii.OnHandQuantity - ii.ReservedQuantity)
@@ -411,12 +465,12 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
 
             OrchardDashboardIndicators.DueCare => await GetPagedExpectedCareItemsAsync(
                 orchardId, indicator,
-                ec => ec.ExpectedDate == asOfDate,
+                ec => ec.DueWindowStart <= asOfDate && ec.DueWindowEnd >= asOfDate,
                 pageNumber, pageSize, ct),
 
             OrchardDashboardIndicators.OverdueCare => await GetPagedExpectedCareItemsAsync(
                 orchardId, indicator,
-                ec => ec.ExpectedDate < asOfDate,
+                ec => ec.DueWindowEnd < asOfDate,
                 pageNumber, pageSize, ct),
 
             OrchardDashboardIndicators.UnresolvedFindings => await GetPagedFindingsItemsAsync(
@@ -476,7 +530,9 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
         var query = context.ExpectedCares.AsNoTracking()
             .Where(ec => ec.CropSeasonStage!.CropSeason!.Zone!.MemberOrchardId == orchardId
                          && ec.CropSeasonStage.CropSeason.Status == CropSeasonStatus.Active
-                         && ec.CropSeasonStage.Status == CropSeasonStageStatus.Active)
+                         && ec.CropSeasonStage.Status == CropSeasonStageStatus.Active
+                         && ec.ComplianceStatus != ExpectedCareComplianceStatus.Verified
+                         && ec.ComplianceStatus != ExpectedCareComplianceStatus.ExceptionApproved)
             .Where(predicate);
 
         var total = await query.CountAsync(ct);
@@ -491,10 +547,31 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
                 indicator,
                 ec.Id,
                 ec.CareAction != null ? ec.CareAction.CareType : "Expected Care",
-                "Pending",
+                ec.ComplianceStatus.ToString(),
                 ec.ExpectedDate,
                 ec.CropSeasonStage!.CropSeason!.SeasonName,
-                ec.CropSeasonStage.SeasonalStage != null ? ec.CropSeasonStage.SeasonalStage.StageName : ec.CropSeasonStage.StageName))
+                ec.CropSeasonStage.SeasonalStage != null ? ec.CropSeasonStage.SeasonalStage.StageName : ec.CropSeasonStage.StageName,
+                null,
+                new OrchardExpectedCareSummaryResponse(ec.Id,
+                    ec.CareAction != null ? ec.CareAction.CareType : "Expected Care", ec.ExpectedDate,
+                    ec.CropSeasonStage.SeasonalStage != null ? ec.CropSeasonStage.SeasonalStage.StageName : ec.CropSeasonStage.StageName,
+                    ec.CropSeasonStage.CropSeasonId,
+                    ec.CropSeasonStage.CropSeason.SeasonName, ec.EnforcementLevel.ToString(),
+                    ec.DueWindowStart, ec.DueWindowEnd, ec.ComplianceStatus.ToString(), ec.OccurrenceNumber,
+                    context.CareTasks.Where(t => t.ExpectedCareId == ec.Id
+                            && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber
+                            && t.CropSeasonId == ec.CropSeasonStage.CropSeasonId
+                            && t.MemberOrchardId == orchardId && t.CropSeasonStageId == ec.CropSeasonStageId
+                            && t.Status != CareTaskStatus.Cancelled)
+                        .OrderByDescending(t => t.Status == CareTaskStatus.PendingScheduling).ThenBy(t => t.Id)
+                        .Select(t => (Guid?)t.Id).FirstOrDefault(),
+                    context.CareTasks.Where(t => t.ExpectedCareId == ec.Id
+                            && t.ExpectedCareOccurrenceNumber == ec.OccurrenceNumber
+                            && t.CropSeasonId == ec.CropSeasonStage.CropSeasonId
+                            && t.MemberOrchardId == orchardId && t.CropSeasonStageId == ec.CropSeasonStageId
+                            && t.Status != CareTaskStatus.Cancelled)
+                        .OrderByDescending(t => t.Status == CareTaskStatus.PendingScheduling).ThenBy(t => t.Id)
+                        .Select(t => t.Status.ToString()).FirstOrDefault())))
             .ToListAsync(ct);
 
         return new PaginatedList<OrchardIndicatorItemResponse>(items, total, pageNumber, pageSize);
@@ -539,7 +616,8 @@ internal sealed class OrchardDashboardQueries(ApplicationDbContext context) : IO
         CancellationToken ct)
     {
         var query = context.InventoryItems.AsNoTracking()
-            .Where(ii => ii.MemberOrchardId == orchardId && (ii.OnHandQuantity - ii.ReservedQuantity < 0));
+            .Where(ii => ii.MemberOrchardId == orchardId && ii.ItemType == InventoryItemType.ConsumableMaterial &&
+                ii.OnHandQuantity - ii.ReservedQuantity < 0);
 
         var total = await query.CountAsync(ct);
         var skip = (int)Math.Min((long)(pageNumber - 1) * pageSize, int.MaxValue);

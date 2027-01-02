@@ -88,7 +88,10 @@ public sealed record PhiWarningReportItemResponse(
     Guid ZoneId,
     string ZoneName,
     DateOnly HarvestDate,
-    string PhiWarningDetails);
+    string PhiWarningDetails,
+    PhiAssessmentStatus PhiStatus,
+    IReadOnlyList<PhiReasonCode> ReasonCodes,
+    DateOnly? EarliestSafeHarvestDate);
 
 public sealed record OrchardProtocolComplianceSummaryResponse(
     Guid MemberOrchardId,
@@ -120,7 +123,8 @@ public sealed record ProtocolComplianceReportResponse(
     IReadOnlyList<PhiWarningReportItemResponse> PhiWarnings,
     IReadOnlyList<OrchardProtocolComplianceSummaryResponse> OrchardSummaries,
     DateOnly PeriodStart,
-    DateOnly PeriodEnd);
+    DateOnly PeriodEnd,
+    Guid? VarietyLifecycleId = null);
 
 public sealed record OrchardProtocolComplianceDetailResponse(
     Guid MemberOrchardId,
@@ -136,7 +140,9 @@ public sealed record OrchardProtocolComplianceDetailResponse(
     IReadOnlyList<PhiWarningReportItemResponse> PhiWarnings,
     DateOnly PeriodStart,
     DateOnly PeriodEnd,
-    IReadOnlyList<MandatoryCareOccurrenceResponse> DueMandatoryOccurrences);
+    IReadOnlyList<MandatoryCareOccurrenceResponse> DueMandatoryOccurrences,
+    Guid? VarietyId = null,
+    Guid? VarietyLifecycleId = null);
 
 public sealed record MandatoryCareOccurrenceResponse(
     Guid ExpectedCareId,

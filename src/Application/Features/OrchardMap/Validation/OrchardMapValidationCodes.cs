@@ -6,6 +6,14 @@ namespace HQSCare.Application.Features.OrchardMap.Validation;
 public static class OrchardMapValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "Orchard ID must not be empty when provided.",
+        Conditions = "orchardId is provided as an empty GUID.",
+        Distinctions = "Omitting orchardId supports legacy callers with exactly one owned orchard; an empty ID is not an omission.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string OrchardIdInvalidValue = "OrchardMap.OrchardId.InvalidValue";
+
+    [ValidationCodeMetadata(
         Description = "Map layer is not a supported value.",
         Conditions = "A layers item is not one of Boundary, Zones, Rows, Positions.",
         Distinctions = "Field-level validation error for the orchard map query (UC-041).",

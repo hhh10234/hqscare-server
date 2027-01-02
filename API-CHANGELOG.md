@@ -1,5 +1,9 @@
 # API-CHANGELOG
 
+## 2026-12-29 · Cân nhận không vượt phiếu hái
+
+- 🔧 **CHANGED** — `POST /api/delivery-lots/{id}/receipt` và `/receipt-corrections` trả 400 `DeliveryLot.ExceedsHarvestRemaining` khi số cân lớn hơn phần còn lại của phiếu hái. Vườn sửa phiếu hái trước rồi HTX cân lại.
+
 ## 2026-12-29 · Phân bổ vượt hợp đồng và vườn đã ngừng hoạt động
 
 - ➕ **ADDED** — `PUT /api/output-contracts/{id}/allocations` nhận thêm `confirmAboveTarget` (tùy chọn). Xem trước trả cảnh báo mới `ContractAllocation.AboveTarget` khi tổng phân bổ của một mặt hàng vượt số lượng hợp đồng cộng dung sai.

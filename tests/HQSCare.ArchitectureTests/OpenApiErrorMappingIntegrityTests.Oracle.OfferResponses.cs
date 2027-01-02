@@ -15,7 +15,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             StatusErrors = new()
             {
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
-                    ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.ReceivedQuantityInvalid", "errorCode"), ("DeliveryLot.WeighingNoteRequired", "errorCode"), ("DeliveryLot.ReceiptTextTooLong", "errorCode")],
+                    ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.ReceivedQuantityInvalid", "errorCode"), ("DeliveryLot.WeighingNoteRequired", "errorCode"), ("DeliveryLot.ReceiptTextTooLong", "errorCode"), ("DeliveryLot.ExceedsHarvestRemaining", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("DeliveryLot.NotDelivered", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]
@@ -29,7 +29,7 @@ public partial class OpenApiErrorMappingIntegrityTests
             StatusErrors = new()
             {
                 [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"), ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
-                    ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.Reason.Required", "validationErrorItem"), ("DeliveryLot.Reason.TooLong", "validationErrorItem"), ("DeliveryLot.NoChanges", "errorCode"), ("DeliveryLot.ReceivedQuantityInvalid", "errorCode"), ("DeliveryLot.WeighingNoteRequired", "errorCode"), ("DeliveryLot.ReceiptTextTooLong", "errorCode")],
+                    ("DeliveryLot.Field.Required", "validationErrorItem"), ("DeliveryLot.Field.InvalidValue", "validationErrorItem"), ("DeliveryLot.Reason.Required", "validationErrorItem"), ("DeliveryLot.Reason.TooLong", "validationErrorItem"), ("DeliveryLot.NoChanges", "errorCode"), ("DeliveryLot.ReceivedQuantityInvalid", "errorCode"), ("DeliveryLot.WeighingNoteRequired", "errorCode"), ("DeliveryLot.ReceiptTextTooLong", "errorCode"), ("DeliveryLot.ExceedsHarvestRemaining", "errorCode")],
                 [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")], [404] = [("DeliveryLot.NotFound", "errorCode")],
                 [409] = [("DeliveryLot.NotReceived", "errorCode"), ("OutputContract.ContractAlreadyCompleted", "errorCode"), ("OutputContract.ContractNotOpen", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode")], [415] = [("Common.UnsupportedMediaType", "errorCode")]

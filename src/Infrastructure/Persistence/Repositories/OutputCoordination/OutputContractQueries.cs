@@ -6,7 +6,6 @@ using HQSCare.Application.Features.OutputContracts.Mapping;
 using HQSCare.Application.Features.OutputContracts.Queries.GetOutputContracts;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
-using HQSCare.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -75,7 +74,7 @@ internal sealed class OutputContractQueries(ApplicationDbContext db) : IOutputCo
         var varieties = await db.Varieties.AsNoTracking().Where(v => varietyIds.Contains(v.Id))
             .Select(v => new { v.Id, v.FruitTypeId }).ToDictionaryAsync(v => v.Id, v => v.FruitTypeId, ct);
         return new OutputContractReferences(fruits, units.Select(u => u.Id).ToArray(), varieties,
-            units.Where(u => HarvestMassUnit.GetConversionFactor(u.Code) is null).Select(u => u.Id).ToArray());
+            units.ToDictionary(u => u.Id, u => u.Code));
     }
 
     public async Task<OutputContractCompletionState> GetCompletionStateAsync(Guid contractId, CancellationToken ct)

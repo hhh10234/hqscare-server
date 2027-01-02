@@ -36,7 +36,7 @@ public class CreateSupplementaryRequestsValidatorTests
             "null-quantity" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = null }] },
             "no-recipients" => request with { Recipients = [] },
             "null-recipients" => request with { Recipients = null! },
-            "scale" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = 1.00001m }] },
+            "scale" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = 1.2345m }] },
             "overflow" => request with { Recipients = [request.Recipients[0] with { AdditionalQuantity = 100_000_000_000_000m }] },
             "duplicate" => request with { Recipients = [request.Recipients[0], request.Recipients[0]] },
             _ => request with { DeliveryDeadline = new DateOnly(2026, 11, 21) }

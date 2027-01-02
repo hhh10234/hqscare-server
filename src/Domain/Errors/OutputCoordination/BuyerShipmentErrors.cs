@@ -19,7 +19,7 @@ public static class BuyerShipmentErrors
 
     public const string LinesInvalidCode = "BuyerShipment.LinesInvalid";
     [ErrorMetadata(LinesInvalidCode, Description = "The shipment or return lines are invalid.",
-        Conditions = "No line, a repeated lot or shipment line, a lot that is not an inspected lot of the contract, or a quantity that is not positive with at most four decimals.",
+        Conditions = "No line, a repeated lot or shipment line, a lot that is not an inspected lot of the contract, or a quantity that is not positive with at most three decimals.",
         Distinctions = "Quantity limits are reported by BuyerShipment.ExceedsUnshipped and BuyerShipment.ReturnExceedsShipped.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error LinesInvalid = Error.Validation(LinesInvalidCode, "The shipment or return lines are invalid.");
 

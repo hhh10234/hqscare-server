@@ -10,6 +10,7 @@ using HQSCare.Domain.Repositories;
 using MediatR;
 using HQSCare.Application.Features.DeliveryLots.Common;
 using HQSCare.Application.Features.DeliveryLots.Contracts;
+using HQSCare.Application.Features.DeliveryLots.Validation;
 
 namespace HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
 
@@ -33,6 +34,10 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
         if (source.Contract.Status != OutputContractStatus.Open)
         {
             return Result.Failure<CreatedDeliveryLotResponse>(OutputContract.NotOpenError(source.Contract.Status));
+        }
+        if (DeliveryLotQuantityRule.Check(command.DeliveredQuantity!.Value, source.ItemUnitCode) is { } invalidQuantity)
+        {
+            return Result.Failure<CreatedDeliveryLotResponse>(invalidQuantity);
         }
         // D4: an orchard delivers only under terms it has accepted.
         if (source.AwaitingReconfirmation)

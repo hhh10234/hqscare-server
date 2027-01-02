@@ -1025,28 +1025,28 @@ public class OutputContractEntityTests
             "Orchard collection point",
             allocation).Value;
 
-        // Case A: acceptedQuantity has 5 decimal places
+        // Case A: acceptedQuantity has 4 decimal places
         lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var failAcceptedScale = lot.Inspect(
-            acceptedQuantity: 90.12345m,
-            rejectedQuantity: 9.87655m,
+            acceptedQuantity: 90.1234m,
+            rejectedQuantity: 9.8766m,
             qualityResult: "Phan loai",
             rejectionReason: "Khong dat",
-            disposition: new RejectionDisposition(0m, 9.87655m, 0m, null),
+            disposition: new RejectionDisposition(0m, 9.8766m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
             inspectedBy: Guid.NewGuid());
 
         Assert.That(failAcceptedScale.IsFailure, Is.True);
         Assert.That(failAcceptedScale.Error, Is.EqualTo(DeliveryLotErrors.MassConservationViolation));
 
-        // Case B: rejectedQuantity has 5 decimal places
+        // Case B: rejectedQuantity has 4 decimal places
         lot.Receive(lot.DeliveredQuantity, "note", DateTimeOffset.UtcNow, Guid.NewGuid());
         var failRejectedScale = lot.Inspect(
             acceptedQuantity: 90m,
-            rejectedQuantity: 10.00001m,
+            rejectedQuantity: 10.0001m,
             qualityResult: "Phan loai",
             rejectionReason: "Khong dat",
-            disposition: new RejectionDisposition(0m, 10.00001m, 0m, null),
+            disposition: new RejectionDisposition(0m, 10.0001m, 0m, null),
             inspectedAt: DateTimeOffset.UtcNow,
             inspectedBy: Guid.NewGuid());
 

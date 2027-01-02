@@ -6,7 +6,7 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class OutputCommitmentPrecisionTests
 {
-    [TestCase("1.00001")]
+    [TestCase("1.0001")]
     [TestCase("100000000000000")]
     public void CreateAndRevise_InvalidPrecision_RejectWithoutMutation(string value)
     {
@@ -29,12 +29,12 @@ public class OutputCommitmentPrecisionTests
     }
 
     [Test]
-    public void Create_MaximumDecimal184_AcceptsExactValue()
+    public void Create_LargestQuantity_AcceptsExactValue()
     {
         var day = new DateOnly(2026, 11, 17);
-        var result = OutputCommitment.Create(Guid.NewGuid(), Guid.NewGuid(), 99_999_999_999_999.9999m,
+        var result = OutputCommitment.Create(Guid.NewGuid(), Guid.NewGuid(), 99_999_999_999_999.999m,
             day, new DateTimeOffset(2026, 11, 17, 8, 0, 0, TimeSpan.Zero), day);
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.Value.CommittedQuantity, Is.EqualTo(99_999_999_999_999.9999m));
+        Assert.That(result.Value.CommittedQuantity, Is.EqualTo(99_999_999_999_999.999m));
     }
 }

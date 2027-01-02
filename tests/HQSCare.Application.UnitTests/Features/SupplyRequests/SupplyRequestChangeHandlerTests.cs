@@ -249,7 +249,7 @@ public class SupplyRequestChangeHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(validator.Validate(new ChangeSupplyRequestCommand(id, new byte[8], new string('r', 500),
-                [new ChangeSupplyRequestItem(Guid.NewGuid(), null, 1.0001m, null, 0.01m)])).IsValid, Is.True);
+                [new ChangeSupplyRequestItem(Guid.NewGuid(), null, 1.001m, null, 0.01m)])).IsValid, Is.True);
             Assert.That(Codes(validator.Validate(new ChangeSupplyRequestCommand(id, [], " ", []))), Is.SupersetOf((string[])
                 ["OrchardSupplyRequest.RowVersion.Required", "OrchardSupplyRequest.Reason.Required", "OrchardSupplyRequest.Items.Required"]));
             Assert.That(Codes(validator.Validate(new ChangeSupplyRequestCommand(id, new byte[8], new string('r', 501),
@@ -260,7 +260,7 @@ public class SupplyRequestChangeHandlerTests
                 new ChangeSupplyRequestItem(null, null, 1m, null, null),
                 new ChangeSupplyRequestItem(Guid.NewGuid(), null, null, null, null),
                 new ChangeSupplyRequestItem(Guid.NewGuid(), null, 0m, null, null),
-                new ChangeSupplyRequestItem(Guid.NewGuid(), null, 1.00001m, null, null),
+                new ChangeSupplyRequestItem(Guid.NewGuid(), null, 1.0001m, null, null),
                 new ChangeSupplyRequestItem(Guid.NewGuid(), null, null, "  ", null),
                 new ChangeSupplyRequestItem(Guid.NewGuid(), null, null, new string('q', 1001), null),
                 new ChangeSupplyRequestItem(Guid.NewGuid(), null, null, null, -1m),

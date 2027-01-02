@@ -2,6 +2,7 @@ using FluentValidation;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.SupplementaryRequests.Validation;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Application.Features.SupplementaryRequests.Commands.CreateSupplementaryRequests;
 
@@ -18,7 +19,7 @@ public sealed class CreateSupplementaryRequestsCommandValidator : AbstractValida
         RuleForEach(x => x.Recipients).ChildRules(r =>
         {
             r.RuleFor(x => x.MemberOrchardId).NotEmpty().WithErrorCode(SupplementaryRequestValidationCodes.FieldRequired);
-            r.RuleFor(x => x.AdditionalQuantity).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            r.RuleFor(x => x.AdditionalQuantity).Must(q => q.HasValue && q > 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value))
                 .WithErrorCode(SupplementaryRequestValidationCodes.FieldInvalidValue);
         }).WithErrorCode(SupplementaryRequestValidationCodes.FieldInvalidValue);
         RuleFor(x => x.DeliveryDeadline).NotNull().WithErrorCode(SupplementaryRequestValidationCodes.FieldRequired);

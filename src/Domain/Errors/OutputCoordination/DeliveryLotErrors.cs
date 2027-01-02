@@ -117,12 +117,12 @@ public static class DeliveryLotErrors
 
     [ErrorMetadata(
         Description = "QC mass conservation violation or scale limit exceeded.",
-        Conditions = "AcceptedQuantity + RejectedQuantity != ReceivedQuantity (the weighed quantity, AMENDMENT-v0.7) or scale exceeds 4 decimal places.",
+        Conditions = "AcceptedQuantity + RejectedQuantity != ReceivedQuantity (the weighed quantity, AMENDMENT-v0.7) or scale exceeds 3 decimal places.",
         Distinctions = "Enforces physical mass conservation invariant and scale guard per SPEC FE-02:165.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error MassConservationViolation =
-        Error.Validation(MassConservationViolationCode, "Sum of accepted and rejected quantities must equal the received quantity, and scale cannot exceed 4 decimal places.");
+        Error.Validation(MassConservationViolationCode, "Sum of accepted and rejected quantities must equal the received quantity, and scale cannot exceed 3 decimal places.");
 
     [ErrorMetadata(
         Description = "Rejection reason is required when rejected quantity is positive.",
@@ -215,9 +215,9 @@ public static class DeliveryLotErrors
     public static readonly Error NotReceived = Error.Conflict(NotReceivedCode, "Only a received delivery lot awaiting inspection allows this action.");
 
     public const string ReceivedQuantityInvalidCode = "DeliveryLot.ReceivedQuantityInvalid";
-    [ErrorMetadata(Description = "The weighed quantity must be greater than zero with at most 4 decimal places.", Conditions = "ReceivedQuantity <= 0 or has more than 4 decimal places.",
+    [ErrorMetadata(Description = "The weighed quantity must be greater than zero with at most 3 decimal places.", Conditions = "ReceivedQuantity <= 0 or has more than 3 decimal places.",
         Distinctions = "The weighed quantity may exceed the declared quantity.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error ReceivedQuantityInvalid = Error.Validation(ReceivedQuantityInvalidCode, "The received quantity must be greater than zero with at most 4 decimal places.");
+    public static readonly Error ReceivedQuantityInvalid = Error.Validation(ReceivedQuantityInvalidCode, "The received quantity must be greater than zero with at most 3 decimal places.");
 
     public const string WeighingNoteRequiredCode = "DeliveryLot.WeighingNoteRequired";
     [ErrorMetadata(Description = "A weighing note is required for a difference above 5%.", Conditions = "|declared - weighed| / declared > 5% and the weighing note is empty (MSG-105).",
@@ -235,7 +235,7 @@ public static class DeliveryLotErrors
     public static readonly Error ReceiptTextTooLong = Error.Validation(ReceiptTextTooLongCode, "The text must not exceed 500 characters.");
 
     public const string RejectionDispositionRequiredCode = "DeliveryLot.RejectionDispositionRequired";
-    [ErrorMetadata(Description = "The rejected quantity must be split into substandard purchase, return and destruction.", Conditions = "Rejected quantity > 0 and downgraded + returned + destroyed differs from it, a part is negative or has more than 4 decimal places (MSG-107).",
+    [ErrorMetadata(Description = "The rejected quantity must be split into substandard purchase, return and destruction.", Conditions = "Rejected quantity > 0 and downgraded + returned + destroyed differs from it, a part is negative or has more than 3 decimal places (MSG-107).",
         Distinctions = "Lots inspected before AMENDMENT-v0.7 may keep an empty disposition while their rejected quantity is unchanged.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error RejectionDispositionRequired = Error.Validation(RejectionDispositionRequiredCode, "Choose how the rejected quantity is handled.");
 

@@ -78,7 +78,7 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
                 Assert.That(lines, Is.EqualTo(new Dictionary<Guid, decimal> { [seed.A.LotId] = 60m, [seed.B.LotId] = 40m }));
             });
         }
-        await AssertErrorAsync(await ShipAsync(seed, "GH-01", [(seed.A.LotId, 60.0001m)]), HttpStatusCode.BadRequest, "BuyerShipment.ExceedsUnshipped");
+        await AssertErrorAsync(await ShipAsync(seed, "GH-01", [(seed.A.LotId, 60.01m)]), HttpStatusCode.BadRequest, "BuyerShipment.ExceedsUnshipped");
         // The seeded lots reached the cooperative two days ago, so nothing can have left for the buyer before that.
         await AssertErrorAsync(await ShipAsync(seed with { Today = seed.Today.AddDays(-3) }, "GH-01", [(seed.A.LotId, 60m)]), HttpStatusCode.BadRequest, "BuyerShipment.DateInvalid");
         var document = await UploadAsync("BuyerShipment", seed.ContractId, "delivery note.pdf");
@@ -93,7 +93,7 @@ public sealed class BuyerShipmentAndSettlementIntegrationTests
         Assert.That((await _coop.GetAsync($"{seed.Contract}/attachments/{attachmentId}/content")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // UC-096: 10 kg of orchard A come back; only owner A is told, without the buyer or the note.
-        await AssertErrorAsync(await ReturnAsync(seed, shipmentId, shipmentLines[seed.A.LotId], 60.0001m), HttpStatusCode.BadRequest, "BuyerShipment.ReturnExceedsShipped");
+        await AssertErrorAsync(await ReturnAsync(seed, shipmentId, shipmentLines[seed.A.LotId], 60.01m), HttpStatusCode.BadRequest, "BuyerShipment.ReturnExceedsShipped");
         await OkAsync(await ReturnAsync(seed, shipmentId, shipmentLines[seed.A.LotId], 10m));
         using (var scope = _factory.Services.CreateScope())
         {

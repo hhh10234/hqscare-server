@@ -1,6 +1,7 @@
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Domain.Entities;
 
@@ -46,7 +47,7 @@ public sealed class CommitmentAdjustmentRequest : BaseAuditableEntity
     public static Result<CommitmentAdjustmentRequest> Create(Guid outputCommitmentId, decimal committedQuantity, decimal requestedQuantity,
         decimal deliveredQuantity, string? reason, Guid? id = null)
     {
-        if (requestedQuantity < 0 || requestedQuantity >= committedQuantity || decimal.Round(requestedQuantity, 4) != requestedQuantity)
+        if (requestedQuantity < 0 || requestedQuantity >= committedQuantity || !SupplyQuantity.HasValidScale(requestedQuantity))
         {
             return Result.Failure<CommitmentAdjustmentRequest>(CommitmentAdjustmentErrors.InvalidQuantity);
         }

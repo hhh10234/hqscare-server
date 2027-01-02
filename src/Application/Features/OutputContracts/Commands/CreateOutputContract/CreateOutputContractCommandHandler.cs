@@ -41,6 +41,10 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
             {
                 return Result.Failure<OutputContractDetailResponse>(invalid);
             }
+            if (OutputContractItemRules.CheckQuantity(index, item.UnitId.Value, item.RequiredQuantity!.Value, references) is { } invalidQuantity)
+            {
+                return Result.Failure<OutputContractDetailResponse>(invalidQuantity);
+            }
         }
         var result = OutputContract.Create(request.ContractCode, request.BuyerName, request.SigningDate!.Value,
             request.ExpiryDate!.Value, request.Notes, penaltyTerms: request.PenaltyTerms);

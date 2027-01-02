@@ -1,6 +1,7 @@
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Domain.Entities;
 
@@ -172,7 +173,7 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         foreach (var input in items)
         {
             if (input.QuantityNeeded <= 0 || input.QuantityNeeded > 99_999_999_999_999.9999m ||
-                decimal.Round(input.QuantityNeeded, 4) != input.QuantityNeeded || input.QualityCriteria.Length > 1000)
+                !SupplyQuantity.HasValidScale(input.QuantityNeeded) || input.QualityCriteria.Length > 1000)
             {
                 return Result.Failure(SupplyRequestItemErrors.QualityCriteriaRequired);
             }
@@ -305,9 +306,9 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             }
         }
         if (after.QuantityNeeded <= 0 || after.QuantityNeeded > 99_999_999_999_999.9999m ||
-            decimal.Round(after.QuantityNeeded, 4) != after.QuantityNeeded)
+            !SupplyQuantity.HasValidScale(after.QuantityNeeded))
         {
-            throw new ArgumentOutOfRangeException(nameof(after), "Quantity needed must be positive with at most four decimals.");
+            throw new ArgumentOutOfRangeException(nameof(after), "Quantity needed must be positive with at most three decimals.");
         }
         if (string.IsNullOrWhiteSpace(after.QualityCriteria))
         {

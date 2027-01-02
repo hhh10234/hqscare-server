@@ -74,6 +74,11 @@ internal sealed class UpdateOutputContractCommandHandler(IOutputContractReposito
             {
                 return Result.Failure<OutputContractDetailResponse>(invalid);
             }
+            if ((existing?.UnitId != item.UnitId || existing?.RequiredQuantity != item.RequiredQuantity)
+                && OutputContractItemRules.CheckQuantity(index, item.UnitId.Value, item.RequiredQuantity!.Value, references) is { } invalidQuantity)
+            {
+                return Result.Failure<OutputContractDetailResponse>(invalidQuantity);
+            }
             if (existing is not null && existing.DeliveryDeadline != item.DeliveryDeadline && item.DeliveryDeadline < today)
             {
                 return Result.Failure<OutputContractDetailResponse>(ValidationError.FromItems([new ValidationErrorItem(

@@ -28,7 +28,7 @@ public sealed class BuyerShipmentTests
     [Test]
     public void Create_AboveUnshippedQuantity_NamesTheLot()
     {
-        var result = BuyerShipment.Create(Guid.NewGuid(), "GH-02", _today, null, [new BuyerShipmentLot(Guid.NewGuid(), "LOT-7", 10.0001m, 10m)], _today);
+        var result = BuyerShipment.Create(Guid.NewGuid(), "GH-02", _today, null, [new BuyerShipmentLot(Guid.NewGuid(), "LOT-7", 10.01m, 10m)], _today);
         Assert.Multiple(() =>
         {
             Assert.That(result.Error.Code, Is.EqualTo(BuyerShipmentErrors.ExceedsUnshippedCode));
@@ -48,7 +48,7 @@ public sealed class BuyerShipmentTests
             "empty" => [],
             "duplicate" => [new(lot, "A", 1m, 10m), new(lot, "A", 1m, 10m)],
             "zero" => [new(lot, "A", 0m, 10m)],
-            _ => [new(lot, "A", 1.00001m, 10m)]
+            _ => [new(lot, "A", 1.0001m, 10m)]
         };
         Assert.That(BuyerShipment.Create(Guid.NewGuid(), "GH-03", _today, null, lots, _today).Error, Is.EqualTo(BuyerShipmentErrors.LinesInvalid));
     }
@@ -78,7 +78,7 @@ public sealed class BuyerShipmentTests
         var shipment = Ship();
         var line = shipment.Lines.Single().Id;
         Assert.That(shipment.RecordReturn(_today, BuyerReturnReason.Quality, null, [new BuyerReturnInput(line, 6m)], _today, null).IsSuccess, Is.True);
-        Assert.That(shipment.RecordReturn(_today, BuyerReturnReason.Quality, null, [new BuyerReturnInput(line, 4.0001m)], _today, null).Error,
+        Assert.That(shipment.RecordReturn(_today, BuyerReturnReason.Quality, null, [new BuyerReturnInput(line, 4.01m)], _today, null).Error,
             Is.EqualTo(BuyerShipmentErrors.ReturnExceedsShipped));
         Assert.That(shipment.RecordReturn(_today, BuyerReturnReason.Other, " wet ", [new BuyerReturnInput(line, 4m)], _today, null).IsSuccess, Is.True);
         Assert.That(shipment.ReturnedOf(line), Is.EqualTo(10m));

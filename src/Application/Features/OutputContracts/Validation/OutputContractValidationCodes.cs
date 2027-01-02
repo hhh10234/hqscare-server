@@ -57,7 +57,7 @@ public static class OutputContractValidationCodes
     public const string ReasonTooLong = "OutputContract.Reason.TooLong";
     [ValidationCodeMetadata(Description = "Penalty terms must not exceed 2000 characters.", Conditions = "Penalty terms exceed 2000 characters.", Distinctions = "Optional text; no penalty is calculated.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string PenaltyTermsTooLong = "OutputContract.PenaltyTerms.TooLong";
-    [ValidationCodeMetadata(Description = "The delivery schedule input is invalid.", Conditions = "The tranche list is missing, has more than 50 rows, or a row has no deadline or a quantity that is not positive with at most four decimals.", Distinctions = "Totals and deadline order use the ContractItem schedule errors.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    [ValidationCodeMetadata(Description = "The delivery schedule input is invalid.", Conditions = "The tranche list is missing, has more than 50 rows, or a row has no deadline or a quantity that is not positive with at most three decimals.", Distinctions = "Totals and deadline order use the ContractItem schedule errors.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ScheduleInvalidValue = "OutputContract.DeliverySchedule.InvalidValue";
     [ValidationCodeMetadata(Description = "The search term must not exceed 200 characters.", Conditions = "The trimmed search term is longer than a buyer name can be.", Distinctions = "List filter; no contract is read.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string SearchTermTooLong = "OutputContract.SearchTerm.TooLong";

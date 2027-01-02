@@ -2,6 +2,7 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.DeliveryLots.Contracts;
+using HQSCare.Application.Features.DeliveryLots.Validation;
 using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -40,6 +41,10 @@ internal sealed class UpdateDeliveryLotCommandHandler(IDeliveryMutationContext c
             return Result.Failure<DeliveryLotMutationResponse>(DeliveryLotErrors.NotEditable);
         }
         var quantity = command.DeliveredQuantity!.Value;
+        if (quantity != lot.DeliveredQuantity && DeliveryLotQuantityRule.Check(quantity, source.ItemUnitCode) is { } invalidQuantity)
+        {
+            return Result.Failure<DeliveryLotMutationResponse>(invalidQuantity);
+        }
         var increases = quantity > lot.DeliveredQuantity;
         // F5: while the commitment awaits reconfirmation only a raise is blocked; lowering, re-dating and cancelling stay open.
         if (increases && source.AwaitingReconfirmation)

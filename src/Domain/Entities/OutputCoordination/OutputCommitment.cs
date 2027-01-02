@@ -1,5 +1,6 @@
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Domain.Entities;
 
@@ -81,7 +82,7 @@ public sealed class OutputCommitment : BaseAuditableEntity
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.QuantityMustBePositive);
         }
 
-        if (committedQuantity > 99_999_999_999_999.9999m || decimal.Round(committedQuantity, 4) != committedQuantity)
+        if (committedQuantity > 99_999_999_999_999.9999m || !SupplyQuantity.HasValidScale(committedQuantity))
         {
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.QuantityPrecisionInvalid);
         }
@@ -194,7 +195,7 @@ public sealed class OutputCommitment : BaseAuditableEntity
         {
             return Result.Failure(OutputCommitmentErrors.QuantityMustBePositive);
         }
-        return quantity > 99_999_999_999_999.9999m || decimal.Round(quantity, 4) != quantity
+        return quantity > 99_999_999_999_999.9999m || !SupplyQuantity.HasValidScale(quantity)
             ? Result.Failure(OutputCommitmentErrors.QuantityPrecisionInvalid)
             : Result.Success();
     }

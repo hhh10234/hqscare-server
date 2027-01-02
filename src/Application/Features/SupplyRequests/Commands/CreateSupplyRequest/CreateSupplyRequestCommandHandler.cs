@@ -2,6 +2,7 @@ using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.SupplyRequests.Common;
 using HQSCare.Application.Features.SupplyRequests.Contracts;
+using HQSCare.Application.Features.SupplyRequests.Validation;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -33,6 +34,10 @@ internal sealed class CreateSupplyRequestCommandHandler(IOutputContractRepositor
         if (command.Items.Any(i => i.DeliveryDeadline > contract.ContractItems.Single(c => c.Id == i.ContractItemId).DeliveryDeadline))
         {
             return Result.Failure<SupplyRequestMutationResponse>(SupplyRequestItemErrors.DeliveryDeadlineExceedsContract);
+        }
+        if (await SupplyRequestQuantityRule.CheckAsync(command.Items.Select(i => (i.ContractItemId!.Value, i.QuantityNeeded)).ToArray(), queries, ct) is { } invalidQuantity)
+        {
+            return Result.Failure<SupplyRequestMutationResponse>(invalidQuantity);
         }
         var created = OrchardSupplyRequest.Create(contract.Id, command.RequestCode, command.Notes);
         if (created.IsFailure)

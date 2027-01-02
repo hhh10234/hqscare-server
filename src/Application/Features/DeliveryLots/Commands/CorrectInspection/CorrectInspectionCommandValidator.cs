@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Domain.Entities;
 using HQSCare.Application.Features.DeliveryLots.Validation;
+using HQSCare.Domain.ValueObjects;
 
 namespace HQSCare.Application.Features.DeliveryLots.Commands.CorrectInspection;
 
@@ -16,9 +17,9 @@ public sealed class CorrectInspectionCommandValidator : AbstractValidator<Correc
         RuleFor(x => x.Reason).MaximumLength(DeliveryLot.MaxCancellationReasonLength).WithErrorCode(DeliveryLotValidationCodes.ReasonTooLong);
         RuleFor(x => x.AcceptedQuantity).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
         RuleFor(x => x.RejectedQuantity).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
-        RuleFor(x => x.AcceptedQuantity).Must(q => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+        RuleFor(x => x.AcceptedQuantity).Must(q => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value))
             .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
-        RuleFor(x => x.RejectedQuantity).Must(q => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+        RuleFor(x => x.RejectedQuantity).Must(q => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value))
             .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
         RuleFor(x => x.QualityResult).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
         RuleFor(x => x.QualityResult).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
@@ -29,5 +30,5 @@ public sealed class CorrectInspectionCommandValidator : AbstractValidator<Correc
         RuleFor(x => x.DestructionReason).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
     }
 
-    private static bool BeQuantity(decimal? q) => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q;
+    private static bool BeQuantity(decimal? q) => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && SupplyQuantity.HasValidScale(q.Value);
 }
